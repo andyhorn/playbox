@@ -57,7 +57,7 @@ abstract final class WorldRegistry {
       toys: [
         ToyDefinition(
           id: ToyId.fireTruck,
-          initialPosition: Offset(320, 790),
+          initialPosition: Offset(340, 790),
           size: Size(220, 130),
           tapSound: SoundSpec(
             cue: SoundCue.fireTruckSiren,
@@ -68,13 +68,13 @@ abstract final class WorldRegistry {
         ),
         ToyDefinition(
           id: ToyId.waterHose,
-          initialPosition: Offset(560, 840),
+          initialPosition: Offset(585, 840),
           size: Size(130, 96),
           reactionDuration: Duration(milliseconds: 800),
         ),
         ToyDefinition(
           id: ToyId.ladder,
-          initialPosition: Offset(820, 740),
+          initialPosition: Offset(825, 740),
           size: Size(120, 210),
           canRaise: true,
           raisedPairingOffset: Offset(0, -140),
@@ -84,21 +84,21 @@ abstract final class WorldRegistry {
       hotspots: [
         HotspotDefinition(
           id: HotspotId.popupFlames,
-          position: Offset(1010, 690),
+          position: Offset(1015, 690),
           size: Size(150, 160),
-          pairingRadius: 150,
+          pairingRadius: 170,
           cooldownDuration: Duration(seconds: 4),
         ),
         HotspotDefinition(
           id: HotspotId.catInTree,
           position: Offset(1180, 420),
           size: Size(190, 260),
-          pairingRadius: 170,
+          pairingRadius: 185,
           cooldownDuration: Duration(seconds: 4),
         ),
         HotspotDefinition(
           id: HotspotId.fireHydrant,
-          position: Offset(145, 735),
+          position: Offset(135, 735),
           size: Size(96, 130),
           tapSound: SoundSpec(cue: SoundCue.hydrantSplash),
           tapEffect: WorldEffectType.hydrantSplash,
@@ -135,7 +135,7 @@ abstract final class WorldRegistry {
       toys: [
         ToyDefinition(
           id: ToyId.excavator,
-          initialPosition: Offset(230, 800),
+          initialPosition: Offset(295, 800),
           size: Size(210, 145),
           tapChecksPairings: true,
           reactionDuration: Duration(milliseconds: 600),
@@ -162,9 +162,9 @@ abstract final class WorldRegistry {
       hotspots: [
         HotspotDefinition(
           id: HotspotId.dirtMounds,
-          position: Offset(540, 775),
+          position: Offset(560, 775),
           size: Size(210, 120),
-          pairingRadius: 165,
+          pairingRadius: 185,
           cooldownDuration: Duration(seconds: 4),
           maxCount: 3,
         ),
@@ -172,7 +172,7 @@ abstract final class WorldRegistry {
           id: HotspotId.blockPad,
           position: Offset(1225, 760),
           size: Size(150, 150),
-          pairingRadius: 170,
+          pairingRadius: 185,
           tapSound: SoundSpec(cue: SoundCue.blockKnock),
           tapEffect: WorldEffectType.blocksKnocked,
           maxCount: 3,
@@ -181,7 +181,7 @@ abstract final class WorldRegistry {
         ),
         HotspotDefinition(
           id: HotspotId.trafficCone,
-          position: Offset(125, 815),
+          position: Offset(95, 825),
           size: Size(90, 120),
           tapSound: SoundSpec(cue: SoundCue.trafficConeBeep),
           tapEffect: WorldEffectType.coneWobble,

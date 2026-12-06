@@ -84,6 +84,19 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
       (event) => spawnWorldEffect(world, event, controller),
     );
     controller.addListener(_syncSleepState);
+    unawaited(preloadSprites());
+  }
+
+  /// Preloads every bundled 2D sprite used by the active [WorldDefinition].
+  Future<void> preloadSprites() async {
+    final futures = <Future<void>>[
+      for (final component in world.children)
+        if (component is ToyComponent)
+          component.ensureSpriteLoaded()
+        else if (component is HotspotComponent)
+          component.ensureSpriteLoaded(),
+    ];
+    await Future.wait(futures);
   }
 
   Color _currentGroundColor() {

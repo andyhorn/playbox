@@ -131,6 +131,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       final homeButtonFinder = find.byType(HomeHoldButton);
       expect(homeButtonFinder, findsOneWidget);
@@ -186,6 +187,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       final homeButtonFinder = find.byType(HomeHoldButton);
       final center = tester.getCenter(homeButtonFinder);
@@ -303,6 +305,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played, isEmpty);
 
       await _holdAndAdvance(
@@ -315,6 +318,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(audio.played.length, equals(1));
       expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
@@ -340,6 +344,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
       final gameWidget = tester.widget<GameWidget<PlayboxWorldGame>>(
@@ -408,6 +413,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       final restartedGame = tester
           .widget<GameWidget<PlayboxWorldGame>>(
@@ -437,6 +443,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
@@ -526,6 +533,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
@@ -655,6 +663,94 @@ void main() {
       clock.advance(const Duration(seconds: 5));
       await tester.pump(const Duration(seconds: 1));
       expect(game.controller.hotspot(HotspotId.dirtMounds).isActive, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Flame canvas tolerates resting palm and secondary touches during active Toy drags and keeps initial targets unobstructed',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Fire Station'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      var game = tester
+          .widget<GameWidget<PlayboxWorldGame>>(
+            find.byType(GameWidget<PlayboxWorldGame>),
+          )
+          .game!;
+
+      final palmBefore = await tester.startGesture(const Offset(680, 220));
+      await tester.pump(const Duration(milliseconds: 20));
+      await palmBefore.moveBy(const Offset(12, 6));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final truckStart = game.controller.toy(ToyId.fireTruck).position;
+      final truckDrag = await tester.startGesture(
+        truckStart + const Offset(0, 80),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDrag.moveBy(const Offset(120, -40));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final palmDuring = await tester.startGesture(
+        game.controller.hotspot(HotspotId.fireHydrant).definition.position,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await palmDuring.moveBy(const Offset(4, 2));
+      await tester.pump(const Duration(milliseconds: 20));
+      await palmDuring.up();
+      await tester.pump(const Duration(milliseconds: 20));
+
+      await truckDrag.moveBy(const Offset(60, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDrag.up();
+      await tester.pump(const Duration(milliseconds: 20));
+      await palmBefore.up();
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(
+        game.controller.toy(ToyId.fireTruck).position.dx,
+        closeTo(truckStart.dx + 180, 1.0),
+      );
+      expect(
+        game.controller.toy(ToyId.fireTruck).position.dy,
+        closeTo(truckStart.dy - 40, 1.0),
+      );
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.byType(HomeHoldButton),
+        const Duration(milliseconds: 900),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Dig Site'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      game = tester
+          .widget<GameWidget<PlayboxWorldGame>>(
+            find.byType(GameWidget<PlayboxWorldGame>),
+          )
+          .game!;
+      final conePos =
+          game.controller.hotspot(HotspotId.trafficCone).definition.position;
+      await tester.tapAt(conePos);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        game.controller.hotspot(HotspotId.trafficCone).isReacting,
+        isTrue,
+      );
     },
   );
 }
