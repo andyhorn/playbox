@@ -1,7 +1,9 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/world_controller.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
+import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_hold_button.dart';
@@ -14,12 +16,16 @@ class WorldStageView extends StatefulWidget {
     required this.world,
     required this.clock,
     required this.settings,
+    required this.parentSettings,
+    required this.audio,
     required this.onReturnHome,
   });
 
   final WorldDefinition world;
   final Clock clock;
   final SettingsStore settings;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
   final VoidCallback onReturnHome;
 
   @override
@@ -40,7 +46,9 @@ class _WorldStageViewState extends State<WorldStageView> {
   void didUpdateWidget(covariant WorldStageView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.world.id != widget.world.id ||
-        oldWidget.settings != widget.settings) {
+        oldWidget.settings != widget.settings ||
+        oldWidget.parentSettings != widget.parentSettings ||
+        oldWidget.audio != widget.audio) {
       _worldController.dispose();
       _initWorldGame();
     }
@@ -50,6 +58,8 @@ class _WorldStageViewState extends State<WorldStageView> {
     _worldController = WorldController(
       definition: widget.world,
       settings: widget.settings,
+      parentSettings: widget.parentSettings,
+      audio: widget.audio,
     );
     _game = PlayboxWorldGame(controller: _worldController);
   }

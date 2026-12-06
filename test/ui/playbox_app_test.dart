@@ -9,14 +9,16 @@ import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
 class _FakeAudioPort implements AudioPort {
-  final List<({SoundCue cue, SoundIntensity intensity})> played = [];
+  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
+      [];
 
   @override
   void play(
     SoundCue cue, {
     SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
   }) {
-    played.add((cue: cue, intensity: intensity));
+    played.add((cue: cue, intensity: intensity, volume: volume));
   }
 }
 
@@ -33,13 +35,29 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
+Future<void> _holdAndAdvance(
+  WidgetTester tester,
+  _FakeClock clock,
+  Finder target,
+  Duration duration,
+) async {
+  final gesture = await tester.startGesture(tester.getCenter(target));
+  await tester.pump();
+  clock.advance(duration);
+  await tester.pump(const Duration(milliseconds: 16));
+  await gesture.up();
+  await tester.pump();
+}
+
 void main() {
   Widget buildTestApp({
+    Key? key,
     required AudioPort audio,
     required Clock clock,
     SettingsStore? settings,
   }) {
     return PlayboxApp(
+      key: key,
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
@@ -111,12 +129,10 @@ void main() {
       final homeButtonFinder = find.byType(HomeHoldButton);
       expect(homeButtonFinder, findsOneWidget);
 
-      // Verify Home button is in top-left quadrant.
       final topLeft = tester.getTopLeft(homeButtonFinder);
       expect(topLeft.dx, lessThan(100));
       expect(topLeft.dy, lessThan(100));
 
-      // Brief hold (< 0.8s) updates progress ring but does not exit on release.
       final shortGesture = await tester.startGesture(
         tester.getCenter(homeButtonFinder),
       );
@@ -136,15 +152,12 @@ void main() {
       await tester.pump();
       expect(find.byType(GameWidget<PlayboxWorldGame>), findsOneWidget);
 
-      // Continuous 0.8s hold returns to Home Hub.
-      final fullGesture = await tester.startGesture(
-        tester.getCenter(homeButtonFinder),
+      await _holdAndAdvance(
+        tester,
+        clock,
+        homeButtonFinder,
+        const Duration(milliseconds: 800),
       );
-      await tester.pump();
-      clock.advance(const Duration(milliseconds: 800));
-      await tester.pump(const Duration(milliseconds: 16));
-      await fullGesture.up();
-      await tester.pump();
 
       expect(find.byType(GameWidget<PlayboxWorldGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
@@ -176,13 +189,11 @@ void main() {
       clock.advance(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 16));
 
-      // Second finger touches and lifts while first finger stays down.
       final secondFinger = await tester.startGesture(center);
       await tester.pump();
       await secondFinger.up();
       await tester.pump();
 
-      // Still holding from first finger at 400ms; another 400ms completes 0.8s.
       clock.advance(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 16));
       await firstFinger.up();
@@ -209,4 +220,199 @@ void main() {
     expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
   });
+
+  testWidgets(
+    'Parent Gate requires continuous 3.0s hold to open Parent Corner; early release cancels',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+
+      final gateFinder = find.bySemanticsLabel('Parent Gate');
+      expect(gateFinder, findsOneWidget);
+      expect(tester.getTopRight(gateFinder).dx, greaterThan(1200));
+      expect(tester.getTopRight(gateFinder).dy, lessThan(120));
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        gateFinder,
+        const Duration(seconds: 2),
+      );
+      expect(find.text('Parent Corner'), findsNothing);
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        gateFinder,
+        const Duration(seconds: 3),
+      );
+      expect(find.text('Parent Corner'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Parent Corner Master Volume and Quiet Mode filter World entry audio',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
+      final store = InMemorySettingsStore();
+
+      await tester.pumpWidget(
+        buildTestApp(audio: audio, clock: clock, settings: store),
+      );
+      await tester.pump();
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      expect(find.text('Parent Corner'), findsOneWidget);
+
+      final sliderFinder = find.byType(Slider);
+      expect(sliderFinder, findsOneWidget);
+      final sliderRect = tester.getRect(sliderFinder);
+      await tester.tapAt(
+        Offset(sliderRect.left + sliderRect.width * 0.25, sliderRect.center.dy),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+      expect(find.text('Parent Corner'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Fire Station'));
+      await tester.pump();
+      await tester.pump();
+      expect(audio.played, isEmpty);
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.byType(HomeHoldButton),
+        const Duration(milliseconds: 800),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Dig Site'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(audio.played.length, equals(1));
+      expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
+      expect(audio.played.first.volume, lessThan(0.5));
+    },
+  );
+
+  testWidgets(
+    'Wind-Down timer and Sleep Now dim active World to night, play yawns/chimes on tap, and Wake Up restores play',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 19, 30));
+      final store = InMemorySettingsStore();
+
+      await tester.pumpWidget(
+        buildTestApp(audio: audio, clock: clock, settings: store),
+      );
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Fire Station'));
+      await tester.pump();
+      await tester.pump();
+      audio.played.clear();
+
+      final gameWidget = tester.widget<GameWidget<PlayboxWorldGame>>(
+        find.byType(GameWidget<PlayboxWorldGame>),
+      );
+      final game = gameWidget.game!;
+      expect(game.controller.isSleeping, isFalse);
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+
+      await tester.tap(find.text('10 min'));
+      await tester.pump();
+      expect(find.textContaining('Wind-Down in'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+
+      clock.advance(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(game.controller.isSleeping, isTrue);
+      expect(game.backgroundColor(), equals(PlayboxWorldGame.nightSkyColor));
+
+      await tester.tapAt(const Offset(683, 512));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(const Offset(683, 512));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.windDownYawn, SoundCue.windDownChime]),
+      );
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+
+      await tester.tap(find.text('Wake Up'));
+      await tester.pump();
+
+      expect(game.controller.isSleeping, isFalse);
+      expect(find.text('Wake Up'), findsNothing);
+
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      expect(game.controller.isSleeping, isTrue);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          key: const ValueKey('restarted'),
+          audio: audio,
+          clock: clock,
+          settings: store,
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Dig Site'));
+      await tester.pump();
+      await tester.pump();
+
+      final restartedGame = tester
+          .widget<GameWidget<PlayboxWorldGame>>(
+            find.byType(GameWidget<PlayboxWorldGame>),
+          )
+          .game!;
+      expect(restartedGame.controller.isSleeping, isTrue);
+      expect(
+        restartedGame.backgroundColor(),
+        equals(PlayboxWorldGame.nightSkyColor),
+      );
+    },
+  );
 }

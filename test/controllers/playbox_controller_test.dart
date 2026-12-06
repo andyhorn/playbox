@@ -1,17 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
+class _FakeClock implements Clock {
+  _FakeClock(this._now);
+
+  final DateTime _now;
+
+  @override
+  DateTime now() => _now;
+}
+
 class _FakeAudioPort implements AudioPort {
-  final List<({SoundCue cue, SoundIntensity intensity})> played = [];
+  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
+      [];
 
   @override
   void play(
     SoundCue cue, {
     SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
   }) {
-    played.add((cue: cue, intensity: intensity));
+    played.add((cue: cue, intensity: intensity, volume: volume));
   }
 }
 
@@ -51,5 +65,25 @@ void main() {
 
     controller.returnToHomeHub();
     expect(controller.activeWorld, isNull);
+  });
+
+  test('entering a World during Wind-Down plays a gentle chime instead of entry siren', () {
+    final audio = _FakeAudioPort();
+    final parentSettings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: _FakeClock(DateTime(2026, 12, 6, 20, 0)),
+    );
+    parentSettings.triggerWindDownNow();
+
+    final controller = PlayboxController(
+      audio: audio,
+      parentSettings: parentSettings,
+    );
+
+    controller.enterWorld(WorldId.fireStation);
+
+    expect(audio.played.length, equals(1));
+    expect(audio.played.first.cue, equals(SoundCue.windDownChime));
+    expect(audio.played.first.intensity, equals(SoundIntensity.standard));
   });
 }

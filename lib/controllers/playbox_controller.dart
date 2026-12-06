@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -6,10 +7,12 @@ import 'package:playbox/worlds/world_definition.dart';
 class PlayboxController extends ChangeNotifier {
   PlayboxController({
     required this._audio,
+    this._parentSettings,
     List<WorldDefinition> worlds = WorldRegistry.v1Worlds,
   }) : _worlds = List.unmodifiable(worlds);
 
   final AudioPort _audio;
+  final ParentSettingsController? _parentSettings;
   final List<WorldDefinition> _worlds;
   WorldDefinition? _activeWorld;
 
@@ -22,7 +25,11 @@ class PlayboxController extends ChangeNotifier {
   /// Plays the World's signature sound and opens [id].
   void enterWorld(WorldId id) {
     final world = _worlds.firstWhere((item) => item.id == id);
-    _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
+    if (_parentSettings?.windDownActive ?? false) {
+      _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+    } else {
+      _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
+    }
     _activeWorld = world;
     notifyListeners();
   }

@@ -11,6 +11,8 @@ abstract interface class SettingsStore {
 
   String? getString(String key);
   void setString(String key, String value);
+
+  void remove(String key);
 }
 
 /// In-memory [SettingsStore] adapter for tests and ephemeral sessions.
@@ -47,5 +49,10 @@ class InMemorySettingsStore implements SettingsStore {
   @override
   void setString(String key, String value) {
     _values[key] = value;
+  }
+
+  @override
+  void remove(String key) {
+    _values.remove(key);
   }
 }

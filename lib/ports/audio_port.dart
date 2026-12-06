@@ -8,14 +8,17 @@ enum SoundIntensity {
 enum SoundCue {
   fireStationEntry,
   digSiteEntry,
+  windDownYawn,
+  windDownChime,
 }
 
 /// Edge port for playing bundled offline sound effects.
 abstract interface class AudioPort {
-  /// Plays [cue] tagged with [intensity].
+  /// Plays [cue] tagged with [intensity] scaled by [volume] (`0.0–1.0`).
   void play(
     SoundCue cue, {
     SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
   });
 }
 
@@ -27,5 +30,6 @@ class SilentAudioPort implements AudioPort {
   void play(
     SoundCue cue, {
     SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
   }) {}
 }
