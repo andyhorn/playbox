@@ -23,6 +23,7 @@ class ToyComponent extends PositionComponent
 
   int? _activePointerId;
   double _flashElapsed = 0;
+  bool _wasReacting = false;
 
   @override
   void update(double dt) {
@@ -30,6 +31,14 @@ class ToyComponent extends PositionComponent
     final state = controller.toy(toyId);
     position.setValues(state.position.dx, state.position.dy);
     _flashElapsed += dt;
+    if (state.isReacting && !_wasReacting) {
+      playReactionTween(
+        this,
+        state.definition.reactionAnimation,
+        bounceScale: Vector2(1.14, 0.88),
+      );
+    }
+    _wasReacting = state.isReacting;
   }
 
   @override
@@ -83,6 +92,12 @@ class ToyComponent extends PositionComponent
         _renderWaterHose(canvas, sleeping);
       case ToyId.ladder:
         _renderLadder(canvas, state, sleeping);
+      case ToyId.excavator:
+        _renderExcavator(canvas, state, sleeping);
+      case ToyId.dumpTruck:
+        _renderDumpTruck(canvas, state, sleeping);
+      case ToyId.crane:
+        _renderCrane(canvas, state, sleeping);
     }
 
     if (sleeping) {
@@ -206,6 +221,161 @@ class ToyComponent extends PositionComponent
     for (var y = topY + 22; y < bottomY - 10; y += 28) {
       canvas.drawLine(Offset(leftX, y), Offset(rightX, y), rungPaint);
     }
+  }
+
+  void _renderExcavator(Canvas canvas, ToyState state, bool sleeping) {
+    final yellowPaint = Paint()
+      ..color = sleeping ? const Color(0xFF9C7618) : const Color(0xFFF9A825);
+    final cabPaint = Paint()
+      ..color = sleeping ? const Color(0xFF7B5B14) : const Color(0xFFFBC02D);
+    final windowPaint = Paint()
+      ..color = sleeping ? const Color(0xFF455A64) : const Color(0xFFB3E5FC);
+    final treadPaint = Paint()..color = const Color(0xFF37474F);
+    final steelPaint = Paint()
+      ..color = sleeping ? const Color(0xFF546E7A) : const Color(0xFF78909C)
+      ..strokeWidth = 14
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(20, size.y - 40, size.x - 90, 32),
+        const Radius.circular(16),
+      ),
+      treadPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(28, 46, 94, 62),
+        const Radius.circular(12),
+      ),
+      yellowPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(56, 54, 52, 34),
+        const Radius.circular(8),
+      ),
+      cabPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(64, 60, 36, 22),
+        const Radius.circular(5),
+      ),
+      windowPaint,
+    );
+
+    final boomPath = Path()
+      ..moveTo(116, 74)
+      ..lineTo(156, 28)
+      ..lineTo(size.x - 24, 68);
+    canvas.drawPath(boomPath, steelPaint);
+
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(size.x - 20, 82), width: 38, height: 34),
+      0.2,
+      2.6,
+      true,
+      treadPaint,
+    );
+  }
+
+  void _renderDumpTruck(Canvas canvas, ToyState state, bool sleeping) {
+    final yellowPaint = Paint()
+      ..color = sleeping ? const Color(0xFF9C7618) : const Color(0xFFF9A825);
+    final cabPaint = Paint()
+      ..color = sleeping ? const Color(0xFF7B5B14) : const Color(0xFFFFB300);
+    final windowPaint = Paint()
+      ..color = sleeping ? const Color(0xFF455A64) : const Color(0xFFB3E5FC);
+    final wheelPaint = Paint()..color = const Color(0xFF263238);
+    final hubPaint = Paint()..color = const Color(0xFFCFD8DC);
+
+    canvas.save();
+    if (state.isReacting) {
+      canvas.translate(28, 84);
+      canvas.rotate(-0.42);
+      canvas.translate(-28, -84);
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(16, 36, 118, 52),
+        const Radius.circular(10),
+      ),
+      yellowPaint,
+    );
+    for (var i = 0; i < state.loadCount; i++) {
+      drawExcavationLoot(
+        canvas,
+        Offset(42.0 + i * 28, 32),
+        index: i,
+        sleeping: sleeping,
+      );
+    }
+    canvas.restore();
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(138, 44, 64, 52),
+        const Radius.circular(12),
+      ),
+      cabPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(152, 52, 38, 24),
+        const Radius.circular(6),
+      ),
+      windowPaint,
+    );
+    canvas.drawRect(Rect.fromLTWH(20, 90, size.x - 36, 14), wheelPaint);
+
+    final wheelY = size.y - 20;
+    for (final wheelX in [56.0, size.x - 48]) {
+      canvas.drawCircle(Offset(wheelX, wheelY), 22, wheelPaint);
+      canvas.drawCircle(Offset(wheelX, wheelY), 10, hubPaint);
+    }
+  }
+
+  void _renderCrane(Canvas canvas, ToyState state, bool sleeping) {
+    final mastPaint = Paint()
+      ..color = sleeping ? const Color(0xFF9C7618) : const Color(0xFFFFB300);
+    final cablePaint = Paint()
+      ..color = const Color(0xFF37474F)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    final hookPaint = Paint()
+      ..color = sleeping ? const Color(0xFF546E7A) : const Color(0xFF78909C);
+    final blockPaint = Paint()
+      ..color = sleeping ? const Color(0xFF9E3A24) : const Color(0xFFFF7043);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(34, size.y - 34, 88, 26),
+        const Radius.circular(10),
+      ),
+      hookPaint,
+    );
+    canvas.drawRect(Rect.fromLTWH(64, 34, 24, size.y - 68), mastPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(24, 22, size.x - 32, 22),
+        const Radius.circular(8),
+      ),
+      mastPaint,
+    );
+
+    final hookX = size.x - 36;
+    final hookY = state.isReacting ? 128.0 : 105.0;
+    canvas.drawLine(Offset(hookX, 44), Offset(hookX, hookY), cablePaint);
+    canvas.drawCircle(Offset(hookX, hookY), 10, hookPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(hookX, hookY + 24), width: 38, height: 28),
+        const Radius.circular(6),
+      ),
+      blockPaint,
+    );
   }
 
   void _renderSleepCue(Canvas canvas) {

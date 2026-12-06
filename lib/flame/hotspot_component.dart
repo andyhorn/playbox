@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:playbox/controllers/world_controller.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
@@ -26,27 +25,15 @@ class HotspotComponent extends PositionComponent
   bool _wasReacting = false;
 
   /// Plays a playful squash-and-stretch bounce tween on the Hotspot.
-  void playBounce() {
-    children.whereType<ScaleEffect>().forEach((effect) => effect.removeFromParent());
-    scale = Vector2.all(1);
-    add(
-      ScaleEffect.to(
-        Vector2(1.18, 0.85),
-        EffectController(
-          duration: 0.14,
-          reverseDuration: 0.16,
-        ),
-      ),
-    );
-  }
+  void playBounce() => playReactionTween(this, ReactionAnimation.bounce);
 
   @override
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
     final state = controller.hotspot(hotspotId);
-    if (state.isReacting && !_wasReacting && hotspotId == HotspotId.fireHydrant) {
-      playBounce();
+    if (state.isReacting && !_wasReacting) {
+      playReactionTween(this, state.definition.reactionAnimation);
     }
     _wasReacting = state.isReacting;
   }
@@ -68,6 +55,12 @@ class HotspotComponent extends PositionComponent
         _renderCatInTree(canvas, state, sleeping);
       case HotspotId.fireHydrant:
         _renderFireHydrant(canvas, sleeping);
+      case HotspotId.dirtMounds:
+        _renderDirtMounds(canvas, state, sleeping);
+      case HotspotId.blockPad:
+        _renderBlockPad(canvas, state, sleeping);
+      case HotspotId.trafficCone:
+        _renderTrafficCone(canvas, sleeping);
     }
   }
 
@@ -145,5 +138,105 @@ class HotspotComponent extends PositionComponent
     );
     canvas.drawCircle(Offset(cx - 30, size.y / 2 - 4), 10, metalPaint);
     canvas.drawCircle(Offset(cx + 30, size.y / 2 - 4), 10, metalPaint);
+  }
+
+  void _renderDirtMounds(Canvas canvas, HotspotState state, bool sleeping) {
+    final pitPaint = Paint()
+      ..color = sleeping ? const Color(0xFF3E2723) : const Color(0xFFA1887F);
+    final moundPaint = Paint()
+      ..color = sleeping ? const Color(0xFF4E342E) : const Color(0xFF8D6E63);
+    final highlightMoundPaint = Paint()
+      ..color = sleeping ? const Color(0xFF5D4037) : const Color(0xFFA1785B);
+
+    final cx = size.x / 2;
+    final bottom = size.y - 16;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, bottom), width: 178, height: 28),
+      pitPaint,
+    );
+
+    if (state.isActive) {
+      final backMound = Path()
+        ..moveTo(cx - 86, bottom)
+        ..quadraticBezierTo(cx - 24, 16, cx + 38, bottom)
+        ..close();
+      final frontMound = Path()
+        ..moveTo(cx - 28, bottom)
+        ..quadraticBezierTo(cx + 30, 26, cx + 86, bottom)
+        ..close();
+      canvas.drawPath(backMound, moundPaint);
+      canvas.drawPath(frontMound, highlightMoundPaint);
+    }
+
+    for (var i = 0; i < state.count; i++) {
+      drawExcavationLoot(
+        canvas,
+        Offset(cx - 44 + i * 44, bottom - 12),
+        index: i,
+        sleeping: sleeping,
+      );
+    }
+  }
+
+  void _renderBlockPad(Canvas canvas, HotspotState state, bool sleeping) {
+    final padPaint = Paint()
+      ..color = sleeping ? const Color(0xFF455A64) : const Color(0xFF90A4AE);
+    final blockColors = sleeping
+        ? const [Color(0xFF9E3A24), Color(0xFF1E5D8B), Color(0xFF356B38)]
+        : const [Color(0xFFFF7043), Color(0xFF29B6F6), Color(0xFF66BB6A)];
+
+    final cx = size.x / 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(cx, size.y - 14), width: 126, height: 22),
+        const Radius.circular(8),
+      ),
+      padPaint,
+    );
+
+    for (var i = 0; i < state.count; i++) {
+      final blockPaint = Paint()..color = blockColors[i % blockColors.length];
+      final blockTop = size.y - 54 - i * 32.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(cx, blockTop), width: 78 - i * 6, height: 30),
+          const Radius.circular(6),
+        ),
+        blockPaint,
+      );
+    }
+  }
+
+  void _renderTrafficCone(Canvas canvas, bool sleeping) {
+    final conePaint = Paint()
+      ..color = sleeping ? const Color(0xFF9E4718) : const Color(0xFFFF6D00);
+    final stripePaint = Paint()
+      ..color = sleeping ? const Color(0xFFB0BEC5) : const Color(0xFFFFFFFF);
+
+    final cx = size.x / 2;
+    final bottom = size.y - 12;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(cx, bottom), width: 72, height: 18),
+        const Radius.circular(6),
+      ),
+      conePaint,
+    );
+
+    final conePath = Path()
+      ..moveTo(cx - 26, bottom - 6)
+      ..lineTo(cx - 8, 16)
+      ..lineTo(cx + 8, 16)
+      ..lineTo(cx + 26, bottom - 6)
+      ..close();
+    canvas.drawPath(conePath, conePaint);
+
+    final stripe = Path()
+      ..moveTo(cx - 18, bottom - 34)
+      ..lineTo(cx - 13, bottom - 52)
+      ..lineTo(cx + 13, bottom - 52)
+      ..lineTo(cx + 18, bottom - 34)
+      ..close();
+    canvas.drawPath(stripe, stripePaint);
   }
 }

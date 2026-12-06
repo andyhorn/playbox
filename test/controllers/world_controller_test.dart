@@ -368,4 +368,280 @@ void main() {
       expect(audio.played.last.cue, equals(SoundCue.windDownYawn));
     },
   );
+
+  test(
+    'Excavator drags within bounds, scoops Dirt Mounds with dirt puffs to reveal items, and mounds refill after cooldown',
+    () {
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+      final audio = _RecordingAudioPort();
+      final controller = WorldController(
+        definition: WorldRegistry.byId(WorldId.digSite),
+        settings: store,
+        audio: audio,
+        clock: clock,
+      );
+
+      final emitted = <WorldEffectEvent>[];
+      final sub = controller.effects.listen(emitted.add);
+      addTearDown(sub.cancel);
+
+      final initialExcavator = controller.toy(ToyId.excavator);
+      final halfWidth = initialExcavator.definition.size.width / 2;
+      final halfHeight = initialExcavator.definition.size.height / 2;
+
+      controller.moveToy(ToyId.excavator, const Offset(-300, 1800));
+      expect(
+        controller.toy(ToyId.excavator).position,
+        equals(Offset(halfWidth, controller.bounds.height - halfHeight)),
+      );
+
+      final moundsBefore = controller.hotspot(HotspotId.dirtMounds);
+      expect(moundsBefore.isActive, isTrue);
+      expect(moundsBefore.count, equals(0));
+
+      controller.moveToy(
+        ToyId.excavator,
+        moundsBefore.definition.position + const Offset(-40, 10),
+      );
+
+      final moundsScooped = controller.hotspot(HotspotId.dirtMounds);
+      expect(moundsScooped.isActive, isFalse);
+      expect(moundsScooped.count, equals(1));
+      expect(audio.played.length, equals(1));
+      expect(audio.played.first.cue, equals(SoundCue.excavatorScoop));
+      expect(audio.played.first.intensity, equals(SoundIntensity.standard));
+      expect(emitted.map((e) => e.type), contains(WorldEffectType.dirtPuff));
+
+      clock.advance(const Duration(seconds: 2));
+      controller.tick();
+      expect(controller.hotspot(HotspotId.dirtMounds).isActive, isFalse);
+
+      clock.advance(const Duration(seconds: 3));
+      controller.tick();
+      expect(controller.hotspot(HotspotId.dirtMounds).isActive, isTrue);
+      expect(controller.hotspot(HotspotId.dirtMounds).count, equals(1));
+
+      controller.tapToy(ToyId.excavator);
+      expect(controller.hotspot(HotspotId.dirtMounds).isActive, isFalse);
+      expect(controller.hotspot(HotspotId.dirtMounds).count, equals(2));
+    },
+  );
+
+  test(
+    'Dump Truck accepts uncovered items from Dirt Mounds and tips its bed with rumble and effect on tap',
+    () {
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+      final audio = _RecordingAudioPort();
+      final controller = WorldController(
+        definition: WorldRegistry.byId(WorldId.digSite),
+        settings: store,
+        audio: audio,
+        clock: clock,
+      );
+
+      final emitted = <WorldEffectEvent>[];
+      final sub = controller.effects.listen(emitted.add);
+      addTearDown(sub.cancel);
+
+      final moundsPos = controller.hotspot(HotspotId.dirtMounds).definition.position;
+
+      expect(controller.toy(ToyId.dumpTruck).loadCount, equals(0));
+      controller.moveToy(ToyId.dumpTruck, moundsPos);
+      expect(controller.toy(ToyId.dumpTruck).loadCount, equals(0));
+      expect(audio.played, isEmpty);
+
+      controller.moveToy(ToyId.dumpTruck, const Offset(820, 820));
+      controller.moveToy(ToyId.excavator, moundsPos);
+      expect(controller.hotspot(HotspotId.dirtMounds).count, equals(1));
+
+      audio.played.clear();
+      emitted.clear();
+
+      controller.moveToy(ToyId.dumpTruck, moundsPos + const Offset(45, 0));
+      expect(controller.toy(ToyId.dumpTruck).loadCount, equals(1));
+      expect(controller.hotspot(HotspotId.dirtMounds).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
+      expect(emitted.map((e) => e.type), contains(WorldEffectType.dumpTruckLoad));
+
+      audio.played.clear();
+      emitted.clear();
+
+      controller.tapToy(ToyId.dumpTruck);
+      expect(controller.toy(ToyId.dumpTruck).loadCount, equals(0));
+      expect(controller.toy(ToyId.dumpTruck).isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.dumpTruckRumble));
+      expect(audio.played.last.intensity, equals(SoundIntensity.standard));
+      expect(emitted.map((e) => e.type), contains(WorldEffectType.dumpTruckTip));
+
+      clock.advance(const Duration(seconds: 2));
+      controller.tick();
+      expect(controller.toy(ToyId.dumpTruck).isReacting, isFalse);
+    },
+  );
+
+  test(
+    'Crane stacks up to 3 blocks on Block Pad and tapping stack or Crane knocks and resets blocks',
+    () {
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+      final audio = _RecordingAudioPort();
+      final controller = WorldController(
+        definition: WorldRegistry.byId(WorldId.digSite),
+        settings: store,
+        audio: audio,
+        clock: clock,
+      );
+
+      final emitted = <WorldEffectEvent>[];
+      final sub = controller.effects.listen(emitted.add);
+      addTearDown(sub.cancel);
+
+      final padPos = controller.hotspot(HotspotId.blockPad).definition.position;
+      final restPos = controller.toy(ToyId.crane).definition.initialPosition;
+
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(0));
+
+      controller.moveToy(ToyId.crane, padPos);
+      controller.moveToy(ToyId.crane, padPos + const Offset(10, -5));
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(1));
+      expect(controller.toy(ToyId.crane).isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.craneStack));
+      expect(emitted.last.type, equals(WorldEffectType.blockStacked));
+
+      controller.moveToy(ToyId.crane, restPos);
+      controller.moveToy(ToyId.crane, padPos);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(2));
+
+      controller.moveToy(ToyId.crane, restPos);
+      controller.moveToy(ToyId.crane, padPos);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(3));
+
+      audio.played.clear();
+      emitted.clear();
+      controller.moveToy(ToyId.crane, restPos);
+      controller.moveToy(ToyId.crane, padPos);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(3));
+      expect(audio.played, isEmpty);
+
+      controller.tapHotspot(HotspotId.blockPad);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+      expect(emitted.last.type, equals(WorldEffectType.blocksKnocked));
+
+      controller.moveToy(ToyId.crane, restPos);
+      controller.moveToy(ToyId.crane, padPos);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(1));
+
+      audio.played.clear();
+      emitted.clear();
+      controller.tapToy(ToyId.crane);
+      expect(controller.hotspot(HotspotId.blockPad).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+      expect(emitted.last.type, equals(WorldEffectType.blocksKnocked));
+    },
+  );
+
+  test(
+    'Tapping Traffic Cone triggers wobble effect and friendly beep respecting Master Volume and Quiet Mode',
+    () {
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+      final parentSettings = ParentSettingsController(
+        settings: store,
+        clock: clock,
+      );
+      parentSettings.setMasterVolume(0.4);
+      final rawAudio = _RecordingAudioPort();
+      final routedAudio = RoutedAudioPort(
+        delegate: rawAudio,
+        settings: parentSettings,
+      );
+      final controller = WorldController(
+        definition: WorldRegistry.byId(WorldId.digSite),
+        settings: store,
+        parentSettings: parentSettings,
+        audio: routedAudio,
+        clock: clock,
+      );
+
+      final emitted = <WorldEffectEvent>[];
+      final sub = controller.effects.listen(emitted.add);
+      addTearDown(sub.cancel);
+
+      controller.tapHotspot(HotspotId.trafficCone);
+
+      expect(controller.hotspot(HotspotId.trafficCone).isReacting, isTrue);
+      expect(rawAudio.played.length, equals(1));
+      expect(rawAudio.played.first.cue, equals(SoundCue.trafficConeBeep));
+      expect(rawAudio.played.first.intensity, equals(SoundIntensity.standard));
+      expect(rawAudio.played.first.volume, closeTo(0.4, 0.001));
+      expect(emitted.last.type, equals(WorldEffectType.coneWobble));
+
+      clock.advance(const Duration(seconds: 2));
+      controller.tick();
+      expect(controller.hotspot(HotspotId.trafficCone).isReacting, isFalse);
+
+      parentSettings.setQuietMode(true);
+      rawAudio.played.clear();
+      controller.tapHotspot(HotspotId.trafficCone);
+      expect(rawAudio.played.length, equals(1));
+      expect(rawAudio.played.first.cue, equals(SoundCue.trafficConeBeep));
+
+      parentSettings.setMasterVolume(0.0);
+      rawAudio.played.clear();
+      controller.tapHotspot(HotspotId.trafficCone);
+      expect(rawAudio.played.length, equals(1));
+      expect(rawAudio.played.first.volume, equals(0.0));
+    },
+  );
+
+  test(
+    'During Dig Site Wind-Down, Toys park and respond with gentle yawns, chimes, and sleepyZzz',
+    () {
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 20, 0));
+      final parentSettings = ParentSettingsController(
+        settings: store,
+        clock: clock,
+      );
+      final audio = _RecordingAudioPort();
+      final controller = WorldController(
+        definition: WorldRegistry.byId(WorldId.digSite),
+        settings: store,
+        parentSettings: parentSettings,
+        audio: audio,
+        clock: clock,
+      );
+
+      final emitted = <WorldEffectEvent>[];
+      final sub = controller.effects.listen(emitted.add);
+      addTearDown(sub.cancel);
+
+      final excavatorRest =
+          controller.toy(ToyId.excavator).definition.initialPosition;
+      final moundsPos =
+          controller.hotspot(HotspotId.dirtMounds).definition.position;
+      controller.moveToy(ToyId.excavator, const Offset(150, 620));
+      expect(controller.toy(ToyId.excavator).position, isNot(excavatorRest));
+
+      audio.played.clear();
+      emitted.clear();
+
+      parentSettings.triggerWindDownNow();
+      expect(controller.isSleeping, isTrue);
+      expect(controller.toy(ToyId.excavator).position, equals(excavatorRest));
+
+      controller.tapToy(ToyId.dumpTruck);
+      expect(controller.toy(ToyId.dumpTruck).isReacting, isFalse);
+      expect(audio.played.last.cue, equals(SoundCue.windDownYawn));
+      expect(emitted.last.type, equals(WorldEffectType.sleepyZzz));
+
+      controller.moveToy(ToyId.excavator, moundsPos);
+      expect(controller.hotspot(HotspotId.dirtMounds).isActive, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.windDownChime));
+      expect(emitted.last.type, equals(WorldEffectType.sleepyZzz));
+    },
+  );
 }

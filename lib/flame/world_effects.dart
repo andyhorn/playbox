@@ -11,31 +11,84 @@ import 'package:playbox/worlds/sandbox_definition.dart';
 
 final math.Random _effectRandom = math.Random();
 
+const Map<WorldEffectType, ({Color color, int count, Offset offset, bool preferTarget})>
+    _burstSpecs = {
+  WorldEffectType.fireTruckLights: (
+    color: Color(0xFFFFEB3B),
+    count: 10,
+    offset: Offset.zero,
+    preferTarget: false,
+  ),
+  WorldEffectType.flamesExtinguished: (
+    color: Color(0xFFE1F5FE),
+    count: 16,
+    offset: Offset.zero,
+    preferTarget: true,
+  ),
+  WorldEffectType.hydrantSplash: (
+    color: Color(0xFF4FC3F7),
+    count: 18,
+    offset: Offset(0, -48),
+    preferTarget: false,
+  ),
+  WorldEffectType.dirtPuff: (
+    color: Color(0xFF8D6E63),
+    count: 16,
+    offset: Offset.zero,
+    preferTarget: true,
+  ),
+  WorldEffectType.dumpTruckLoad: (
+    color: Color(0xFFFFD54F),
+    count: 10,
+    offset: Offset.zero,
+    preferTarget: true,
+  ),
+  WorldEffectType.dumpTruckTip: (
+    color: Color(0xFF8D6E63),
+    count: 18,
+    offset: Offset(-40, -10),
+    preferTarget: false,
+  ),
+  WorldEffectType.blockStacked: (
+    color: Color(0xFFFFC107),
+    count: 12,
+    offset: Offset.zero,
+    preferTarget: true,
+  ),
+  WorldEffectType.blocksKnocked: (
+    color: Color(0xFFFF7043),
+    count: 18,
+    offset: Offset.zero,
+    preferTarget: true,
+  ),
+  WorldEffectType.coneWobble: (
+    color: Color(0xFFFFAB40),
+    count: 10,
+    offset: Offset(0, -35),
+    preferTarget: false,
+  ),
+};
+
 /// Spawns visual particle and tween effects in [world] for [event].
 void spawnWorldEffect(
   World world,
   WorldEffectEvent event,
   WorldController controller,
 ) {
+  final burst = _burstSpecs[event.type];
+  if (burst != null) {
+    final anchor = burst.preferTarget
+        ? (event.targetPosition ?? event.position)
+        : event.position;
+    world.add(_burstParticles(anchor + burst.offset, burst.color, burst.count));
+    return;
+  }
+
   switch (event.type) {
-    case WorldEffectType.fireTruckLights:
-      world.add(_burstParticles(event.position, const Color(0xFFFFEB3B), 10));
     case WorldEffectType.waterSpray:
       final target =
           event.targetPosition ?? event.position.translate(120, -40);
       world.add(_streamParticles(event.position, target, const Color(0xFF29B6F6)));
-    case WorldEffectType.flamesExtinguished:
-      world.add(
-        _burstParticles(
-          event.targetPosition ?? event.position,
-          const Color(0xFFE1F5FE),
-          16,
-        ),
-      );
-    case WorldEffectType.hydrantSplash:
-      world.add(
-        _burstParticles(event.position.translate(0, -48), const Color(0xFF4FC3F7), 18),
-      );
     case WorldEffectType.catRescue:
       world.add(
         _CatRescueTweenComponent(
@@ -47,6 +100,16 @@ void spawnWorldEffect(
       world.add(
         _risingParticles(event.position.translate(0, -40), const Color(0xFFFFF59D), 6),
       );
+    case WorldEffectType.fireTruckLights:
+    case WorldEffectType.flamesExtinguished:
+    case WorldEffectType.hydrantSplash:
+    case WorldEffectType.dirtPuff:
+    case WorldEffectType.dumpTruckLoad:
+    case WorldEffectType.dumpTruckTip:
+    case WorldEffectType.blockStacked:
+    case WorldEffectType.blocksKnocked:
+    case WorldEffectType.coneWobble:
+      return;
   }
 }
 

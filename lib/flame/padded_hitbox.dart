@@ -1,6 +1,8 @@
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
+import 'package:playbox/worlds/sandbox_definition.dart';
 
 /// Expands a [PositionComponent] hit target by [hitboxPadding] for toddler touch ergonomics.
 mixin PaddedHitbox on PositionComponent {
@@ -71,4 +73,73 @@ void drawTabbyCat(
     3.5,
     Paint()..color = const Color(0xFFE91E63),
   );
+}
+
+/// Draws a rock (even index) or dinosaur bone (odd index) at [center].
+void drawExcavationLoot(
+  Canvas canvas,
+  Offset center, {
+  required int index,
+  required bool sleeping,
+}) {
+  if (index.isEven) {
+    final rockPaint = Paint()
+      ..color = sleeping ? const Color(0xFF546E7A) : const Color(0xFF90A4AE);
+    canvas.drawCircle(center, 14, rockPaint);
+    return;
+  }
+
+  final bonePaint = Paint()
+    ..color = sleeping ? const Color(0xFFBDBDBD) : const Color(0xFFFFF8E1)
+    ..strokeWidth = 8
+    ..strokeCap = StrokeCap.round;
+  canvas.drawLine(
+    Offset(center.dx - 14, center.dy),
+    Offset(center.dx + 14, center.dy),
+    bonePaint,
+  );
+  canvas.drawCircle(Offset(center.dx - 14, center.dy - 4), 5, bonePaint);
+  canvas.drawCircle(Offset(center.dx + 14, center.dy + 4), 5, bonePaint);
+}
+
+/// Triggers the declarative reaction tween configured by [animation] on [target].
+void playReactionTween(
+  PositionComponent target,
+  ReactionAnimation animation, {
+  Vector2? bounceScale,
+}) {
+  switch (animation) {
+    case ReactionAnimation.none:
+      return;
+    case ReactionAnimation.bounce:
+      for (final effect in target.children.whereType<ScaleEffect>().toList()) {
+        effect.removeFromParent();
+      }
+      target.scale = Vector2.all(1);
+      target.add(
+        ScaleEffect.to(
+          bounceScale ?? Vector2(1.18, 0.85),
+          EffectController(
+            duration: 0.14,
+            reverseDuration: 0.16,
+          ),
+        ),
+      );
+    case ReactionAnimation.wobble:
+      for (final effect in target.children.whereType<RotateEffect>().toList()) {
+        effect.removeFromParent();
+      }
+      target.angle = 0;
+      target.add(
+        RotateEffect.to(
+          0.22,
+          EffectController(
+            duration: 0.1,
+            reverseDuration: 0.1,
+            repeatCount: 2,
+            alternate: true,
+          ),
+        ),
+      );
+  }
 }

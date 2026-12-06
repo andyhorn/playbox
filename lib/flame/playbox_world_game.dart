@@ -7,6 +7,7 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show HSLColor;
 import 'package:playbox/controllers/world_controller.dart';
+import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/toy_component.dart';
@@ -57,6 +58,8 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
 
     if (controller.definition.id == WorldId.fireStation) {
       world.add(FireStationBackdrop(isSleeping: () => controller.isSleeping));
+    } else if (controller.definition.id == WorldId.digSite) {
+      world.add(DigSiteBackdrop(isSleeping: () => controller.isSleeping));
     }
 
     for (final hotspot in controller.hotspots) {

@@ -1,7 +1,12 @@
+import 'package:flame/components.dart' show ParticleSystemComponent;
+import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
+import 'package:playbox/flame/toy_component.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -503,6 +508,153 @@ void main() {
         isTrue,
       );
       expect(game.controller.hotspot(HotspotId.catInTree).isActive, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Dig Site canvas supports Excavator scoop, Dump Truck haul/tip, Crane 3-block stack/knock, Traffic Cone wobble, and Wind-Down',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Dig Site'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      audio.played.clear();
+
+      final game = tester
+          .widget<GameWidget<PlayboxWorldGame>>(
+            find.byType(GameWidget<PlayboxWorldGame>),
+          )
+          .game!;
+      expect(
+        game.world.children.whereType<DigSiteBackdrop>(),
+        isNotEmpty,
+      );
+
+      final excavatorStart = game.controller.toy(ToyId.excavator).position;
+      final moundsPos =
+          game.controller.hotspot(HotspotId.dirtMounds).definition.position;
+      final excavatorDrag = await tester.startGesture(excavatorStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await excavatorDrag.moveBy(moundsPos - excavatorStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await excavatorDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(game.controller.hotspot(HotspotId.dirtMounds).isActive, isFalse);
+      expect(game.controller.hotspot(HotspotId.dirtMounds).count, equals(1));
+      expect(audio.played.last.cue, equals(SoundCue.excavatorScoop));
+      expect(
+        game.world.children.whereType<ParticleSystemComponent>(),
+        isNotEmpty,
+      );
+
+      final parkExcavator = await tester.startGesture(
+        game.controller.toy(ToyId.excavator).position,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await parkExcavator.moveBy(const Offset(-280, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+      await parkExcavator.up();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final truckStart = game.controller.toy(ToyId.dumpTruck).position;
+      final truckLoadDrag = await tester.startGesture(truckStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckLoadDrag.moveBy(moundsPos - truckStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckLoadDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(game.controller.toy(ToyId.dumpTruck).loadCount, equals(1));
+      expect(game.controller.hotspot(HotspotId.dirtMounds).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
+
+      final truckDriveOff = await tester.startGesture(
+        game.controller.toy(ToyId.dumpTruck).position,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDriveOff.moveBy(const Offset(260, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDriveOff.up();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tapAt(game.controller.toy(ToyId.dumpTruck).position);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(game.controller.toy(ToyId.dumpTruck).loadCount, equals(0));
+      expect(game.controller.toy(ToyId.dumpTruck).isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.dumpTruckRumble));
+      final dumpTruckComp = game.world.children
+          .whereType<ToyComponent>()
+          .firstWhere((c) => c.toyId == ToyId.dumpTruck);
+      expect(dumpTruckComp.children.whereType<ScaleEffect>(), isNotEmpty);
+
+      final padPos =
+          game.controller.hotspot(HotspotId.blockPad).definition.position;
+      final craneRest =
+          game.controller.toy(ToyId.crane).definition.initialPosition;
+      for (var i = 0; i < 3; i++) {
+        final cranePos = game.controller.toy(ToyId.crane).position;
+        final stackDrag = await tester.startGesture(cranePos);
+        await tester.pump(const Duration(milliseconds: 20));
+        await stackDrag.moveBy(padPos - cranePos);
+        await tester.pump(const Duration(milliseconds: 20));
+        await stackDrag.moveBy(craneRest - padPos);
+        await tester.pump(const Duration(milliseconds: 20));
+        await stackDrag.up();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(3));
+      expect(audio.played.last.cue, equals(SoundCue.craneStack));
+
+      await tester.tapAt(padPos);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+
+      final stackOneDrag = await tester.startGesture(
+        game.controller.toy(ToyId.crane).position,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await stackOneDrag.moveBy(
+        padPos - game.controller.toy(ToyId.crane).position,
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      await stackOneDrag.moveBy(craneRest - padPos);
+      await tester.pump(const Duration(milliseconds: 20));
+      await stackOneDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(1));
+
+      await tester.tapAt(game.controller.toy(ToyId.crane).position);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+
+      final conePos =
+          game.controller.hotspot(HotspotId.trafficCone).definition.position;
+      await tester.tapAt(conePos);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(game.controller.hotspot(HotspotId.trafficCone).isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.trafficConeBeep));
+      final coneComp = game.world.children
+          .whereType<HotspotComponent>()
+          .firstWhere((c) => c.hotspotId == HotspotId.trafficCone);
+      expect(coneComp.children.whereType<RotateEffect>(), isNotEmpty);
+
+      clock.advance(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(game.controller.hotspot(HotspotId.dirtMounds).isActive, isTrue);
     },
   );
 }

@@ -14,6 +14,12 @@ enum SoundCue {
   waterSpray,
   catMeow,
   hydrantSplash,
+  excavatorScoop,
+  dumpTruckLoad,
+  dumpTruckRumble,
+  craneStack,
+  blockKnock,
+  trafficConeBeep,
 }
 
 /// Edge port for playing bundled offline sound effects.

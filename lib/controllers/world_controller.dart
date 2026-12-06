@@ -16,6 +16,7 @@ class ToyState {
     required this.position,
     this.isReacting = false,
     this.isRaised = false,
+    this.loadCount = 0,
     this.reactionEndsAt,
   });
 
@@ -31,6 +32,9 @@ class ToyState {
   /// Whether an extendable Toy (e.g., Ladder) is currently raised.
   final bool isRaised;
 
+  /// Number of carried items loaded onto this Toy (e.g., rocks/bones).
+  final int loadCount;
+
   /// Timestamp when [isReacting] automatically clears.
   final DateTime? reactionEndsAt;
 
@@ -39,6 +43,7 @@ class ToyState {
     Offset? position,
     bool? isReacting,
     bool? isRaised,
+    int? loadCount,
     DateTime? reactionEndsAt,
     bool clearReactionEndsAt = false,
   }) {
@@ -47,6 +52,7 @@ class ToyState {
       position: position ?? this.position,
       isReacting: isReacting ?? this.isReacting,
       isRaised: isRaised ?? this.isRaised,
+      loadCount: loadCount ?? this.loadCount,
       reactionEndsAt:
           clearReactionEndsAt ? null : (reactionEndsAt ?? this.reactionEndsAt),
     );
@@ -59,6 +65,7 @@ class HotspotState {
     required this.definition,
     this.isActive = true,
     this.isReacting = false,
+    this.count = 0,
     this.cooldownEndsAt,
     this.reactionEndsAt,
   });
@@ -72,6 +79,9 @@ class HotspotState {
   /// Whether a transient visual reaction (e.g., hydrant bounce) is active.
   final bool isReacting;
 
+  /// Accumulated item or block count (e.g., uncovered rocks or stacked blocks).
+  final int count;
+
   /// Timestamp when an inactive Hotspot resets back to [isActive].
   final DateTime? cooldownEndsAt;
 
@@ -82,6 +92,7 @@ class HotspotState {
   HotspotState copyWith({
     bool? isActive,
     bool? isReacting,
+    int? count,
     DateTime? cooldownEndsAt,
     bool clearCooldownEndsAt = false,
     DateTime? reactionEndsAt,
@@ -91,6 +102,7 @@ class HotspotState {
       definition: definition,
       isActive: isActive ?? this.isActive,
       isReacting: isReacting ?? this.isReacting,
+      count: count ?? this.count,
       cooldownEndsAt:
           clearCooldownEndsAt ? null : (cooldownEndsAt ?? this.cooldownEndsAt),
       reactionEndsAt:
@@ -130,6 +142,7 @@ class WorldController extends ChangeNotifier {
 
   final Map<ToyId, ToyState> _toys;
   final Map<HotspotId, HotspotState> _hotspots;
+  final Set<(ToyId, HotspotId)> _engagedPairs = {};
   final StreamController<WorldEffectEvent> _effectsController =
       StreamController<WorldEffectEvent>.broadcast(sync: true);
 
@@ -208,30 +221,39 @@ class WorldController extends ChangeNotifier {
     final now = _clock.now();
     final nextRaised =
         current.definition.canRaise ? !current.isRaised : current.isRaised;
+    final resetTargetId = current.definition.tapResetsHotspotId;
+    final resetTarget = resetTargetId == null ? null : hotspot(resetTargetId);
+    final didResetTarget =
+        resetTarget != null && resetTarget.count > 0;
+
     final hasTapBehavior = current.definition.tapSound != null ||
         current.definition.tapEffect != null ||
-        current.definition.canRaise;
+        current.definition.canRaise ||
+        current.definition.tapChecksPairings ||
+        didResetTarget;
     if (!hasTapBehavior) return;
 
     final updated = current.copyWith(
       isReacting: current.definition.tapEffect != null ||
-          current.definition.tapSound != null,
+          current.definition.tapSound != null ||
+          didResetTarget,
       isRaised: nextRaised,
+      loadCount: current.definition.tapClearsLoad ? 0 : current.loadCount,
       reactionEndsAt: now.add(current.definition.reactionDuration),
     );
     _toys[id] = updated;
 
-    _playSound(current.definition.tapSound);
-    if (current.definition.tapEffect != null) {
-      _effectsController.add(
-        WorldEffectEvent(
-          type: current.definition.tapEffect!,
-          position: current.position,
-        ),
-      );
+    _emitFeedback(
+      current.definition.tapSound,
+      current.definition.tapEffect,
+      current.position,
+    );
+
+    if (didResetTarget) {
+      _resetHotspotCount(resetTarget, now);
     }
 
-    if (nextRaised) {
+    if (nextRaised || current.definition.tapChecksPairings) {
       _checkPairings(updated);
     }
     notifyListeners();
@@ -245,24 +267,23 @@ class WorldController extends ChangeNotifier {
       return;
     }
 
+    final now = _clock.now();
+    if (current.definition.resetCountOnTap) {
+      if (current.count <= 0) return;
+      _resetHotspotCount(current, now);
+      notifyListeners();
+      return;
+    }
+
     final sound = current.definition.tapSound;
     final effect = current.definition.tapEffect;
     if (sound == null && effect == null) return;
 
-    final now = _clock.now();
     _hotspots[id] = current.copyWith(
       isReacting: true,
       reactionEndsAt: now.add(current.definition.reactionDuration),
     );
-    _playSound(sound);
-    if (effect != null) {
-      _effectsController.add(
-        WorldEffectEvent(
-          type: effect,
-          position: current.definition.position,
-        ),
-      );
-    }
+    _emitFeedback(sound, effect, current.definition.position);
     notifyListeners();
   }
 
@@ -333,52 +354,141 @@ class WorldController extends ChangeNotifier {
     return deadline != null && !now.isBefore(deadline);
   }
 
-  void _playSound(SoundSpec? spec) {
-    if (spec == null) return;
-    _audio.play(spec.cue, intensity: spec.intensity);
+  void _emitFeedback(
+    SoundSpec? sound,
+    WorldEffectType? effect,
+    Offset position, {
+    Offset? targetPosition,
+  }) {
+    if (sound != null) {
+      _audio.play(sound.cue, intensity: sound.intensity);
+    }
+    if (effect != null) {
+      _effectsController.add(
+        WorldEffectEvent(
+          type: effect,
+          position: position,
+          targetPosition: targetPosition,
+        ),
+      );
+    }
+  }
+
+  void _resetHotspotCount(HotspotState current, DateTime now) {
+    _hotspots[current.definition.id] = current.copyWith(
+      count: 0,
+      isReacting: true,
+      reactionEndsAt: now.add(current.definition.reactionDuration),
+    );
+    _emitFeedback(
+      current.definition.tapSound,
+      current.definition.tapEffect,
+      current.definition.position,
+    );
   }
 
   void _checkPairings(ToyState toyState) {
     final now = _clock.now();
-    final toyPosition = toyState.position;
-    final raisedOffset = toyState.definition.raisedPairingOffset;
+    var currentToy = toyState;
+    final toyPosition = currentToy.position;
+    final raisedOffset = currentToy.definition.raisedPairingOffset;
     final probePositions = [
       toyPosition,
-      if (toyState.isRaised && raisedOffset != Offset.zero)
+      if (currentToy.isRaised && raisedOffset != Offset.zero)
         toyPosition + raisedOffset,
     ];
 
     for (final rule in definition.pairings) {
-      if (rule.toyId != toyState.definition.id) continue;
+      if (rule.toyId != currentToy.definition.id) continue;
       final target = _hotspots[rule.hotspotId];
-      if (target == null || !target.isActive) continue;
+      if (target == null) continue;
 
       final matches = probePositions.any(
         (probe) =>
             (probe - target.definition.position).distance <=
             target.definition.pairingRadius,
       );
-      if (!matches) continue;
+      final pairKey = (rule.toyId, rule.hotspotId);
+      if (!matches) {
+        _engagedPairs.remove(pairKey);
+        continue;
+      }
+      if (rule.requireReentry && !_engagedPairs.add(pairKey)) {
+        continue;
+      }
 
-      final cooldown = target.definition.cooldownDuration;
-      _hotspots[rule.hotspotId] = target.copyWith(
-        isActive: cooldown == null,
-        isReacting: true,
-        cooldownEndsAt: cooldown == null ? null : now.add(cooldown),
-        reactionEndsAt: now.add(target.definition.reactionDuration),
-      );
-      _playSound(rule.sound);
-
-      for (final effect in rule.effects) {
-        _effectsController.add(
-          WorldEffectEvent(
-            type: effect,
-            position: toyPosition,
-            targetPosition: target.definition.position,
-          ),
-        );
+      final updatedToy = _applyPairing(rule, currentToy, target, now);
+      if (updatedToy != null) {
+        currentToy = updatedToy;
       }
     }
+  }
+
+  ToyState? _applyPairing(
+    PairingRule rule,
+    ToyState currentToy,
+    HotspotState target,
+    DateTime now,
+  ) {
+    var nextToy = currentToy;
+    final HotspotState nextHotspot;
+    final reactionEndsAt = now.add(target.definition.reactionDuration);
+
+    switch (rule.kind) {
+      case PairingKind.resolveHotspot:
+        if (!target.isActive) return null;
+        final cooldown = target.definition.cooldownDuration;
+        final nextCount = target.definition.maxCount > 0
+            ? (target.count + rule.hotspotCountDelta)
+                .clamp(0, target.definition.maxCount)
+            : target.count;
+        nextHotspot = target.copyWith(
+          isActive: cooldown == null,
+          isReacting: true,
+          count: nextCount,
+          cooldownEndsAt: cooldown == null ? null : now.add(cooldown),
+          reactionEndsAt: reactionEndsAt,
+        );
+      case PairingKind.transferToToy:
+        if (target.count <= 0 ||
+            currentToy.loadCount >= currentToy.definition.maxLoad) {
+          return null;
+        }
+        nextHotspot = target.copyWith(
+          count: target.count - 1,
+          isReacting: true,
+          reactionEndsAt: reactionEndsAt,
+        );
+        nextToy = currentToy.copyWith(loadCount: currentToy.loadCount + 1);
+        _toys[nextToy.definition.id] = nextToy;
+      case PairingKind.incrementHotspotCount:
+        if (!target.isActive || target.count >= target.definition.maxCount) {
+          return null;
+        }
+        nextHotspot = target.copyWith(
+          isReacting: true,
+          count: (target.count + rule.hotspotCountDelta)
+              .clamp(0, target.definition.maxCount),
+          reactionEndsAt: reactionEndsAt,
+        );
+        nextToy = currentToy.copyWith(
+          isReacting: true,
+          reactionEndsAt: now.add(currentToy.definition.reactionDuration),
+        );
+        _toys[nextToy.definition.id] = nextToy;
+    }
+
+    _hotspots[rule.hotspotId] = nextHotspot;
+    _emitFeedback(rule.sound, null, nextToy.position);
+    for (final effect in rule.effects) {
+      _emitFeedback(
+        null,
+        effect,
+        nextToy.position,
+        targetPosition: target.definition.position,
+      );
+    }
+    return nextToy;
   }
 
   Offset _clampToBounds(Offset position, Size size) {
@@ -401,9 +511,11 @@ class WorldController extends ChangeNotifier {
           position: entry.value.definition.initialPosition,
           isReacting: false,
           isRaised: false,
+          loadCount: 0,
           clearReactionEndsAt: true,
         );
       }
+      _engagedPairs.clear();
       _lastDragSleepCueAt = null;
     }
     notifyListeners();
