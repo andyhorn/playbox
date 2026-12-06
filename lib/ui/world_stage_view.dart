@@ -46,6 +46,7 @@ class _WorldStageViewState extends State<WorldStageView> {
   void didUpdateWidget(covariant WorldStageView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.world.id != widget.world.id ||
+        oldWidget.clock != widget.clock ||
         oldWidget.settings != widget.settings ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio) {
@@ -60,6 +61,7 @@ class _WorldStageViewState extends State<WorldStageView> {
       settings: widget.settings,
       parentSettings: widget.parentSettings,
       audio: widget.audio,
+      clock: widget.clock,
     );
     _game = PlayboxWorldGame(controller: _worldController);
   }

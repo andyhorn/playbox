@@ -10,6 +10,10 @@ enum SoundCue {
   digSiteEntry,
   windDownYawn,
   windDownChime,
+  fireTruckSiren,
+  waterSpray,
+  catMeow,
+  hydrantSplash,
 }
 
 /// Edge port for playing bundled offline sound effects.

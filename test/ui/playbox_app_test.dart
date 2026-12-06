@@ -7,6 +7,7 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/worlds/sandbox_definition.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -413,6 +414,95 @@ void main() {
         restartedGame.backgroundColor(),
         equals(PlayboxWorldGame.nightSkyColor),
       );
+    },
+  );
+
+  testWidgets(
+    'Fire Station canvas supports dragging/tapping Toys, pairings, hydrant splash, and cooldown resets',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 10, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Fire Station'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      audio.played.clear();
+
+      final game = tester
+          .widget<GameWidget<PlayboxWorldGame>>(
+            find.byType(GameWidget<PlayboxWorldGame>),
+          )
+          .game!;
+
+      final truckStart = game.controller.toy(ToyId.fireTruck).position;
+      await tester.tapAt(truckStart);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.toy(ToyId.fireTruck).isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
+
+      clock.advance(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 50));
+      audio.played.clear();
+
+      final truckDrag = await tester.startGesture(truckStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDrag.moveBy(const Offset(120, -40));
+      await tester.pump(const Duration(milliseconds: 20));
+      await truckDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        game.controller.toy(ToyId.fireTruck).position.dx,
+        closeTo(truckStart.dx + 120, 5),
+      );
+      expect(audio.played, isEmpty);
+
+      final hydrantPos =
+          game.controller.hotspot(HotspotId.fireHydrant).definition.position;
+      await tester.tapAt(hydrantPos);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(audio.played.last.cue, equals(SoundCue.hydrantSplash));
+
+      final hoseStart = game.controller.toy(ToyId.waterHose).position;
+      final flamesPos =
+          game.controller.hotspot(HotspotId.popupFlames).definition.position;
+      final hoseDrag = await tester.startGesture(hoseStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await hoseDrag.moveBy(flamesPos - hoseStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await hoseDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        game.controller.hotspot(HotspotId.popupFlames).isActive,
+        isFalse,
+      );
+      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+
+      final ladderStart = game.controller.toy(ToyId.ladder).position;
+      final catPos =
+          game.controller.hotspot(HotspotId.catInTree).definition.position;
+      final ladderDrag = await tester.startGesture(ladderStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await ladderDrag.moveBy(catPos - ladderStart);
+      await tester.pump(const Duration(milliseconds: 20));
+      await ladderDrag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.hotspot(HotspotId.catInTree).isActive, isFalse);
+      expect(audio.played.last.cue, equals(SoundCue.catMeow));
+
+      clock.advance(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        game.controller.hotspot(HotspotId.popupFlames).isActive,
+        isTrue,
+      );
+      expect(game.controller.hotspot(HotspotId.catInTree).isActive, isTrue);
     },
   );
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flame/camera.dart';
@@ -6,6 +7,12 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/painting.dart' show HSLColor;
 import 'package:playbox/controllers/world_controller.dart';
+import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/hotspot_component.dart';
+import 'package:playbox/flame/toy_component.dart';
+import 'package:playbox/flame/world_effects.dart';
+import 'package:playbox/worlds/sandbox_definition.dart';
+import 'package:playbox/worlds/world_definition.dart';
 
 /// Flame 2D canvas rendering an active Playbox World at a fixed virtual resolution.
 class PlayboxWorldGame extends FlameGame with TapCallbacks {
@@ -21,6 +28,7 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
   static const Color nightSkyColor = Color(0xFF0D1B2A);
 
   final WorldController controller;
+  StreamSubscription<WorldEffectEvent>? _effectsSubscription;
   late RectangleComponent _ground;
   late _NightSkyComponent _nightSky;
 
@@ -47,6 +55,31 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
     world.add(_nightSky);
     world.add(_ground);
 
+    if (controller.definition.id == WorldId.fireStation) {
+      world.add(FireStationBackdrop(isSleeping: () => controller.isSleeping));
+    }
+
+    for (final hotspot in controller.hotspots) {
+      world.add(
+        HotspotComponent(
+          hotspotId: hotspot.definition.id,
+          controller: controller,
+        ),
+      );
+    }
+
+    for (final toy in controller.toys) {
+      world.add(
+        ToyComponent(
+          toyId: toy.definition.id,
+          controller: controller,
+        ),
+      );
+    }
+
+    _effectsSubscription = controller.effects.listen(
+      (event) => spawnWorldEffect(world, event, controller),
+    );
     controller.addListener(_syncSleepState);
   }
 
@@ -64,7 +97,13 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
   }
 
   @override
-  void onTapDown(TapDownEvent event) {
+  void update(double dt) {
+    super.update(dt);
+    controller.tick();
+  }
+
+  @override
+  void onTapUp(TapUpEvent event) {
     if (controller.isSleeping) {
       controller.interactDuringSleep();
     }
@@ -72,6 +111,7 @@ class PlayboxWorldGame extends FlameGame with TapCallbacks {
 
   @override
   void onRemove() {
+    _effectsSubscription?.cancel();
     controller.removeListener(_syncSleepState);
     super.onRemove();
   }

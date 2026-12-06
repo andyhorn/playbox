@@ -1,12 +1,16 @@
 # Playbox
 
-An ad-free, offline-first iPad play app for a 3-year-old built around open-ended themed sandboxes and gentle parent controls.
+An ad-free, offline-first iPad play app for a 3-year-old built around open-ended themed Worlds, guided Activities, and gentle parent controls.
 
 ## Language
 
 **World**:
 A themed, landscape play environment (such as Fire Station or Dig Site) presented as a single interactive scene.
 _Avoid_: Level, map, screen, mini-game.
+
+**Activity**:
+A guided, prompt-and-response play experience (such as finding a letter or counting objects) that gives right/wrong feedback alongside open-ended Worlds.
+_Avoid_: Mini-game, quiz, level, test, drill.
 
 **Toy**:
 A primary draggable or interactive object inside a World (such as a fire truck, excavator, or dump truck) that responds to touch and triggers reactions.
