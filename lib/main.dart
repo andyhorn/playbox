@@ -1,0 +1,21 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/playbox_app.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  runApp(
+    PlayboxApp(
+      audio: const SilentAudioPort(),
+      clock: const SystemClock(),
+      settings: InMemorySettingsStore(),
+    ),
+  );
+}

@@ -1,0 +1,36 @@
+import 'package:flutter/foundation.dart';
+import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/worlds/world_definition.dart';
+
+/// Controls navigation between the Home Hub and the active World.
+class PlayboxController extends ChangeNotifier {
+  PlayboxController({
+    required this._audio,
+    List<WorldDefinition> worlds = WorldRegistry.v1Worlds,
+  }) : _worlds = List.unmodifiable(worlds);
+
+  final AudioPort _audio;
+  final List<WorldDefinition> _worlds;
+  WorldDefinition? _activeWorld;
+
+  /// Available Worlds displayed in the Home Hub.
+  List<WorldDefinition> get worlds => _worlds;
+
+  /// Currently open World, or `null` when viewing the Home Hub.
+  WorldDefinition? get activeWorld => _activeWorld;
+
+  /// Plays the World's signature sound and opens [id].
+  void enterWorld(WorldId id) {
+    final world = _worlds.firstWhere((item) => item.id == id);
+    _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
+    _activeWorld = world;
+    notifyListeners();
+  }
+
+  /// Exits the active World and returns to the Home Hub.
+  void returnToHomeHub() {
+    if (_activeWorld == null) return;
+    _activeWorld = null;
+    notifyListeners();
+  }
+}
