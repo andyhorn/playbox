@@ -595,30 +595,6 @@ class AdventurePathBackdrop extends Component {
         dashPaint,
       );
     }
-
-    // Periodic white crosswalk stripes gliding along the asphalt
-    final crosswalkT = (_scrollOffset + 0.5) % 1.0;
-    final cwDepth = crosswalkT * crosswalkT;
-    final cwY = horizonY + 30 + cwDepth * (size.height - horizonY - 50);
-    final cwHalfWidth = 105 + cwDepth * 315;
-    final cwPaint = Paint()
-      ..color = sleeping
-          ? stage.dimGroundForWindDown(const Color(0xCCFFFFFF))
-          : const Color(0xCCFFFFFF);
-    const barCount = 5;
-    for (var b = 0; b < barCount; b++) {
-      final frac = (b + 0.5) / barCount - 0.5;
-      final bx = cx + frac * cwHalfWidth * 1.65;
-      final bw = (cwHalfWidth * 0.2).clamp(12.0, 56.0);
-      final bh = 8 + cwDepth * 26;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(bx, cwY), width: bw, height: bh),
-          const Radius.circular(4),
-        ),
-        cwPaint,
-      );
-    }
   }
 
   void _renderScrollingCityBuildings(
