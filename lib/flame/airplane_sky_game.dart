@@ -91,30 +91,11 @@ class AirplaneSkyGame extends FlameGame {
     await _airplaneComponent.ensureSpriteLoaded();
   }
 
-  /// Handles a raw pointer down in widget-local coordinates.
-  void handlePointerDown(int pointerId, Offset widgetPosition) {
+  /// Handles a raw canvas pointer down in widget-local coordinates.
+  void handlePointerDown(Offset widgetPosition) {
     controller.handlePointerDown(
-      pointerId,
       stage.toWorldStageOffset(camera, widgetPosition),
     );
-  }
-
-  /// Handles a raw pointer move in widget-local coordinates.
-  void handlePointerMove(int pointerId, Offset widgetPosition) {
-    controller.handlePointerMove(
-      pointerId,
-      stage.toWorldStageOffset(camera, widgetPosition),
-    );
-  }
-
-  /// Releases pointer tracking for [pointerId].
-  void handlePointerUp(int pointerId) {
-    controller.handlePointerUp(pointerId);
-  }
-
-  /// Cancels pointer tracking for [pointerId].
-  void handlePointerCancel(int pointerId) {
-    controller.handlePointerCancel(pointerId);
   }
 
   void _handleEffect(AirplaneSkyEffectEvent event) {

@@ -86,9 +86,30 @@ Future<AirplaneSkyGame> _enterAirplaneSky(
       .game!;
 }
 
+Future<void> _stepTowardAltitude(
+  WidgetTester tester,
+  AirplaneSkyGame game,
+  double targetY, {
+  required Offset flyUpCenter,
+  required Offset flyDownCenter,
+}) async {
+  final deltaY = targetY - game.controller.airplanePosition.dy;
+  if (deltaY < -20) {
+    final hold = await tester.startGesture(flyUpCenter);
+    await tester.pump(const Duration(milliseconds: 50));
+    await hold.up();
+  } else if (deltaY > 20) {
+    final hold = await tester.startGesture(flyDownCenter);
+    await tester.pump(const Duration(milliseconds: 50));
+    await hold.up();
+  } else {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   testWidgets(
-    'opening Airplane Sky shows scrolling daytime sky, preloaded Airplane sprite, drifting targets, HomeHoldButton, and zero Text',
+    'opening Airplane Sky shows scrolling daytime sky, preloaded Airplane sprite, Fly Up and Fly Down buttons clear of Home and Parent Gate, and zero Text',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -102,8 +123,31 @@ void main() {
       expect(find.byType(AirplaneSkyStage), findsOneWidget);
       expect(find.byType(GameWidget<AirplaneSkyGame>), findsOneWidget);
       expect(find.byType(HomeHoldButton), findsOneWidget);
+      expect(find.byType(AltitudeHoldButton), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Fly Up'), findsOneWidget);
+      expect(find.bySemanticsLabel('Fly Down'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_downward_rounded), findsOneWidget);
       expect(find.byType(Text), findsNothing);
       expect(audio.played.last.cue, equals(SoundCue.airplaneSkyEntry));
+
+      // Verify clean bottom-right stacking and clearance from Home & Parent Gate on 1366x1024.
+      final homeRect = tester.getRect(find.byType(HomeHoldButton));
+      final parentGateRect = tester.getRect(
+        find.bySemanticsLabel('Parent Gate'),
+      );
+      final flyUpRect = tester.getRect(find.bySemanticsLabel('Fly Up'));
+      final flyDownRect = tester.getRect(find.bySemanticsLabel('Fly Down'));
+
+      expect(flyUpRect.bottom, lessThan(flyDownRect.top));
+      expect(flyUpRect.top, greaterThan(parentGateRect.bottom + 24));
+      expect(flyUpRect.left, greaterThan(homeRect.right + 100));
+      expect(flyUpRect.overlaps(parentGateRect), isFalse);
+      expect(flyDownRect.overlaps(parentGateRect), isFalse);
+      expect(flyUpRect.overlaps(homeRect), isFalse);
+      expect(flyDownRect.overlaps(homeRect), isFalse);
+      expect(flyUpRect.right, lessThanOrEqualTo(1366));
+      expect(flyDownRect.bottom, lessThanOrEqualTo(1024));
 
       expect(
         game.world.children.whereType<AirplaneSkyBackdrop>(),
@@ -118,6 +162,10 @@ void main() {
         hasLength(1),
       );
       expect(game.controller.targets, isNotEmpty);
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
 
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
@@ -135,7 +183,7 @@ void main() {
   );
 
   testWidgets(
-    'touching and dragging steers Airplane with nose-pitch tilt, clamps clear of top corners, and glides gently after lift',
+    'holding Fly Up and Fly Down flies vertically with nose-pitch tilt, keeps fixed X, cruises level on release or opposing hold, and ignores empty sky taps',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -145,60 +193,101 @@ void main() {
         clock: clock,
       );
 
-      final startPos = game.controller.airplanePosition;
-      final drag = await tester.startGesture(const Offset(860, 250));
-      await tester.pump(const Duration(milliseconds: 50));
+      final flyUpCenter = tester.getCenter(find.bySemanticsLabel('Fly Up'));
+      final flyDownCenter = tester.getCenter(find.bySemanticsLabel('Fly Down'));
+      final startY = game.controller.airplanePosition.dy;
+
+      // Tapping empty daytime sky does not move or yank the Airplane.
+      await tester.tapAt(const Offset(960, 260));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
+      expect(
+        (game.controller.airplanePosition.dy - startY).abs(),
+        lessThan(20),
+      );
+
+      // Hold Fly Up: climbs smoothly with negative pitch and fixed X.
+      final upHold = await tester.startGesture(flyUpCenter);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
+      }
+      expect(game.controller.airplanePosition.dy, lessThan(startY - 60));
+      expect(game.controller.airplanePitchRadians, lessThan(-0.15));
+
+      // Hold Fly Up to top ceiling: clamps clear of top corners.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        game.controller.airplanePosition.dy,
+        equals(AirplaneSkyController.safeFlightBounds.top),
+      );
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
+      await upHold.up();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(game.controller.airplanePosition.dx, greaterThan(startPos.dx));
-      expect(game.controller.airplanePosition.dy, lessThan(startPos.dy));
-      expect(game.controller.airplanePitchRadians, lessThan(-0.04));
+      // Hold Fly Down: descends smoothly with positive pitch and fixed X.
+      final downHold = await tester.startGesture(flyDownCenter);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
+      }
+      expect(
+        game.controller.airplanePosition.dy,
+        greaterThan(AirplaneSkyController.safeFlightBounds.top + 140),
+      );
+      expect(game.controller.airplanePitchRadians, greaterThan(0.15));
 
-      await drag.moveTo(const Offset(860, 800));
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.airplanePitchRadians, greaterThan(0.04));
-
-      // Try dragging behind the top-left Home hold button and top-right Parent Gate.
-      await drag.moveTo(const Offset(30, 30));
+      // Holding both Fly Up and Fly Down simultaneously levels pitch and cruises steadily.
+      final opposingUpHold = await tester.startGesture(flyUpCenter);
+      final bothAltitude = game.controller.airplanePosition.dy;
       for (var i = 0; i < 16; i++) {
         await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
       }
-      final topLeftRect = Rect.fromCenter(
-        center: game.controller.airplanePosition,
-        width: game.controller.airplaneSize.width,
-        height: game.controller.airplaneSize.height,
+      expect(
+        (game.controller.airplanePosition.dy - bothAltitude).abs(),
+        lessThan(30),
       );
-      expect(topLeftRect.top, greaterThanOrEqualTo(110));
+      expect(game.controller.airplanePitchRadians.abs(), lessThan(0.08));
 
-      await drag.moveTo(const Offset(1340, 30));
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      final topRightRect = Rect.fromCenter(
-        center: game.controller.airplanePosition,
-        width: game.controller.airplaneSize.width,
-        height: game.controller.airplaneSize.height,
-      );
-      expect(topRightRect.top, greaterThanOrEqualTo(110));
-      expect(topRightRect.right, lessThanOrEqualTo(1366));
-
-      await drag.up();
-      final altitudeOnLift = game.controller.airplanePosition.dy;
-      final scrollOnLift = game.controller.skyScrollOffset;
+      await opposingUpHold.up();
+      await downHold.up();
+      final releaseAltitude = game.controller.airplanePosition.dy;
+      final scrollOnRelease = game.controller.skyScrollOffset;
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(game.controller.skyScrollOffset, greaterThan(scrollOnLift));
+      expect(game.controller.skyScrollOffset, greaterThan(scrollOnRelease));
       expect(
-        (game.controller.airplanePosition.dy - altitudeOnLift).abs(),
-        lessThan(60),
+        (game.controller.airplanePosition.dy - releaseAltitude).abs(),
+        lessThan(30),
+      );
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
       );
     },
   );
 
   testWidgets(
-    'flying through clouds, stars, and rainbow rings emits particles and audio, and 5 collectibles trigger celebration',
+    'flying vertically via Up/Down buttons through clouds, stars, and rainbow rings emits particles and audio, and 5 collectibles trigger celebration',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -209,21 +298,30 @@ void main() {
       );
       audio.played.clear();
 
-      // Steer through a cloud first.
+      final flyUpCenter = tester.getCenter(find.bySemanticsLabel('Fly Up'));
+      final flyDownCenter = tester.getCenter(find.bySemanticsLabel('Fly Down'));
+
+      // Line up vertically with the first approaching cloud.
       final cloud = game.controller.targets.firstWhere(
         (t) => t.kind == AirplaneSkyTargetKind.cloud,
       );
-      final cloudDrag = await tester.startGesture(cloud.position);
-      for (var i = 0; i < 25; i++) {
+      for (var i = 0; i < 80; i++) {
         if (!game.controller.targets.any((t) => t.id == cloud.id)) break;
         final current = game.controller.targets.firstWhere(
           (t) => t.id == cloud.id,
         );
-        await cloudDrag.moveTo(current.position);
-        await tester.pump(const Duration(milliseconds: 50));
+        await _stepTowardAltitude(
+          tester,
+          game,
+          current.position.dy,
+          flyUpCenter: flyUpCenter,
+          flyDownCenter: flyDownCenter,
+        );
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
       }
-      await cloudDrag.up();
-      await tester.pump(const Duration(milliseconds: 50));
 
       expect(
         audio.played.any((e) => e.cue == SoundCue.cloudPuff),
@@ -234,19 +332,34 @@ void main() {
         isNotEmpty,
       );
 
-      // Steer through 5 stars / rainbow rings to trigger celebratory sky-sparkle burst.
-      var drag = await tester.startGesture(const Offset(680, 480));
+      // Line up vertically with 5 drifting stars / rainbow rings for celebration.
       var iterations = 0;
-      while (!game.controller.isCelebrating && iterations < 220) {
+      while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final collectibles =
-            game.controller.targets.where((t) => t.isCollectible).toList();
-        if (collectibles.isNotEmpty) {
-          await drag.moveTo(collectibles.first.position);
+        final approaching = game.controller.targets
+            .where(
+              (t) =>
+                  t.isCollectible &&
+                  t.position.dx >= AirplaneSkyController.fixedAirplaneX - 80,
+            )
+            .toList()
+          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        if (approaching.isNotEmpty) {
+          await _stepTowardAltitude(
+            tester,
+            game,
+            approaching.first.position.dy,
+            flyUpCenter: flyUpCenter,
+            flyDownCenter: flyDownCenter,
+          );
+        } else {
+          await tester.pump(const Duration(milliseconds: 50));
         }
-        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
       }
-      await drag.up();
 
       expect(game.controller.isCelebrating, isTrue);
       expect(
@@ -330,19 +443,32 @@ void main() {
           game.world.children.whereType<AirplaneToyComponent>().single;
       expect(airplane.children.whereType<ScaleEffect>(), isNotEmpty);
 
-      // Collect 5 collectibles: celebration runs without loudAlert fanfare.
-      final drag = await tester.startGesture(const Offset(700, 480));
+      // Collect 5 collectibles via Up/Down buttons: celebration runs without loudAlert fanfare.
+      final flyUpCenter = tester.getCenter(find.bySemanticsLabel('Fly Up'));
+      final flyDownCenter = tester.getCenter(find.bySemanticsLabel('Fly Down'));
       var iterations = 0;
-      while (!game.controller.isCelebrating && iterations < 220) {
+      while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final collectibles =
-            game.controller.targets.where((t) => t.isCollectible).toList();
-        if (collectibles.isNotEmpty) {
-          await drag.moveTo(collectibles.first.position);
+        final approaching = game.controller.targets
+            .where(
+              (t) =>
+                  t.isCollectible &&
+                  t.position.dx >= AirplaneSkyController.fixedAirplaneX - 80,
+            )
+            .toList()
+          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        if (approaching.isNotEmpty) {
+          await _stepTowardAltitude(
+            tester,
+            game,
+            approaching.first.position.dy,
+            flyUpCenter: flyUpCenter,
+            flyDownCenter: flyDownCenter,
+          );
+        } else {
+          await tester.pump(const Duration(milliseconds: 50));
         }
-        await tester.pump(const Duration(milliseconds: 50));
       }
-      await drag.up();
 
       expect(game.controller.isCelebrating, isTrue);
       expect(
@@ -353,7 +479,7 @@ void main() {
   );
 
   testWidgets(
-    'resting palm elsewhere does not disrupt steering or tapping Airplane, and 0.8s Home hold exits cleanly',
+    'resting palm elsewhere on screen never blocks pressing/holding Fly Up or Fly Down or tapping Airplane, and 0.8s Home hold exits cleanly',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -364,37 +490,63 @@ void main() {
       );
       audio.played.clear();
 
-      // Resting palm near bottom-left.
+      final flyUpCenter = tester.getCenter(find.bySemanticsLabel('Fly Up'));
+      final flyDownCenter = tester.getCenter(find.bySemanticsLabel('Fly Down'));
+
+      // Palm rests near bottom-left of the iPad screen.
       final palm = await tester.startGesture(const Offset(200, 820));
       await tester.pump(const Duration(milliseconds: 20));
-      await palm.moveBy(const Offset(5, 3));
+      await palm.moveBy(const Offset(6, 4));
       await tester.pump(const Duration(milliseconds: 20));
 
-      // Active finger steers Airplane to upper-right sky.
-      const target = Offset(940, 300);
-      final steerFinger = await tester.startGesture(const Offset(760, 380));
-      await tester.pump(const Duration(milliseconds: 20));
-      await steerFinger.moveTo(target);
-      for (var i = 0; i < 20; i++) {
+      // While palm rests, holding Fly Up climbs smoothly.
+      final startY = game.controller.airplanePosition.dy;
+      final upHold = await tester.startGesture(flyUpCenter);
+      for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      await steerFinger.up();
+      final midClimbY = game.controller.airplanePosition.dy;
+      expect(midClimbY, lessThan(startY - 60));
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
 
-      expect((game.controller.airplanePosition - target).distance, lessThan(50));
+      // Lifting palm while Fly Up is still held does NOT cancel the active climb.
+      await palm.up();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(game.controller.airplanePosition.dy, lessThan(midClimbY - 20));
+      await upHold.up();
+      await tester.pump(const Duration(milliseconds: 30));
 
-      // While palm still rests, tap directly on the Airplane for a barrel roll.
-      final tapFinger = await tester.startGesture(
+      // A new palm rests elsewhere while holding Fly Down and tapping Airplane for barrel roll.
+      final secondPalm = await tester.startGesture(const Offset(720, 820));
+      final beforeDownY = game.controller.airplanePosition.dy;
+      final downHold = await tester.startGesture(flyDownCenter);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(game.controller.airplanePosition.dy, greaterThan(beforeDownY + 60));
+
+      final tapAirplane = await tester.startGesture(
         game.controller.airplanePosition,
       );
       await tester.pump(const Duration(milliseconds: 30));
-      await tapFinger.up();
-      await palm.up();
+      await tapAirplane.up();
+      await downHold.up();
+      await secondPalm.up();
       await tester.pump(const Duration(milliseconds: 30));
 
       expect(game.controller.isBarrelRolling, isTrue);
       expect(
         audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
         isTrue,
+      );
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
       );
 
       // 0.8s Home hold returns cleanly to Home Hub.
@@ -410,59 +562,7 @@ void main() {
   );
 
   testWidgets(
-    'palm landing during active steering does not yank Airplane and lifting palm lets active finger keep steering',
-    (tester) async {
-      final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
-
-      // Active finger steers Airplane to upper-right sky.
-      const firstTarget = Offset(940, 260);
-      final steerFinger = await tester.startGesture(const Offset(720, 340));
-      await tester.pump(const Duration(milliseconds: 20));
-      await steerFinger.moveTo(firstTarget);
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(
-        (game.controller.airplanePosition - firstTarget).distance,
-        lessThan(50),
-      );
-
-      // Resting palm lands near bottom-left while active finger is still steering.
-      final palm = await tester.startGesture(const Offset(200, 820));
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(
-        (game.controller.airplanePosition - firstTarget).distance,
-        lessThan(50),
-      );
-
-      // Lifting palm leaves active finger seamlessly steering to a new spot.
-      await palm.up();
-      await tester.pump(const Duration(milliseconds: 30));
-
-      const secondTarget = Offset(1040, 240);
-      await steerFinger.moveTo(secondTarget);
-      for (var i = 0; i < 16; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(
-        (game.controller.airplanePosition - secondTarget).distance,
-        lessThan(50),
-      );
-      await steerFinger.up();
-      await tester.pump();
-    },
-  );
-
-  testWidgets(
-    'Wind-Down switches to starry night, clears targets, turns taps into yawns/chimes with Zzz, and Wake Up or new day restores daytime flight',
+    'Wind-Down hides Fly Up and Fly Down buttons, switches to starry night, plays yawns/chimes with Zzz on taps, and Wake Up or new day restores buttons and daytime flight',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
@@ -472,6 +572,8 @@ void main() {
         clock: clock,
       );
       audio.played.clear();
+
+      expect(find.byType(AltitudeHoldButton), findsNWidgets(2));
 
       await _holdAndAdvance(
         tester,
@@ -487,6 +589,9 @@ void main() {
       expect(game.controller.isSleeping, isTrue);
       expect(game.controller.targets, isEmpty);
       expect(game.backgroundColor(), equals(AirplaneSkyGame.nightSkyColor));
+      expect(find.byType(AltitudeHoldButton), findsNothing);
+      expect(find.bySemanticsLabel('Fly Up'), findsNothing);
+      expect(find.bySemanticsLabel('Fly Down'), findsNothing);
 
       await tester.tapAt(const Offset(683, 512));
       await tester.pump(const Duration(milliseconds: 50));
@@ -502,7 +607,7 @@ void main() {
         isNotEmpty,
       );
 
-      // Wake Up via Parent Corner restores daytime sky and drifting targets.
+      // Wake Up via Parent Corner restores daytime sky, drifting targets, and Up/Down buttons.
       await _holdAndAdvance(
         tester,
         clock,
@@ -516,12 +621,25 @@ void main() {
 
       expect(game.controller.isSleeping, isFalse);
       expect(game.controller.targets, isNotEmpty);
+      expect(find.byType(AltitudeHoldButton), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Fly Up'), findsOneWidget);
+      expect(find.bySemanticsLabel('Fly Down'), findsOneWidget);
       expect(
         game.backgroundColor(),
         isNot(equals(AirplaneSkyGame.nightSkyColor)),
       );
 
-      // Starting a new calendar day while sleeping also restores daytime flight.
+      final beforeClimbY = game.controller.airplanePosition.dy;
+      final upHold = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Fly Up')),
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await upHold.up();
+      expect(game.controller.airplanePosition.dy, lessThan(beforeClimbY - 40));
+
+      // Starting a new calendar day while sleeping also restores daytime flight and buttons.
       await _holdAndAdvance(
         tester,
         clock,
@@ -533,16 +651,18 @@ void main() {
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
       expect(game.controller.isSleeping, isTrue);
+      expect(find.byType(AltitudeHoldButton), findsNothing);
 
       clock.advance(const Duration(hours: 12));
       await tester.pump(const Duration(seconds: 1));
       expect(game.controller.isSleeping, isFalse);
       expect(game.controller.targets, isNotEmpty);
+      expect(find.byType(AltitudeHoldButton), findsNWidgets(2));
     },
   );
 
   testWidgets(
-    'compact landscape viewport converts coordinates cleanly for steering and barrel roll without overflow',
+    'compact landscape viewport (667x375) places Fly Up and Fly Down buttons clear of Home and Parent Gate with zero Text and responsive barrel roll',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -554,8 +674,41 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      audio.played.clear();
+      expect(find.byType(Text), findsNothing);
+      expect(find.byType(AltitudeHoldButton), findsNWidgets(2));
 
+      final homeRect = tester.getRect(find.byType(HomeHoldButton));
+      final parentGateRect = tester.getRect(
+        find.bySemanticsLabel('Parent Gate'),
+      );
+      final flyUpRect = tester.getRect(find.bySemanticsLabel('Fly Up'));
+      final flyDownRect = tester.getRect(find.bySemanticsLabel('Fly Down'));
+
+      expect(flyUpRect.bottom, lessThan(flyDownRect.top));
+      expect(flyUpRect.top, greaterThan(parentGateRect.bottom + 24));
+      expect(flyUpRect.left, greaterThan(homeRect.right + 100));
+      expect(flyUpRect.overlaps(parentGateRect), isFalse);
+      expect(flyDownRect.overlaps(parentGateRect), isFalse);
+      expect(flyUpRect.overlaps(homeRect), isFalse);
+      expect(flyDownRect.overlaps(homeRect), isFalse);
+      expect(flyUpRect.right, lessThanOrEqualTo(667));
+      expect(flyDownRect.bottom, lessThanOrEqualTo(375));
+
+      // Verify Fly Up works on compact viewport while keeping fixed X.
+      final startY = game.controller.airplanePosition.dy;
+      final upHold = await tester.startGesture(flyUpRect.center);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await upHold.up();
+      expect(game.controller.airplanePosition.dy, lessThan(startY - 40));
+      expect(
+        game.controller.airplanePosition.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
+
+      // Verify direct Airplane tap still triggers barrel roll on compact viewport.
+      audio.played.clear();
       final planePos = game.controller.airplanePosition;
       final planeScreen = game.camera.localToGlobal(
         Vector2(planePos.dx, planePos.dy),
