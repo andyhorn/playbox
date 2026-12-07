@@ -113,7 +113,6 @@ class _PlayboxAppState extends State<PlayboxApp> {
                 return WorldStageView(
                   world: activeWorld,
                   clock: widget.clock,
-                  settings: widget.settings,
                   parentSettings: _parentSettings,
                   audio: _routedAudio,
                   onReturnHome: _controller.returnToHomeHub,

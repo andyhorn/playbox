@@ -46,9 +46,16 @@ class ConstructionEffectEvent {
     this.facingRight = true,
   });
 
+  /// Kind of visual effect to render on the Dig Site canvas.
   final ConstructionEffectType type;
+
+  /// World-space origin coordinate for the visual effect.
   final Offset position;
+
+  /// Magnitude or block count associated with the effect.
   final int count;
+
+  /// Whether the active vehicle was facing right when the effect fired.
   final bool facingRight;
 }
 
@@ -62,9 +69,16 @@ class DirtMoundState {
     this.regrowAt,
   });
 
+  /// Stable index identifying this scenic dirt mound Hotspot.
   final int id;
+
+  /// Fixed center coordinate of the dirt mound Hotspot in virtual World space.
   final Offset position;
+
+  /// Whether the dirt mound is currently raised and ready to be scooped.
   final bool isActive;
+
+  /// Timestamp when a flattened dirt mound will regrow, or `null` if active.
   final DateTime? regrowAt;
 
   /// Returns a copy of this dirt mound state with updated fields.
@@ -141,6 +155,8 @@ class ConstructionController extends ChangeNotifier {
   final AudioPort _audio;
   final Clock _clock;
   final ParentSettingsController _parentSettings;
+
+  /// Fixed virtual landscape viewport dimensions for the Dig Site canvas.
   final Size viewportSize;
 
   final List<DirtMoundState> _dirtMounds;

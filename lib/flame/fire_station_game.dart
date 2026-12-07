@@ -3,13 +3,18 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/worlds/world_assets.dart';
+
+const List<Offset> _celebrationFountainTargets = [
+  Offset(540, 250),
+  Offset(760, 220),
+  Offset(980, 280),
+];
 
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame {
@@ -206,13 +211,8 @@ class FireStationGame extends FlameGame {
 
   void _spawnWaveCelebration(FireStationEffectEvent event) {
     final sparkleCount = event.subdued ? 6 : 16;
-    const fountainTargets = [
-      Offset(540, 250),
-      Offset(760, 220),
-      Offset(980, 280),
-    ];
     _waterStreamArc.showCelebrationFountain();
-    for (final target in fountainTargets) {
+    for (final target in _celebrationFountainTargets) {
       world.add(
         stage.createStreamParticles(
           origin: event.position,
@@ -266,16 +266,7 @@ class FireTruckComponent extends PositionComponent
 
   /// Plays a playful squash-and-stretch bounce tween on the Fire Truck.
   void playBounce() {
-    for (final effect in children.whereType<ScaleEffect>().toList()) {
-      effect.removeFromParent();
-    }
-    scale = Vector2.all(1);
-    add(
-      ScaleEffect.to(
-        Vector2(1.14, 0.88),
-        EffectController(duration: 0.14, reverseDuration: 0.16),
-      ),
-    );
+    stage.playBounceEffect(this);
   }
 
   @override
@@ -292,7 +283,7 @@ class FireTruckComponent extends PositionComponent
       _renderBeaconFlash(canvas);
     }
     if (sleeping) {
-      _renderSleepCue(canvas);
+      stage.renderSleepCue(canvas, centerX: size.x / 2);
     }
   }
 
@@ -301,24 +292,6 @@ class FireTruckComponent extends PositionComponent
     final center = Offset(size.x * 0.77, size.y * 0.17);
     canvas.drawCircle(center, 28, Paint()..color = const Color(0x66FFEB3B));
     canvas.drawCircle(center, 12, Paint()..color = const Color(0xFFFFEB3B));
-  }
-
-  void _renderSleepCue(Canvas canvas) {
-    final zPaint = Paint()
-      ..color = const Color(0xFFFFF59D)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final cx = size.x / 2;
-    const top = 6.0;
-    final zPath = Path()
-      ..moveTo(cx - 8, top - 14)
-      ..lineTo(cx + 6, top - 14)
-      ..lineTo(cx - 8, top)
-      ..lineTo(cx + 6, top);
-    canvas.drawPath(zPath, zPaint);
   }
 }
 
@@ -425,9 +398,9 @@ class _WaterStreamArcComponent extends Component {
     if (_celebrationRemaining > 0) {
       final alpha =
           (_celebrationRemaining / _celebrationLifespan).clamp(0.0, 1.0);
-      _drawArc(canvas, nozzlePosition, const Offset(560, 240), alpha: alpha);
-      _drawArc(canvas, nozzlePosition, const Offset(820, 220), alpha: alpha);
-      _drawArc(canvas, nozzlePosition, const Offset(1040, 300), alpha: alpha);
+      for (final target in _celebrationFountainTargets) {
+        _drawArc(canvas, nozzlePosition, target, alpha: alpha);
+      }
     }
   }
 

@@ -272,6 +272,149 @@ void main() {
   );
 
   testWidgets(
+    'tapping Crane center stacks blocks at heights 1 to 3 without smashing, while tapping rendered blocks smashes to 0',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterDigSite(tester, audio: audio, clock: clock);
+      audio.played.clear();
+
+      await _tapControl(tester, find.bySemanticsLabel('Crane'));
+      expect(game.controller.activeVehicle, equals(ConstructionVehicle.crane));
+
+      for (var expectedHeight = 1; expectedHeight <= 4; expectedHeight++) {
+        await tester.tapAt(game.controller.vehiclePosition);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(game.controller.craneStackHeight, equals(expectedHeight));
+        expect(audio.played.last.cue, equals(SoundCue.craneStack));
+      }
+
+      final renderedStackPoint = game.controller.craneStackPosition!;
+      await tester.tapAt(renderedStackPoint);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.craneStackHeight, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.craneStackHeight, equals(1));
+
+      final craneVisualCenter = Offset(
+        game.vehicleComponent.position.x,
+        game.vehicleComponent.position.y,
+      );
+      await tester.tapAt(craneVisualCenter);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.craneStackHeight, equals(2));
+      expect(audio.played.last.cue, equals(SoundCue.craneStack));
+
+      await tester.tapAt(craneVisualCenter);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.craneStackHeight, equals(3));
+      expect(audio.played.last.cue, equals(SoundCue.craneStack));
+
+      await tester.tapAt(game.controller.craneStackPosition!);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.craneStackHeight, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+
+      final driveLeft = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Drive Left')),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await driveLeft.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.facingLeft, isTrue);
+
+      for (var expectedHeight = 1; expectedHeight <= 4; expectedHeight++) {
+        await tester.tapAt(game.controller.vehiclePosition);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(game.controller.craneStackHeight, equals(expectedHeight));
+        expect(audio.played.last.cue, equals(SoundCue.craneStack));
+      }
+
+      await tester.tapAt(game.controller.craneStackPosition!);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.craneStackHeight, equals(0));
+      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
+    },
+  );
+
+  testWidgets(
+    'rapid consecutive Dig Site Action taps under 650ms still trigger fresh bounce and Excavator scoop animations',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterDigSite(tester, audio: audio, clock: clock);
+      audio.played.clear();
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.isReacting, isTrue);
+      final firstScale =
+          game.vehicleComponent.children.whereType<ScaleEffect>().single;
+      expect(
+        game.vehicleComponent.children.whereType<RotateEffect>(),
+        hasLength(1),
+      );
+
+      clock.advance(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      final replacedScale =
+          game.vehicleComponent.children.whereType<ScaleEffect>().single;
+      expect(replacedScale, isNot(same(firstScale)));
+      expect(
+        game.vehicleComponent.children.whereType<RotateEffect>(),
+        hasLength(1),
+      );
+
+      clock.advance(const Duration(milliseconds: 350));
+      for (var i = 0; i < 7; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(game.controller.isReacting, isTrue);
+      expect(
+        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        isEmpty,
+      );
+      expect(
+        game.vehicleComponent.children.whereType<RotateEffect>(),
+        isEmpty,
+      );
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(
+        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        hasLength(1),
+      );
+      expect(
+        game.vehicleComponent.children.whereType<RotateEffect>(),
+        hasLength(1),
+      );
+
+      await _tapControl(tester, find.bySemanticsLabel('Dump Truck'));
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.isDumpTruckLoaded, isTrue);
+      clock.advance(const Duration(milliseconds: 350));
+      for (var i = 0; i < 7; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(game.controller.isReacting, isTrue);
+      expect(
+        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        isEmpty,
+      );
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.isDumpTruckLoaded, isFalse);
+      expect(game.controller.isDumpTruckTipping, isTrue);
+      expect(
+        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets(
     'multi-touch supports holding a drive button while tapping Action and resting a palm elsewhere',
     (tester) async {
       final audio = _FakeAudioPort();

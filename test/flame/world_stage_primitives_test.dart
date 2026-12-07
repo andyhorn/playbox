@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,4 +212,58 @@ void main() {
       expect(sleepyZzz.isMounted, isFalse);
     },
   );
+
+  testWidgets(
+    'playBounceEffect replaces running ScaleEffect and resets component scale',
+    (tester) async {
+      final game = FlameGame();
+      final target = PositionComponent(size: Vector2(100, 80));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameWidget<FlameGame>(game: game),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await game.world.add(target);
+        await game.ready();
+      });
+
+      playBounceEffect(target);
+      game.update(0.05);
+      final first = target.children.whereType<ScaleEffect>().single;
+      expect(target.scale, isNot(equals(Vector2.all(1))));
+
+      playBounceEffect(
+        target,
+        targetScale: Vector2(1.12, 0.9),
+        duration: 0.12,
+        reverseDuration: 0.14,
+      );
+      expect(target.scale, equals(Vector2.all(1)));
+      game.update(0.01);
+      final second = target.children.whereType<ScaleEffect>().single;
+      expect(second, isNot(same(first)));
+    },
+  );
+
+  test('renderSleepCue draws a visible Wind-Down Z glyph', () async {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    renderSleepCue(canvas, centerX: 50, top: 30);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(100, 60);
+    final byteData = await image.toByteData(format: ImageByteFormat.rawRgba);
+    image.dispose();
+    picture.dispose();
+
+    var litPixels = 0;
+    for (var i = 3; i < byteData!.lengthInBytes; i += 4) {
+      if (byteData.getUint8(i) > 0) {
+        litPixels++;
+      }
+    }
+    expect(litPixels, greaterThan(20));
+  });
 }

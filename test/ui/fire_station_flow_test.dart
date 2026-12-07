@@ -168,6 +168,74 @@ void main() {
   );
 
   testWidgets(
+    'Quiet Mode mutes Fire Truck siren on tap while keeping bounce feedback and waterSpray audio',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+
+      await tester.pumpWidget(
+        PlayboxApp(
+          audio: audio,
+          clock: clock,
+          settings: InMemorySettingsStore(),
+        ),
+      );
+      await tester.pump();
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      expect(find.text('Parent Corner'), findsOneWidget);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('Fire Station'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(audio.played, isEmpty);
+
+      final game = tester
+          .widget<GameWidget<FireStationGame>>(
+            find.byType(GameWidget<FireStationGame>),
+          )
+          .game!;
+      expect(game.controller.isQuietMode, isTrue);
+
+      await tester.tapAt(game.controller.truckPosition);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(game.controller.isTruckReacting, isTrue);
+      final truck = game.world.children.whereType<FireTruckComponent>().single;
+      expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
+      expect(
+        audio.played.where((e) => e.cue == SoundCue.fireTruckSiren),
+        isEmpty,
+      );
+
+      final fire = game.controller.activeFires.first;
+      await tester.tapAt(fire.position);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.isSlotActive(fire.slotIndex), isFalse);
+      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+
+      audio.played.clear();
+      await tester.tapAt(const Offset(900, 175));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(audio.played.single.cue, equals(SoundCue.waterSpray));
+    },
+  );
+
+  testWidgets(
     'dragging sweeps fires continuously with rate-limited audio and 5th extinguish runs wave celebration',
     (tester) async {
       final audio = _FakeAudioPort();

@@ -32,14 +32,12 @@ class _TestStageShell extends StatelessWidget {
   const _TestStageShell({
     required this.worldId,
     required this.clock,
-    required this.settings,
     required this.parentSettings,
     required this.onReturnHome,
   });
 
   final WorldId worldId;
   final Clock clock;
-  final SettingsStore settings;
   final ParentSettingsController parentSettings;
   final VoidCallback onReturnHome;
 
@@ -49,7 +47,6 @@ class _TestStageShell extends StatelessWidget {
       home: WorldStageView(
         world: WorldRegistry.byId(worldId),
         clock: clock,
-        settings: settings,
         parentSettings: parentSettings,
         audio: const SilentAudioPort(),
         onReturnHome: onReturnHome,
@@ -60,7 +57,7 @@ class _TestStageShell extends StatelessWidget {
 
 void main() {
   testWidgets(
-    'WorldStageView routes Fire Station through FireStationStageHost with top-left HomeHoldButton',
+    'WorldStageView routes Fire Station directly to FireStationStage with top-left HomeHoldButton',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -79,7 +76,6 @@ void main() {
           home: WorldStageView(
             world: WorldRegistry.byId(WorldId.fireStation),
             clock: clock,
-            settings: settings,
             parentSettings: parentSettings,
             audio: const SilentAudioPort(),
             onReturnHome: () => returnedHome = true,
@@ -89,9 +85,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(FireStationStageHost), findsOneWidget);
       expect(find.byType(FireStationStage), findsOneWidget);
-      expect(find.byType(DigSiteStageHost), findsNothing);
+      expect(find.byType(DigSiteStage), findsNothing);
 
       final game = tester
           .widget<GameWidget<FireStationGame>>(
@@ -120,7 +115,7 @@ void main() {
   );
 
   testWidgets(
-    'WorldStageView routes Dig Site through DigSiteStageHost and swaps cleanly when WorldId changes',
+    'WorldStageView routes Dig Site directly to DigSiteStage and swaps cleanly when WorldId changes',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -137,20 +132,19 @@ void main() {
         _TestStageShell(
           worldId: WorldId.fireStation,
           clock: clock,
-          settings: settings,
           parentSettings: parentSettings,
           onReturnHome: () {},
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byType(FireStationStageHost), findsOneWidget);
+      expect(find.byType(FireStationStage), findsOneWidget);
+      expect(find.byType(DigSiteStage), findsNothing);
 
       await tester.pumpWidget(
         _TestStageShell(
           worldId: WorldId.digSite,
           clock: clock,
-          settings: settings,
           parentSettings: parentSettings,
           onReturnHome: () {},
         ),
@@ -158,8 +152,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(FireStationStageHost), findsNothing);
-      expect(find.byType(DigSiteStageHost), findsOneWidget);
+      expect(find.byType(FireStationStage), findsNothing);
       expect(find.byType(DigSiteStage), findsOneWidget);
 
       final game = tester

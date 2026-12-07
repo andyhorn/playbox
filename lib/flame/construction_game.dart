@@ -11,21 +11,30 @@ import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/worlds/world_assets.dart';
 
-/// Bundled sprite filenames used by the simplified Dig Site World.
-abstract final class ConstructionSprites {
-  /// Filename relative to `assets/images/` for [vehicle].
-  static String vehicleSpriteFile(ConstructionVehicle vehicle) => switch (vehicle) {
-        ConstructionVehicle.excavator => WorldAssets.excavatorSprite,
-        ConstructionVehicle.dumpTruck => WorldAssets.dumpTruckSprite,
-        ConstructionVehicle.crane => WorldAssets.craneSprite,
-      };
+/// Filename relative to [WorldAssets.imagePrefix] for [vehicle].
+String constructionVehicleSpriteFile(ConstructionVehicle vehicle) =>
+    switch (vehicle) {
+      ConstructionVehicle.excavator => WorldAssets.excavatorSprite,
+      ConstructionVehicle.dumpTruck => WorldAssets.dumpTruckSprite,
+      ConstructionVehicle.crane => WorldAssets.craneSprite,
+    };
 
-  /// Filename relative to `assets/images/` for the scenic dirt mound Hotspot.
-  static const String dirtMound = WorldAssets.dirtMoundSprite;
+const List<Color> _awakeCraneBlockColors = [
+  Color(0xFFFF7043),
+  Color(0xFF29B6F6),
+  Color(0xFF66BB6A),
+  Color(0xFFAB47BC),
+];
 
-  /// Filename relative to `assets/images/` for the Crane block stack base pad.
-  static const String blockPad = WorldAssets.blockPadSprite;
-}
+const List<Color> _sleepingCraneBlockColors = [
+  Color(0xFF9E3A24),
+  Color(0xFF1E5D8B),
+  Color(0xFF356B38),
+  Color(0xFF6A2E75),
+];
+
+List<Color> _craneBlockPalette({required bool sleeping}) =>
+    sleeping ? _sleepingCraneBlockColors : _awakeCraneBlockColors;
 
 /// Flame 2D canvas rendering the simplified single-vehicle Dig Site World.
 class ConstructionGame extends FlameGame with TapCallbacks {
@@ -143,6 +152,10 @@ class ConstructionGame extends FlameGame with TapCallbacks {
   }
 
   void _spawnEffect(ConstructionEffectEvent event) {
+    if (event.type != ConstructionEffectType.sleepyZzz) {
+      _vehicleComponent.playActionFeedback();
+    }
+
     switch (event.type) {
       case ConstructionEffectType.excavatorScoop:
         world.add(
@@ -263,12 +276,15 @@ class DirtMoundComponent extends PositionComponent
     _wasActive = mound.isActive;
   }
 
+  /// Index into [ConstructionController.dirtMounds].
   final int moundIndex;
+
+  /// Dig Site controller supplying mound state and Wind-Down sleep mode.
   final ConstructionController controller;
   late bool _wasActive;
 
   @override
-  String get spriteAssetFile => ConstructionSprites.dirtMound;
+  String get spriteAssetFile => WorldAssets.dirtMoundSprite;
 
   @override
   void update(double dt) {
@@ -276,21 +292,8 @@ class DirtMoundComponent extends PositionComponent
     final mound = controller.dirtMounds[moundIndex];
     if (mound.isActive != _wasActive) {
       _wasActive = mound.isActive;
-      _playBounce();
+      stage.playBounceEffect(this, targetScale: Vector2(1.12, 0.88));
     }
-  }
-
-  void _playBounce() {
-    for (final effect in children.whereType<ScaleEffect>().toList()) {
-      effect.removeFromParent();
-    }
-    scale = Vector2.all(1);
-    add(
-      ScaleEffect.to(
-        Vector2(1.12, 0.88),
-        EffectController(duration: 0.14, reverseDuration: 0.16),
-      ),
-    );
   }
 
   @override
@@ -327,25 +330,14 @@ class CraneBlockStackComponent extends PositionComponent
   CraneBlockStackComponent({required this.controller})
       : super(anchor: Anchor.center, size: Vector2(104, 170));
 
+  /// Dig Site controller supplying Crane stack height, position, and sleep state.
   final ConstructionController controller;
   int _lastHeight = 0;
 
-  static const List<Color> _awakeBlockColors = [
-    Color(0xFFFF7043),
-    Color(0xFF29B6F6),
-    Color(0xFF66BB6A),
-    Color(0xFFAB47BC),
-  ];
-
-  static const List<Color> _sleepingBlockColors = [
-    Color(0xFF9E3A24),
-    Color(0xFF1E5D8B),
-    Color(0xFF356B38),
-    Color(0xFF6A2E75),
-  ];
+  static const double _hitHalfWidth = 47.0;
 
   @override
-  String get spriteAssetFile => ConstructionSprites.blockPad;
+  String get spriteAssetFile => WorldAssets.blockPadSprite;
 
   bool get _isVisible =>
       controller.activeVehicle == ConstructionVehicle.crane &&
@@ -355,12 +347,13 @@ class CraneBlockStackComponent extends PositionComponent
   @override
   bool containsLocalPoint(Vector2 point) {
     if (!_isVisible) return false;
-    final topY = (size.y - 42 - controller.craneStackHeight * 32.0 - 20)
-        .clamp(-16.0, size.y);
-    return point.x >= -10 &&
-        point.x <= size.x + 10 &&
+    final cx = size.x / 2;
+    final topY = (size.y - 35 - controller.craneStackHeight * 32.0)
+        .clamp(0.0, size.y);
+    return point.x >= cx - _hitHalfWidth &&
+        point.x <= cx + _hitHalfWidth &&
         point.y >= topY &&
-        point.y <= size.y + 16;
+        point.y <= size.y;
   }
 
   @override
@@ -373,22 +366,14 @@ class CraneBlockStackComponent extends PositionComponent
 
     final height = controller.craneStackHeight;
     if (height > _lastHeight) {
-      _playBounce();
+      stage.playBounceEffect(
+        this,
+        targetScale: Vector2(1.12, 0.9),
+        duration: 0.12,
+        reverseDuration: 0.14,
+      );
     }
     _lastHeight = height;
-  }
-
-  void _playBounce() {
-    for (final effect in children.whereType<ScaleEffect>().toList()) {
-      effect.removeFromParent();
-    }
-    scale = Vector2.all(1);
-    add(
-      ScaleEffect.to(
-        Vector2(1.12, 0.9),
-        EffectController(duration: 0.12, reverseDuration: 0.14),
-      ),
-    );
   }
 
   @override
@@ -401,7 +386,7 @@ class CraneBlockStackComponent extends PositionComponent
   void render(Canvas canvas) {
     if (!_isVisible) return;
     final sleeping = controller.isSleeping;
-    final colors = sleeping ? _sleepingBlockColors : _awakeBlockColors;
+    final colors = _craneBlockPalette(sleeping: sleeping);
     final cx = size.x / 2;
 
     renderSpriteOrFallback(
@@ -439,10 +424,11 @@ class VehicleSpriteLayer extends PositionComponent
   /// Creates a bundled sprite holder for [vehicle].
   VehicleSpriteLayer({required this.vehicle});
 
+  /// Construction vehicle represented by this preloaded sprite layer.
   final ConstructionVehicle vehicle;
 
   @override
-  String get spriteAssetFile => ConstructionSprites.vehicleSpriteFile(vehicle);
+  String get spriteAssetFile => constructionVehicleSpriteFile(vehicle);
 
   @override
   void render(Canvas canvas) {}
@@ -461,9 +447,9 @@ class ConstructionVehicleComponent extends PositionComponent
     _syncGeometry();
   }
 
+  /// Dig Site controller supplying active vehicle state, facing, and sleep mode.
   final ConstructionController controller;
   final Map<ConstructionVehicle, VehicleSpriteLayer> _layers;
-  bool _wasReacting = false;
 
   /// Bundled sprite layers for all three construction vehicles.
   Iterable<BundledSprite> get spriteLayers => _layers.values;
@@ -496,24 +482,11 @@ class ConstructionVehicleComponent extends PositionComponent
   void update(double dt) {
     super.update(dt);
     _syncGeometry();
-
-    if (controller.isReacting && !_wasReacting) {
-      _playActionTweens();
-    }
-    _wasReacting = controller.isReacting;
   }
 
-  void _playActionTweens() {
-    for (final effect in children.whereType<ScaleEffect>().toList()) {
-      effect.removeFromParent();
-    }
-    scale = Vector2.all(1);
-    add(
-      ScaleEffect.to(
-        Vector2(1.14, 0.88),
-        EffectController(duration: 0.14, reverseDuration: 0.16),
-      ),
-    );
+  /// Plays squash-and-stretch and vehicle-specific action tweens immediately.
+  void playActionFeedback() {
+    stage.playBounceEffect(this);
 
     if (controller.activeVehicle == ConstructionVehicle.excavator) {
       for (final effect in children.whereType<RotateEffect>().toList()) {
@@ -570,7 +543,7 @@ class ConstructionVehicleComponent extends PositionComponent
     canvas.restore();
 
     if (sleeping) {
-      _renderSleepCue(canvas);
+      stage.renderSleepCue(canvas, centerX: size.x / 2);
     }
   }
 
@@ -636,19 +609,7 @@ class ConstructionVehicleComponent extends PositionComponent
     if (controller.craneStackHeight >= ConstructionController.maxCraneStackHeight) {
       return;
     }
-    const awakeColors = [
-      Color(0xFFFF7043),
-      Color(0xFF29B6F6),
-      Color(0xFF66BB6A),
-      Color(0xFFAB47BC),
-    ];
-    const sleepingColors = [
-      Color(0xFF9E3A24),
-      Color(0xFF1E5D8B),
-      Color(0xFF356B38),
-      Color(0xFF6A2E75),
-    ];
-    final palette = sleeping ? sleepingColors : awakeColors;
+    final palette = _craneBlockPalette(sleeping: sleeping);
     final hookX = size.x * 0.82;
     final blockY = controller.isReacting ? size.y * 0.56 : size.y * 0.49;
     final blockRect = RRect.fromRectAndRadius(
@@ -666,23 +627,5 @@ class ConstructionVehicleComponent extends PositionComponent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5,
     );
-  }
-
-  void _renderSleepCue(Canvas canvas) {
-    final zPaint = Paint()
-      ..color = const Color(0xFFFFF59D)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final cx = size.x / 2;
-    const top = 6.0;
-    final zPath = Path()
-      ..moveTo(cx - 8, top - 14)
-      ..lineTo(cx + 6, top - 14)
-      ..lineTo(cx - 8, top)
-      ..lineTo(cx + 6, top);
-    canvas.drawPath(zPath, zPaint);
   }
 }

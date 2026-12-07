@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
 import 'package:flame/particles.dart';
 import 'package:flutter/painting.dart' show HSLColor;
 
@@ -199,4 +200,47 @@ ParticleSystemComponent createSleepyZzzParticles({
     color: const Color(0xFFFFF59D),
     count: count,
   );
+}
+
+/// Replaces any running [ScaleEffect] on [component] with a squash-and-stretch bounce tween.
+void playBounceEffect(
+  PositionComponent component, {
+  Vector2? targetScale,
+  double duration = 0.14,
+  double reverseDuration = 0.16,
+}) {
+  for (final effect in component.children.whereType<ScaleEffect>().toList()) {
+    effect.removeFromParent();
+  }
+  component.scale = Vector2.all(1);
+  component.add(
+    ScaleEffect.to(
+      targetScale ?? Vector2(1.14, 0.88),
+      EffectController(
+        duration: duration,
+        reverseDuration: reverseDuration,
+      ),
+    ),
+  );
+}
+
+/// Draws a soft yellow Wind-Down sleep `Z` glyph centered horizontally at [centerX].
+void renderSleepCue(
+  Canvas canvas, {
+  required double centerX,
+  double top = 6.0,
+}) {
+  final zPaint = Paint()
+    ..color = const Color(0xFFFFF59D)
+    ..strokeWidth = 3
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+
+  final zPath = Path()
+    ..moveTo(centerX - 8, top - 14)
+    ..lineTo(centerX + 6, top - 14)
+    ..lineTo(centerX - 8, top)
+    ..lineTo(centerX + 6, top);
+  canvas.drawPath(zPath, zPaint);
 }

@@ -19,9 +19,16 @@ class DigSiteStage extends StatefulWidget {
     required this.audio,
   });
 
+  /// Dig Site metadata supplying virtual stage size and daytime palette.
   final WorldDefinition world;
+
+  /// Clock used for reaction timing and dirt mound Hotspot regrow timers.
   final Clock clock;
+
+  /// App-wide parent settings controlling Quiet Mode and Wind-Down sleep.
   final ParentSettingsController parentSettings;
+
+  /// Routed audio port for Dig Site vehicle, block, and sleep cues.
   final AudioPort audio;
 
   @override
@@ -144,8 +151,13 @@ class VehicleSwitcherBar extends StatelessWidget {
     required this.onSelectVehicle,
   });
 
+  /// Currently selected construction vehicle Toy.
   final ConstructionVehicle activeVehicle;
+
+  /// Whether controls should use compact dimensions on shorter viewports.
   final bool compact;
+
+  /// Called when the child taps a vehicle picture button.
   final ValueChanged<ConstructionVehicle> onSelectVehicle;
 
   @override
@@ -211,10 +223,19 @@ class VehicleSwitcherButton extends StatelessWidget {
     required this.onSelected,
   });
 
+  /// Construction vehicle Toy represented by this picture button.
   final ConstructionVehicle vehicle;
+
+  /// Accessibility label announcing this vehicle button.
   final String semanticsLabel;
+
+  /// Whether [vehicle] is currently the active Dig Site Toy.
   final bool isSelected;
+
+  /// Whether the button should use compact dimensions on shorter viewports.
   final bool compact;
+
+  /// Called immediately when a pointer touches this vehicle button.
   final VoidCallback onSelected;
 
   @override
@@ -222,7 +243,7 @@ class VehicleSwitcherButton extends StatelessWidget {
     final width = compact ? 68.0 : 88.0;
     final height = compact ? 54.0 : 68.0;
     final assetPath = WorldAssets.imageAssetPath(
-      ConstructionSprites.vehicleSpriteFile(vehicle),
+      constructionVehicleSpriteFile(vehicle),
     );
 
     return Semantics(
@@ -278,7 +299,10 @@ class DriveControlPad extends StatelessWidget {
     required this.onDriveChanged,
   });
 
+  /// Whether the drive pad should use compact sizing on shorter viewports.
   final bool compact;
+
+  /// Called when a horizontal drive hold starts or ends for a direction.
   final void Function(DriveDirection direction, bool active) onDriveChanged;
 
   @override
@@ -317,9 +341,16 @@ class DriveHoldButton extends StatefulWidget {
     required this.onActiveChanged,
   });
 
+  /// Arrow icon indicating the drive direction of this button.
   final IconData icon;
+
+  /// Accessibility label announcing this drive button.
   final String semanticsLabel;
+
+  /// Whether the button should use compact sizing on shorter viewports.
   final bool compact;
+
+  /// Called with `true` while at least one pointer holds the button, else `false`.
   final ValueChanged<bool> onActiveChanged;
 
   @override
@@ -411,10 +442,19 @@ class VehicleActionButton extends StatefulWidget {
     required this.onTriggered,
   });
 
+  /// Active construction vehicle Toy whose signature action is triggered.
   final ConstructionVehicle vehicle;
+
+  /// Whether the Dump Truck bed is currently loaded with rocks.
   final bool isDumpTruckLoaded;
+
+  /// Current number of blocks stacked beneath the Crane (`0..4`).
   final int craneStackHeight;
+
+  /// Whether the button should use compact sizing on shorter viewports.
   final bool compact;
+
+  /// Called immediately when a pointer presses the Action button.
   final VoidCallback onTriggered;
 
   @override
