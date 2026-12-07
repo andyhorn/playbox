@@ -504,6 +504,86 @@ void main() {
   );
 
   test(
+    'palm landing during active steering does not yank Airplane and lifting palm keeps active finger steering smoothly',
+    () {
+      final subject = createSubject(seed: 39);
+      final controller = subject.controller;
+
+      // Active finger begins steering Airplane to upper-right sky.
+      const firstTarget = Offset(940, 260);
+      controller.handlePointerDown(1, const Offset(720, 340));
+      controller.handlePointerMove(1, firstTarget);
+      for (var i = 0; i < 24; i++) {
+        controller.update(0.05);
+      }
+      expect(
+        (controller.airplanePosition - firstTarget).distance,
+        lessThan(45),
+      );
+
+      // A resting palm lands near bottom-left while finger 1 is still steering.
+      controller.handlePointerDown(2, const Offset(200, 820));
+      for (var i = 0; i < 12; i++) {
+        controller.handlePointerMove(2, Offset(200 + (i % 4), 820 + (i % 3)));
+        controller.update(0.05);
+      }
+      // Plane must NOT be yanked down-left toward the resting palm.
+      expect(
+        (controller.airplanePosition - firstTarget).distance,
+        lessThan(45),
+      );
+
+      // Lifting the resting palm must NOT cancel finger 1's active steering.
+      controller.handlePointerUp(2);
+      // Finger 1 steers in small smooth increments (each < 12px) to a new target.
+      var cursor = firstTarget;
+      for (var i = 0; i < 12; i++) {
+        cursor = cursor.translate(10, 0);
+        controller.handlePointerMove(1, cursor);
+        controller.update(0.05);
+      }
+      for (var i = 0; i < 16; i++) {
+        controller.update(0.05);
+      }
+      expect(
+        (controller.airplanePosition - cursor).distance,
+        lessThan(45),
+      );
+      controller.handlePointerUp(1);
+    },
+  );
+
+  test(
+    'slow cumulative finger drag reclaims steering cleanly from a stationary resting palm',
+    () {
+      final subject = createSubject(seed: 40);
+      final controller = subject.controller;
+
+      // Palm rests near bottom-left first.
+      controller.handlePointerDown(1, const Offset(200, 820));
+      controller.update(0.05);
+
+      // Steering finger touches down and moves in small 5px increments (>12px total).
+      var fingerPos = const Offset(860, 280);
+      controller.handlePointerDown(2, fingerPos);
+      for (var i = 0; i < 4; i++) {
+        fingerPos = fingerPos.translate(5, 0);
+        controller.handlePointerMove(2, fingerPos);
+        controller.update(0.05);
+      }
+      for (var i = 0; i < 24; i++) {
+        controller.update(0.05);
+      }
+      expect(
+        (controller.airplanePosition - fingerPos).distance,
+        lessThan(45),
+      );
+      controller.handlePointerUp(2);
+      controller.handlePointerUp(1);
+    },
+  );
+
+  test(
     'Wind-Down clears targets, slows glide, turns taps into alternating yawns/chimes with Zzz, and Wake Up or new day restores daytime play',
     () {
       final subject = createSubject(seed: 41);

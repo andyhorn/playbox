@@ -45,19 +45,73 @@ CameraComponent createWorldStageCamera({
   );
 }
 
+/// Converts a widget-local [widgetPosition] into virtual World stage coordinates.
+Offset toWorldStageOffset(CameraComponent camera, Offset widgetPosition) {
+  final converted = camera.globalToLocal(
+    Vector2(widgetPosition.dx, widgetPosition.dy),
+  );
+  return Offset(converted.x, converted.y);
+}
+
+/// Builds a closed multi-pointed star [Path] centered at [center].
+Path buildStarPath(
+  Offset center, {
+  required double outerRadius,
+  required double innerRadius,
+  int points = 5,
+}) {
+  final path = Path();
+  for (var i = 0; i < points * 2; i++) {
+    final angle = -math.pi / 2 + i * math.pi / points;
+    final radius = i.isEven ? outerRadius : innerRadius;
+    final x = center.dx + math.cos(angle) * radius;
+    final y = center.dy + math.sin(angle) * radius;
+    if (i == 0) {
+      path.moveTo(x, y);
+    } else {
+      path.lineTo(x, y);
+    }
+  }
+  path.close();
+  return path;
+}
+
 /// Starry night sky and crescent moon overlay rendered during Wind-Down.
 class NightSkyComponent extends Component {
   /// Creates a Wind-Down night sky overlay covering [viewportSize].
   NightSkyComponent({
     this.viewportSize = worldStageVirtualSize,
     required this.isVisible,
-  });
+    this.veilColor,
+  }) : _veilPaint = veilColor != null ? (Paint()..color = veilColor) : null {
+    final moonCenter = Offset(
+      viewportSize.width * 0.82,
+      viewportSize.height * 0.22,
+    );
+    final fullMoon = Path()
+      ..addOval(Rect.fromCircle(center: moonCenter, radius: 38));
+    final moonCutout = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: moonCenter.translate(14, -8),
+          radius: 32,
+        ),
+      );
+    _crescentMoonPath = Path.combine(
+      PathOperation.difference,
+      fullMoon,
+      moonCutout,
+    );
+  }
 
   /// Virtual dimensions covered by the starfield and moon.
   final Size viewportSize;
 
   /// Returns whether the night sky overlay should be drawn on the current frame.
   final bool Function() isVisible;
+
+  /// Optional translucent night veil painted behind the stars and crescent moon.
+  final Color? veilColor;
 
   static const List<Offset> _starPositions = [
     Offset(0.12, 0.14),
@@ -74,11 +128,18 @@ class NightSkyComponent extends Component {
 
   final Paint _starPaint = Paint()..color = const Color(0xFFFFF59D);
   final Paint _moonPaint = Paint()..color = const Color(0xFFFFE082);
-  final Paint _moonCutoutPaint = Paint()..color = nightSkyColor;
+  final Paint? _veilPaint;
+  late final Path _crescentMoonPath;
 
   @override
   void render(Canvas canvas) {
     if (!isVisible()) return;
+    if (_veilPaint != null) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, viewportSize.width, viewportSize.height),
+        _veilPaint,
+      );
+    }
     for (var i = 0; i < _starPositions.length; i++) {
       final norm = _starPositions[i];
       final radius = i.isEven ? 4.5 : 3.0;
@@ -92,12 +153,7 @@ class NightSkyComponent extends Component {
       );
     }
 
-    final moonCenter = Offset(
-      viewportSize.width * 0.82,
-      viewportSize.height * 0.22,
-    );
-    canvas.drawCircle(moonCenter, 38, _moonPaint);
-    canvas.drawCircle(moonCenter.translate(14, -8), 32, _moonCutoutPaint);
+    canvas.drawPath(_crescentMoonPath, _moonPaint);
   }
 }
 
@@ -222,6 +278,37 @@ void playBounceEffect(
       ),
     ),
   );
+}
+
+/// Draws a pair of gentle closed crescent sleep eyes centered at [leftCenter] and [rightCenter].
+void renderClosedSleepEyes(
+  Canvas canvas, {
+  required Offset leftCenter,
+  required Offset rightCenter,
+  required double radius,
+  double strokeWidth = 3.0,
+  Color color = const Color(0xFF1F2937),
+}) {
+  final eyePaint = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = strokeWidth
+    ..strokeCap = StrokeCap.round;
+
+  final eyeWidth = radius * 2;
+  final eyeHeight = radius * 1.25;
+  final leftRect = Rect.fromCenter(
+    center: leftCenter,
+    width: eyeWidth,
+    height: eyeHeight,
+  );
+  final rightRect = Rect.fromCenter(
+    center: rightCenter,
+    width: eyeWidth,
+    height: eyeHeight,
+  );
+  canvas.drawArc(leftRect, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
+  canvas.drawArc(rightRect, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
 }
 
 /// Draws a soft yellow Wind-Down sleep `Z` glyph centered horizontally at [centerX].

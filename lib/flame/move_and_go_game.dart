@@ -61,7 +61,6 @@ class MoveAndGoGame extends FlameGame {
   late AdventurePathBackdrop _backdrop;
   late MoveAndGoObstacleComponent _obstacleComponent;
   late TrailRunnerComponent _runnerComponent;
-  final Set<int> _activePointers = {};
 
   /// Animated trail runner component rendered on the adventure path.
   TrailRunnerComponent get runnerComponent => _runnerComponent;
@@ -97,33 +96,15 @@ class MoveAndGoGame extends FlameGame {
   }
 
   /// Handles a raw pointer press on the Flame canvas in widget-local coordinates.
-  void handlePointerDown(int pointerId, Offset widgetPosition) {
-    _activePointers.add(pointerId);
-    final worldPoint = _toWorldOffset(widgetPosition);
+  void handlePointerDown(Offset widgetPosition) {
+    final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
     if (controller.isSleeping) {
       controller.interactDuringSleep(position: worldPoint);
       return;
     }
     if (controller.isRunnerHit(worldPoint)) {
-      controller.tapCharacter(position: worldPoint);
+      controller.tapRunner(position: worldPoint);
     }
-  }
-
-  /// Releases raw pointer tracking for [pointerId].
-  void handlePointerUp(int pointerId) {
-    _activePointers.remove(pointerId);
-  }
-
-  /// Cancels raw pointer tracking for [pointerId].
-  void handlePointerCancel(int pointerId) {
-    _activePointers.remove(pointerId);
-  }
-
-  Offset _toWorldOffset(Offset widgetPosition) {
-    final converted = camera.globalToLocal(
-      Vector2(widgetPosition.dx, widgetPosition.dy),
-    );
-    return Offset(converted.x, converted.y);
   }
 
   void _handleEffect(MoveAndGoEffectEvent event) {
@@ -155,9 +136,11 @@ class MoveAndGoGame extends FlameGame {
       case MoveAndGoEffectType.gentleWiggle:
         _runnerComponent.playBounce(targetScale: Vector2(1.08, 0.94));
         _obstacleComponent.triggerPulse();
-      case MoveAndGoEffectType.characterBounce:
+      case MoveAndGoEffectType.runnerBounce:
         _runnerComponent.playBounce();
-        _obstacleComponent.triggerPulse();
+        if (controller.isPrompting) {
+          _obstacleComponent.triggerPulse();
+        }
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
@@ -633,9 +616,9 @@ class MoveAndGoObstacleComponent extends PositionComponent {
   }
 }
 
-/// Cheerful animated trail runner character rendered with exaggerated movement poses.
+/// Cheerful animated trail runner rendered with exaggerated movement poses.
 class TrailRunnerComponent extends PositionComponent {
-  /// Creates the trail runner character component driven by [controller].
+  /// Creates the trail runner component driven by [controller].
   TrailRunnerComponent({required this.controller})
       : super(
           anchor: Anchor.center,

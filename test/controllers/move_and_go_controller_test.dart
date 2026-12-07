@@ -226,7 +226,7 @@ void main() {
   );
 
   test(
-    'completing 5 directional Prompts triggers rainbow dance celebration with fanfare before continuing smoothly',
+    'completing 5th directional Prompt performs its directional reaction first, then enters rainbow dance celebration cleanly without overlapping audio',
     () {
       final harness = _createHarness(seed: 11);
       final controller = harness.controller;
@@ -247,27 +247,53 @@ void main() {
       harness.rawAudio.played.clear();
       events.clear();
 
-      controller.pressDirection(controller.currentDirection);
+      final fifthDirection = controller.currentDirection;
+      controller.pressDirection(fifthDirection);
+
+      // 5th prompt performs its exaggerated directional action first with step reward only.
+      expect(controller.isReacting, isTrue);
+      expect(controller.isCelebrating, isFalse);
+      expect(controller.completedStreak, equals(5));
+      expect(
+        controller.runnerPose,
+        equals(switch (fifthDirection) {
+          MoveDirection.left => RunnerPose.dodgeLeft,
+          MoveDirection.right => RunnerPose.dodgeRight,
+          MoveDirection.up => RunnerPose.jumpUp,
+          MoveDirection.down => RunnerPose.duckDown,
+        }),
+      );
+      expect(
+        harness.rawAudio.played.map((e) => e.cue),
+        equals([SoundCue.moveStepReward]),
+      );
+      expect(
+        events.map((e) => e.type),
+        equals([MoveAndGoEffectType.stepReward]),
+      );
+
+      // Once reaction finishes, transition cleanly into rainbow celebration + fanfare.
+      harness.rawAudio.played.clear();
+      events.clear();
+      harness.clock.advance(MoveAndGoController.reactionDuration);
+      controller.tick();
 
       expect(controller.isCelebrating, isTrue);
       expect(controller.runnerPose, equals(RunnerPose.celebrateDance));
       expect(controller.completedStreak, equals(5));
       expect(
         harness.rawAudio.played.map((e) => e.cue),
-        equals([SoundCue.moveStepReward, SoundCue.celebrationFanfare]),
+        equals([SoundCue.celebrationFanfare]),
       );
       expect(
-        harness.rawAudio.played.last.intensity,
+        harness.rawAudio.played.single.intensity,
         equals(SoundIntensity.loudAlert),
       );
       expect(
         events.map((e) => e.type),
-        equals([
-          MoveAndGoEffectType.stepReward,
-          MoveAndGoEffectType.rainbowCelebration,
-        ]),
+        equals([MoveAndGoEffectType.rainbowCelebration]),
       );
-      expect(events.last.subdued, isFalse);
+      expect(events.single.subdued, isFalse);
 
       harness.clock.advance(MoveAndGoController.celebrationDuration);
       controller.tick();
@@ -350,7 +376,7 @@ void main() {
       final target = controller.currentDirection;
       final pulseBefore = controller.promptPulseVersion;
 
-      controller.tapCharacter();
+      controller.tapRunner();
 
       expect(controller.currentDirection, equals(target));
       expect(controller.promptPulseVersion, greaterThan(pulseBefore));
@@ -363,12 +389,61 @@ void main() {
         harness.rawAudio.played.single.intensity,
         equals(SoundIntensity.spokenPrompt),
       );
-      expect(events.single.type, equals(MoveAndGoEffectType.characterBounce));
+      expect(events.single.type, equals(MoveAndGoEffectType.runnerBounce));
     },
   );
 
   test(
-    'Quiet Mode softens spoken Prompts, silences celebration fanfare, subdues sparkles, and disables idle voice nudges while keeping character tap replay',
+    'tapping runner during reacting or celebrating emits a silent runnerBounce without replaying the completed spoken Prompt',
+    () {
+      final harness = _createHarness(seed: 10);
+      final controller = harness.controller;
+      final events = <MoveAndGoEffectEvent>[];
+      final sub = controller.effects.listen(events.add);
+      addTearDown(sub.cancel);
+
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      // Advance through 4 prompts, testing a runner tap during reacting on step 1.
+      for (var step = 1; step <= 4; step++) {
+        controller.pressDirection(controller.currentDirection);
+        if (step == 1) {
+          expect(controller.isReacting, isTrue);
+          harness.rawAudio.played.clear();
+          events.clear();
+          final pulseBefore = controller.promptPulseVersion;
+
+          controller.tapRunner();
+
+          expect(harness.rawAudio.played, isEmpty);
+          expect(controller.promptPulseVersion, equals(pulseBefore));
+          expect(events.single.type, equals(MoveAndGoEffectType.runnerBounce));
+        }
+        harness.clock.advance(MoveAndGoController.reactionDuration);
+        controller.tick();
+      }
+
+      // Complete 5th prompt -> reaction -> celebration, then tap runner during celebration.
+      controller.pressDirection(controller.currentDirection);
+      harness.clock.advance(MoveAndGoController.reactionDuration);
+      controller.tick();
+      expect(controller.isCelebrating, isTrue);
+
+      harness.rawAudio.played.clear();
+      events.clear();
+      final pulseBefore = controller.promptPulseVersion;
+
+      controller.tapRunner();
+
+      expect(harness.rawAudio.played, isEmpty);
+      expect(controller.promptPulseVersion, equals(pulseBefore));
+      expect(events.single.type, equals(MoveAndGoEffectType.runnerBounce));
+    },
+  );
+
+  test(
+    'Quiet Mode softens spoken Prompts, silences celebration fanfare, subdues sparkles, and disables idle voice nudges while keeping runner tap replay',
     () {
       final harness = _createHarness(
         seed: 13,
@@ -395,7 +470,7 @@ void main() {
       controller.tick();
       expect(harness.rawAudio.played, isEmpty);
 
-      controller.tapCharacter();
+      controller.tapRunner();
       expect(harness.rawAudio.played, hasLength(1));
       expect(
         harness.rawAudio.played.single.cue,
@@ -412,11 +487,15 @@ void main() {
       events.clear();
 
       controller.pressDirection(controller.currentDirection);
-      expect(controller.isCelebrating, isTrue);
+      expect(controller.isReacting, isTrue);
       expect(
         harness.rawAudio.played.map((e) => e.cue),
         equals([SoundCue.moveStepReward]),
       );
+
+      harness.clock.advance(MoveAndGoController.reactionDuration);
+      controller.tick();
+      expect(controller.isCelebrating, isTrue);
       expect(
         harness.rawAudio.played.any((e) => e.cue == SoundCue.celebrationFanfare),
         isFalse,
@@ -466,7 +545,7 @@ void main() {
       events.clear();
 
       controller.interactDuringSleep(position: const Offset(500, 400));
-      controller.tapCharacter(position: const Offset(683, 640));
+      controller.tapRunner(position: const Offset(683, 640));
       controller.pressDirection(MoveDirection.left);
       expect(
         harness.rawAudio.played.map((e) => e.cue),

@@ -185,7 +185,9 @@ class AirplaneSkyController extends ChangeNotifier {
   final math.Random _random;
 
   final List<SkyTarget> _targets = [];
-  final Map<int, Offset> _pointers = {};
+  final Map<int, Offset> _pointerDownPositions = {};
+  final Map<int, Offset> _pointerPositions = {};
+  final Set<int> _draggedPointers = {};
   final Map<int, Offset> _airplaneOriginPointers = {};
   final StreamController<AirplaneSkyEffectEvent> _effectsController =
       StreamController<AirplaneSkyEffectEvent>.broadcast(sync: true);
@@ -203,7 +205,6 @@ class AirplaneSkyController extends ChangeNotifier {
   int _nextTargetId = 1;
   int _collectedCount = 0;
   bool _isCelebrating = false;
-  double _celebrationRemainingSeconds = 0.0;
   DateTime? _celebrationEndsAt;
   bool _isBarrelRolling = false;
   double _barrelRollElapsedSeconds = 0.0;
@@ -276,23 +277,29 @@ class AirplaneSkyController extends ChangeNotifier {
       return;
     }
 
-    _pointers[pointerId] = position;
+    _pointerDownPositions[pointerId] = position;
+    _pointerPositions[pointerId] = position;
+    _draggedPointers.remove(pointerId);
+
     if (isAirplaneHit(position)) {
       _airplaneOriginPointers[pointerId] = position;
       _triggerBarrelRoll();
       return;
     }
 
-    _steeringPointerId = pointerId;
-    _steerTarget = clampFlightPosition(position);
+    if (_steeringPointerId == null) {
+      _steeringPointerId = pointerId;
+      _steerTarget = clampFlightPosition(position);
+    }
   }
 
   /// Handles a raw pointer move for [pointerId] at [position] in virtual World space.
   void handlePointerMove(int pointerId, Offset position) {
-    if (isSleeping || !_pointers.containsKey(pointerId)) return;
-    final previous = _pointers[pointerId]!;
-    final delta = (position - previous).distance;
-    _pointers[pointerId] = position;
+    if (isSleeping || !_pointerPositions.containsKey(pointerId)) return;
+    _pointerPositions[pointerId] = position;
+
+    final downPosition = _pointerDownPositions[pointerId]!;
+    final cumulativeDisplacement = (position - downPosition).distance;
 
     final airplaneOrigin = _airplaneOriginPointers[pointerId];
     if (airplaneOrigin != null) {
@@ -300,9 +307,17 @@ class AirplaneSkyController extends ChangeNotifier {
         return;
       }
       _airplaneOriginPointers.remove(pointerId);
-      _steeringPointerId = pointerId;
-      _steerTarget = clampFlightPosition(position);
+      _draggedPointers.add(pointerId);
+      if (_steeringPointerId == null ||
+          !_draggedPointers.contains(_steeringPointerId)) {
+        _steeringPointerId = pointerId;
+        _steerTarget = clampFlightPosition(position);
+      }
       return;
+    }
+
+    if (cumulativeDisplacement >= _activeDragReclaimThreshold) {
+      _draggedPointers.add(pointerId);
     }
 
     if (pointerId == _steeringPointerId) {
@@ -310,7 +325,11 @@ class AirplaneSkyController extends ChangeNotifier {
       return;
     }
 
-    if (delta >= _activeDragReclaimThreshold) {
+    final currentSteeringIsActiveDrag =
+        _steeringPointerId != null &&
+        _draggedPointers.contains(_steeringPointerId);
+    if (!currentSteeringIsActiveDrag &&
+        _draggedPointers.contains(pointerId)) {
       _steeringPointerId = pointerId;
       _steerTarget = clampFlightPosition(position);
     }
@@ -318,7 +337,9 @@ class AirplaneSkyController extends ChangeNotifier {
 
   /// Releases raw pointer tracking for [pointerId].
   void handlePointerUp(int pointerId) {
-    _pointers.remove(pointerId);
+    _pointerDownPositions.remove(pointerId);
+    _pointerPositions.remove(pointerId);
+    _draggedPointers.remove(pointerId);
     _airplaneOriginPointers.remove(pointerId);
     if (pointerId == _steeringPointerId) {
       _steeringPointerId = null;
@@ -376,7 +397,6 @@ class AirplaneSkyController extends ChangeNotifier {
 
     if (!isSleeping) {
       _advanceBarrelRoll(dt);
-      _advanceCelebrationTimer(dt);
       _updateTargets(dt);
       _checkTargetCollisions();
       _maintainTargetRespawns(dt);
@@ -410,17 +430,8 @@ class AirplaneSkyController extends ChangeNotifier {
     }
   }
 
-  void _advanceCelebrationTimer(double dt) {
-    if (!_isCelebrating) return;
-    _celebrationRemainingSeconds -= dt;
-    if (_celebrationRemainingSeconds <= 0) {
-      _finishCelebration();
-    }
-  }
-
   void _finishCelebration() {
     _isCelebrating = false;
-    _celebrationRemainingSeconds = 0.0;
     _celebrationEndsAt = null;
     _collectedCount = 0;
   }
@@ -499,7 +510,6 @@ class AirplaneSkyController extends ChangeNotifier {
 
   void _startCelebration() {
     _isCelebrating = true;
-    _celebrationRemainingSeconds = celebrationDuration.inMilliseconds / 1000.0;
     _celebrationEndsAt = _clock.now().add(celebrationDuration);
     _audio.play(
       SoundCue.celebrationFanfare,
@@ -663,12 +673,13 @@ class AirplaneSkyController extends ChangeNotifier {
 
     if (sleepingNow) {
       _targets.clear();
-      _pointers.clear();
+      _pointerDownPositions.clear();
+      _pointerPositions.clear();
+      _draggedPointers.clear();
       _airplaneOriginPointers.clear();
       _steeringPointerId = null;
       _steerTarget = null;
       _isCelebrating = false;
-      _celebrationRemainingSeconds = 0.0;
       _celebrationEndsAt = null;
       _isBarrelRolling = false;
       _barrelRollElapsedSeconds = 0.0;

@@ -70,7 +70,7 @@ class WorldDefinition {
 /// Built-in Playbox World and Activity definitions shown on the Home Hub.
 abstract final class WorldRegistry {
   /// Ordered list of built-in destinations displayed on the Home Hub.
-  static const List<WorldDefinition> v1Worlds = [
+  static const List<WorldDefinition> allWorlds = [
     WorldDefinition(
       id: WorldId.fireStation,
       accessibilityLabel: 'Fire Station',
@@ -125,6 +125,6 @@ abstract final class WorldRegistry {
 
   /// Returns the [WorldDefinition] matching [id].
   static WorldDefinition byId(WorldId id) {
-    return v1Worlds.firstWhere((world) => world.id == id);
+    return allWorlds.firstWhere((world) => world.id == id);
   }
 }

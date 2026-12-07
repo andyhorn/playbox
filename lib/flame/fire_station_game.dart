@@ -102,7 +102,7 @@ class FireStationGame extends FlameGame {
 
   /// Handles a raw pointer down in widget-local coordinates.
   void handlePointerDown(int pointerId, Offset widgetPosition) {
-    final worldPoint = _toWorldOffset(widgetPosition);
+    final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
     _activePointers.add(pointerId);
     if (controller.isTruckHit(worldPoint)) {
       _truckOriginPointers.add(pointerId);
@@ -113,7 +113,7 @@ class FireStationGame extends FlameGame {
   /// Handles a raw pointer move in widget-local coordinates.
   void handlePointerMove(int pointerId, Offset widgetPosition) {
     if (!_activePointers.contains(pointerId)) return;
-    final worldPoint = _toWorldOffset(widgetPosition);
+    final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
     if (_truckOriginPointers.contains(pointerId)) {
       if (controller.isTruckHit(worldPoint)) return;
       _truckOriginPointers.remove(pointerId);
@@ -131,13 +131,6 @@ class FireStationGame extends FlameGame {
   void handlePointerCancel(int pointerId) {
     _activePointers.remove(pointerId);
     _truckOriginPointers.remove(pointerId);
-  }
-
-  Offset _toWorldOffset(Offset widgetPosition) {
-    final converted = camera.globalToLocal(
-      Vector2(widgetPosition.dx, widgetPosition.dy),
-    );
-    return Offset(converted.x, converted.y);
   }
 
   Color _currentGroundColor() {

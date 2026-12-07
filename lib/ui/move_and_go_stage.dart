@@ -103,10 +103,7 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
               child: Listener(
                 behavior: HitTestBehavior.opaque,
                 onPointerDown: (event) =>
-                    _game.handlePointerDown(event.pointer, event.localPosition),
-                onPointerUp: (event) => _game.handlePointerUp(event.pointer),
-                onPointerCancel: (event) =>
-                    _game.handlePointerCancel(event.pointer),
+                    _game.handlePointerDown(event.localPosition),
                 child: GameWidget<MoveAndGoGame>(game: _game),
               ),
             ),

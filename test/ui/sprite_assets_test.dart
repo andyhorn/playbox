@@ -73,7 +73,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(WorldRegistry.v1Worlds, hasLength(5));
+    expect(WorldRegistry.allWorlds, hasLength(5));
     final images = tester.widgetList<Image>(find.byType(Image)).toList();
     expect(images, hasLength(5));
     final renderedAssetNames = [

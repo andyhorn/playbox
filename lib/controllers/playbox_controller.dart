@@ -8,7 +8,7 @@ class PlayboxController extends ChangeNotifier {
   PlayboxController({
     required this._audio,
     this._parentSettings,
-    List<WorldDefinition> worlds = WorldRegistry.v1Worlds,
+    List<WorldDefinition> worlds = WorldRegistry.allWorlds,
   }) : _worlds = List.unmodifiable(worlds);
 
   final AudioPort _audio;

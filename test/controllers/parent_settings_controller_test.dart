@@ -175,4 +175,39 @@ void main() {
     expect(morningRestart.windDownActive, isFalse);
     expect(morningRestart.windDownRemaining, isNull);
   });
+
+  test('windDownTriggeredImmediately distinguishes immediate Sleep Now from scheduled countdown expiry', () {
+    final store = InMemorySettingsStore();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
+
+    final controller = ParentSettingsController(settings: store, clock: clock);
+    expect(controller.windDownTriggeredImmediately, isFalse);
+
+    // Scheduled countdown expiring sets windDownActive without setting immediate flag.
+    controller.startWindDown(const Duration(minutes: 10));
+    expect(controller.windDownTriggeredImmediately, isFalse);
+
+    clock.advance(const Duration(minutes: 10));
+    controller.tick();
+    expect(controller.windDownActive, isTrue);
+    expect(controller.windDownTriggeredImmediately, isFalse);
+
+    // Explicit triggerWindDownNow sets windDownTriggeredImmediately to true.
+    controller.triggerWindDownNow();
+    expect(controller.windDownActive, isTrue);
+    expect(controller.windDownTriggeredImmediately, isTrue);
+
+    // wakeUp clears the immediate flag.
+    controller.wakeUp();
+    expect(controller.windDownActive, isFalse);
+    expect(controller.windDownTriggeredImmediately, isFalse);
+
+    // startWindDown and cancelWindDown keep immediate flag false.
+    controller.triggerWindDownNow();
+    expect(controller.windDownTriggeredImmediately, isTrue);
+    controller.startWindDown(const Duration(minutes: 5));
+    expect(controller.windDownTriggeredImmediately, isFalse);
+    controller.cancelWindDown();
+    expect(controller.windDownTriggeredImmediately, isFalse);
+  });
 }

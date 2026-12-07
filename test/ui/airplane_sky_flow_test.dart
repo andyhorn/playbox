@@ -410,6 +410,58 @@ void main() {
   );
 
   testWidgets(
+    'palm landing during active steering does not yank Airplane and lifting palm lets active finger keep steering',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterAirplaneSky(
+        tester,
+        audio: audio,
+        clock: clock,
+      );
+
+      // Active finger steers Airplane to upper-right sky.
+      const firstTarget = Offset(940, 260);
+      final steerFinger = await tester.startGesture(const Offset(720, 340));
+      await tester.pump(const Duration(milliseconds: 20));
+      await steerFinger.moveTo(firstTarget);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        (game.controller.airplanePosition - firstTarget).distance,
+        lessThan(50),
+      );
+
+      // Resting palm lands near bottom-left while active finger is still steering.
+      final palm = await tester.startGesture(const Offset(200, 820));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        (game.controller.airplanePosition - firstTarget).distance,
+        lessThan(50),
+      );
+
+      // Lifting palm leaves active finger seamlessly steering to a new spot.
+      await palm.up();
+      await tester.pump(const Duration(milliseconds: 30));
+
+      const secondTarget = Offset(1040, 240);
+      await steerFinger.moveTo(secondTarget);
+      for (var i = 0; i < 16; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        (game.controller.airplanePosition - secondTarget).distance,
+        lessThan(50),
+      );
+      await steerFinger.up();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'Wind-Down switches to starry night, clears targets, turns taps into yawns/chimes with Zzz, and Wake Up or new day restores daytime flight',
     (tester) async {
       final audio = _FakeAudioPort();

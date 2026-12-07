@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
+import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -389,6 +390,17 @@ void main() {
       expect(game.controller.pieceFor(piece.shape).isMatched, isTrue);
       expect(game.controller.isSleeping, isTrue);
       expect(game.backgroundColor(), equals(ShapeSorterGame.nightSkyColor));
+
+      final nightSky =
+          game.world.children.whereType<stage.NightSkyComponent>().single;
+      final board =
+          game.world.children.whereType<ShapeSorterBoardComponent>().single;
+      final pieces =
+          game.world.children.whereType<ShapePieceComponent>().toList();
+      expect(nightSky.priority, greaterThan(board.priority));
+      for (final shapePiece in pieces) {
+        expect(nightSky.priority, greaterThan(shapePiece.priority));
+      }
 
       audio.played.clear();
       await tester.tapAt(const Offset(683, 512));

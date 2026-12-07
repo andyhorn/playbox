@@ -88,7 +88,7 @@ enum MoveAndGoEffectType {
   gentleWiggle,
 
   /// Playful bounce and sparkle when tapping directly on the runner.
-  characterBounce,
+  runnerBounce,
 
   /// Joyful 5-Prompt rainbow dance and confetti burst.
   rainbowCelebration,
@@ -130,7 +130,6 @@ class MoveAndGoController extends ChangeNotifier {
     this.viewportSize = defaultViewportSize,
     math.Random? random,
   }) : _random = random ?? math.Random() {
-    _syncScheduledWindDownDeadline();
     _parentSettings.addListener(_handleParentSettingsChanged);
     if (_parentSettings.windDownActive) {
       _enterSleep(notify: false);
@@ -196,6 +195,7 @@ class MoveAndGoController extends ChangeNotifier {
   int _completedStreak = 0;
   int _promptPulseVersion = 0;
   bool _promptSpoken = false;
+  bool _celebrationPendingAfterReaction = false;
   bool _isWindDownPending = false;
   bool _nextSleepCueIsChime = false;
 
@@ -204,7 +204,6 @@ class MoveAndGoController extends ChangeNotifier {
   DateTime? _reactionEndsAt;
   DateTime? _wiggleEndsAt;
   DateTime? _celebrationEndsAt;
-  DateTime? _scheduledWindDownAt;
 
   /// Center coordinate of the animated trail runner in virtual canvas space.
   Offset get runnerPosition => defaultRunnerPosition;
@@ -215,7 +214,7 @@ class MoveAndGoController extends ChangeNotifier {
   /// Current lifecycle phase of the Move & Go Activity.
   MoveAndGoPhase get phase => _phase;
 
-  /// Current animation pose of the trail runner character.
+  /// Current animation pose of the trail runner.
   RunnerPose get runnerPose => _runnerPose;
 
   /// Number of Prompts completed toward the next 5-Prompt rainbow celebration.
@@ -271,27 +270,30 @@ class MoveAndGoController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Handles a direct tap on the animated trail runner character on the canvas.
-  void tapCharacter({Offset? position}) {
+  /// Handles a direct tap on the animated trail runner on the canvas.
+  void tapRunner({Offset? position}) {
     if (isSleeping) {
       interactDuringSleep(position: position ?? runnerPosition);
       return;
     }
-    final now = _clock.now();
-    _promptSpoken = true;
-    _promptSpeakAt = null;
-    _promptPulseVersion += 1;
-    if (_phase == MoveAndGoPhase.prompting && !_isWindDownPending) {
-      _nextIdleNudgeAt = now.add(idleRepeatInterval);
+
+    if (_phase == MoveAndGoPhase.prompting) {
+      final now = _clock.now();
+      _promptSpoken = true;
+      _promptSpeakAt = null;
+      _promptPulseVersion += 1;
+      if (!_isWindDownPending) {
+        _nextIdleNudgeAt = now.add(idleRepeatInterval);
+      }
+      _audio.play(
+        spokenCueFor(_currentDirection),
+        intensity: SoundIntensity.spokenPrompt,
+      );
     }
 
-    _audio.play(
-      spokenCueFor(_currentDirection),
-      intensity: SoundIntensity.spokenPrompt,
-    );
     _effectsController.add(
       MoveAndGoEffectEvent(
-        type: MoveAndGoEffectType.characterBounce,
+        type: MoveAndGoEffectType.runnerBounce,
         position: position ?? runnerPosition,
         direction: _currentDirection,
         subdued: isQuietMode,
@@ -358,7 +360,10 @@ class MoveAndGoController extends ChangeNotifier {
     } else if (_phase == MoveAndGoPhase.reacting &&
         _isExpired(_reactionEndsAt, now)) {
       _reactionEndsAt = null;
-      if (_isWindDownPending || _parentSettings.windDownActive) {
+      if (_celebrationPendingAfterReaction) {
+        _celebrationPendingAfterReaction = false;
+        _startCelebration(now);
+      } else if (_isWindDownPending || _parentSettings.windDownActive) {
         _enterSleep(notify: false);
       } else {
         _advanceToNextPrompt(now);
@@ -395,28 +400,29 @@ class MoveAndGoController extends ChangeNotifier {
       ),
     );
 
-    if (_completedStreak >= promptsPerCelebration) {
-      _phase = MoveAndGoPhase.celebrating;
-      _runnerPose = RunnerPose.celebrateDance;
-      _celebrationEndsAt = now.add(celebrationDuration);
-      _audio.play(
-        SoundCue.celebrationFanfare,
-        intensity: SoundIntensity.loudAlert,
-      );
-      _effectsController.add(
-        MoveAndGoEffectEvent(
-          type: MoveAndGoEffectType.rainbowCelebration,
-          position: runnerPosition,
-          direction: direction,
-          subdued: isQuietMode,
-        ),
-      );
-      return;
-    }
-
+    _celebrationPendingAfterReaction =
+        _completedStreak >= promptsPerCelebration;
     _phase = MoveAndGoPhase.reacting;
     _runnerPose = _reactionPoseFor(direction);
     _reactionEndsAt = now.add(reactionDuration);
+  }
+
+  void _startCelebration(DateTime now) {
+    _phase = MoveAndGoPhase.celebrating;
+    _runnerPose = RunnerPose.celebrateDance;
+    _celebrationEndsAt = now.add(celebrationDuration);
+    _audio.play(
+      SoundCue.celebrationFanfare,
+      intensity: SoundIntensity.loudAlert,
+    );
+    _effectsController.add(
+      MoveAndGoEffectEvent(
+        type: MoveAndGoEffectType.rainbowCelebration,
+        position: runnerPosition,
+        direction: _currentDirection,
+        subdued: isQuietMode,
+      ),
+    );
   }
 
   void _handleNonMatchingPress(MoveDirection direction, DateTime now) {
@@ -493,6 +499,7 @@ class MoveAndGoController extends ChangeNotifier {
   void _enterSleep({required bool notify}) {
     _phase = MoveAndGoPhase.sleeping;
     _runnerPose = RunnerPose.sleeping;
+    _celebrationPendingAfterReaction = false;
     _isWindDownPending = false;
     _promptSpoken = false;
     _promptSpeakAt = null;
@@ -507,6 +514,7 @@ class MoveAndGoController extends ChangeNotifier {
 
   void _wakeUpToFreshPrompt() {
     final now = _clock.now();
+    _celebrationPendingAfterReaction = false;
     _isWindDownPending = false;
     _completedStreak = 0;
     _currentDirection = _pickNextDirection(_currentDirection);
@@ -522,20 +530,8 @@ class MoveAndGoController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _syncScheduledWindDownDeadline() {
-    final remaining = _parentSettings.windDownRemaining;
-    if (remaining != null) {
-      _scheduledWindDownAt = _clock.now().add(remaining);
-    } else if (!_parentSettings.windDownActive) {
-      _scheduledWindDownAt = null;
-    }
-  }
-
   void _handleParentSettingsChanged() {
     final now = _clock.now();
-    final countdownReachedExpiry =
-        _scheduledWindDownAt != null && !now.isBefore(_scheduledWindDownAt!);
-    _syncScheduledWindDownDeadline();
 
     if (_parentSettings.windDownActive) {
       if (isSleeping) return;
@@ -545,7 +541,8 @@ class MoveAndGoController extends ChangeNotifier {
               _phase == MoveAndGoPhase.reacting ||
               _phase == MoveAndGoPhase.celebrating;
 
-      if (countdownReachedExpiry && activePromptInProgress) {
+      if (!_parentSettings.windDownTriggeredImmediately &&
+          activePromptInProgress) {
         if (!_isWindDownPending) {
           _isWindDownPending = true;
           _nextIdleNudgeAt = null;
@@ -554,7 +551,6 @@ class MoveAndGoController extends ChangeNotifier {
         return;
       }
 
-      _scheduledWindDownAt = null;
       _enterSleep(notify: true);
       return;
     }

@@ -36,8 +36,8 @@ Path buildSorterShapePath(SorterShapeKind shape, Size size) {
         ],
         cornerFraction: 0.14,
       ),
-    SorterShapeKind.star => _buildStarPath(
-        center: Offset(cx, cy + 4),
+    SorterShapeKind.star => stage.buildStarPath(
+        Offset(cx, cy + 4),
         outerRadius: radius * 1.08,
         innerRadius: radius * 0.50,
       ),
@@ -77,28 +77,6 @@ Path _buildRoundedPolygonPath(
       path.lineTo(start.dx, start.dy);
     }
     path.quadraticBezierTo(current.dx, current.dy, end.dx, end.dy);
-  }
-  path.close();
-  return path;
-}
-
-Path _buildStarPath({
-  required Offset center,
-  required double outerRadius,
-  required double innerRadius,
-}) {
-  const points = 5;
-  final path = Path();
-  for (var i = 0; i < points * 2; i++) {
-    final angle = -math.pi / 2 + i * math.pi / points;
-    final r = i.isEven ? outerRadius : innerRadius;
-    final x = center.dx + math.cos(angle) * r;
-    final y = center.dy + math.sin(angle) * r;
-    if (i == 0) {
-      path.moveTo(x, y);
-    } else {
-      path.lineTo(x, y);
-    }
   }
   path.close();
   return path;
@@ -172,12 +150,6 @@ class ShapeSorterGame extends FlameGame {
     final size = controller.viewportSize;
 
     world.add(
-      stage.NightSkyComponent(
-        viewportSize: size,
-        isVisible: () => controller.isSleeping,
-      )..priority = 0,
-    );
-    world.add(
       ShapeSorterBoardComponent(
         controller: controller,
         boardColor: boardColor,
@@ -198,34 +170,44 @@ class ShapeSorterGame extends FlameGame {
       world.add(piece);
     }
 
+    world.add(
+      stage.NightSkyComponent(
+        viewportSize: size,
+        isVisible: () => controller.isSleeping,
+        veilColor: nightSkyColor.withValues(alpha: 0.28),
+      )..priority = 25,
+    );
+
     _effectsSubscription = controller.effects.listen(_handleEffect);
   }
 
   /// Handles a raw pointer down in widget-local coordinates.
   void handlePointerDown(int pointerId, Offset widgetPosition) {
-    controller.handlePointerDown(pointerId, _toWorldOffset(widgetPosition));
+    controller.handlePointerDown(
+      pointerId,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
   }
 
   /// Handles a raw pointer move in widget-local coordinates.
   void handlePointerMove(int pointerId, Offset widgetPosition) {
-    controller.handlePointerMove(pointerId, _toWorldOffset(widgetPosition));
+    controller.handlePointerMove(
+      pointerId,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
   }
 
   /// Handles a raw pointer release in widget-local coordinates.
   void handlePointerUp(int pointerId, Offset widgetPosition) {
-    controller.handlePointerUp(pointerId, _toWorldOffset(widgetPosition));
+    controller.handlePointerUp(
+      pointerId,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
   }
 
   /// Handles raw pointer cancellation for [pointerId].
   void handlePointerCancel(int pointerId) {
     controller.handlePointerCancel(pointerId);
-  }
-
-  Offset _toWorldOffset(Offset widgetPosition) {
-    final converted = camera.globalToLocal(
-      Vector2(widgetPosition.dx, widgetPosition.dy),
-    );
-    return Offset(converted.x, converted.y);
   }
 
   ShapePieceComponent? _pieceComponentFor(SorterShapeKind? shape) {
@@ -269,23 +251,6 @@ class ShapeSorterGame extends FlameGame {
           )..priority = 30,
         );
       case ShapeSorterEffectType.shapeHintBounce:
-        final pieceComponent = _pieceComponentFor(event.shape);
-        if (pieceComponent != null) {
-          stage.playBounceEffect(
-            pieceComponent,
-            targetScale: Vector2(1.15, 0.88),
-          );
-        }
-        if (event.targetPosition != null) {
-          world.add(
-            stage.createRisingParticles(
-              origin: event.targetPosition!,
-              color: const Color(0xFFFFE082),
-              count: 5,
-              lifespan: 0.65,
-            )..priority = 30,
-          );
-        }
       case ShapeSorterEffectType.cutoutHintPulse:
         final pieceComponent = _pieceComponentFor(event.shape);
         if (pieceComponent != null) {
@@ -725,29 +690,15 @@ class ShapePieceComponent extends PositionComponent {
     );
 
     if (sleeping) {
-      _renderSleepingEyes(canvas);
+      stage.renderClosedSleepEyes(
+        canvas,
+        leftCenter: Offset(size.x * 0.40, size.y * 0.50),
+        rightCenter: Offset(size.x * 0.60, size.y * 0.50),
+        radius: 10.0,
+        strokeWidth: 4.5,
+        color: const Color(0xFFE0E6EE).withValues(alpha: 0.85),
+      );
       stage.renderSleepCue(canvas, centerX: size.x / 2, top: 18);
     }
-  }
-
-  void _renderSleepingEyes(Canvas canvas) {
-    final eyePaint = Paint()
-      ..color = const Color(0xFFE0E6EE).withValues(alpha: 0.85)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.5
-      ..strokeCap = StrokeCap.round;
-
-    final leftEye = Rect.fromCenter(
-      center: Offset(size.x * 0.40, size.y * 0.50),
-      width: 20,
-      height: 12,
-    );
-    final rightEye = Rect.fromCenter(
-      center: Offset(size.x * 0.60, size.y * 0.50),
-      width: 20,
-      height: 12,
-    );
-    canvas.drawArc(leftEye, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
-    canvas.drawArc(rightEye, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
   }
 }

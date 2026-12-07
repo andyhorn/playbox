@@ -93,12 +93,18 @@ class AirplaneSkyGame extends FlameGame {
 
   /// Handles a raw pointer down in widget-local coordinates.
   void handlePointerDown(int pointerId, Offset widgetPosition) {
-    controller.handlePointerDown(pointerId, _toWorldOffset(widgetPosition));
+    controller.handlePointerDown(
+      pointerId,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
   }
 
   /// Handles a raw pointer move in widget-local coordinates.
   void handlePointerMove(int pointerId, Offset widgetPosition) {
-    controller.handlePointerMove(pointerId, _toWorldOffset(widgetPosition));
+    controller.handlePointerMove(
+      pointerId,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
   }
 
   /// Releases pointer tracking for [pointerId].
@@ -109,13 +115,6 @@ class AirplaneSkyGame extends FlameGame {
   /// Cancels pointer tracking for [pointerId].
   void handlePointerCancel(int pointerId) {
     controller.handlePointerCancel(pointerId);
-  }
-
-  Offset _toWorldOffset(Offset widgetPosition) {
-    final converted = camera.globalToLocal(
-      Vector2(widgetPosition.dx, widgetPosition.dy),
-    );
-    return Offset(converted.x, converted.y);
   }
 
   void _handleEffect(AirplaneSkyEffectEvent event) {
@@ -453,7 +452,11 @@ class SkyTargetsLayer extends Component {
       Paint()..color = const Color(0x66FFF59D),
     );
 
-    final starPath = _buildStarPath(c, outerRadius, innerRadius);
+    final starPath = stage.buildStarPath(
+      c,
+      outerRadius: outerRadius,
+      innerRadius: innerRadius,
+    );
     canvas.drawPath(starPath, Paint()..color = const Color(0xFFFFCA28));
     canvas.drawPath(
       starPath,
@@ -464,28 +467,12 @@ class SkyTargetsLayer extends Component {
         ..strokeJoin = StrokeJoin.round,
     );
 
-    final innerStarPath = _buildStarPath(c, outerRadius * 0.55, innerRadius * 0.55);
+    final innerStarPath = stage.buildStarPath(
+      c,
+      outerRadius: outerRadius * 0.55,
+      innerRadius: innerRadius * 0.55,
+    );
     canvas.drawPath(innerStarPath, Paint()..color = const Color(0xFFFFF59D));
-  }
-
-  Path _buildStarPath(Offset center, double outerRadius, double innerRadius) {
-    final path = Path();
-    const points = 5;
-    for (var i = 0; i < points * 2; i++) {
-      final radius = i.isEven ? outerRadius : innerRadius;
-      final angle = -math.pi / 2 + (i * math.pi / points);
-      final pt = Offset(
-        center.dx + math.cos(angle) * radius,
-        center.dy + math.sin(angle) * radius,
-      );
-      if (i == 0) {
-        path.moveTo(pt.dx, pt.dy);
-      } else {
-        path.lineTo(pt.dx, pt.dy);
-      }
-    }
-    path.close();
-    return path;
   }
 
   void _renderRainbowRing(Canvas canvas, SkyTarget target) {
@@ -582,7 +569,14 @@ class AirplaneToyComponent extends PositionComponent
     renderSpriteOrFallback(canvas, sleeping: sleeping, fallbackRadius: 24);
 
     if (sleeping) {
-      _renderClosedSleepyEyes(canvas);
+      stage.renderClosedSleepEyes(
+        canvas,
+        leftCenter: Offset(size.x * 0.61, size.y * 0.45),
+        rightCenter: Offset(size.x * 0.72, size.y * 0.45),
+        radius: 9.0,
+        strokeWidth: 3.5,
+        color: const Color(0xFF1A2332),
+      );
       stage.renderSleepCue(canvas, centerX: size.x * 0.56, top: 8);
     }
   }
@@ -593,27 +587,5 @@ class AirplaneToyComponent extends PositionComponent
     canvas.drawCircle(Offset(-18, size.y * 0.54 + bob), 11, puffPaint);
     canvas.drawCircle(Offset(-44, size.y * 0.56 - bob), 8, puffPaint);
     canvas.drawCircle(Offset(-66, size.y * 0.54 + bob * 0.6), 5.5, puffPaint);
-  }
-
-  void _renderClosedSleepyEyes(Canvas canvas) {
-    final eyePaint = Paint()
-      ..color = const Color(0xFF1A2332)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-
-    // Gentle closed downward crescent eyes on the Airplane cockpit window.
-    final leftEyeRect = Rect.fromCenter(
-      center: Offset(size.x * 0.61, size.y * 0.45),
-      width: 18,
-      height: 12,
-    );
-    final rightEyeRect = Rect.fromCenter(
-      center: Offset(size.x * 0.72, size.y * 0.45),
-      width: 18,
-      height: 12,
-    );
-    canvas.drawArc(leftEyeRect, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
-    canvas.drawArc(rightEyeRect, 0.15 * math.pi, 0.7 * math.pi, false, eyePaint);
   }
 }

@@ -213,7 +213,7 @@ void main() {
   );
 
   testWidgets(
-    'matching and non-matching arrow presses, 5-prompt rainbow celebration, idle repeat, and direct character tap work end to end',
+    'matching and non-matching arrow presses, 5-prompt directional action then rainbow celebration, idle repeat, and direct runner tap work end to end',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -281,12 +281,35 @@ void main() {
       }
 
       audio.played.clear();
-      await _tapArrow(tester, game.controller.currentDirection);
+      final fifthDirection = game.controller.currentDirection;
+      await _tapArrow(tester, fifthDirection);
+      expect(game.controller.isReacting, isTrue);
+      expect(game.controller.isCelebrating, isFalse);
+      expect(
+        game.controller.runnerPose,
+        equals(switch (fifthDirection) {
+          MoveDirection.left => RunnerPose.dodgeLeft,
+          MoveDirection.right => RunnerPose.dodgeRight,
+          MoveDirection.up => RunnerPose.jumpUp,
+          MoveDirection.down => RunnerPose.duckDown,
+        }),
+      );
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.moveStepReward]),
+      );
+
+      audio.played.clear();
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.reactionDuration,
+      );
       expect(game.controller.isCelebrating, isTrue);
       expect(game.controller.runnerPose, equals(RunnerPose.celebrateDance));
       expect(
         audio.played.map((e) => e.cue),
-        equals([SoundCue.moveStepReward, SoundCue.celebrationFanfare]),
+        equals([SoundCue.celebrationFanfare]),
       );
 
       await _advanceAndPump(
@@ -334,11 +357,11 @@ void main() {
       );
       audio.played.clear();
 
-      final characterTap = await tester.startGesture(
+      final runnerTap = await tester.startGesture(
         game.controller.runnerPosition,
       );
       await tester.pump(const Duration(milliseconds: 20));
-      await characterTap.up();
+      await runnerTap.up();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(
@@ -354,7 +377,7 @@ void main() {
   );
 
   testWidgets(
-    'Quiet Mode softens spoken Prompts, silences celebration fanfare, disables idle nudges, and preserves character tap replay',
+    'Quiet Mode softens spoken Prompts, silences celebration fanfare, disables idle nudges, and preserves runner tap replay',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -398,6 +421,17 @@ void main() {
       }
       audio.played.clear();
       await _tapArrow(tester, game.controller.currentDirection);
+      expect(game.controller.isReacting, isTrue);
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.moveStepReward]),
+      );
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.reactionDuration,
+      );
       expect(game.controller.isCelebrating, isTrue);
       expect(
         audio.played.any((e) => e.cue == SoundCue.celebrationFanfare),

@@ -36,6 +36,7 @@ class ParentSettingsController extends ChangeNotifier {
   double _masterVolume;
   bool _quietMode;
   bool _windDownActive;
+  bool _windDownTriggeredImmediately = false;
   int? _windDownTargetEpochMs;
   String? _windDownTriggeredDateIso;
 
@@ -47,6 +48,10 @@ class ParentSettingsController extends ChangeNotifier {
 
   /// Whether Wind-Down sleep mode is currently active.
   bool get windDownActive => _windDownActive;
+
+  /// Whether active Wind-Down was triggered immediately via [triggerWindDownNow]
+  /// rather than by a scheduled countdown expiring.
+  bool get windDownTriggeredImmediately => _windDownTriggeredImmediately;
 
   /// Remaining time on a scheduled Wind-Down countdown, or `null` if none.
   Duration? get windDownRemaining {
@@ -84,6 +89,7 @@ class ParentSettingsController extends ChangeNotifier {
     final target = now.add(duration);
     final scheduledDateIso = _formatLocalDate(now);
     _windDownActive = false;
+    _windDownTriggeredImmediately = false;
     _windDownTargetEpochMs = target.millisecondsSinceEpoch;
     _windDownTriggeredDateIso = scheduledDateIso;
     _settings.setBool(ParentSettingsKeys.windDownActive, false);
@@ -100,6 +106,7 @@ class ParentSettingsController extends ChangeNotifier {
 
   /// Activates Wind-Down immediately and persists it.
   void triggerWindDownNow() {
+    _windDownTriggeredImmediately = true;
     _activateWindDown(dateIso: _formatLocalDate(_clock.now()), notify: true);
   }
 
@@ -136,10 +143,12 @@ class ParentSettingsController extends ChangeNotifier {
   void _clearWindDown({required bool notify}) {
     final hadState =
         _windDownActive ||
+        _windDownTriggeredImmediately ||
         _windDownTargetEpochMs != null ||
         _windDownTriggeredDateIso != null;
     if (!hadState) return;
     _windDownActive = false;
+    _windDownTriggeredImmediately = false;
     _windDownTargetEpochMs = null;
     _windDownTriggeredDateIso = null;
     _settings.setBool(ParentSettingsKeys.windDownActive, false);
@@ -170,6 +179,7 @@ class ParentSettingsController extends ChangeNotifier {
       return;
     }
 
+    _windDownTriggeredImmediately = false;
     _activateWindDown(dateIso: todayIso, notify: notify);
   }
 
