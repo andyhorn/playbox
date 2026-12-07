@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+
+import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
-import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
-import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the Airplane Sky World stage backed by shared Playbox shell ports.
+/// Hosts the Airplane Sky Flame canvas with raw multi-touch pointer input.
 class AirplaneSkyStage extends StatefulWidget {
   /// Creates an Airplane Sky stage widget for [world] and shared shell ports.
   const AirplaneSkyStage({
@@ -15,12 +18,13 @@ class AirplaneSkyStage extends StatefulWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
+    this.random,
   });
 
-  /// Airplane Sky metadata supplying daytime sky and ground colors.
+  /// Airplane Sky metadata supplying daytime sky and horizon colors.
   final WorldDefinition world;
 
-  /// Clock used for animation and World stage timers.
+  /// Clock used for celebration and World stage timing.
   final Clock clock;
 
   /// App-wide parent settings controlling Quiet Mode and Wind-Down sleep.
@@ -29,61 +33,67 @@ class AirplaneSkyStage extends StatefulWidget {
   /// Routed audio port for flight, collection, celebration, and sleep cues.
   final AudioPort audio;
 
+  /// Optional seeded random generator for deterministic sky target spawns.
+  final math.Random? random;
+
   @override
   State<AirplaneSkyStage> createState() => _AirplaneSkyStageState();
 }
 
 class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
-  bool _nextSleepCueIsChime = false;
+  late AirplaneSkyController _controller;
+  late AirplaneSkyGame _game;
 
-  void _handleTapDown() {
-    if (!widget.parentSettings.windDownActive) return;
-    final cue = _nextSleepCueIsChime
-        ? SoundCue.windDownChime
-        : SoundCue.windDownYawn;
-    _nextSleepCueIsChime = !_nextSleepCueIsChime;
-    widget.audio.play(cue, intensity: SoundIntensity.standard);
+  @override
+  void initState() {
+    super.initState();
+    _initGame();
+  }
+
+  @override
+  void didUpdateWidget(covariant AirplaneSkyStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.world.id != widget.world.id ||
+        oldWidget.clock != widget.clock ||
+        oldWidget.parentSettings != widget.parentSettings ||
+        oldWidget.audio != widget.audio ||
+        oldWidget.random != widget.random) {
+      _controller.dispose();
+      _initGame();
+    }
+  }
+
+  void _initGame() {
+    _controller = AirplaneSkyController(
+      audio: widget.audio,
+      clock: widget.clock,
+      parentSettings: widget.parentSettings,
+      random: widget.random,
+    );
+    _game = AirplaneSkyGame(
+      controller: _controller,
+      skyColor: widget.world.skyColor,
+      horizonColor: widget.world.groundColor,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.parentSettings,
-      builder: (context, _) {
-        final sleeping = widget.parentSettings.windDownActive;
-        final skyColor = sleeping ? stage.nightSkyColor : widget.world.skyColor;
-        final groundColor = sleeping
-            ? stage.dimGroundForWindDown(widget.world.groundColor)
-            : widget.world.groundColor;
-
-        return Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => _handleTapDown(),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [skyColor, groundColor],
-                stops: const [0.7, 0.7],
-              ),
-            ),
-            child: Center(
-              child: Opacity(
-                opacity: sleeping ? 0.55 : 1.0,
-                child: Image.asset(
-                  WorldAssets.homeCardImageAsset(widget.world.id),
-                  width: 240,
-                  height: 240,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) =>
+          _game.handlePointerDown(event.pointer, event.localPosition),
+      onPointerMove: (event) =>
+          _game.handlePointerMove(event.pointer, event.localPosition),
+      onPointerUp: (event) => _game.handlePointerUp(event.pointer),
+      onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
+      child: GameWidget<AirplaneSkyGame>(game: _game),
     );
   }
 }
