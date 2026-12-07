@@ -30,14 +30,20 @@ class _FakeAudioPort implements AudioPort {
 }
 
 void main() {
-  test('starts in Home Hub with Fire Station and Dig Site worlds', () {
+  test('starts in Home Hub with all five Playbox destinations', () {
     final audio = _FakeAudioPort();
     final controller = PlayboxController(audio: audio);
 
     expect(controller.activeWorld, isNull);
     expect(
       controller.worlds.map((w) => w.id),
-      equals([WorldId.fireStation, WorldId.digSite]),
+      equals([
+        WorldId.fireStation,
+        WorldId.digSite,
+        WorldId.airplaneSky,
+        WorldId.shapeSorter,
+        WorldId.moveAndGo,
+      ]),
     );
     expect(audio.played, isEmpty);
   });
@@ -52,6 +58,30 @@ void main() {
     expect(audio.played.length, equals(1));
     expect(audio.played.first.cue, equals(SoundCue.fireStationEntry));
     expect(audio.played.first.intensity, equals(SoundIntensity.loudAlert));
+  });
+
+  test('entering each Phase 2 destination plays its entry cue and returns to Home Hub cleanly', () {
+    final audio = _FakeAudioPort();
+    final controller = PlayboxController(audio: audio);
+
+    final cases = [
+      (WorldId.airplaneSky, 'Airplane Sky', SoundCue.airplaneSkyEntry),
+      (WorldId.shapeSorter, 'Shape Sorter', SoundCue.shapeSorterEntry),
+      (WorldId.moveAndGo, 'Move & Go', SoundCue.moveAndGoEntry),
+    ];
+
+    for (final (id, label, expectedCue) in cases) {
+      audio.played.clear();
+      controller.enterWorld(id);
+      expect(controller.activeWorld?.id, equals(id));
+      expect(controller.activeWorld?.accessibilityLabel, equals(label));
+      expect(audio.played.length, equals(1));
+      expect(audio.played.single.cue, equals(expectedCue));
+      expect(audio.played.single.intensity, equals(SoundIntensity.standard));
+
+      controller.returnToHomeHub();
+      expect(controller.activeWorld, isNull);
+    }
   });
 
   test('entering Dig Site plays backup beep and returnToHomeHub exits World', () {

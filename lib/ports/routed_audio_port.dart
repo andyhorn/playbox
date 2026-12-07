@@ -3,10 +3,14 @@ import 'package:playbox/ports/audio_port.dart';
 
 /// Decorates an [AudioPort] with Master Volume scaling and Quiet Mode filtering.
 class RoutedAudioPort implements AudioPort {
+  /// Creates a routed audio port wrapping [delegate] with [settings].
   RoutedAudioPort({
     required this._delegate,
     required this._settings,
   });
+
+  /// Relative volume multiplier applied to spoken Prompts in Quiet Mode.
+  static const double quietSpokenPromptScale = 0.5;
 
   final AudioPort _delegate;
   final ParentSettingsController _settings;
@@ -20,7 +24,12 @@ class RoutedAudioPort implements AudioPort {
     if (_settings.quietMode && intensity == SoundIntensity.loudAlert) {
       return;
     }
-    final scaledVolume = (volume * _settings.masterVolume).clamp(0.0, 1.0);
+    final quietScale =
+        _settings.quietMode && intensity == SoundIntensity.spokenPrompt
+            ? quietSpokenPromptScale
+            : 1.0;
+    final scaledVolume =
+        (volume * quietScale * _settings.masterVolume).clamp(0.0, 1.0);
     _delegate.play(cue, intensity: intensity, volume: scaledVolume);
   }
 }

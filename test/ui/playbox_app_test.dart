@@ -10,8 +10,11 @@ import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/ui/shape_sorter_stage.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -69,10 +72,66 @@ void main() {
     );
   }
 
-  testWidgets('launches straight into icon-only Home Hub with both Worlds', (
+  void expectBalancedFiveTileHomeHub(WidgetTester tester, Size viewport) {
+    const labels = [
+      'Fire Station',
+      'Dig Site',
+      'Airplane Sky',
+      'Shape Sorter',
+      'Move & Go',
+    ];
+    final rects = <Rect>[];
+    for (final label in labels) {
+      final finder = find.bySemanticsLabel(label);
+      expect(finder, findsOneWidget);
+      rects.add(tester.getRect(finder));
+    }
+
+    expect(find.byType(Text), findsNothing);
+
+    final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
+    for (var i = 0; i < rects.length; i++) {
+      final rect = rects[i];
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(viewport.width));
+      expect(rect.bottom, lessThanOrEqualTo(viewport.height));
+      expect(
+        rect.overlaps(gateRect),
+        isFalse,
+        reason: '${labels[i]} ($rect) must stay clear of Parent Gate ($gateRect)',
+      );
+      expect(
+        rect.width,
+        closeTo(rects.first.width, 1.5),
+        reason: '${labels[i]} should match tile width across both rows',
+      );
+      expect(
+        rect.height,
+        closeTo(rects.first.height, 1.5),
+        reason: '${labels[i]} should match tile height across both rows',
+      );
+    }
+
+    // Top row: 3 tiles aligned horizontally in left-to-right order.
+    expect(rects[1].center.dy, closeTo(rects[0].center.dy, 1.0));
+    expect(rects[2].center.dy, closeTo(rects[0].center.dy, 1.0));
+    expect(rects[0].right, lessThan(rects[1].left));
+    expect(rects[1].right, lessThan(rects[2].left));
+
+    // Bottom row: 2 centered tiles below the top row.
+    expect(rects[3].top, greaterThan(rects[0].bottom));
+    expect(rects[4].center.dy, closeTo(rects[3].center.dy, 1.0));
+    expect(rects[3].right, lessThan(rects[4].left));
+    final bottomRowCenterX = (rects[3].left + rects[4].right) / 2;
+    expect(bottomRowCenterX, closeTo(viewport.width / 2, 2.0));
+  }
+
+  testWidgets('launches straight into icon-only 5-tile Home Hub clear of Parent Gate', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    const viewport = Size(1366, 1024);
+    await tester.binding.setSurfaceSize(viewport);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final audio = _FakeAudioPort();
@@ -81,9 +140,7 @@ void main() {
     await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
     await tester.pump();
 
-    expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
-    expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
-    expect(find.byType(Text), findsNothing);
+    expectBalancedFiveTileHomeHub(tester, viewport);
     expect(find.byType(GameWidget<FireStationGame>), findsNothing);
     expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
   });
@@ -212,10 +269,11 @@ void main() {
     },
   );
 
-  testWidgets('Home Hub lays out without overflow on compact landscape size', (
+  testWidgets('Home Hub lays out 5 tiles without overflow or Parent Gate overlap on compact landscape size', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(667, 375));
+    const viewport = Size(667, 375);
+    await tester.binding.setSurfaceSize(viewport);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final audio = _FakeAudioPort();
@@ -225,9 +283,51 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
-    expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
+    expectBalancedFiveTileHomeHub(tester, viewport);
   });
+
+  testWidgets(
+    'tapping each Phase 2 Home Hub tile enters its stage with entry sound, unobstructed Parent Gate, and 0.8s Home return',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+
+      final destinations = [
+        ('Airplane Sky', SoundCue.airplaneSkyEntry, AirplaneSkyStage),
+        ('Shape Sorter', SoundCue.shapeSorterEntry, ShapeSorterStage),
+        ('Move & Go', SoundCue.moveAndGoEntry, MoveAndGoStage),
+      ];
+
+      for (final (label, expectedCue, stageType) in destinations) {
+        audio.played.clear();
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pump();
+        await tester.pump();
+
+        expect(audio.played.length, equals(1));
+        expect(audio.played.single.cue, equals(expectedCue));
+        expect(find.byType(stageType), findsOneWidget);
+        expect(find.byType(Text), findsNothing);
+        expect(find.bySemanticsLabel('Parent Gate'), findsOneWidget);
+
+        await _holdAndAdvance(
+          tester,
+          clock,
+          find.byType(HomeHoldButton),
+          const Duration(milliseconds: 800),
+        );
+
+        expect(find.byType(stageType), findsNothing);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+    },
+  );
 
   testWidgets(
     'Parent Gate requires continuous 3.0s hold to open Parent Corner; early release cancels',

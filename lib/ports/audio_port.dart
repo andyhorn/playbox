@@ -1,25 +1,109 @@
 /// Intensity category for sound effects so Quiet Mode can filter loud alerts.
 enum SoundIntensity {
+  /// Standard sound effect scaled directly by Master Volume.
   standard,
+
+  /// Intense alert sound suppressed when Quiet Mode is enabled.
   loudAlert,
+
+  /// Spoken Activity Prompt softened to half relative volume in Quiet Mode.
+  spokenPrompt,
 }
 
 /// Sound cues routed through [AudioPort].
 enum SoundCue {
+  /// Entry siren cue for Fire Station.
   fireStationEntry,
+
+  /// Entry cue for Dig Site.
   digSiteEntry,
+
+  /// Entry cue for Airplane Sky.
+  airplaneSkyEntry,
+
+  /// Entry cue for Shape Sorter.
+  shapeSorterEntry,
+
+  /// Entry cue for Move & Go.
+  moveAndGoEntry,
+
+  /// Gentle Wind-Down yawn cue.
   windDownYawn,
+
+  /// Gentle Wind-Down lullaby chime cue.
   windDownChime,
+
+  /// Fire Truck siren cue.
   fireTruckSiren,
+
+  /// Fire Station water spray cue.
   waterSpray,
+
+  /// Fire Station tabby cat meow cue.
   catMeow,
+
+  /// Fire Station hydrant splash cue.
   hydrantSplash,
+
+  /// Dig Site Excavator scoop cue.
   excavatorScoop,
+
+  /// Dig Site Dump Truck load cue.
   dumpTruckLoad,
+
+  /// Dig Site Dump Truck rumble/dump cue.
   dumpTruckRumble,
+
+  /// Dig Site Crane block stack cue.
   craneStack,
+
+  /// Dig Site Crane tower knock cue.
   blockKnock,
+
+  /// Dig Site traffic cone beep cue.
   trafficConeBeep,
+
+  /// Airplane Sky cloud puff whoosh cue.
+  cloudPuff,
+
+  /// Airplane Sky floating star collection chime cue.
+  skyStarChime,
+
+  /// Airplane Sky rainbow ring glide chime cue.
+  rainbowRingChime,
+
+  /// Airplane Sky direct Airplane tap barrel roll cue.
+  airplaneBarrelRoll,
+
+  /// Shape Sorter magnetic snap match chime cue.
+  shapeSnapChime,
+
+  /// Shape Sorter tap-to-hint gentle pop cue.
+  shapeHintPop,
+
+  /// Shape Sorter gentle mismatch bounce-back cue.
+  shapeBounceBack,
+
+  /// Shared joyful milestone and board-completion celebration fanfare cue.
+  celebrationFanfare,
+
+  /// Move & Go spoken "Go Left!" Prompt cue.
+  moveGoLeft,
+
+  /// Move & Go spoken "Go Right!" Prompt cue.
+  moveGoRight,
+
+  /// Move & Go spoken "Jump Up!" Prompt cue.
+  moveJumpUp,
+
+  /// Move & Go spoken "Duck Down!" Prompt cue.
+  moveDuckDown,
+
+  /// Move & Go matching directional action reward cue.
+  moveStepReward,
+
+  /// Move & Go non-prompted directional button gentle wiggle cue.
+  moveGentleWiggle,
 }
 
 /// Edge port for playing bundled offline sound effects.
@@ -34,6 +118,7 @@ abstract interface class AudioPort {
 
 /// Default no-op [AudioPort] used until bundled audio playback is wired.
 class SilentAudioPort implements AudioPort {
+  /// Creates a no-op [AudioPort].
   const SilentAudioPort();
 
   @override

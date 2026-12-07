@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the active Flame World stage alongside the 0.8s Home return button.
@@ -98,6 +101,27 @@ class WorldStageRouter extends StatelessWidget {
       ),
       WorldId.digSite => DigSiteStage(
         key: const ValueKey(WorldId.digSite),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.airplaneSky => AirplaneSkyStage(
+        key: const ValueKey(WorldId.airplaneSky),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.shapeSorter => ShapeSorterStage(
+        key: const ValueKey(WorldId.shapeSorter),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.moveAndGo => MoveAndGoStage(
+        key: const ValueKey(WorldId.moveAndGo),
         world: world,
         clock: clock,
         parentSettings: parentSettings,

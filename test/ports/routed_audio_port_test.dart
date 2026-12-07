@@ -55,4 +55,34 @@ void main() {
     expect(recorder.played.last.cue, equals(SoundCue.windDownChime));
     expect(recorder.played.last.volume, closeTo(0.4, 0.001));
   });
+
+  test('RoutedAudioPort softens spokenPrompt to 50% relative volume in Quiet Mode while scaling by masterVolume', () {
+    final store = InMemorySettingsStore();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
+    final settings = ParentSettingsController(settings: store, clock: clock);
+    final recorder = _RecordingAudioPort();
+    final router = RoutedAudioPort(delegate: recorder, settings: settings);
+
+    settings.setMasterVolume(0.8);
+    router.play(SoundCue.moveGoLeft, intensity: SoundIntensity.spokenPrompt);
+
+    expect(recorder.played.length, equals(1));
+    expect(recorder.played.single.cue, equals(SoundCue.moveGoLeft));
+    expect(recorder.played.single.intensity, equals(SoundIntensity.spokenPrompt));
+    expect(recorder.played.single.volume, closeTo(0.8, 0.001));
+
+    settings.setQuietMode(true);
+    router.play(SoundCue.moveJumpUp, intensity: SoundIntensity.spokenPrompt);
+    router.play(
+      SoundCue.moveDuckDown,
+      intensity: SoundIntensity.spokenPrompt,
+      volume: 0.5,
+    );
+
+    expect(recorder.played.length, equals(3));
+    expect(recorder.played[1].cue, equals(SoundCue.moveJumpUp));
+    expect(recorder.played[1].volume, closeTo(0.4, 0.001));
+    expect(recorder.played[2].cue, equals(SoundCue.moveDuckDown));
+    expect(recorder.played[2].volume, closeTo(0.2, 0.001));
+  });
 }

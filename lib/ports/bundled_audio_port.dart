@@ -13,6 +13,9 @@ class BundledAudioPort implements AudioPort {
   static String assetForCue(SoundCue cue) => switch (cue) {
         SoundCue.fireStationEntry => 'assets/audio/fire_station_entry.wav',
         SoundCue.digSiteEntry => 'assets/audio/dig_site_entry.wav',
+        SoundCue.airplaneSkyEntry => 'assets/audio/airplane_sky_entry.wav',
+        SoundCue.shapeSorterEntry => 'assets/audio/shape_sorter_entry.wav',
+        SoundCue.moveAndGoEntry => 'assets/audio/move_and_go_entry.wav',
         SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
         SoundCue.windDownChime => 'assets/audio/wind_down_chime.wav',
         SoundCue.fireTruckSiren => 'assets/audio/fire_truck_siren.wav',
@@ -25,6 +28,20 @@ class BundledAudioPort implements AudioPort {
         SoundCue.craneStack => 'assets/audio/crane_stack.wav',
         SoundCue.blockKnock => 'assets/audio/block_knock.wav',
         SoundCue.trafficConeBeep => 'assets/audio/traffic_cone_beep.wav',
+        SoundCue.cloudPuff => 'assets/audio/cloud_puff.wav',
+        SoundCue.skyStarChime => 'assets/audio/sky_star_chime.wav',
+        SoundCue.rainbowRingChime => 'assets/audio/rainbow_ring_chime.wav',
+        SoundCue.airplaneBarrelRoll => 'assets/audio/airplane_barrel_roll.wav',
+        SoundCue.shapeSnapChime => 'assets/audio/shape_snap_chime.wav',
+        SoundCue.shapeHintPop => 'assets/audio/shape_hint_pop.wav',
+        SoundCue.shapeBounceBack => 'assets/audio/shape_bounce_back.wav',
+        SoundCue.celebrationFanfare => 'assets/audio/celebration_fanfare.wav',
+        SoundCue.moveGoLeft => 'assets/audio/move_go_left.wav',
+        SoundCue.moveGoRight => 'assets/audio/move_go_right.wav',
+        SoundCue.moveJumpUp => 'assets/audio/move_jump_up.wav',
+        SoundCue.moveDuckDown => 'assets/audio/move_duck_down.wav',
+        SoundCue.moveStepReward => 'assets/audio/move_step_reward.wav',
+        SoundCue.moveGentleWiggle => 'assets/audio/move_gentle_wiggle.wav',
       };
 
   @override

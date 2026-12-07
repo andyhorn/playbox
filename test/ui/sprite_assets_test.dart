@@ -19,10 +19,13 @@ class _TestClock implements Clock {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('every active Home Hub, Fire Station, and Dig Site asset resolves as a valid PNG', () async {
+  test('every active Home Hub and stage sprite asset resolves as a valid PNG', () async {
     const expectedActiveAssets = [
       'assets/images/home_fire_station.png',
       'assets/images/home_dig_site.png',
+      'assets/images/home_airplane_sky.png',
+      'assets/images/home_shape_sorter.png',
+      'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
       'assets/images/excavator.png',
@@ -30,11 +33,16 @@ void main() {
       'assets/images/crane.png',
       'assets/images/dirt_mound.png',
       'assets/images/block_pad.png',
+      'assets/images/airplane.png',
     ];
 
     expect(
       WorldAssets.activeImageAssetPaths,
       unorderedEquals(expectedActiveAssets),
+    );
+    expect(
+      WorldAssets.airplaneSkySpriteFiles,
+      equals([WorldAssets.airplaneSprite]),
     );
 
     for (final path in WorldAssets.activeImageAssetPaths) {

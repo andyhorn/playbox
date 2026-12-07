@@ -2,15 +2,27 @@ import 'dart:ui';
 
 import 'package:playbox/ports/audio_port.dart';
 
-/// Canonical identifiers for Playbox Worlds.
+/// Canonical identifiers for Playbox Worlds and Activities.
 enum WorldId {
+  /// Fire Station World.
   fireStation,
+
+  /// Dig Site World.
   digSite,
+
+  /// Airplane Sky World.
+  airplaneSky,
+
+  /// Shape Sorter Activity.
+  shapeSorter,
+
+  /// Move & Go directional Activity.
+  moveAndGo,
 }
 
-/// Declarative definition for a themed Playbox World.
+/// Declarative definition for a themed Playbox World or Activity.
 class WorldDefinition {
-  /// Creates metadata and palette settings for a themed Playbox World.
+  /// Creates metadata and palette settings for a Playbox destination.
   const WorldDefinition({
     required this.id,
     required this.accessibilityLabel,
@@ -24,20 +36,40 @@ class WorldDefinition {
     this.virtualHeight = 1024,
   });
 
+  /// Canonical destination identifier.
   final WorldId id;
+
+  /// Screen-reader and test-harness accessibility label (never shown as visible text).
   final String accessibilityLabel;
+
+  /// Signature audio cue played when entering this destination.
   final SoundCue entrySound;
+
+  /// Intensity category used to route [entrySound] through Quiet Mode.
   final SoundIntensity entrySoundIntensity;
+
+  /// Primary theme color for controls and accents.
   final Color primaryColor;
+
+  /// Secondary highlight color for interactive feedback.
   final Color accentColor;
+
+  /// Daytime sky or upper backdrop color.
   final Color skyColor;
+
+  /// Daytime ground or lower surface color.
   final Color groundColor;
+
+  /// Fixed Flame virtual landscape width in logical units.
   final double virtualWidth;
+
+  /// Fixed Flame virtual landscape height in logical units.
   final double virtualHeight;
 }
 
-/// Built-in World definitions shown on the Home Hub.
+/// Built-in Playbox World and Activity definitions shown on the Home Hub.
 abstract final class WorldRegistry {
+  /// Ordered list of built-in destinations displayed on the Home Hub.
   static const List<WorldDefinition> v1Worlds = [
     WorldDefinition(
       id: WorldId.fireStation,
@@ -58,6 +90,36 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFF5D4037),
       skyColor: Color(0xFFB3E5FC),
       groundColor: Color(0xFFD7A86E),
+    ),
+    WorldDefinition(
+      id: WorldId.airplaneSky,
+      accessibilityLabel: 'Airplane Sky',
+      entrySound: SoundCue.airplaneSkyEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      primaryColor: Color(0xFF1E88E5),
+      accentColor: Color(0xFFFFCA28),
+      skyColor: Color(0xFF81D4FA),
+      groundColor: Color(0xFFE1F5FE),
+    ),
+    WorldDefinition(
+      id: WorldId.shapeSorter,
+      accessibilityLabel: 'Shape Sorter',
+      entrySound: SoundCue.shapeSorterEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      primaryColor: Color(0xFF8E24AA),
+      accentColor: Color(0xFFFF7043),
+      skyColor: Color(0xFFFFE0B2),
+      groundColor: Color(0xFFD7A86E),
+    ),
+    WorldDefinition(
+      id: WorldId.moveAndGo,
+      accessibilityLabel: 'Move & Go',
+      entrySound: SoundCue.moveAndGoEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      primaryColor: Color(0xFF43A047),
+      accentColor: Color(0xFFFF5252),
+      skyColor: Color(0xFFA5D6A7),
+      groundColor: Color(0xFF66BB6A),
     ),
   ];
 

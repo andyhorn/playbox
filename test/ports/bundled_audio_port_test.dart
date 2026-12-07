@@ -61,6 +61,25 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  test('Phase 2 spoken Move & Go Prompt cues map to dedicated bundled .wav paths', () {
+    expect(
+      BundledAudioPort.assetForCue(SoundCue.moveGoLeft),
+      equals('assets/audio/move_go_left.wav'),
+    );
+    expect(
+      BundledAudioPort.assetForCue(SoundCue.moveGoRight),
+      equals('assets/audio/move_go_right.wav'),
+    );
+    expect(
+      BundledAudioPort.assetForCue(SoundCue.moveJumpUp),
+      equals('assets/audio/move_jump_up.wav'),
+    );
+    expect(
+      BundledAudioPort.assetForCue(SoundCue.moveDuckDown),
+      equals('assets/audio/move_duck_down.wav'),
+    );
+  });
+
   test('app manifest and iOS Info.plist contain zero network, ad, or external URL entries', () async {
     final pubspec = await File('pubspec.yaml').readAsString();
     expect(pubspec, isNot(contains('http:')));

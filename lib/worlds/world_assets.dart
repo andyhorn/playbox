@@ -28,6 +28,9 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Dig Site Crane block base pad.
   static const String blockPadSprite = 'block_pad.png';
 
+  /// Filename relative to [imagePrefix] for the Airplane Sky Airplane Toy.
+  static const String airplaneSprite = 'airplane.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -43,16 +46,24 @@ abstract final class WorldAssets {
     blockPadSprite,
   ];
 
+  /// Active Flame sprite filenames loaded by the Airplane Sky World.
+  static const List<String> airplaneSkySpriteFiles = [
+    airplaneSprite,
+  ];
+
   /// Flutter asset path for a [WorldId] picture card on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
+        WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
+        WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
+        WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
 
   /// Full Flutter asset path for a sprite filename relative to [imagePrefix].
   static String imageAssetPath(String spriteFile) => '$imagePrefix$spriteFile';
 
-  /// Bundled Home Hub World card image asset paths.
+  /// Bundled Home Hub destination card image asset paths.
   static List<String> get homeHubImageAssetPaths => [
         for (final world in WorldId.values) homeCardImageAsset(world),
       ];
@@ -67,11 +78,17 @@ abstract final class WorldAssets {
         for (final file in digSiteSpriteFiles) imageAssetPath(file),
       ];
 
-  /// Every active bundled PNG image used by the Home Hub, Fire Station, and Dig Site.
+  /// Bundled Airplane Sky sprite image asset paths.
+  static List<String> get airplaneSkyImageAssetPaths => [
+        for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
+      ];
+
+  /// Every active bundled PNG image used by the Home Hub and active Worlds.
   static List<String> get activeImageAssetPaths => [
         ...homeHubImageAssetPaths,
         ...fireStationImageAssetPaths,
         ...digSiteImageAssetPaths,
+        ...airplaneSkyImageAssetPaths,
       ];
 
   /// Returns a [Paint] that gently dims a 2D sprite during Wind-Down sleep.

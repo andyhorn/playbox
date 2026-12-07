@@ -9,11 +9,28 @@ import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
+
+class _RecordingAudioPort implements AudioPort {
+  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
+      [];
+
+  @override
+  void play(
+    SoundCue cue, {
+    SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
+  }) {
+    played.add((cue: cue, intensity: intensity, volume: volume));
+  }
+}
 
 class _FakeClock implements Clock {
   _FakeClock(this._now);
@@ -168,6 +185,74 @@ void main() {
       final topLeft = tester.getTopLeft(homeButton);
       expect(topLeft.dx, equals(16.0));
       expect(topLeft.dy, equals(16.0));
+    },
+  );
+
+  testWidgets(
+    'WorldStageView routes Phase 2 destinations to dedicated Wind-Down-safe stages with HomeHoldButton',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final destinations = [
+        (WorldId.airplaneSky, AirplaneSkyStage),
+        (WorldId.shapeSorter, ShapeSorterStage),
+        (WorldId.moveAndGo, MoveAndGoStage),
+      ];
+
+      for (final (worldId, stageType) in destinations) {
+        final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+        final audio = _RecordingAudioPort();
+        final parentSettings = ParentSettingsController(
+          settings: InMemorySettingsStore(),
+          clock: clock,
+        );
+        addTearDown(parentSettings.dispose);
+
+        var returnedHome = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('app-${worldId.name}'),
+            home: WorldStageView(
+              world: WorldRegistry.byId(worldId),
+              clock: clock,
+              parentSettings: parentSettings,
+              audio: audio,
+              onReturnHome: () => returnedHome = true,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(stageType), findsOneWidget);
+        expect(find.byKey(ValueKey(worldId)), findsOneWidget);
+        expect(find.byType(Text), findsNothing);
+
+        final homeButton = find.byType(HomeHoldButton);
+        expect(homeButton, findsOneWidget);
+        expect(tester.getTopLeft(homeButton), equals(const Offset(16.0, 16.0)));
+
+        parentSettings.triggerWindDownNow();
+        await tester.pump();
+
+        await tester.tapAt(const Offset(683, 512));
+        await tester.pump();
+        await tester.tapAt(const Offset(683, 512));
+        await tester.pump();
+        expect(
+          audio.played.map((e) => e.cue),
+          equals([SoundCue.windDownYawn, SoundCue.windDownChime]),
+        );
+
+        final gesture = await tester.startGesture(tester.getCenter(homeButton));
+        await tester.pump();
+        clock.advance(const Duration(milliseconds: 800));
+        await tester.pump(const Duration(milliseconds: 16));
+        await gesture.up();
+        await tester.pump();
+
+        expect(returnedHome, isTrue);
+      }
     },
   );
 }
