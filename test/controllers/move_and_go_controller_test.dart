@@ -800,13 +800,16 @@ void main() {
         forestObstacles.add(controller.currentObstacleKind);
         expect(
           controller.currentObstacleKind,
-          equals(switch (controller.currentDirection) {
-            MoveDirection.up => MoveAndGoObstacleKind.forestLog,
-            MoveDirection.down => MoveAndGoObstacleKind.forestBranch,
+          switch (controller.currentDirection) {
+            MoveDirection.up => equals(MoveAndGoObstacleKind.forestLog),
+            MoveDirection.down => anyOf(
+                equals(MoveAndGoObstacleKind.forestBranch),
+                equals(MoveAndGoObstacleKind.forestLogArch),
+              ),
             MoveDirection.left ||
             MoveDirection.right =>
-              MoveAndGoObstacleKind.forestBoulder,
-          }),
+              equals(MoveAndGoObstacleKind.forestBoulder),
+          },
         );
         controller.pressDirection(controller.currentDirection);
         harness.clock.advance(MoveAndGoController.reactionDuration);
@@ -840,41 +843,41 @@ void main() {
   );
 
   test(
-    'cityStreet environment spawns cars, pedestrians, playful pets, and cafe awnings matching their directions',
+    'forestTrail environment spawns both forestBranch and forestLogArch for Duck Down prompts alongside logs and boulders',
     () {
       final harness = _createHarness(
-        seed: 42,
-        initialEnvironment: MoveAndGoEnvironment.cityStreet,
+        seed: 77,
+        initialEnvironment: MoveAndGoEnvironment.forestTrail,
       );
       final controller = harness.controller;
 
-      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
       harness.clock.advance(MoveAndGoController.initialPromptDelay);
       controller.tick();
 
       final seenKinds = <MoveAndGoObstacleKind>{};
-      for (var i = 0; i < 16; i++) {
+      final seenDownKinds = <MoveAndGoObstacleKind>{};
+      for (var i = 0; i < 40; i++) {
         final dir = controller.currentDirection;
         final kind = controller.currentObstacleKind;
         seenKinds.add(kind);
         switch (dir) {
           case MoveDirection.up:
-            expect(kind, equals(MoveAndGoObstacleKind.cityPet));
+            expect(kind, equals(MoveAndGoObstacleKind.forestLog));
           case MoveDirection.down:
-            expect(kind, equals(MoveAndGoObstacleKind.cityAwning));
-          case MoveDirection.left:
-          case MoveDirection.right:
+            seenDownKinds.add(kind);
             expect(
               kind,
               anyOf(
-                equals(MoveAndGoObstacleKind.cityCar),
-                equals(MoveAndGoObstacleKind.cityPerson),
+                equals(MoveAndGoObstacleKind.forestBranch),
+                equals(MoveAndGoObstacleKind.forestLogArch),
               ),
             );
+          case MoveDirection.left:
+          case MoveDirection.right:
+            expect(kind, equals(MoveAndGoObstacleKind.forestBoulder));
         }
 
-        // Advance cleanly without celebrating out of cityStreet by stumbling every 4th prompt
-        // or simply completing Prompts until cityStreet cycles.
         if (controller.completedStreak ==
             MoveAndGoController.promptsPerCelebration - 1) {
           harness.clock.advance(MoveAndGoController.obstacleApproachDuration);
@@ -891,12 +894,97 @@ void main() {
       }
 
       expect(
+        seenDownKinds,
+        containsAll(const [
+          MoveAndGoObstacleKind.forestBranch,
+          MoveAndGoObstacleKind.forestLogArch,
+        ]),
+      );
+      expect(
+        seenKinds,
+        containsAll(const [
+          MoveAndGoObstacleKind.forestLog,
+          MoveAndGoObstacleKind.forestBranch,
+          MoveAndGoObstacleKind.forestLogArch,
+          MoveAndGoObstacleKind.forestBoulder,
+        ]),
+      );
+    },
+  );
+
+  test(
+    'cityStreet environment spawns cars, pedestrians, playful pets, cafe awnings, and traffic lights matching their directions',
+    () {
+      final harness = _createHarness(
+        seed: 42,
+        initialEnvironment: MoveAndGoEnvironment.cityStreet,
+      );
+      final controller = harness.controller;
+
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      final seenKinds = <MoveAndGoObstacleKind>{};
+      final seenDownKinds = <MoveAndGoObstacleKind>{};
+      for (var i = 0; i < 40; i++) {
+        final dir = controller.currentDirection;
+        final kind = controller.currentObstacleKind;
+        seenKinds.add(kind);
+        switch (dir) {
+          case MoveDirection.up:
+            expect(kind, equals(MoveAndGoObstacleKind.cityPet));
+          case MoveDirection.down:
+            seenDownKinds.add(kind);
+            expect(
+              kind,
+              anyOf(
+                equals(MoveAndGoObstacleKind.cityAwning),
+                equals(MoveAndGoObstacleKind.cityTrafficLight),
+              ),
+            );
+          case MoveDirection.left:
+          case MoveDirection.right:
+            expect(
+              kind,
+              anyOf(
+                equals(MoveAndGoObstacleKind.cityCar),
+                equals(MoveAndGoObstacleKind.cityPerson),
+              ),
+            );
+        }
+
+        // Advance cleanly without celebrating out of cityStreet by stumbling before the 5th prompt.
+        if (controller.completedStreak ==
+            MoveAndGoController.promptsPerCelebration - 1) {
+          harness.clock.advance(MoveAndGoController.obstacleApproachDuration);
+          controller.tick();
+          harness.clock.advance(MoveAndGoController.stumbleRubDuration);
+          controller.tick();
+          harness.clock.advance(MoveAndGoController.jumpBackUpDuration);
+          controller.tick();
+        } else {
+          controller.pressDirection(dir);
+          harness.clock.advance(MoveAndGoController.reactionDuration);
+          controller.tick();
+        }
+      }
+
+      expect(
+        seenDownKinds,
+        containsAll(const [
+          MoveAndGoObstacleKind.cityAwning,
+          MoveAndGoObstacleKind.cityTrafficLight,
+        ]),
+      );
+      expect(
         seenKinds,
         containsAll(const [
           MoveAndGoObstacleKind.cityCar,
           MoveAndGoObstacleKind.cityPerson,
           MoveAndGoObstacleKind.cityPet,
           MoveAndGoObstacleKind.cityAwning,
+          MoveAndGoObstacleKind.cityTrafficLight,
         ]),
       );
     },

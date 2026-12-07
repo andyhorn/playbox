@@ -246,18 +246,35 @@ class AdventurePathBackdrop extends Component {
   /// Daytime meadow grass color for Forest Trail.
   final Color groundColor;
 
-  double _scrollOffset = 0;
+  double _scrollDistance = 0;
   double _cloudOffset = 0;
 
+  /// Continuous monotonic forward scroll distance along the adventure path.
+  double get scrollDistance => _scrollDistance;
+
   /// Current normalized forward scroll offset in `[0.0, 1.0)`.
-  double get scrollOffset => _scrollOffset;
+  double get scrollOffset => _scrollDistance % 1.0;
 
   @override
   void update(double dt) {
     super.update(dt);
     if (!controller.isPathMoving) return;
-    _scrollOffset = (_scrollOffset + dt * 1.4) % 1.0;
+    _scrollDistance += dt * 1.4;
     _cloudOffset = (_cloudOffset + dt * 18.0) % 1600.0;
+  }
+
+  double _scrollFadeAlpha(double t) {
+    if (t < 0.20) {
+      return (t / 0.20).clamp(0.0, 1.0);
+    }
+    if (t > 0.88) {
+      return ((1.0 - t) / 0.12).clamp(0.0, 1.0);
+    }
+    return 1.0;
+  }
+
+  Color _withAlpha(Color color, double alpha) {
+    return color.withValues(alpha: (color.a * alpha).clamp(0.0, 1.0));
   }
 
   @override
@@ -386,20 +403,21 @@ class AdventurePathBackdrop extends Component {
     final stripeColor = sleeping
         ? stage.dimGroundForWindDown(const Color(0xFFFFF3E0))
         : const Color(0xAAFFF8E1);
-    final stripePaint = Paint()..color = stripeColor;
 
     for (var i = 0; i < 6; i++) {
-      final t = (i / 6.0 + _scrollOffset / 6.0) % 1.0;
+      final t = (i / 6.0 + scrollOffset / 6.0) % 1.0;
+      final alpha = _scrollFadeAlpha(t);
+      if (alpha <= 0.01) continue;
       final curvedT = t * t;
-      final y = horizonY + 26 + curvedT * (size.height - horizonY - 40);
-      final w = 22 + curvedT * 58;
-      final h = 8 + curvedT * 18;
+      final y = horizonY + 18 + curvedT * (size.height - horizonY + 36);
+      final w = 16 + curvedT * 64;
+      final h = 6 + curvedT * 20;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset(cx, y), width: w, height: h),
           Radius.circular(h / 2),
         ),
-        stripePaint,
+        Paint()..color = _withAlpha(stripeColor, alpha),
       );
     }
   }
@@ -411,35 +429,49 @@ class AdventurePathBackdrop extends Component {
     bool sleeping,
   ) {
     final cx = size.width / 2;
-    final trunkColor = sleeping
+    const canopyPalette = [
+      (Color(0xFF43A047), Color(0xFF66BB6A)),
+      (Color(0xFF388E3C), Color(0xFF66BB6A)),
+      (Color(0xFF4CAF50), Color(0xFF81C784)),
+    ];
+    final baseTrunkColor = sleeping
         ? stage.dimGroundForWindDown(const Color(0xFF795548))
         : const Color(0xFF795548);
-    final canopyColor = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFF43A047))
-        : const Color(0xFF43A047);
-    final canopyHighlight = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFF66BB6A))
-        : const Color(0xFF66BB6A);
 
-    final trunkPaint = Paint()..color = trunkColor;
-    final canopyPaint = Paint()..color = canopyColor;
-    final highlightPaint = Paint()..color = canopyHighlight;
-    final outlinePaint = Paint()
-      ..color = _outlineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
+    const slots = 5;
+    final baseIndex = _scrollDistance.floor();
+    for (var k = 0; k < slots; k++) {
+      final itemIndex = baseIndex - k;
+      final t = ((_scrollDistance - itemIndex) / slots).clamp(0.0, 1.0);
+      final alpha = _scrollFadeAlpha(t);
+      if (alpha <= 0.01) continue;
 
-    const slots = 4;
-    for (var i = 0; i < slots; i++) {
-      final t = (i / slots + _scrollOffset / slots) % 1.0;
       final depth = t * t;
-      final y = horizonY + 10 + depth * (size.height - horizonY - 60);
-      final scale = 0.45 + depth * 0.95;
-      final roadHalfWidth = 105 + depth * 305;
+      final baseY = horizonY + 8 + depth * (size.height - horizonY + 260);
+      final scale = 0.16 + depth * 1.38;
+      final roadProgress = (baseY - horizonY) / (size.height - horizonY);
+      final roadHalfWidth = 105 + roadProgress * 305;
       final lateralOffset = roadHalfWidth + 95 * scale;
 
+      final trunkPaint = Paint()..color = _withAlpha(baseTrunkColor, alpha);
+      final outlinePaint = Paint()
+        ..color = _withAlpha(_outlineColor, alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * scale.clamp(0.45, 1.25);
+
       for (final side in const [-1.0, 1.0]) {
-        final pos = Offset(cx + side * lateralOffset, y - 34 * scale);
+        final paletteIdx = ((itemIndex + (side > 0 ? 1 : 0)) % 3 + 3) % 3;
+        final (rawCanopy, rawHighlight) = canopyPalette[paletteIdx];
+        final canopyColor =
+            sleeping ? stage.dimGroundForWindDown(rawCanopy) : rawCanopy;
+        final highlightColor = sleeping
+            ? stage.dimGroundForWindDown(rawHighlight)
+            : rawHighlight;
+        final canopyPaint = Paint()..color = _withAlpha(canopyColor, alpha);
+        final highlightPaint = Paint()
+          ..color = _withAlpha(highlightColor, alpha);
+
+        final pos = Offset(cx + side * lateralOffset, baseY - 34 * scale);
         final trunkRect = RRect.fromRectAndRadius(
           Rect.fromCenter(
             center: pos.translate(0, 34 * scale),
@@ -579,20 +611,21 @@ class AdventurePathBackdrop extends Component {
     final dashColor = sleeping
         ? stage.dimGroundForWindDown(const Color(0xFFFFD54F))
         : const Color(0xFFFFD54F);
-    final dashPaint = Paint()..color = dashColor;
 
     for (var i = 0; i < 6; i++) {
-      final t = (i / 6.0 + _scrollOffset / 6.0) % 1.0;
+      final t = (i / 6.0 + scrollOffset / 6.0) % 1.0;
+      final alpha = _scrollFadeAlpha(t);
+      if (alpha <= 0.01) continue;
       final curvedT = t * t;
-      final y = horizonY + 24 + curvedT * (size.height - horizonY - 36);
-      final w = 10 + curvedT * 16;
-      final h = 14 + curvedT * 42;
+      final y = horizonY + 18 + curvedT * (size.height - horizonY + 42);
+      final w = 8 + curvedT * 18;
+      final h = 10 + curvedT * 46;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset(cx, y), width: w, height: h),
           Radius.circular(w / 2),
         ),
-        dashPaint,
+        Paint()..color = _withAlpha(dashColor, alpha),
       );
     }
   }
@@ -610,28 +643,39 @@ class AdventurePathBackdrop extends Component {
       Color(0xFFFFD54F),
       Color(0xFF9575CD),
     ];
-    final outlinePaint = Paint()
-      ..color = _outlineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
-    final windowPaint = Paint()
-      ..color = sleeping ? const Color(0xFFFFF59D) : const Color(0xFFE1F5FE);
-    final lampPostPaint = Paint()
-      ..color = sleeping
-          ? stage.dimGroundForWindDown(const Color(0xFF37474F))
-          : const Color(0xFF37474F)
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round;
-    final lampGlowPaint = Paint()
-      ..color = sleeping ? const Color(0xFFFFF59D) : const Color(0xFFFFF9C4);
+    final baseWindowColor =
+        sleeping ? const Color(0xFFFFF59D) : const Color(0xFFE1F5FE);
+    final baseLampPostColor = sleeping
+        ? stage.dimGroundForWindDown(const Color(0xFF37474F))
+        : const Color(0xFF37474F);
+    final baseLampGlowColor =
+        sleeping ? const Color(0xFFFFF59D) : const Color(0xFFFFF9C4);
 
-    const slots = 4;
-    for (var i = 0; i < slots; i++) {
-      final t = (i / slots + _scrollOffset / slots) % 1.0;
+    const slots = 5;
+    final baseIndex = _scrollDistance.floor();
+    for (var k = 0; k < slots; k++) {
+      final itemIndex = baseIndex - k;
+      final t = ((_scrollDistance - itemIndex) / slots).clamp(0.0, 1.0);
+      final alpha = _scrollFadeAlpha(t);
+      if (alpha <= 0.01) continue;
+
       final depth = t * t;
-      final baseY = horizonY + 14 + depth * (size.height - horizonY - 50);
-      final scale = 0.42 + depth * 0.92;
-      final roadHalfWidth = 105 + depth * 315;
+      final baseY = horizonY + 8 + depth * (size.height - horizonY + 260);
+      final scale = 0.16 + depth * 1.38;
+      final roadProgress = (baseY - horizonY) / (size.height - horizonY);
+      final roadHalfWidth = 105 + roadProgress * 315;
+
+      final outlinePaint = Paint()
+        ..color = _withAlpha(_outlineColor, alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * scale.clamp(0.45, 1.25);
+      final windowPaint = Paint()..color = _withAlpha(baseWindowColor, alpha);
+      final lampPostPaint = Paint()
+        ..color = _withAlpha(baseLampPostColor, alpha)
+        ..strokeWidth = 7 * scale.clamp(0.35, 1.35)
+        ..strokeCap = StrokeCap.round;
+      final lampGlowPaint = Paint()
+        ..color = _withAlpha(baseLampGlowColor, alpha);
 
       for (final side in const [-1.0, 1.0]) {
         // Streetlamp right along the sidewalk curb
@@ -648,8 +692,9 @@ class AdventurePathBackdrop extends Component {
           lampGlowPaint,
         );
 
-        // Cheerful colorful shopfront/building behind the sidewalk
-        final rawColor = facadePalette[(i + (side > 0 ? 2 : 0)) % 4];
+        // Cheerful colorful shopfront/building behind the sidewalk with stable per-building color
+        final paletteIdx = ((itemIndex + (side > 0 ? 2 : 0)) % 4 + 4) % 4;
+        final rawColor = facadePalette[paletteIdx];
         final facadeColor =
             sleeping ? stage.dimGroundForWindDown(rawColor) : rawColor;
         final bWidth = 128 * scale;
@@ -663,7 +708,10 @@ class AdventurePathBackdrop extends Component {
           ),
           Radius.circular(10 * scale),
         );
-        canvas.drawRRect(buildingRect, Paint()..color = facadeColor);
+        canvas.drawRRect(
+          buildingRect,
+          Paint()..color = _withAlpha(facadeColor, alpha),
+        );
         canvas.drawRRect(buildingRect, outlinePaint);
 
         // Windows on facade
@@ -784,6 +832,8 @@ class MoveAndGoObstacleComponent extends PositionComponent {
           _renderForestLog(canvas);
         case MoveAndGoObstacleKind.forestBranch:
           _renderForestBranch(canvas);
+        case MoveAndGoObstacleKind.forestLogArch:
+          _renderForestLogArch(canvas);
         case MoveAndGoObstacleKind.forestBoulder:
           _renderForestBoulder(
             canvas,
@@ -803,6 +853,8 @@ class MoveAndGoObstacleComponent extends PositionComponent {
           _renderCityPet(canvas);
         case MoveAndGoObstacleKind.cityAwning:
           _renderCityAwning(canvas);
+        case MoveAndGoObstacleKind.cityTrafficLight:
+          _renderCityTrafficLight(canvas);
       }
 
       if (obstacleAlpha < 0.99) {
@@ -877,22 +929,39 @@ class MoveAndGoObstacleComponent extends PositionComponent {
       Paint()..color = const Color(0x66ECEFF1),
     );
 
-    // Bright striped trail cone on top
-    final conePath = Path()
-      ..moveTo(obstacleX, -130)
-      ..lineTo(obstacleX + 32, -62)
-      ..lineTo(obstacleX - 32, -62)
-      ..close();
-    canvas.drawPath(conePath, Paint()..color = const Color(0xFFFF7043));
-    canvas.drawPath(conePath, outlinePaint);
-    canvas.drawRect(
-      Rect.fromCenter(
-        center: Offset(obstacleX, -88),
-        width: 34,
-        height: 11,
-      ),
-      Paint()..color = const Color(0xFFFFFFFF),
+    // Small mossy stone perched naturally beside the boulder
+    final pebbleX = obstacleX + (onRightSide ? -44.0 : 44.0);
+    final pebbleRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(pebbleX, -14), width: 46, height: 30),
+      const Radius.circular(14),
     );
+    canvas.drawRRect(pebbleRect, Paint()..color = const Color(0xFF78909C));
+    canvas.drawRRect(pebbleRect, outlinePaint);
+
+    // Natural woodland moss cushion & leaf tuft on top of the boulder
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(obstacleX + 10, -78), width: 68, height: 22),
+      Paint()..color = const Color(0xFF66BB6A),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(obstacleX + 10, -78), width: 68, height: 22),
+      outlinePaint,
+    );
+    final leftLeaf = Path()
+      ..moveTo(obstacleX + 6, -84)
+      ..quadraticBezierTo(obstacleX - 18, -110, obstacleX - 28, -90)
+      ..quadraticBezierTo(obstacleX - 12, -80, obstacleX + 6, -84)
+      ..close();
+    final rightLeaf = Path()
+      ..moveTo(obstacleX + 12, -84)
+      ..quadraticBezierTo(obstacleX + 32, -114, obstacleX + 44, -92)
+      ..quadraticBezierTo(obstacleX + 26, -80, obstacleX + 12, -84)
+      ..close();
+    final leafPaint = Paint()..color = const Color(0xFF43A047);
+    canvas.drawPath(leftLeaf, leafPaint);
+    canvas.drawPath(leftLeaf, outlinePaint);
+    canvas.drawPath(rightLeaf, leafPaint);
+    canvas.drawPath(rightLeaf, outlinePaint);
   }
 
   void _renderForestLog(Canvas canvas) {
@@ -962,37 +1031,296 @@ class MoveAndGoObstacleComponent extends PositionComponent {
     final outlinePaint = Paint()
       ..color = _outlineColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5;
-    final woodPaint = Paint()..color = const Color(0xFF795548);
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final barkPaint = Paint()..color = const Color(0xFF6D4C41);
+    final barkLightPaint = Paint()..color = const Color(0xFF8D6E63);
+    final mossPaint = Paint()..color = const Color(0xFF66BB6A);
+    final deepLeafPaint = Paint()..color = const Color(0xFF2E7D32);
+    final leafPaint = Paint()..color = const Color(0xFF43A047);
+    final brightLeafPaint = Paint()..color = const Color(0xFF81C784);
+    final flowerPaint = Paint()..color = const Color(0xFFFFCA28);
 
-    // Side wooden posts holding the overhanging branch high enough to duck under
-    for (final side in const [-190.0, 190.0]) {
-      final postRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(side, -72), width: 28, height: 148),
-        const Radius.circular(10),
+    // Ground shadows under both chunky woodland tree trunks
+    for (final side in const [-196.0, 196.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(side, 6), width: 92, height: 24),
+        Paint()..color = const Color(0x33000000),
       );
-      canvas.drawRRect(postRect, woodPaint);
-      canvas.drawRRect(postRect, outlinePaint);
     }
 
-    // Overhanging leafy branch bar at head-height
-    final branchRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(0, -138), width: 420, height: 42),
-      const Radius.circular(20),
-    );
-    canvas.drawRRect(branchRect, woodPaint);
-    canvas.drawRRect(branchRect, outlinePaint);
+    // Two chunky mossy tree trunks flanking the trail with flared roots
+    for (final side in const [-196.0, 196.0]) {
+      final trunkPath = Path()
+        ..moveTo(side - 34, 4)
+        ..quadraticBezierTo(side - 26, -24, side - 24, -158)
+        ..lineTo(side + 24, -158)
+        ..quadraticBezierTo(side + 26, -24, side + 34, 4)
+        ..close();
+      canvas.drawPath(trunkPath, barkPaint);
+      canvas.drawPath(trunkPath, outlinePaint);
 
-    final leafPaint = Paint()..color = const Color(0xFF43A047);
-    final flowerPaint = Paint()..color = const Color(0xFFFFCA28);
+      // Bark grain lines
+      final grainPaint = Paint()
+        ..color = const Color(0xFF4E342E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(side - 8, -22),
+        Offset(side - 6, -118),
+        grainPaint,
+      );
+      canvas.drawLine(
+        Offset(side + 9, -40),
+        Offset(side + 7, -130),
+        grainPaint,
+      );
+
+      // Moss patch hugging the trunk base
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(side, -12), width: 52, height: 22),
+        mossPaint,
+      );
+    }
+
+    // Thick gnarled overhanging tree bough spanning across at head height
+    final boughPath = Path()
+      ..moveTo(-214, -152)
+      ..quadraticBezierTo(-96, -172, 0, -156)
+      ..quadraticBezierTo(104, -142, 214, -156)
+      ..lineTo(214, -122)
+      ..quadraticBezierTo(98, -110, 0, -124)
+      ..quadraticBezierTo(-102, -138, -214, -118)
+      ..close();
+    canvas.drawPath(boughPath, barkLightPaint);
+    canvas.drawPath(boughPath, outlinePaint);
+
+    // Subtle knot on the bough
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-46, -140), width: 22, height: 12),
+      Paint()
+        ..color = const Color(0xFF4E342E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+
+    // Hanging leafy vines dangling slightly to head height with big clear gap below
+    final vinePaint = Paint()
+      ..color = const Color(0xFF2E7D32)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round;
+    for (final vx in const [-128.0, -44.0, 48.0, 126.0]) {
+      final sway = math.sin(_elapsed * 3.0 + vx * 0.03) * 4.0;
+      final vinePath = Path()
+        ..moveTo(vx, -126)
+        ..quadraticBezierTo(vx + sway, -114, vx + sway * 1.4, -104);
+      canvas.drawPath(vinePath, vinePaint);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(vx + sway * 1.4, -102),
+          width: 18,
+          height: 11,
+        ),
+        brightLeafPaint,
+      );
+    }
+
+    // Lush layered foliage canopy along the overhanging bough
     for (var i = -3; i <= 3; i++) {
-      final lx = i * 54.0;
-      final ly = -138 + (i.isEven ? -18.0 : 20.0);
-      canvas.drawCircle(Offset(lx, ly), 28, leafPaint);
-      canvas.drawCircle(Offset(lx, ly), 28, outlinePaint);
+      final lx = i * 58.0;
+      final ly = -164 + (i.isEven ? -10.0 : 4.0);
+      canvas.drawCircle(Offset(lx, ly), 34, deepLeafPaint);
+      canvas.drawCircle(Offset(lx, ly), 34, outlinePaint);
+    }
+    for (var i = -3; i <= 3; i++) {
+      final lx = i * 54.0 + (i.isEven ? 6.0 : -6.0);
+      final ly = -146 + (i.isEven ? -8.0 : 12.0);
+      canvas.drawCircle(Offset(lx, ly), 27, leafPaint);
+      canvas.drawCircle(Offset(lx, ly), 27, outlinePaint);
       if (i.isOdd) {
-        canvas.drawCircle(Offset(lx, ly), 9, flowerPaint);
+        canvas.drawCircle(Offset(lx, ly - 2), 8, flowerPaint);
+      } else {
+        canvas.drawCircle(Offset(lx - 7, ly - 8), 10, brightLeafPaint);
       }
+    }
+  }
+
+  void _renderForestLogArch(Canvas canvas) {
+    final outlinePaint = Paint()
+      ..color = _outlineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final rockPaint = Paint()..color = const Color(0xFF78909C);
+    final rockHighlight = Paint()..color = const Color(0xFFB0BEC5);
+    final logPaint = Paint()..color = const Color(0xFF8D6E63);
+    final logShadowPaint = Paint()..color = const Color(0xFF5D4037);
+    final mossPaint = Paint()..color = const Color(0xFF66BB6A);
+    final fernPaint = Paint()..color = const Color(0xFF43A047);
+
+    // Ground shadows under left and right rocky banks
+    for (final side in const [-192.0, 192.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(side, 6), width: 120, height: 28),
+        Paint()..color = const Color(0x33000000),
+      );
+    }
+
+    // Left and right mossy rocky banks supporting the fallen hollow log arch
+    for (final side in const [-1.0, 1.0]) {
+      final bx = side * 192.0;
+      final bankPath = Path()
+        ..moveTo(bx - side * 42, 4)
+        ..quadraticBezierTo(bx - side * 52, -76, bx - side * 24, -124)
+        ..lineTo(bx + side * 46, -124)
+        ..quadraticBezierTo(bx + side * 62, -56, bx + side * 54, 4)
+        ..close();
+      canvas.drawPath(bankPath, rockPaint);
+      canvas.drawPath(bankPath, outlinePaint);
+
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(bx - side * 12, -52),
+          width: 34,
+          height: 18,
+        ),
+        rockHighlight,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(bx, -118), width: 82, height: 22),
+        mossPaint,
+      );
+    }
+
+    // Arched fallen hollow tree trunk spanning overhead with a clear tunnel gap below
+    final archPath = Path()
+      ..moveTo(-216, -114)
+      ..quadraticBezierTo(0, -196, 216, -114)
+      ..lineTo(202, -78)
+      ..quadraticBezierTo(0, -142, -202, -78)
+      ..close();
+    canvas.drawPath(archPath, logPaint);
+    canvas.drawPath(archPath, outlinePaint);
+
+    // Darker underside curve emphasizing the open tunnel clearance underneath
+    final undersideArc = Path()
+      ..moveTo(-194, -84)
+      ..quadraticBezierTo(0, -146, 194, -84);
+    canvas.drawPath(
+      undersideArc,
+      Paint()
+        ..color = logShadowPaint.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Wood end-grain rings at the broken left end of the fallen log
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-209, -96), width: 22, height: 38),
+      Paint()..color = const Color(0xFFD7CCC8),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-209, -96), width: 22, height: 38),
+      outlinePaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-209, -96), width: 10, height: 18),
+      Paint()
+        ..color = const Color(0xFF8D6E63)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+
+    // Bark streaks curving along the arch
+    final barkLinePaint = Paint()
+      ..color = const Color(0xFF5D4037)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCenter(center: const Offset(0, -40), width: 290, height: 205),
+      math.pi * 1.18,
+      math.pi * 0.28,
+      false,
+      barkLinePaint,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(center: const Offset(0, -32), width: 280, height: 195),
+      math.pi * 1.54,
+      math.pi * 0.28,
+      false,
+      barkLinePaint,
+    );
+
+    // Woodland moss, hanging ferns, and cute spotted red mushrooms on top of the arch
+    for (final (mx, my, r) in const [
+      (-86.0, -144.0, 20.0),
+      (-60.0, -150.0, 16.0),
+      (56.0, -148.0, 22.0),
+      (84.0, -142.0, 16.0),
+    ]) {
+      canvas.drawCircle(Offset(mx, my), r, mossPaint);
+      canvas.drawCircle(Offset(mx, my), r, outlinePaint);
+    }
+
+    // Hanging fern fronds on either side of the arch crown
+    for (final (fx, fy, dir) in const [
+      (-118.0, -124.0, -1.0),
+      (116.0, -124.0, 1.0),
+    ]) {
+      final fern = Path()
+        ..moveTo(fx, fy)
+        ..quadraticBezierTo(fx + dir * 24, fy + 10, fx + dir * 18, fy + 26)
+        ..quadraticBezierTo(fx + dir * 4, fy + 16, fx, fy)
+        ..close();
+      canvas.drawPath(fern, fernPaint);
+      canvas.drawPath(fern, outlinePaint);
+    }
+
+    // Two cheerful woodland mushrooms perched atop the arch
+    for (final (shroomX, shroomY, scale) in const [
+      (-12.0, -158.0, 1.0),
+      (22.0, -154.0, 0.78),
+    ]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(shroomX, shroomY - 6 * scale),
+            width: 12 * scale,
+            height: 18 * scale,
+          ),
+          Radius.circular(4 * scale),
+        ),
+        Paint()..color = const Color(0xFFFFF8E1),
+      );
+      final capRect = Rect.fromCenter(
+        center: Offset(shroomX, shroomY - 14 * scale),
+        width: 34 * scale,
+        height: 26 * scale,
+      );
+      canvas.drawArc(
+        capRect,
+        math.pi,
+        math.pi,
+        true,
+        Paint()..color = const Color(0xFFFF5252),
+      );
+      canvas.drawArc(capRect, math.pi, math.pi, true, outlinePaint);
+      canvas.drawCircle(
+        Offset(shroomX - 5 * scale, shroomY - 21 * scale),
+        3.5 * scale,
+        Paint()..color = const Color(0xFFFFFFFF),
+      );
+      canvas.drawCircle(
+        Offset(shroomX + 6 * scale, shroomY - 19 * scale),
+        2.8 * scale,
+        Paint()..color = const Color(0xFFFFFFFF),
+      );
     }
   }
 
@@ -1319,45 +1647,208 @@ class MoveAndGoObstacleComponent extends PositionComponent {
     final outlinePaint = Paint()
       ..color = _outlineColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5;
-    final polePaint = Paint()..color = const Color(0xFF37474F);
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    // Left and right wrought-iron street poles
-    for (final side in const [-196.0, 196.0]) {
-      final postRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(side, -76), width: 20, height: 158),
-        const Radius.circular(8),
+    // Ground shadows under both cafe canopy poles
+    for (final side in const [-198.0, 198.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(side, 6), width: 66, height: 20),
+        Paint()..color = const Color(0x33000000),
       );
-      canvas.drawRRect(postRect, polePaint);
-      canvas.drawRRect(postRect, outlinePaint);
     }
 
-    // Festive red-and-white striped cafe awning stretched overhead
+    // Red-and-white striped sidewalk cafe poles with round finial caps and bases
+    for (final side in const [-198.0, 198.0]) {
+      final baseRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(side, -6), width: 42, height: 16),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(baseRect, Paint()..color = const Color(0xFF455A64));
+      canvas.drawRRect(baseRect, outlinePaint);
+
+      final poleRect = Rect.fromCenter(
+        center: Offset(side, -92),
+        width: 22,
+        height: 164,
+      );
+      canvas.drawRect(poleRect, Paint()..color = const Color(0xFFFFFFFF));
+      for (var band = 0; band < 5; band++) {
+        final by = -168.0 + band * 32.0;
+        canvas.drawRect(
+          Rect.fromLTWH(side - 11, by, 22, 16),
+          Paint()..color = const Color(0xFFFF5252),
+        );
+      }
+      canvas.drawRect(poleRect, outlinePaint);
+
+      // Decorative gold pole finial cap
+      canvas.drawCircle(
+        Offset(side, -180),
+        13,
+        Paint()..color = const Color(0xFFFFD54F),
+      );
+      canvas.drawCircle(Offset(side, -180), 13, outlinePaint);
+    }
+
+    // Festive red-and-white striped sidewalk cafe canopy with scalloped valance at head height
     const stripeCount = 8;
     const totalWidth = 416.0;
     const stripeWidth = totalWidth / stripeCount;
+    const canopyTop = -176.0;
+    const canopyBottom = -126.0;
+    const valanceRadius = stripeWidth / 2;
+
     for (var i = 0; i < stripeCount; i++) {
       final sx = -totalWidth / 2 + i * stripeWidth;
-      final color = i.isEven
+      final fillColor = i.isEven
           ? const Color(0xFFFF5252)
           : const Color(0xFFFFFFFF);
-      final stripeRect = Rect.fromLTWH(sx, -172, stripeWidth, 54);
-      canvas.drawRect(stripeRect, Paint()..color = color);
-      canvas.drawCircle(
-        Offset(sx + stripeWidth / 2, -118),
-        stripeWidth / 2,
-        Paint()..color = color,
+      final shadeColor = i.isEven
+          ? const Color(0xFFE53935)
+          : const Color(0xFFECEFF1);
+
+      // Sloped upper awning stripe
+      canvas.drawRect(
+        Rect.fromLTWH(sx, canopyTop, stripeWidth, canopyBottom - canopyTop),
+        Paint()..color = fillColor,
       );
-      canvas.drawCircle(
-        Offset(sx + stripeWidth / 2, -118),
-        stripeWidth / 2,
-        outlinePaint,
+
+      // Scalloped hanging valance lobe right at head height (y ~ -115..-126)
+      final lobeRect = Rect.fromCircle(
+        center: Offset(sx + valanceRadius, canopyBottom),
+        radius: valanceRadius * 0.65,
       );
+      canvas.drawArc(lobeRect, 0, math.pi, true, Paint()..color = shadeColor);
+      canvas.drawArc(lobeRect, 0, math.pi, false, outlinePaint);
+
+      if (i > 0) {
+        canvas.drawLine(
+          Offset(sx, canopyTop),
+          Offset(sx, canopyBottom),
+          Paint()
+            ..color = const Color(0x55263238)
+            ..strokeWidth = 2.5,
+        );
+      }
     }
+
+    // Crisp outer frame & top header bar of the cafe canopy
     canvas.drawRect(
-      const Rect.fromLTWH(-totalWidth / 2, -172, totalWidth, 54),
+      const Rect.fromLTWH(
+        -totalWidth / 2,
+        canopyTop,
+        totalWidth,
+        canopyBottom - canopyTop,
+      ),
       outlinePaint,
     );
+    final headerRect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-totalWidth / 2 - 6, canopyTop - 10, totalWidth + 12, 14),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(headerRect, Paint()..color = const Color(0xFFFFD54F));
+    canvas.drawRRect(headerRect, outlinePaint);
+  }
+
+  void _renderCityTrafficLight(Canvas canvas) {
+    final outlinePaint = Paint()
+      ..color = _outlineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final steelPaint = Paint()..color = const Color(0xFF78909C);
+    final darkSteelPaint = Paint()..color = const Color(0xFF455A64);
+
+    // Ground shadows under left and right gantry poles
+    for (final side in const [-198.0, 198.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(side, 6), width: 70, height: 20),
+        Paint()..color = const Color(0x33000000),
+      );
+    }
+
+    // Left and right metallic city signal gantry poles with concrete footings
+    for (final side in const [-198.0, 198.0]) {
+      final footing = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(side, -9), width: 46, height: 22),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(footing, Paint()..color = const Color(0xFFB0BEC5));
+      canvas.drawRRect(footing, outlinePaint);
+
+      final poleRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(side, -98), width: 22, height: 164),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(poleRect, steelPaint);
+      canvas.drawRRect(poleRect, outlinePaint);
+    }
+
+    // Yellow-and-black striped horizontal overhead gantry beam
+    const beamRect = Rect.fromLTWH(-210, -176, 420, 26);
+    final beamRRect = RRect.fromRectAndRadius(
+      beamRect,
+      const Radius.circular(8),
+    );
+    canvas.save();
+    canvas.clipRRect(beamRRect);
+    canvas.drawRect(beamRect, Paint()..color = const Color(0xFFFFCA28));
+    final stripePaint = Paint()..color = const Color(0xFF263238);
+    for (var sx = -230.0; sx <= 230.0; sx += 38.0) {
+      final diag = Path()
+        ..moveTo(sx, -178)
+        ..lineTo(sx + 18, -178)
+        ..lineTo(sx + 4, -148)
+        ..lineTo(sx - 14, -148)
+        ..close();
+      canvas.drawPath(diag, stripePaint);
+    }
+    canvas.restore();
+    canvas.drawRRect(beamRRect, outlinePaint);
+
+    // Chunky central horizontal traffic light housing hanging right over the lane at head height
+    final housingRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: const Offset(0, -138), width: 174, height: 64),
+      const Radius.circular(18),
+    );
+    canvas.drawRRect(housingRect, darkSteelPaint);
+    canvas.drawRRect(housingRect, outlinePaint);
+
+    // Three bright glowing traffic signal lenses: red, yellow, green
+    const lights = [
+      (-52.0, Color(0xFFFF5252), Color(0x66FF5252)),
+      (0.0, Color(0xFFFFD54F), Color(0x66FFD54F)),
+      (52.0, Color(0xFF66BB6A), Color(0x6666BB6A)),
+    ];
+    for (final (lx, color, glow) in lights) {
+      final center = Offset(lx, -138);
+      // Soft glowing halo
+      canvas.drawCircle(center, 25, Paint()..color = glow);
+      // Signal lens
+      canvas.drawCircle(center, 18, Paint()..color = color);
+      canvas.drawCircle(center, 18, outlinePaint);
+      // Glossy reflection dot
+      canvas.drawCircle(
+        center.translate(-5, -5),
+        5,
+        Paint()..color = const Color(0xAAFFFFFF),
+      );
+      // Dark hood visor arch over each lens
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: 21),
+        math.pi * 1.12,
+        math.pi * 0.76,
+        false,
+        Paint()
+          ..color = _outlineColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+    }
   }
 
   void _renderDirectionBadge(

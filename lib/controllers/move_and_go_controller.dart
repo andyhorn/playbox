@@ -27,7 +27,7 @@ enum MoveAndGoEnvironment {
   /// Sunlit meadow and woodland trail with logs, branches, and boulders.
   forestTrail,
 
-  /// Cheerful daytime city street with cars, pedestrians, pets, and cafe awnings.
+  /// Cheerful daytime city street with cars, pedestrians, pets, cafe awnings, and traffic lights.
   cityStreet,
 }
 
@@ -36,10 +36,13 @@ enum MoveAndGoObstacleKind {
   /// Fallen mossy log and puddle on the forest trail (Jump Up).
   forestLog,
 
-  /// Low overhanging leafy branch arch on the forest trail (Duck Down).
+  /// Low overhanging leafy tree bough bridging the forest trail (Duck Down).
   forestBranch,
 
-  /// Chunky forest boulder and trail cone blocking a lane (Go Left / Go Right).
+  /// Mossy fallen hollow tree trunk arch spanning the forest trail (Duck Down).
+  forestLogArch,
+
+  /// Chunky mossy forest boulder and woodland bush blocking a lane (Go Left / Go Right).
   forestBoulder,
 
   /// Bright cartoon car cruising in a city lane (Go Left / Go Right).
@@ -51,8 +54,11 @@ enum MoveAndGoObstacleKind {
   /// Playful puppy trotting across the city crosswalk (Jump Up).
   cityPet,
 
-  /// Colorful striped cafe awning stretched across the street (Duck Down).
+  /// Colorful red-and-white striped cafe awning stretched across the street (Duck Down).
   cityAwning,
+
+  /// Overhead city traffic signal gantry hanging across the street (Duck Down).
+  cityTrafficLight,
 }
 
 /// High-level lifecycle phase of the Move & Go Activity loop.
@@ -695,7 +701,9 @@ class MoveAndGoController extends ChangeNotifier {
       case MoveAndGoEnvironment.forestTrail:
         return switch (direction) {
           MoveDirection.up => MoveAndGoObstacleKind.forestLog,
-          MoveDirection.down => MoveAndGoObstacleKind.forestBranch,
+          MoveDirection.down => _random.nextBool()
+              ? MoveAndGoObstacleKind.forestBranch
+              : MoveAndGoObstacleKind.forestLogArch,
           MoveDirection.left ||
           MoveDirection.right =>
             MoveAndGoObstacleKind.forestBoulder,
@@ -705,7 +713,9 @@ class MoveAndGoController extends ChangeNotifier {
           case MoveDirection.up:
             return MoveAndGoObstacleKind.cityPet;
           case MoveDirection.down:
-            return MoveAndGoObstacleKind.cityAwning;
+            return _random.nextBool()
+                ? MoveAndGoObstacleKind.cityAwning
+                : MoveAndGoObstacleKind.cityTrafficLight;
           case MoveDirection.left:
           case MoveDirection.right:
             final kind = _nextCitySideIsPerson

@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart' show ParticleSystemComponent;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -11,6 +14,7 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/worlds/world_definition.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -718,6 +722,7 @@ void main() {
           equals(MoveAndGoObstacleKind.cityPerson),
           equals(MoveAndGoObstacleKind.cityPet),
           equals(MoveAndGoObstacleKind.cityAwning),
+          equals(MoveAndGoObstacleKind.cityTrafficLight),
         ),
       );
 
@@ -725,6 +730,200 @@ void main() {
       await _advanceAndPump(tester, clock, const Duration(milliseconds: 1000));
       expect(tester.takeException(), isNull);
       expect(find.byType(Text), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'scrolls Forest Trail trees and City Street buildings continuously across multiple full scroll cycles without exceptions or Text widgets',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+
+      // Scroll through multiple full cycles in Forest Trail (> 3.0 units of scrollDistance).
+      final forestStartDistance = game.backdrop.scrollDistance;
+      var previousDistance = forestStartDistance;
+      for (var frame = 0; frame < 50; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final currentDistance = game.backdrop.scrollDistance;
+        expect(currentDistance, greaterThan(previousDistance));
+        expect(game.backdrop.scrollOffset, inInclusiveRange(0.0, 1.0));
+        expect(game.backdrop.scrollOffset, lessThan(1.0));
+        previousDistance = currentDistance;
+      }
+      expect(
+        game.backdrop.scrollDistance - forestStartDistance,
+        greaterThan(3.0),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Text), findsNothing);
+
+      // Complete 5 Prompts + celebration to transition cleanly into City Street.
+      for (var step = 1; step <= 5; step++) {
+        await _tapArrow(tester, game.controller.currentDirection);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.celebrationDuration,
+      );
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.cityStreet),
+      );
+
+      // Scroll through multiple full cycles in City Street (> 3.0 units of scrollDistance).
+      final cityStartDistance = game.backdrop.scrollDistance;
+      previousDistance = cityStartDistance;
+      for (var frame = 0; frame < 50; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final currentDistance = game.backdrop.scrollDistance;
+        expect(currentDistance, greaterThan(previousDistance));
+        expect(game.backdrop.scrollOffset, inInclusiveRange(0.0, 1.0));
+        expect(game.backdrop.scrollOffset, lessThan(1.0));
+        previousDistance = currentDistance;
+      }
+      expect(
+        game.backdrop.scrollDistance - cityStartDistance,
+        greaterThan(3.0),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Text), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'renders every Forest Trail and City Street obstacle including both down obstacle variants without exceptions or Text widgets',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      Future<Set<MoveAndGoObstacleKind>> pumpEnvironmentObstacles({
+        required MoveAndGoEnvironment environment,
+        required int seed,
+      }) async {
+        final audio = _FakeAudioPort();
+        final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+        final parentSettings = ParentSettingsController(
+          settings: InMemorySettingsStore(),
+          clock: clock,
+        );
+        addTearDown(parentSettings.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MoveAndGoStage(
+                world: WorldRegistry.byId(WorldId.moveAndGo),
+                clock: clock,
+                parentSettings: parentSettings,
+                audio: audio,
+                initialEnvironment: environment,
+                random: math.Random(seed),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final game = tester
+            .widget<GameWidget<MoveAndGoGame>>(
+              find.byType(GameWidget<MoveAndGoGame>),
+            )
+            .game!;
+
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.initialPromptDelay,
+        );
+
+        final renderedKinds = <MoveAndGoObstacleKind>{};
+        for (var i = 0; i < 36; i++) {
+          renderedKinds.add(game.controller.currentObstacleKind);
+          // Pump midway through approach so the obstacle renders prominently.
+          await _advanceAndPump(
+            tester,
+            clock,
+            const Duration(milliseconds: 1200),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(Text), findsNothing);
+
+          if (game.controller.completedStreak ==
+              MoveAndGoController.promptsPerCelebration - 1) {
+            await _advanceAndPump(
+              tester,
+              clock,
+              MoveAndGoController.obstacleApproachDuration,
+            );
+            await _advanceAndPump(
+              tester,
+              clock,
+              MoveAndGoController.stumbleRubDuration,
+            );
+            await _advanceAndPump(
+              tester,
+              clock,
+              MoveAndGoController.jumpBackUpDuration,
+            );
+          } else {
+            await _tapArrow(tester, game.controller.currentDirection);
+            await _advanceAndPump(
+              tester,
+              clock,
+              MoveAndGoController.reactionDuration,
+            );
+          }
+        }
+        return renderedKinds;
+      }
+
+      final forestRendered = await pumpEnvironmentObstacles(
+        environment: MoveAndGoEnvironment.forestTrail,
+        seed: 77,
+      );
+      expect(
+        forestRendered,
+        containsAll(const [
+          MoveAndGoObstacleKind.forestLog,
+          MoveAndGoObstacleKind.forestBranch,
+          MoveAndGoObstacleKind.forestLogArch,
+          MoveAndGoObstacleKind.forestBoulder,
+        ]),
+      );
+
+      final cityRendered = await pumpEnvironmentObstacles(
+        environment: MoveAndGoEnvironment.cityStreet,
+        seed: 42,
+      );
+      expect(
+        cityRendered,
+        containsAll(const [
+          MoveAndGoObstacleKind.cityCar,
+          MoveAndGoObstacleKind.cityPerson,
+          MoveAndGoObstacleKind.cityPet,
+          MoveAndGoObstacleKind.cityAwning,
+          MoveAndGoObstacleKind.cityTrafficLight,
+        ]),
+      );
     },
   );
 }
