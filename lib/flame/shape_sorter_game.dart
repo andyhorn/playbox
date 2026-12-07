@@ -54,7 +54,157 @@ Path buildSorterShapePath(SorterShapeKind shape, Size size) {
         ],
         cornerFraction: 0.14,
       ),
+    SorterShapeKind.hexagon => _buildHexagonPath(
+        center: Offset(cx, cy),
+        radius: radius,
+      ),
+    SorterShapeKind.moon => _buildCrescentMoonPath(
+        center: Offset(cx, cy),
+        radius: radius,
+      ),
+    SorterShapeKind.cloud => _buildCloudPath(
+        center: Offset(cx, cy),
+        radius: radius,
+      ),
+    SorterShapeKind.flower => _buildFlowerPath(
+        center: Offset(cx, cy),
+        radius: radius,
+      ),
+    SorterShapeKind.plus => _buildPlusPath(
+        center: Offset(cx, cy),
+        radius: radius,
+      ),
+    SorterShapeKind.oval => Path()
+      ..addOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy),
+          width: radius * 2.15,
+          height: radius * 1.25,
+        ),
+      ),
   };
+}
+
+Path _buildHexagonPath({
+  required Offset center,
+  required double radius,
+}) {
+  final outer = radius * 1.04;
+  final vertices = [
+    for (var i = 0; i < 6; i++)
+      Offset(
+        center.dx + math.cos(i * math.pi / 3) * outer,
+        center.dy + math.sin(i * math.pi / 3) * outer,
+      ),
+  ];
+  return _buildRoundedPolygonPath(vertices, cornerFraction: 0.14);
+}
+
+Path _buildCrescentMoonPath({
+  required Offset center,
+  required double radius,
+}) {
+  final outerCircle = Path()
+    ..addOval(
+      Rect.fromCircle(
+        center: center.translate(-radius * 0.04, 0),
+        radius: radius * 0.96,
+      ),
+    );
+  final innerCutout = Path()
+    ..addOval(
+      Rect.fromCircle(
+        center: center.translate(radius * 0.42, -radius * 0.16),
+        radius: radius * 0.80,
+      ),
+    );
+  return Path.combine(PathOperation.difference, outerCircle, innerCutout);
+}
+
+Path _buildCloudPath({
+  required Offset center,
+  required double radius,
+}) {
+  var cloud = Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          center.dx - radius * 0.78,
+          center.dy + radius * 0.10,
+          center.dx + radius * 0.78,
+          center.dy + radius * 0.60,
+        ),
+        Radius.circular(radius * 0.25),
+      ),
+    );
+  final puffs = [
+    (offset: Offset(-radius * 0.56, radius * 0.16), r: radius * 0.44),
+    (offset: Offset(-radius * 0.20, -radius * 0.14), r: radius * 0.52),
+    (offset: Offset(radius * 0.28, -radius * 0.06), r: radius * 0.44),
+    (offset: Offset(radius * 0.58, radius * 0.18), r: radius * 0.42),
+  ];
+  for (final puff in puffs) {
+    final puffPath = Path()
+      ..addOval(
+        Rect.fromCircle(center: center + puff.offset, radius: puff.r),
+      );
+    cloud = Path.combine(PathOperation.union, cloud, puffPath);
+  }
+  return cloud;
+}
+
+Path _buildFlowerPath({
+  required Offset center,
+  required double radius,
+}) {
+  var flower = Path()
+    ..addOval(Rect.fromCircle(center: center, radius: radius * 0.46));
+  const petalCount = 5;
+  final petalDistance = radius * 0.60;
+  final petalRadius = radius * 0.42;
+  for (var i = 0; i < petalCount; i++) {
+    final angle = -math.pi / 2 + i * (2 * math.pi / petalCount);
+    final petalCenter = Offset(
+      center.dx + math.cos(angle) * petalDistance,
+      center.dy + math.sin(angle) * petalDistance,
+    );
+    final petalPath = Path()
+      ..addOval(Rect.fromCircle(center: petalCenter, radius: petalRadius));
+    flower = Path.combine(PathOperation.union, flower, petalPath);
+  }
+  return flower;
+}
+
+Path _buildPlusPath({
+  required Offset center,
+  required double radius,
+}) {
+  final barLength = radius * 1.92;
+  final barThickness = radius * 0.74;
+  final corner = Radius.circular(radius * 0.24);
+  final horizontalBar = Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center,
+          width: barLength,
+          height: barThickness,
+        ),
+        corner,
+      ),
+    );
+  final verticalBar = Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center,
+          width: barThickness,
+          height: barLength,
+        ),
+        corner,
+      ),
+    );
+  return Path.combine(PathOperation.union, horizontalBar, verticalBar);
 }
 
 Path _buildRoundedPolygonPath(
@@ -140,6 +290,11 @@ class ShapeSorterGame extends FlameGame {
   StreamSubscription<ShapeSorterEffectEvent>? _effectsSubscription;
   final List<ShapeCutoutComponent> _cutoutComponents = [];
   final List<ShapePieceComponent> _pieceComponents = [];
+  ShapeCelebrationOverlayComponent? _celebrationOverlay;
+
+  /// Normalized progress (`0.0..1.0`) through the active 3-of-3 celebration.
+  double get celebrationProgress =>
+      _celebrationOverlay?.celebrationProgress ?? controller.celebrationProgress;
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -169,6 +324,13 @@ class ShapeSorterGame extends FlameGame {
       _pieceComponents.add(piece);
       world.add(piece);
     }
+
+    final celebrationOverlay = ShapeCelebrationOverlayComponent(
+      controller: controller,
+      viewportSize: size,
+    )..priority = 22;
+    _celebrationOverlay = celebrationOverlay;
+    world.add(celebrationOverlay);
 
     world.add(
       stage.NightSkyComponent(
@@ -320,8 +482,8 @@ class ShapeSorterGame extends FlameGame {
 
   @override
   void update(double dt) {
-    super.update(dt);
     controller.tick();
+    super.update(dt);
   }
 
   @override
@@ -560,6 +722,7 @@ class ShapePieceComponent extends PositionComponent {
   static const double _bounceBackDuration = 0.26;
 
   double _elapsed = 0;
+  double _celebrationElapsed = 0;
   Offset? _bounceBackOrigin;
   double _bounceBackElapsed = 0;
 
@@ -586,6 +749,8 @@ class ShapePieceComponent extends PositionComponent {
 
     if (piece.isDragged) {
       cancelBounceBack();
+      _celebrationElapsed = 0;
+      angle = 0;
       priority = 20;
       position.setValues(piece.position.dx, piece.position.dy);
       scale.setValues(_draggedScale, _draggedScale);
@@ -595,6 +760,27 @@ class ShapePieceComponent extends PositionComponent {
     if (controller.isSleeping || piece.isMatched) {
       cancelBounceBack();
     }
+
+    final isCelebratingMatch =
+        controller.isCelebrating && !controller.isSleeping && piece.isMatched;
+
+    if (isCelebratingMatch) {
+      _celebrationElapsed += dt;
+      final hopWave = math.sin(_celebrationElapsed * 9.5 + slotIndex * 0.45).abs();
+      final bobOffsetY = -hopWave * 22.0;
+      position.setValues(piece.position.dx, piece.position.dy + bobOffsetY);
+      angle = math.sin(_celebrationElapsed * 8.5 + slotIndex * 0.5) * 0.16;
+      priority = 8;
+
+      if (children.whereType<ScaleEffect>().isEmpty) {
+        final danceScale = 1.0 + hopWave * 0.10;
+        scale.setValues(danceScale, danceScale);
+      }
+      return;
+    }
+
+    _celebrationElapsed = 0;
+    angle = 0;
 
     if (_bounceBackOrigin != null) {
       _bounceBackElapsed += dt;
@@ -641,6 +827,33 @@ class ShapePieceComponent extends PositionComponent {
           ..color = const Color(0xFFFFD54F).withValues(alpha: 0.5 * glowPulse)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 28
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    // Warm pulsing golden celebration halo behind each matched shape.
+    final isCelebratingMatch =
+        controller.isCelebrating && !sleeping && piece.isMatched;
+    if (isCelebratingMatch) {
+      final haloPulse =
+          0.65 + 0.35 * math.sin(_celebrationElapsed * 10 + slotIndex).abs();
+      final quietScale = controller.isQuietMode ? 0.55 : 1.0;
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFFFD54F)
+              .withValues(alpha: 0.48 * haloPulse * quietScale)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 34
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFFFF176)
+              .withValues(alpha: 0.85 * haloPulse * quietScale)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 16
           ..strokeJoin = StrokeJoin.round,
       );
     }
@@ -699,6 +912,433 @@ class ShapePieceComponent extends PositionComponent {
         color: const Color(0xFFE0E6EE).withValues(alpha: 0.85),
       );
       stage.renderSleepCue(canvas, centerX: size.x / 2, top: 18);
+    }
+  }
+}
+
+class _HeroCelebrationStar {
+  const _HeroCelebrationStar({
+    required this.target,
+    required this.outerRadius,
+    required this.delay,
+    required this.spinRate,
+  });
+
+  final Offset target;
+  final double outerRadius;
+  final double delay;
+  final double spinRate;
+}
+
+class _ConfettiPiece {
+  const _ConfettiPiece({
+    required this.startX,
+    required this.startY,
+    required this.fallDistance,
+    required this.swayAmplitude,
+    required this.swayFrequency,
+    required this.phase,
+    required this.spinSpeed,
+    required this.size,
+    required this.color,
+    required this.isStar,
+  });
+
+  final double startX;
+  final double startY;
+  final double fallDistance;
+  final double swayAmplitude;
+  final double swayFrequency;
+  final double phase;
+  final double spinSpeed;
+  final double size;
+  final Color color;
+  final bool isStar;
+}
+
+/// Full-board joyful celebration overlay rendered during 3-of-3 board completion.
+class ShapeCelebrationOverlayComponent extends Component {
+  /// Creates a celebration overlay covering [viewportSize] driven by [controller].
+  ShapeCelebrationOverlayComponent({
+    required this.controller,
+    required this.viewportSize,
+  }) : _confetti = _buildConfettiPieces(viewportSize);
+
+  /// Number of confetti ribbons and mini-stars rendered in normal mode.
+  static const int fullConfettiCount = 44;
+
+  /// Reduced confetti count rendered when Quiet Mode is enabled.
+  static const int quietConfettiCount = 22;
+
+  static const List<Color> _rainbowColors = [
+    Color(0xFFEF5350),
+    Color(0xFFFFA726),
+    Color(0xFFFFEE58),
+    Color(0xFF66BB6A),
+    Color(0xFF42A5F5),
+    Color(0xFFAB47BC),
+  ];
+
+  static const List<Color> _confettiPalette = [
+    Color(0xFFE53935),
+    Color(0xFF1E88E5),
+    Color(0xFFFFCA28),
+    Color(0xFF8E24AA),
+    Color(0xFFEC407A),
+    Color(0xFF43A047),
+    Color(0xFFFB8C00),
+    Color(0xFF29B6F6),
+  ];
+
+  static const List<_HeroCelebrationStar> _heroStars = [
+    _HeroCelebrationStar(
+      target: Offset(195, 225),
+      outerRadius: 34,
+      delay: 0.04,
+      spinRate: -2.2,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(355, 136),
+      outerRadius: 40,
+      delay: 0.02,
+      spinRate: 2.5,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(520, 104),
+      outerRadius: 36,
+      delay: 0.06,
+      spinRate: -2.8,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(683, 92),
+      outerRadius: 46,
+      delay: 0.0,
+      spinRate: 2.1,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(846, 104),
+      outerRadius: 36,
+      delay: 0.06,
+      spinRate: 2.8,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(1011, 136),
+      outerRadius: 40,
+      delay: 0.02,
+      spinRate: -2.5,
+    ),
+    _HeroCelebrationStar(
+      target: Offset(1171, 225),
+      outerRadius: 34,
+      delay: 0.04,
+      spinRate: 2.2,
+    ),
+  ];
+
+  /// Shape Sorter controller supplying celebration, sleep, and Quiet Mode state.
+  final ShapeSorterController controller;
+
+  /// Virtual viewport size (`1366x1024`) covered by the celebration visuals.
+  final Size viewportSize;
+
+  final List<_ConfettiPiece> _confetti;
+  double _elapsed = 0;
+
+  /// Whether the celebration overlay is currently visible on screen.
+  bool get isCelebrationVisible =>
+      controller.isCelebrating && !controller.isSleeping;
+
+  /// Normalized celebration progress (`0.0..1.0`), combining controller clock and frame dt.
+  double get celebrationProgress {
+    if (!isCelebrationVisible) return 0.0;
+    final totalSeconds =
+        ShapeSorterController.boardCelebrationDuration.inMicroseconds /
+            Duration.microsecondsPerSecond;
+    final dtProgress =
+        totalSeconds > 0 ? (_elapsed / totalSeconds).clamp(0.0, 1.0) : 1.0;
+    return math.max(controller.celebrationProgress, dtProgress);
+  }
+
+  /// Number of active falling confetti pieces rendered on the current frame.
+  int get activeConfettiCount {
+    if (!isCelebrationVisible) return 0;
+    return controller.isQuietMode ? quietConfettiCount : fullConfettiCount;
+  }
+
+  static List<_ConfettiPiece> _buildConfettiPieces(Size viewportSize) {
+    final rng = math.Random(2026);
+    return List.generate(fullConfettiCount, (index) {
+      final laneX = (index + 0.5) / fullConfettiCount * viewportSize.width;
+      final jitterX = (rng.nextDouble() - 0.5) * 44;
+      return _ConfettiPiece(
+        startX: (laneX + jitterX).clamp(36.0, viewportSize.width - 36.0),
+        startY: -70.0 - rng.nextDouble() * 190.0,
+        fallDistance: viewportSize.height * (0.85 + rng.nextDouble() * 0.45),
+        swayAmplitude: 18.0 + rng.nextDouble() * 34.0,
+        swayFrequency: 2.0 + rng.nextDouble() * 2.5,
+        phase: rng.nextDouble() * math.pi * 2,
+        spinSpeed: (rng.nextBool() ? 1 : -1) * (4.0 + rng.nextDouble() * 5.0),
+        size: 13.0 + rng.nextDouble() * 10.0,
+        color: _confettiPalette[index % _confettiPalette.length],
+        isStar: index % 3 == 0,
+      );
+    });
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (isCelebrationVisible) {
+      _elapsed += dt;
+    } else {
+      _elapsed = 0;
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (!isCelebrationVisible) return;
+
+    final progress = celebrationProgress;
+    final bloomT = (progress / 0.20).clamp(0.0, 1.0);
+    final bloom = 1.0 - math.pow(1.0 - bloomT, 3).toDouble();
+    final fadeOut = progress > 0.78
+        ? (1.0 - (progress - 0.78) / 0.22).clamp(0.0, 1.0)
+        : 1.0;
+    final envelope = bloom * fadeOut;
+    final quietFactor = controller.isQuietMode ? 0.55 : 1.0;
+
+    _renderSunburst(
+      canvas,
+      progress: progress,
+      bloom: bloom,
+      alphaScale: envelope * quietFactor,
+    );
+    _renderRainbowArch(
+      canvas,
+      bloom: bloom,
+      alphaScale: envelope * quietFactor,
+    );
+    _renderHeroStars(
+      canvas,
+      progress: progress,
+      fadeOut: fadeOut,
+      quietFactor: quietFactor,
+    );
+    _renderConfetti(
+      canvas,
+      progress: progress,
+      fadeOut: fadeOut,
+    );
+  }
+
+  void _renderSunburst(
+    Canvas canvas, {
+    required double progress,
+    required double bloom,
+    required double alphaScale,
+  }) {
+    final center = Offset(
+      viewportSize.width / 2,
+      ShapeSorterController.defaultCutoutCenters.first.dy,
+    );
+
+    // Warm translucent golden radial bloom.
+    final haloRadius = 430.0 * (0.65 + 0.35 * bloom);
+    canvas.drawCircle(
+      center,
+      haloRadius,
+      Paint()
+        ..color = const Color(0xFFFFE082).withValues(alpha: 0.16 * alphaScale),
+    );
+
+    // 12 gently rotating radiant golden sunbeam wedges.
+    const rayCount = 12;
+    final rayLength = 540.0 * bloom;
+    const halfSpread = 0.105;
+    final baseRotation = progress * 0.48;
+    final rayPaint = Paint()
+      ..color = const Color(0xFFFFD54F).withValues(alpha: 0.15 * alphaScale);
+
+    for (var i = 0; i < rayCount; i++) {
+      final angle = baseRotation + i * (math.pi * 2 / rayCount);
+      final leftAngle = angle - halfSpread;
+      final rightAngle = angle + halfSpread;
+      final rayPath = Path()
+        ..moveTo(center.dx, center.dy)
+        ..lineTo(
+          center.dx + math.cos(leftAngle) * rayLength,
+          center.dy + math.sin(leftAngle) * rayLength,
+        )
+        ..lineTo(
+          center.dx + math.cos(rightAngle) * rayLength,
+          center.dy + math.sin(rightAngle) * rayLength,
+        )
+        ..close();
+      canvas.drawPath(rayPath, rayPaint);
+    }
+  }
+
+  void _renderRainbowArch(
+    Canvas canvas, {
+    required double bloom,
+    required double alphaScale,
+  }) {
+    final archCenter = Offset(viewportSize.width / 2, 540);
+    const startAngle = math.pi * 1.12;
+    const fullSweep = math.pi * 0.76;
+    final sweep = fullSweep * bloom;
+    if (sweep <= 0.01) return;
+
+    for (var i = 0; i < _rainbowColors.length; i++) {
+      final radius = 466.0 - i * 19.0;
+      final rect = Rect.fromCircle(center: archCenter, radius: radius);
+      canvas.drawArc(
+        rect,
+        startAngle,
+        sweep,
+        false,
+        Paint()
+          ..color = _rainbowColors[i].withValues(alpha: 0.38 * alphaScale)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 17
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  void _renderHeroStars(
+    Canvas canvas, {
+    required double progress,
+    required double fadeOut,
+    required double quietFactor,
+  }) {
+    final origin = Offset(
+      viewportSize.width / 2,
+      ShapeSorterController.defaultCutoutCenters.first.dy,
+    );
+
+    for (final star in _heroStars) {
+      final localT = ((progress - star.delay) / 0.28).clamp(0.0, 1.0);
+      if (localT <= 0.0) continue;
+
+      final eased = 1.0 - math.pow(1.0 - localT, 3).toDouble();
+      final pos = Offset.lerp(origin, star.target, eased)!;
+      final overshoot =
+          localT < 0.75 ? 1.0 + math.sin(localT / 0.75 * math.pi) * 0.22 : 1.0;
+      final starScale = (eased * overshoot * (0.85 + 0.15 * fadeOut)).clamp(
+        0.0,
+        1.35,
+      );
+      final alpha = (eased * fadeOut * quietFactor).clamp(0.0, 1.0);
+      final rotation = progress * star.spinRate;
+
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      canvas.rotate(rotation);
+      canvas.scale(starScale, starScale);
+
+      // Soft warm golden glow halo behind each celebration star.
+      canvas.drawCircle(
+        Offset.zero,
+        star.outerRadius * 1.18,
+        Paint()
+          ..color = const Color(0xFFFFE082).withValues(alpha: 0.32 * alpha),
+      );
+
+      final outerPath = stage.buildStarPath(
+        Offset.zero,
+        outerRadius: star.outerRadius,
+        innerRadius: star.outerRadius * 0.48,
+      );
+      canvas.drawPath(
+        outerPath,
+        Paint()..color = const Color(0xFFFFCA28).withValues(alpha: alpha),
+      );
+      canvas.drawPath(
+        outerPath,
+        Paint()
+          ..color = const Color(0xFF4E342E).withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.5
+          ..strokeJoin = StrokeJoin.round,
+      );
+
+      // Bright white gleaming center star.
+      final innerPath = stage.buildStarPath(
+        Offset.zero,
+        outerRadius: star.outerRadius * 0.44,
+        innerRadius: star.outerRadius * 0.22,
+      );
+      canvas.drawPath(
+        innerPath,
+        Paint()
+          ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.88 * alpha),
+      );
+
+      canvas.restore();
+    }
+  }
+
+  void _renderConfetti(
+    Canvas canvas, {
+    required double progress,
+    required double fadeOut,
+  }) {
+    final count = activeConfettiCount;
+    final baseAlpha = (controller.isQuietMode ? 0.52 : 0.94) * fadeOut;
+    if (count == 0 || baseAlpha <= 0.01) return;
+
+    for (var i = 0; i < count; i++) {
+      final piece = _confetti[i];
+      final x = piece.startX +
+          math.sin(progress * math.pi * piece.swayFrequency + piece.phase) *
+              piece.swayAmplitude;
+      final y = piece.startY + progress * piece.fallDistance;
+      if (y < -40 || y > viewportSize.height + 40) continue;
+
+      final spin = progress * piece.spinSpeed + piece.phase;
+      final flipY = 0.38 + 0.62 * math.cos(spin * 1.4).abs();
+
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(spin);
+
+      if (piece.isStar) {
+        final starPath = stage.buildStarPath(
+          Offset.zero,
+          outerRadius: piece.size * 0.65,
+          innerRadius: piece.size * 0.31,
+        );
+        canvas.drawPath(
+          starPath,
+          Paint()..color = piece.color.withValues(alpha: baseAlpha),
+        );
+        canvas.drawPath(
+          starPath,
+          Paint()
+            ..color = const Color(0xFF3E2723).withValues(alpha: baseAlpha * 0.65)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0
+            ..strokeJoin = StrokeJoin.round,
+        );
+      } else {
+        canvas.scale(1.0, flipY);
+        final ribbonRect = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: piece.size * 1.35,
+            height: piece.size * 0.58,
+          ),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(
+          ribbonRect,
+          Paint()..color = piece.color.withValues(alpha: baseAlpha),
+        );
+      }
+
+      canvas.restore();
     }
   }
 }

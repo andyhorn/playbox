@@ -26,6 +26,24 @@ enum SorterShapeKind {
 
   /// Upright diamond shape.
   diamond,
+
+  /// Chunky rounded six-sided hexagon shape.
+  hexagon,
+
+  /// Curved storybook crescent moon shape.
+  moon,
+
+  /// Puffy cartoon cloud shape.
+  cloud,
+
+  /// Chunky five-petal flower shape.
+  flower,
+
+  /// Chunky rounded plus shape.
+  plus,
+
+  /// Wide horizontal oval shape.
+  oval,
 }
 
 /// Visual effect types emitted by [ShapeSorterController] for the Flame canvas.
@@ -202,7 +220,7 @@ class ShapeSorterController extends ChangeNotifier {
   static const Duration hintPulseDuration = Duration(milliseconds: 1100);
 
   /// Duration of the 3-of-3 board completion celebration before dealing a new board.
-  static const Duration boardCelebrationDuration = Duration(milliseconds: 1200);
+  static const Duration boardCelebrationDuration = Duration(milliseconds: 1500);
 
   /// Horizontal margin clamping dragged shapes inside the visible play canvas.
   static const double _dragMarginX = 110.0;
@@ -222,6 +240,12 @@ class ShapeSorterController extends ChangeNotifier {
       SorterShapeKind.star => const Color(0xFF8E24AA),
       SorterShapeKind.heart => const Color(0xFFEC407A),
       SorterShapeKind.diamond => const Color(0xFF43A047),
+      SorterShapeKind.hexagon => const Color(0xFFFB8C00),
+      SorterShapeKind.moon => const Color(0xFF3949AB),
+      SorterShapeKind.cloud => const Color(0xFF29B6F6),
+      SorterShapeKind.flower => const Color(0xFFD81B60),
+      SorterShapeKind.plus => const Color(0xFF00897B),
+      SorterShapeKind.oval => const Color(0xFF7CB342),
     };
   }
 
@@ -243,6 +267,7 @@ class ShapeSorterController extends ChangeNotifier {
   SorterShapeKind? _hintedTrayShape;
   DateTime? _hintEndsAt;
   bool _isCelebrating = false;
+  DateTime? _celebrationStartedAt;
   DateTime? _celebrationEndsAt;
   bool _isSleeping;
   bool _nextSleepCueIsChime = false;
@@ -270,6 +295,18 @@ class ShapeSorterController extends ChangeNotifier {
 
   /// Whether the 3-of-3 board completion celebration is currently playing.
   bool get isCelebrating => _isCelebrating;
+
+  /// Normalized progress (`0.0..1.0`) through the active board celebration window.
+  double get celebrationProgress {
+    if (!_isCelebrating || _isSleeping || _celebrationStartedAt == null) {
+      return 0.0;
+    }
+    final elapsedMicros =
+        _clock.now().difference(_celebrationStartedAt!).inMicroseconds;
+    final totalMicros = boardCelebrationDuration.inMicroseconds;
+    if (totalMicros <= 0) return 1.0;
+    return (elapsedMicros / totalMicros).clamp(0.0, 1.0);
+  }
 
   /// Whether Wind-Down sleep mode is currently active on the board.
   bool get isSleeping => _isSleeping;
@@ -467,6 +504,7 @@ class ShapeSorterController extends ChangeNotifier {
         _celebrationEndsAt != null &&
         !now.isBefore(_celebrationEndsAt!)) {
       _isCelebrating = false;
+      _celebrationStartedAt = null;
       _celebrationEndsAt = null;
       _dealFreshBoard();
       changed = true;
@@ -577,6 +615,7 @@ class ShapeSorterController extends ChangeNotifier {
 
   void _startBoardCelebration(DateTime now) {
     _isCelebrating = true;
+    _celebrationStartedAt = now;
     _celebrationEndsAt = now.add(boardCelebrationDuration);
     _audio.play(
       SoundCue.celebrationFanfare,
@@ -610,14 +649,24 @@ class ShapeSorterController extends ChangeNotifier {
   void _enterSleepMode() {
     _isSleeping = true;
     _isCelebrating = false;
+    _celebrationStartedAt = null;
     _celebrationEndsAt = null;
     _clearHints();
   }
 
   void _dealFreshBoard() {
-    final catalog = List<SorterShapeKind>.of(SorterShapeKind.values)
+    final previousShapes = _cutouts.map((cutout) => cutout.shape).toSet();
+    final freshPool = SorterShapeKind.values
+        .where((shape) => !previousShapes.contains(shape))
+        .toList()
       ..shuffle(_random);
-    final chosen = catalog.take(shapesPerBoard).toList();
+    final chosen = <SorterShapeKind>[
+      ...freshPool.take(shapesPerBoard),
+    ];
+    if (chosen.length < shapesPerBoard) {
+      final fallbackPool = previousShapes.toList()..shuffle(_random);
+      chosen.addAll(fallbackPool.take(shapesPerBoard - chosen.length));
+    }
 
     // Rotate tray order by 1 or 2 slots so no piece starts directly beneath its cutout.
     final shift = 1 + _random.nextInt(shapesPerBoard - 1);

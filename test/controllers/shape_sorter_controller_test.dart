@@ -83,7 +83,7 @@ void main() {
   }
 
   test(
-    'catalog has 6 unmistakable shapes with distinct colors and deals 3 shuffled shapes clear of corner controls',
+    'catalog has 12 unmistakable shapes with distinct colors and deals 3 shuffled shapes clear of corner controls',
     () {
       expect(
         SorterShapeKind.values,
@@ -94,13 +94,19 @@ void main() {
           SorterShapeKind.star,
           SorterShapeKind.heart,
           SorterShapeKind.diamond,
+          SorterShapeKind.hexagon,
+          SorterShapeKind.moon,
+          SorterShapeKind.cloud,
+          SorterShapeKind.flower,
+          SorterShapeKind.plus,
+          SorterShapeKind.oval,
         ]),
       );
 
       final colors = SorterShapeKind.values
           .map(ShapeSorterController.colorForShape)
           .toSet();
-      expect(colors, hasLength(6));
+      expect(colors, hasLength(12));
 
       final subject = createSubject(seed: 11);
       final controller = subject.controller;
@@ -129,6 +135,42 @@ void main() {
         expect(piece.isDragged, isFalse);
         expect(piece.position, equals(piece.trayPosition));
       }
+    },
+  );
+
+  test(
+    'consecutive boards deal non-overlapping fresh shapes to maximize variety across all 12 shapes',
+    () {
+      final subject = createSubject(seed: 42);
+      final controller = subject.controller;
+      final seenShapes = <SorterShapeKind>{};
+
+      var previousShapes = controller.cutouts.map((c) => c.shape).toSet();
+      seenShapes.addAll(previousShapes);
+
+      for (var board = 0; board < 12; board++) {
+        for (var i = 0; i < ShapeSorterController.shapesPerBoard; i++) {
+          final piece = controller.pieces.firstWhere((p) => !p.isMatched);
+          final cutout = controller.cutoutFor(piece.shape);
+          controller.handlePointerDown(board * 10 + i + 1, piece.trayPosition);
+          controller.handlePointerMove(board * 10 + i + 1, cutout.position);
+        }
+        subject.clock.advance(ShapeSorterController.boardCelebrationDuration);
+        controller.tick();
+
+        final nextShapes = controller.cutouts.map((c) => c.shape).toSet();
+        expect(nextShapes, hasLength(ShapeSorterController.shapesPerBoard));
+        expect(
+          nextShapes.intersection(previousShapes),
+          isEmpty,
+          reason:
+              'Board ${board + 1} should not repeat shapes from the immediately preceding board',
+        );
+        seenShapes.addAll(nextShapes);
+        previousShapes = nextShapes;
+      }
+
+      expect(seenShapes.length, greaterThanOrEqualTo(10));
     },
   );
 
@@ -349,13 +391,20 @@ void main() {
   );
 
   test(
-    'matching all 3 shapes triggers 1.2s celebration burst with celebrationFanfare before dealing a fresh shuffled board',
+    'matching all 3 shapes triggers 1.5s celebration burst with celebrationFanfare and progress before dealing a fresh shuffled board',
     () {
+      expect(
+        ShapeSorterController.boardCelebrationDuration,
+        equals(const Duration(milliseconds: 1500)),
+      );
+
       final subject = createSubject(seed: 23);
       final controller = subject.controller;
       final effects = <ShapeSorterEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
+
+      expect(controller.celebrationProgress, equals(0.0));
 
       for (var i = 0; i < 2; i++) {
         final piece = controller.pieces.firstWhere((p) => !p.isMatched);
@@ -367,6 +416,7 @@ void main() {
 
       expect(controller.matchedCount, equals(2));
       expect(controller.isCelebrating, isFalse);
+      expect(controller.celebrationProgress, equals(0.0));
 
       subject.audio.played.clear();
       effects.clear();
@@ -378,6 +428,7 @@ void main() {
 
       expect(controller.matchedCount, equals(3));
       expect(controller.isCelebrating, isTrue);
+      expect(controller.celebrationProgress, equals(0.0));
       expect(
         subject.audio.played.map((e) => e.cue),
         equals([SoundCue.shapeSnapChime, SoundCue.celebrationFanfare]),
@@ -395,16 +446,33 @@ void main() {
       );
       expect(effects.last.subdued, isFalse);
 
-      // Still celebrating at 1100ms.
-      subject.clock.advance(const Duration(milliseconds: 1100));
+      // Halfway through celebration window -> progress is ~0.5 and still celebrating.
+      final halfDuration = Duration(
+        milliseconds:
+            ShapeSorterController.boardCelebrationDuration.inMilliseconds ~/ 2,
+      );
+      subject.clock.advance(halfDuration);
       controller.tick();
       expect(controller.isCelebrating, isTrue);
+      expect(controller.celebrationProgress, closeTo(0.5, 0.01));
       expect(controller.matchedCount, equals(3));
 
-      // Deals a fresh board at 1200ms.
+      // Still celebrating 100ms before the full duration ends.
+      final remainingBeforeEnd =
+          ShapeSorterController.boardCelebrationDuration -
+              halfDuration -
+              const Duration(milliseconds: 100);
+      subject.clock.advance(remainingBeforeEnd);
+      controller.tick();
+      expect(controller.isCelebrating, isTrue);
+      expect(controller.celebrationProgress, greaterThan(0.9));
+      expect(controller.matchedCount, equals(3));
+
+      // Deals a fresh board at full boardCelebrationDuration.
       subject.clock.advance(const Duration(milliseconds: 100));
       controller.tick();
       expect(controller.isCelebrating, isFalse);
+      expect(controller.celebrationProgress, equals(0.0));
       expect(controller.matchedCount, equals(0));
       expect(controller.pieces.every((p) => !p.isMatched), isTrue);
       expect(controller.cutouts.every((c) => !c.isFilled), isTrue);
