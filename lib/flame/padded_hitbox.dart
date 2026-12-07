@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
+import 'package:flame/game.dart';
 import 'package:playbox/worlds/sandbox_definition.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
@@ -21,7 +21,7 @@ mixin PaddedHitbox on PositionComponent {
 }
 
 /// Loads and renders a bundled 2D [Sprite] with Wind-Down tint and fallback silhouette.
-mixin BundledSprite on PositionComponent, HasGameReference<PlayboxWorldGame> {
+mixin BundledSprite on PositionComponent, HasGameReference<FlameGame> {
   Sprite? _sprite;
   Future<void>? _spriteLoadFuture;
 

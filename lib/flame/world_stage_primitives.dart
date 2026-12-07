@@ -1,0 +1,202 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flame/camera.dart';
+import 'package:flame/components.dart';
+import 'package:flame/particles.dart';
+import 'package:flutter/painting.dart' show HSLColor;
+
+final math.Random _defaultParticleRandom = math.Random();
+
+/// Virtual landscape width shared by all Flame Worlds.
+const double worldStageVirtualWidth = 1366.0;
+
+/// Virtual landscape height shared by all Flame Worlds.
+const double worldStageVirtualHeight = 1024.0;
+
+/// Fixed virtual landscape resolution shared by all Flame Worlds.
+const Size worldStageVirtualSize = Size(
+  worldStageVirtualWidth,
+  worldStageVirtualHeight,
+);
+
+/// Fraction of virtual canvas height occupied by the World ground band.
+const double worldStageGroundHeightRatio = 0.30;
+
+/// Night sky background color used across all Worlds during Wind-Down.
+const Color nightSkyColor = Color(0xFF0D1B2A);
+
+/// Returns [base] darkened into the Wind-Down night lightness band.
+Color dimGroundForWindDown(Color base) {
+  final hsl = HSLColor.fromColor(base);
+  final dimmedLightness = (hsl.lightness * 0.35).clamp(0.08, 0.35);
+  return hsl.withLightness(dimmedLightness).toColor();
+}
+
+/// Creates a top-left anchored fixed-resolution camera for a Flame World.
+CameraComponent createWorldStageCamera({
+  Size viewportSize = worldStageVirtualSize,
+}) {
+  return CameraComponent.withFixedResolution(
+    width: viewportSize.width,
+    height: viewportSize.height,
+    viewfinder: Viewfinder()..anchor = Anchor.topLeft,
+  );
+}
+
+/// Starry night sky and crescent moon overlay rendered during Wind-Down.
+class NightSkyComponent extends Component {
+  /// Creates a Wind-Down night sky overlay covering [viewportSize].
+  NightSkyComponent({
+    this.viewportSize = worldStageVirtualSize,
+    required this.isVisible,
+  });
+
+  /// Virtual dimensions covered by the starfield and moon.
+  final Size viewportSize;
+
+  /// Returns whether the night sky overlay should be drawn on the current frame.
+  final bool Function() isVisible;
+
+  static const List<Offset> _starPositions = [
+    Offset(0.12, 0.14),
+    Offset(0.24, 0.28),
+    Offset(0.37, 0.11),
+    Offset(0.49, 0.22),
+    Offset(0.62, 0.13),
+    Offset(0.75, 0.26),
+    Offset(0.86, 0.17),
+    Offset(0.18, 0.42),
+    Offset(0.55, 0.39),
+    Offset(0.79, 0.44),
+  ];
+
+  final Paint _starPaint = Paint()..color = const Color(0xFFFFF59D);
+  final Paint _moonPaint = Paint()..color = const Color(0xFFFFE082);
+  final Paint _moonCutoutPaint = Paint()..color = nightSkyColor;
+
+  @override
+  void render(Canvas canvas) {
+    if (!isVisible()) return;
+    for (var i = 0; i < _starPositions.length; i++) {
+      final norm = _starPositions[i];
+      final radius = i.isEven ? 4.5 : 3.0;
+      canvas.drawCircle(
+        Offset(
+          viewportSize.width * norm.dx,
+          viewportSize.height * norm.dy,
+        ),
+        radius,
+        _starPaint,
+      );
+    }
+
+    final moonCenter = Offset(
+      viewportSize.width * 0.82,
+      viewportSize.height * 0.22,
+    );
+    canvas.drawCircle(moonCenter, 38, _moonPaint);
+    canvas.drawCircle(moonCenter.translate(14, -8), 32, _moonCutoutPaint);
+  }
+}
+
+/// Creates a radial burst of gravity-affected circular particles at [origin].
+ParticleSystemComponent createBurstParticles({
+  required Offset origin,
+  required Color color,
+  int count = 14,
+  double lifespan = 0.65,
+  math.Random? random,
+}) {
+  final rng = random ?? _defaultParticleRandom;
+  return ParticleSystemComponent(
+    position: Vector2(origin.dx, origin.dy),
+    particle: Particle.generate(
+      count: count,
+      lifespan: lifespan,
+      generator: (_) {
+        final angle = rng.nextDouble() * math.pi * 2;
+        final speed = 70 + rng.nextDouble() * 140;
+        return AcceleratedParticle(
+          speed: Vector2(
+            math.cos(angle) * speed,
+            math.sin(angle) * speed - 60,
+          ),
+          acceleration: Vector2(0, 260),
+          child: CircleParticle(
+            radius: 5 + rng.nextDouble() * 4,
+            paint: Paint()..color = color,
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Creates a directed stream of circular particles from [origin] toward [target].
+ParticleSystemComponent createStreamParticles({
+  required Offset origin,
+  required Offset target,
+  required Color color,
+  int count = 16,
+  double lifespan = 0.55,
+  math.Random? random,
+}) {
+  final rng = random ?? _defaultParticleRandom;
+  final dir = Offset(target.dx - origin.dx, target.dy - origin.dy);
+  return ParticleSystemComponent(
+    position: Vector2(origin.dx, origin.dy),
+    particle: Particle.generate(
+      count: count,
+      lifespan: lifespan,
+      generator: (_) {
+        final spreadX = (rng.nextDouble() - 0.5) * 80;
+        final spreadY = (rng.nextDouble() - 0.5) * 80;
+        return AcceleratedParticle(
+          speed: Vector2(dir.dx * 1.4 + spreadX, dir.dy * 1.4 + spreadY),
+          acceleration: Vector2(0, 180),
+          child: CircleParticle(
+            radius: 6,
+            paint: Paint()..color = color,
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Creates gently rising circular particles starting at [origin].
+ParticleSystemComponent createRisingParticles({
+  required Offset origin,
+  required Color color,
+  int count = 6,
+  double lifespan = 1.0,
+}) {
+  return ParticleSystemComponent(
+    position: Vector2(origin.dx, origin.dy),
+    particle: Particle.generate(
+      count: count,
+      lifespan: lifespan,
+      generator: (index) => AcceleratedParticle(
+        position: Vector2((index - count / 2) * 16, 0),
+        speed: Vector2(10, -55),
+        child: CircleParticle(
+          radius: 5,
+          paint: Paint()..color = color,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Creates soft yellow rising Wind-Down sleep particles above [origin].
+ParticleSystemComponent createSleepyZzzParticles({
+  required Offset origin,
+  int count = 6,
+}) {
+  return createRisingParticles(
+    origin: origin.translate(0, -40),
+    color: const Color(0xFFFFF59D),
+    count: count,
+  );
+}

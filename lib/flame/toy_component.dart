@@ -2,9 +2,9 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
+import 'package:flame/game.dart';
 import 'package:playbox/controllers/world_controller.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/worlds/sandbox_definition.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
@@ -14,7 +14,7 @@ class ToyComponent extends PositionComponent
         DragCallbacks,
         TapCallbacks,
         PaddedHitbox,
-        HasGameReference<PlayboxWorldGame>,
+        HasGameReference<FlameGame>,
         BundledSprite {
   ToyComponent({
     required this.toyId,

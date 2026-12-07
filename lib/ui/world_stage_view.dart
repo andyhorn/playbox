@@ -9,8 +9,9 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the Flame World canvas alongside the 0.8s Home return button.
-class WorldStageView extends StatefulWidget {
+/// Hosts the active Flame World stage alongside the 0.8s Home return button.
+class WorldStageView extends StatelessWidget {
+  /// Creates a stage view for [world] with shared shell ports and return callback.
   const WorldStageView({
     super.key,
     required this.world,
@@ -29,10 +30,159 @@ class WorldStageView extends StatefulWidget {
   final VoidCallback onReturnHome;
 
   @override
-  State<WorldStageView> createState() => _WorldStageViewState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: WorldStageRouter(
+              world: world,
+              clock: clock,
+              settings: settings,
+              parentSettings: parentSettings,
+              audio: audio,
+            ),
+          ),
+          Positioned(
+            top: 16,
+            left: 16,
+            child: SafeArea(
+              child: HomeHoldButton(
+                clock: clock,
+                onReturnHome: onReturnHome,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _WorldStageViewState extends State<WorldStageView> {
+/// Dispatches each [WorldId] to its dedicated World stage host widget.
+class WorldStageRouter extends StatelessWidget {
+  /// Creates a per-[WorldId] stage router for [world].
+  const WorldStageRouter({
+    super.key,
+    required this.world,
+    required this.clock,
+    required this.settings,
+    required this.parentSettings,
+    required this.audio,
+  });
+
+  final WorldDefinition world;
+  final Clock clock;
+  final SettingsStore settings;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (world.id) {
+      WorldId.fireStation => FireStationStageHost(
+        key: const ValueKey(WorldId.fireStation),
+        world: world,
+        clock: clock,
+        settings: settings,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.digSite => DigSiteStageHost(
+        key: const ValueKey(WorldId.digSite),
+        world: world,
+        clock: clock,
+        settings: settings,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+    };
+  }
+}
+
+/// Stage host slot for the Fire Station World.
+class FireStationStageHost extends StatelessWidget {
+  /// Creates the Fire Station World stage host.
+  const FireStationStageHost({
+    super.key,
+    required this.world,
+    required this.clock,
+    required this.settings,
+    required this.parentSettings,
+    required this.audio,
+  });
+
+  final WorldDefinition world;
+  final Clock clock;
+  final SettingsStore settings;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
+
+  @override
+  Widget build(BuildContext context) {
+    return SandboxWorldStage(
+      world: world,
+      clock: clock,
+      settings: settings,
+      parentSettings: parentSettings,
+      audio: audio,
+    );
+  }
+}
+
+/// Stage host slot for the Dig Site World.
+class DigSiteStageHost extends StatelessWidget {
+  /// Creates the Dig Site World stage host.
+  const DigSiteStageHost({
+    super.key,
+    required this.world,
+    required this.clock,
+    required this.settings,
+    required this.parentSettings,
+    required this.audio,
+  });
+
+  final WorldDefinition world;
+  final Clock clock;
+  final SettingsStore settings;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
+
+  @override
+  Widget build(BuildContext context) {
+    return SandboxWorldStage(
+      world: world,
+      clock: clock,
+      settings: settings,
+      parentSettings: parentSettings,
+      audio: audio,
+    );
+  }
+}
+
+/// Hosts the v1 [WorldController] and [PlayboxWorldGame] Flame canvas.
+class SandboxWorldStage extends StatefulWidget {
+  /// Creates a v1 sandbox Flame stage for [world].
+  const SandboxWorldStage({
+    super.key,
+    required this.world,
+    required this.clock,
+    required this.settings,
+    required this.parentSettings,
+    required this.audio,
+  });
+
+  final WorldDefinition world;
+  final Clock clock;
+  final SettingsStore settings;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
+
+  @override
+  State<SandboxWorldStage> createState() => _SandboxWorldStageState();
+}
+
+class _SandboxWorldStageState extends State<SandboxWorldStage> {
   late WorldController _worldController;
   late PlayboxWorldGame _game;
 
@@ -43,7 +193,7 @@ class _WorldStageViewState extends State<WorldStageView> {
   }
 
   @override
-  void didUpdateWidget(covariant WorldStageView oldWidget) {
+  void didUpdateWidget(covariant SandboxWorldStage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.world.id != widget.world.id ||
         oldWidget.clock != widget.clock ||
@@ -74,24 +224,6 @@ class _WorldStageViewState extends State<WorldStageView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: GameWidget<PlayboxWorldGame>(game: _game),
-          ),
-          Positioned(
-            top: 16,
-            left: 16,
-            child: SafeArea(
-              child: HomeHoldButton(
-                clock: widget.clock,
-                onReturnHome: widget.onReturnHome,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return GameWidget<PlayboxWorldGame>(game: _game);
   }
 }

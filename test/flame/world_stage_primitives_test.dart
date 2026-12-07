@@ -1,0 +1,214 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flame/camera.dart';
+import 'package:flame/components.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
+
+class _PlainSpriteComponent extends PositionComponent
+    with HasGameReference<FlameGame>, BundledSprite {
+  _PlainSpriteComponent({required this.spriteAssetFile})
+      : super(size: Vector2(120, 90));
+
+  @override
+  final String spriteAssetFile;
+
+  bool sleeping = false;
+
+  @override
+  void render(Canvas canvas) {
+    renderSpriteOrFallback(canvas, sleeping: sleeping);
+  }
+}
+
+void main() {
+  testWidgets(
+    'BundledSprite loads and renders inside a plain FlameGame',
+    (tester) async {
+      final spriteComponent = _PlainSpriteComponent(
+        spriteAssetFile: 'fire_truck.png',
+      );
+      final game = FlameGame();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameWidget<FlameGame>(game: game),
+        ),
+      );
+      await tester.pump();
+
+      await tester.runAsync(() async {
+        await game.world.add(spriteComponent);
+        await game.ready();
+        await spriteComponent.ensureSpriteLoaded();
+      });
+      await tester.pump();
+
+      expect(spriteComponent.hasSprite, isTrue);
+
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      spriteComponent.sleeping = false;
+      spriteComponent.render(canvas);
+      spriteComponent.sleeping = true;
+      spriteComponent.render(canvas);
+      recorder.endRecording().dispose();
+    },
+  );
+
+  test('exports canonical 1366x1024 virtual stage constants and night sky color', () {
+    expect(worldStageVirtualWidth, equals(1366.0));
+    expect(worldStageVirtualHeight, equals(1024.0));
+    expect(worldStageVirtualSize, equals(const Size(1366.0, 1024.0)));
+    expect(nightSkyColor, equals(const Color(0xFF0D1B2A)));
+  });
+
+  test('dimGroundForWindDown darkens ground colors into the Wind-Down lightness band', () {
+    const digSiteGround = Color(0xFFD7A86E);
+    const fireStationGround = Color(0xFF8D99AE);
+    const nearBlack = Color(0xFF050505);
+    const pureWhite = Color(0xFFFFFFFF);
+
+    final dimmedDigSite = dimGroundForWindDown(digSiteGround);
+    final dimmedFireStation = dimGroundForWindDown(fireStationGround);
+    final dimmedDark = dimGroundForWindDown(nearBlack);
+    final dimmedLight = dimGroundForWindDown(pureWhite);
+
+    final baseDigHsl = HSLColor.fromColor(digSiteGround);
+    final dimmedDigHsl = HSLColor.fromColor(dimmedDigSite);
+    expect(dimmedDigHsl.lightness, lessThan(baseDigHsl.lightness));
+    expect(dimmedDigHsl.lightness, inInclusiveRange(0.08, 0.35));
+    expect(dimmedDigHsl.hue, closeTo(baseDigHsl.hue, 1.5));
+
+    final dimmedFireHsl = HSLColor.fromColor(dimmedFireStation);
+    expect(dimmedFireHsl.lightness, inInclusiveRange(0.08, 0.35));
+
+    expect(
+      HSLColor.fromColor(dimmedDark).lightness,
+      closeTo(0.08, 0.02),
+    );
+    expect(
+      HSLColor.fromColor(dimmedLight).lightness,
+      closeTo(0.35, 0.02),
+    );
+  });
+
+  test('createWorldStageCamera configures top-left anchored 1366x1024 fixed resolution', () {
+    final camera = createWorldStageCamera();
+    expect(camera.viewfinder.anchor, equals(Anchor.topLeft));
+    expect(camera.viewport, isA<FixedResolutionViewport>());
+    final viewport = camera.viewport as FixedResolutionViewport;
+    expect(viewport.resolution, equals(Vector2(1366.0, 1024.0)));
+  });
+
+  test('NightSkyComponent draws stars and crescent moon only when visible', () async {
+    var visible = false;
+    final nightSky = NightSkyComponent(isVisible: () => visible);
+
+    Future<int> sampleAlphaAt(int x, int y) async {
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      nightSky.render(canvas);
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(1366, 1024);
+      final byteData = await image.toByteData(format: ImageByteFormat.rawRgba);
+      image.dispose();
+      picture.dispose();
+      final offset = (y * 1366 + x) * 4;
+      return byteData!.getUint8(offset + 3);
+    }
+
+    final starX = (1366 * 0.12).round();
+    final starY = (1024 * 0.14).round();
+    final moonLitX = (1366 * 0.82 - 22).round();
+    final moonLitY = (1024 * 0.22 + 10).round();
+
+    expect(await sampleAlphaAt(starX, starY), equals(0));
+    expect(await sampleAlphaAt(moonLitX, moonLitY), equals(0));
+
+    visible = true;
+    expect(await sampleAlphaAt(starX, starY), equals(255));
+    expect(await sampleAlphaAt(moonLitX, moonLitY), equals(255));
+  });
+
+  testWidgets(
+    'shared particle helpers mount at expected origins and complete after their lifespans',
+    (tester) async {
+      final game = FlameGame();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameWidget<FlameGame>(game: game),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() => game.ready());
+
+      final burst = createBurstParticles(
+        origin: const Offset(300, 400),
+        color: const Color(0xFFFFEB3B),
+        count: 10,
+        random: math.Random(1),
+      );
+      final stream = createStreamParticles(
+        origin: const Offset(200, 700),
+        target: const Offset(800, 450),
+        color: const Color(0xFF29B6F6),
+        random: math.Random(2),
+      );
+      final rising = createRisingParticles(
+        origin: const Offset(500, 500),
+        color: const Color(0xFFE1F5FE),
+        count: 4,
+      );
+      final sleepyZzz = createSleepyZzzParticles(
+        origin: const Offset(600, 650),
+      );
+
+      expect(burst.position, equals(Vector2(300, 400)));
+      expect(stream.position, equals(Vector2(200, 700)));
+      expect(rising.position, equals(Vector2(500, 500)));
+      expect(sleepyZzz.position, equals(Vector2(600, 610)));
+
+      await tester.runAsync(() async {
+        await game.world.addAll([burst, stream, rising, sleepyZzz]);
+        await game.ready();
+      });
+
+      expect(
+        game.world.children.whereType<ParticleSystemComponent>().length,
+        equals(4),
+      );
+
+      game.update(0.30);
+      game.world.children.whereType<ParticleSystemComponent>().forEach((c) {
+        final recorder = PictureRecorder();
+        c.render(Canvas(recorder));
+        recorder.endRecording().dispose();
+      });
+      expect(stream.isMounted, isTrue);
+      expect(burst.isMounted, isTrue);
+      expect(rising.isMounted, isTrue);
+      expect(sleepyZzz.isMounted, isTrue);
+
+      game.update(0.30);
+      game.update(0.01);
+      expect(stream.isMounted, isFalse);
+      expect(burst.isMounted, isTrue);
+
+      game.update(0.10);
+      game.update(0.01);
+      expect(burst.isMounted, isFalse);
+      expect(rising.isMounted, isTrue);
+      expect(sleepyZzz.isMounted, isTrue);
+
+      game.update(0.40);
+      game.update(0.01);
+      expect(rising.isMounted, isFalse);
+      expect(sleepyZzz.isMounted, isFalse);
+    },
+  );
+}

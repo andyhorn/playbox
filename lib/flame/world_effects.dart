@@ -1,15 +1,12 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
-import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart';
 import 'package:playbox/controllers/world_controller.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/worlds/sandbox_definition.dart';
-
-final math.Random _effectRandom = math.Random();
 
 const Map<WorldEffectType, ({Color color, int count, Offset offset, bool preferTarget})>
     _burstSpecs = {
@@ -80,7 +77,13 @@ void spawnWorldEffect(
     final anchor = burst.preferTarget
         ? (event.targetPosition ?? event.position)
         : event.position;
-    world.add(_burstParticles(anchor + burst.offset, burst.color, burst.count));
+    world.add(
+      createBurstParticles(
+        origin: anchor + burst.offset,
+        color: burst.color,
+        count: burst.count,
+      ),
+    );
     return;
   }
 
@@ -88,7 +91,13 @@ void spawnWorldEffect(
     case WorldEffectType.waterSpray:
       final target =
           event.targetPosition ?? event.position.translate(120, -40);
-      world.add(_streamParticles(event.position, target, const Color(0xFF29B6F6)));
+      world.add(
+        createStreamParticles(
+          origin: event.position,
+          target: target,
+          color: const Color(0xFF29B6F6),
+        ),
+      );
     case WorldEffectType.catRescue:
       world.add(
         _CatRescueTweenComponent(
@@ -97,9 +106,7 @@ void spawnWorldEffect(
         ),
       );
     case WorldEffectType.sleepyZzz:
-      world.add(
-        _risingParticles(event.position.translate(0, -40), const Color(0xFFFFF59D), 6),
-      );
+      world.add(createSleepyZzzParticles(origin: event.position));
     case WorldEffectType.fireTruckLights:
     case WorldEffectType.flamesExtinguished:
     case WorldEffectType.hydrantSplash:
@@ -111,81 +118,6 @@ void spawnWorldEffect(
     case WorldEffectType.coneWobble:
       return;
   }
-}
-
-ParticleSystemComponent _burstParticles(
-  Offset origin,
-  Color color,
-  int count,
-) {
-  return ParticleSystemComponent(
-    position: Vector2(origin.dx, origin.dy),
-    particle: Particle.generate(
-      count: count,
-      lifespan: 0.65,
-      generator: (_) {
-        final angle = _effectRandom.nextDouble() * math.pi * 2;
-        final speed = 70 + _effectRandom.nextDouble() * 140;
-        return AcceleratedParticle(
-          speed: Vector2(math.cos(angle) * speed, math.sin(angle) * speed - 60),
-          acceleration: Vector2(0, 260),
-          child: CircleParticle(
-            radius: 5 + _effectRandom.nextDouble() * 4,
-            paint: Paint()..color = color,
-          ),
-        );
-      },
-    ),
-  );
-}
-
-ParticleSystemComponent _streamParticles(
-  Offset origin,
-  Offset target,
-  Color color,
-) {
-  final dir = Offset(target.dx - origin.dx, target.dy - origin.dy);
-  return ParticleSystemComponent(
-    position: Vector2(origin.dx, origin.dy),
-    particle: Particle.generate(
-      count: 16,
-      lifespan: 0.55,
-      generator: (_) {
-        final spreadX = (_effectRandom.nextDouble() - 0.5) * 80;
-        final spreadY = (_effectRandom.nextDouble() - 0.5) * 80;
-        return AcceleratedParticle(
-          speed: Vector2(dir.dx * 1.4 + spreadX, dir.dy * 1.4 + spreadY),
-          acceleration: Vector2(0, 180),
-          child: CircleParticle(
-            radius: 6,
-            paint: Paint()..color = color,
-          ),
-        );
-      },
-    ),
-  );
-}
-
-ParticleSystemComponent _risingParticles(
-  Offset origin,
-  Color color,
-  int count,
-) {
-  return ParticleSystemComponent(
-    position: Vector2(origin.dx, origin.dy),
-    particle: Particle.generate(
-      count: count,
-      lifespan: 1.0,
-      generator: (index) => AcceleratedParticle(
-        position: Vector2((index - count / 2) * 16, 0),
-        speed: Vector2(10, -55),
-        child: CircleParticle(
-          radius: 5,
-          paint: Paint()..color = color,
-        ),
-      ),
-    ),
-  );
 }
 
 class _CatRescueTweenComponent extends PositionComponent {
