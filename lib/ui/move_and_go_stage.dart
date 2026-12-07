@@ -18,6 +18,7 @@ class MoveAndGoStage extends StatefulWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
+    this.initialEnvironment = MoveAndGoEnvironment.forestTrail,
     this.random,
   });
 
@@ -32,6 +33,9 @@ class MoveAndGoStage extends StatefulWidget {
 
   /// Routed audio port for spoken Prompts, rewards, celebration, and sleep cues.
   final AudioPort audio;
+
+  /// Starting scenic course environment for the Move & Go runner.
+  final MoveAndGoEnvironment initialEnvironment;
 
   /// Optional seeded random generator for deterministic Prompt sequences.
   final math.Random? random;
@@ -57,6 +61,7 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
+        oldWidget.initialEnvironment != widget.initialEnvironment ||
         oldWidget.random != widget.random) {
       _controller.dispose();
       _initStage();
@@ -69,6 +74,7 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
       clock: widget.clock,
       parentSettings: widget.parentSettings,
       viewportSize: Size(widget.world.virtualWidth, widget.world.virtualHeight),
+      initialEnvironment: widget.initialEnvironment,
       random: widget.random,
     );
     _game = MoveAndGoGame(

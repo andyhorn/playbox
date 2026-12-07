@@ -48,6 +48,7 @@ class _RecordingAudioPort implements AudioPort {
   bool startQuietMode = false,
   double masterVolume = 1.0,
   bool startWindDown = false,
+  MoveAndGoEnvironment initialEnvironment = MoveAndGoEnvironment.forestTrail,
 }) {
   final clock = _FakeClock(now ?? DateTime(2026, 12, 7, 10, 0));
   final rawAudio = _RecordingAudioPort();
@@ -71,6 +72,7 @@ class _RecordingAudioPort implements AudioPort {
     audio: audio,
     clock: clock,
     parentSettings: parentSettings,
+    initialEnvironment: initialEnvironment,
     random: math.Random(seed),
   );
   addTearDown(() {
@@ -87,7 +89,7 @@ class _RecordingAudioPort implements AudioPort {
 
 void main() {
   test(
-    'starts awake with an active Prompt and speaks the synchronized voice cue after the brief intro beat',
+    'starts awake with an active Prompt, moving path, and obstacle at horizon that approaches smoothly until matched in time',
     () {
       final harness = _createHarness(seed: 1);
       final controller = harness.controller;
@@ -98,6 +100,8 @@ void main() {
       expect(controller.viewportSize, equals(const Size(1366, 1024)));
       expect(controller.isSleeping, isFalse);
       expect(controller.isPrompting, isTrue);
+      expect(controller.isPathMoving, isTrue);
+      expect(controller.obstacleProgress, equals(0.0));
       expect(controller.runnerPose, equals(RunnerPose.jogging));
       expect(controller.completedStreak, equals(0));
       expect(harness.rawAudio.played, isEmpty);
@@ -105,6 +109,7 @@ void main() {
       harness.clock.advance(MoveAndGoController.initialPromptDelay);
       controller.tick();
 
+      expect(controller.obstacleProgress, equals(0.0));
       expect(harness.rawAudio.played, hasLength(1));
       expect(
         harness.rawAudio.played.single.cue,
@@ -116,6 +121,44 @@ void main() {
       );
       expect(events.single.type, equals(MoveAndGoEffectType.promptCue));
       expect(events.single.direction, equals(controller.currentDirection));
+
+      // Halfway through approach: obstacle smoothly advances toward the runner.
+      final halfApproach = Duration(
+        milliseconds:
+            MoveAndGoController.obstacleApproachDuration.inMilliseconds ~/ 2,
+      );
+      harness.clock.advance(halfApproach);
+      controller.tick();
+      expect(controller.isPrompting, isTrue);
+      expect(controller.isPathMoving, isTrue);
+      expect(controller.obstacleProgress, closeTo(0.5, 0.02));
+
+      // Pressing matching arrow before collision reacts and zips obstacle past runner.
+      final progressAtPress = controller.obstacleProgress;
+      controller.pressDirection(controller.currentDirection);
+      expect(controller.isReacting, isTrue);
+      expect(controller.isPathMoving, isTrue);
+
+      harness.clock.advance(
+        Duration(
+          milliseconds:
+              MoveAndGoController.reactionDuration.inMilliseconds ~/ 2,
+        ),
+      );
+      controller.tick();
+      expect(controller.isReacting, isTrue);
+      expect(controller.obstacleProgress, greaterThan(progressAtPress));
+
+      harness.clock.advance(
+        Duration(
+          milliseconds:
+              MoveAndGoController.reactionDuration.inMilliseconds -
+                  MoveAndGoController.reactionDuration.inMilliseconds ~/ 2,
+        ),
+      );
+      controller.tick();
+      expect(controller.isPrompting, isTrue);
+      expect(controller.obstacleProgress, equals(0.0));
     },
   );
 
@@ -222,6 +265,17 @@ void main() {
       harness.clock.advance(MoveAndGoController.wiggleDuration);
       controller.tick();
       expect(controller.runnerPose, equals(RunnerPose.jogging));
+      expect(controller.obstacleProgress, greaterThan(0.0));
+
+      // Non-prompted wiggle must never stall obstacle collision unfairly.
+      harness.clock.advance(
+        MoveAndGoController.obstacleApproachDuration -
+            MoveAndGoController.wiggleDuration,
+      );
+      controller.tick();
+      expect(controller.phase, equals(MoveAndGoPhase.stumbled));
+      expect(controller.isStumbled, isTrue);
+      expect(controller.isPathMoving, isFalse);
     },
   );
 
@@ -309,7 +363,7 @@ void main() {
   );
 
   test(
-    'idle Prompt gently repeats spoken voice nudge and arrow pulse every ~4.5s without timing out',
+    'mid-approach encouragement gently repeats spoken voice nudge and arrow pulse at idleRepeatInterval before collision',
     () {
       final harness = _createHarness(seed: 5);
       final controller = harness.controller;
@@ -325,7 +379,10 @@ void main() {
       final target = controller.currentDirection;
       final pulseBefore = controller.promptPulseVersion;
 
-      harness.clock.advance(const Duration(milliseconds: 4400));
+      harness.clock.advance(
+        MoveAndGoController.idleRepeatInterval -
+            const Duration(milliseconds: 100),
+      );
       controller.tick();
       expect(harness.rawAudio.played, isEmpty);
 
@@ -333,6 +390,8 @@ void main() {
       controller.tick();
       expect(controller.currentDirection, equals(target));
       expect(controller.isPrompting, isTrue);
+      expect(controller.obstacleProgress, greaterThan(0.4));
+      expect(controller.obstacleProgress, lessThan(1.0));
       expect(controller.promptPulseVersion, greaterThan(pulseBefore));
       expect(harness.rawAudio.played, hasLength(1));
       expect(
@@ -344,11 +403,6 @@ void main() {
         equals(SoundIntensity.spokenPrompt),
       );
       expect(events.single.type, equals(MoveAndGoEffectType.promptNudge));
-
-      harness.clock.advance(MoveAndGoController.idleRepeatInterval);
-      controller.tick();
-      expect(harness.rawAudio.played, hasLength(2));
-      expect(controller.currentDirection, equals(target));
     },
   );
 
@@ -466,7 +520,7 @@ void main() {
       expect(harness.rawAudio.played.single.volume, closeTo(0.4, 0.001));
 
       harness.rawAudio.played.clear();
-      harness.clock.advance(const Duration(seconds: 10));
+      harness.clock.advance(MoveAndGoController.idleRepeatInterval);
       controller.tick();
       expect(harness.rawAudio.played, isEmpty);
 
@@ -518,15 +572,15 @@ void main() {
       harness.rawAudio.played.clear();
       events.clear();
 
-      harness.parentSettings.startWindDown(const Duration(minutes: 10));
-      harness.clock.advance(const Duration(minutes: 10));
+      harness.parentSettings.startWindDown(const Duration(seconds: 2));
+      harness.clock.advance(const Duration(seconds: 2));
       harness.parentSettings.tick();
 
       expect(harness.parentSettings.windDownActive, isTrue);
       expect(controller.isWindDownPending, isTrue);
       expect(controller.isSleeping, isFalse);
 
-      harness.clock.advance(const Duration(seconds: 10));
+      harness.clock.advance(const Duration(seconds: 1));
       controller.tick();
       expect(harness.rawAudio.played, isEmpty);
 
@@ -598,7 +652,253 @@ void main() {
       expect(harness.parentSettings.windDownActive, isFalse);
       expect(controller.isSleeping, isFalse);
       expect(controller.isPrompting, isTrue);
+      expect(controller.isPathMoving, isTrue);
       expect(controller.runnerPose, equals(RunnerPose.jogging));
+    },
+  );
+
+  test(
+    'letting obstacle reach runner triggers comical stumble, stops path, rubs head, jumps back up, and resumes running without error buzzers',
+    () {
+      final harness = _createHarness(seed: 19);
+      final controller = harness.controller;
+      final events = <MoveAndGoEffectEvent>[];
+      final sub = controller.effects.listen(events.add);
+      addTearDown(sub.cancel);
+
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      // Complete 2 Prompts first so we verify streak is preserved gently.
+      for (var step = 1; step <= 2; step++) {
+        controller.pressDirection(controller.currentDirection);
+        harness.clock.advance(MoveAndGoController.reactionDuration);
+        controller.tick();
+      }
+      expect(controller.completedStreak, equals(2));
+
+      harness.rawAudio.played.clear();
+      events.clear();
+      final missedDirection = controller.currentDirection;
+
+      // Advance full approach duration -> obstacle reaches 1.0 and collides.
+      harness.clock.advance(MoveAndGoController.obstacleApproachDuration);
+      controller.tick();
+
+      expect(controller.phase, equals(MoveAndGoPhase.stumbled));
+      expect(controller.isStumbled, isTrue);
+      expect(controller.isPathMoving, isFalse);
+      expect(controller.obstacleProgress, equals(1.0));
+      expect(controller.runnerPose, equals(RunnerPose.fallenRubbingHead));
+      expect(controller.completedStreak, equals(2));
+      expect(
+        harness.rawAudio.played.any(
+          (e) => e.intensity == SoundIntensity.loudAlert,
+        ),
+        isFalse,
+      );
+      expect(harness.rawAudio.played.last.cue, equals(SoundCue.shapeBounceBack));
+      expect(
+        harness.rawAudio.played.last.intensity,
+        equals(SoundIntensity.standard),
+      );
+      expect(events.last.type, equals(MoveAndGoEffectType.stumbleBonk));
+
+      // Arrow taps during stumble are ignored; tapping runner gives a silent bounce.
+      harness.rawAudio.played.clear();
+      events.clear();
+      controller.pressDirection(missedDirection);
+      expect(harness.rawAudio.played, isEmpty);
+      controller.tapRunner();
+      expect(harness.rawAudio.played, isEmpty);
+      expect(events.single.type, equals(MoveAndGoEffectType.runnerBounce));
+
+      // Beat 2: after stumbleRubDuration, runner springs cheerfully back up.
+      harness.rawAudio.played.clear();
+      events.clear();
+      harness.clock.advance(MoveAndGoController.stumbleRubDuration);
+      controller.tick();
+
+      expect(controller.isStumbled, isTrue);
+      expect(controller.isPathMoving, isFalse);
+      expect(controller.runnerPose, equals(RunnerPose.jumpingBackUp));
+      expect(harness.rawAudio.played.single.cue, equals(SoundCue.shapeHintPop));
+      expect(
+        harness.rawAudio.played.single.intensity,
+        equals(SoundIntensity.standard),
+      );
+      expect(events.single.type, equals(MoveAndGoEffectType.jumpBackUp));
+
+      // After jumpBackUpDuration, path resumes moving with a fresh Prompt at horizon.
+      harness.rawAudio.played.clear();
+      events.clear();
+      harness.clock.advance(MoveAndGoController.jumpBackUpDuration);
+      controller.tick();
+
+      expect(controller.isPrompting, isTrue);
+      expect(controller.isPathMoving, isTrue);
+      expect(controller.runnerPose, equals(RunnerPose.jogging));
+      expect(controller.obstacleProgress, equals(0.0));
+      expect(controller.currentDirection, isNot(equals(missedDirection)));
+      expect(
+        harness.rawAudio.played.single.cue,
+        equals(MoveAndGoController.spokenCueFor(controller.currentDirection)),
+      );
+      expect(events.single.type, equals(MoveAndGoEffectType.promptCue));
+    },
+  );
+
+  test(
+    'scheduled Wind-Down pending during collision transitions to sleep cleanly once stumble recovery finishes',
+    () {
+      final harness = _createHarness(seed: 23);
+      final controller = harness.controller;
+
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      harness.parentSettings.startWindDown(const Duration(seconds: 2));
+      harness.clock.advance(const Duration(seconds: 2));
+      harness.parentSettings.tick();
+      expect(controller.isWindDownPending, isTrue);
+
+      // Let obstacle collide rather than pressing arrow.
+      harness.clock.advance(
+        MoveAndGoController.obstacleApproachDuration -
+            const Duration(seconds: 2),
+      );
+      controller.tick();
+      expect(controller.isStumbled, isTrue);
+      expect(controller.isSleeping, isFalse);
+
+      harness.clock.advance(MoveAndGoController.stumbleRubDuration);
+      controller.tick();
+      expect(controller.runnerPose, equals(RunnerPose.jumpingBackUp));
+      expect(controller.isSleeping, isFalse);
+
+      harness.clock.advance(MoveAndGoController.jumpBackUpDuration);
+      controller.tick();
+      expect(controller.isSleeping, isTrue);
+      expect(controller.isPathMoving, isFalse);
+      expect(controller.runnerPose, equals(RunnerPose.sleeping));
+    },
+  );
+
+  test(
+    'cycles cleanly between forestTrail and cityStreet after every 5-Prompt celebration and spawns environment-matched obstacles',
+    () {
+      final harness = _createHarness(seed: 31);
+      final controller = harness.controller;
+
+      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
+
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      final forestObstacles = <MoveAndGoObstacleKind>{};
+      for (var step = 1; step <= 5; step++) {
+        forestObstacles.add(controller.currentObstacleKind);
+        expect(
+          controller.currentObstacleKind,
+          equals(switch (controller.currentDirection) {
+            MoveDirection.up => MoveAndGoObstacleKind.forestLog,
+            MoveDirection.down => MoveAndGoObstacleKind.forestBranch,
+            MoveDirection.left ||
+            MoveDirection.right =>
+              MoveAndGoObstacleKind.forestBoulder,
+          }),
+        );
+        controller.pressDirection(controller.currentDirection);
+        harness.clock.advance(MoveAndGoController.reactionDuration);
+        controller.tick();
+      }
+      expect(forestObstacles.length, greaterThanOrEqualTo(2));
+      expect(controller.isCelebrating, isTrue);
+      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
+
+      // Celebration finishes -> advances cleanly to City Street!
+      harness.clock.advance(MoveAndGoController.celebrationDuration);
+      controller.tick();
+
+      expect(controller.isPrompting, isTrue);
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+      expect(controller.obstacleProgress, equals(0.0));
+
+      // Complete 5 city Prompts -> cycles back to Forest Trail!
+      for (var step = 1; step <= 5; step++) {
+        controller.pressDirection(controller.currentDirection);
+        harness.clock.advance(MoveAndGoController.reactionDuration);
+        controller.tick();
+      }
+      expect(controller.isCelebrating, isTrue);
+      harness.clock.advance(MoveAndGoController.celebrationDuration);
+      controller.tick();
+
+      expect(controller.isPrompting, isTrue);
+      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
+    },
+  );
+
+  test(
+    'cityStreet environment spawns cars, pedestrians, playful pets, and cafe awnings matching their directions',
+    () {
+      final harness = _createHarness(
+        seed: 42,
+        initialEnvironment: MoveAndGoEnvironment.cityStreet,
+      );
+      final controller = harness.controller;
+
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
+
+      final seenKinds = <MoveAndGoObstacleKind>{};
+      for (var i = 0; i < 16; i++) {
+        final dir = controller.currentDirection;
+        final kind = controller.currentObstacleKind;
+        seenKinds.add(kind);
+        switch (dir) {
+          case MoveDirection.up:
+            expect(kind, equals(MoveAndGoObstacleKind.cityPet));
+          case MoveDirection.down:
+            expect(kind, equals(MoveAndGoObstacleKind.cityAwning));
+          case MoveDirection.left:
+          case MoveDirection.right:
+            expect(
+              kind,
+              anyOf(
+                equals(MoveAndGoObstacleKind.cityCar),
+                equals(MoveAndGoObstacleKind.cityPerson),
+              ),
+            );
+        }
+
+        // Advance cleanly without celebrating out of cityStreet by stumbling every 4th prompt
+        // or simply completing Prompts until cityStreet cycles.
+        if (controller.completedStreak ==
+            MoveAndGoController.promptsPerCelebration - 1) {
+          harness.clock.advance(MoveAndGoController.obstacleApproachDuration);
+          controller.tick();
+          harness.clock.advance(MoveAndGoController.stumbleRubDuration);
+          controller.tick();
+          harness.clock.advance(MoveAndGoController.jumpBackUpDuration);
+          controller.tick();
+        } else {
+          controller.pressDirection(dir);
+          harness.clock.advance(MoveAndGoController.reactionDuration);
+          controller.tick();
+        }
+      }
+
+      expect(
+        seenKinds,
+        containsAll(const [
+          MoveAndGoObstacleKind.cityCar,
+          MoveAndGoObstacleKind.cityPerson,
+          MoveAndGoObstacleKind.cityPet,
+          MoveAndGoObstacleKind.cityAwning,
+        ]),
+      );
     },
   );
 }

@@ -402,8 +402,20 @@ void main() {
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
 
+      // Start a fresh Prompt in Quiet Mode so we test mid-approach nudge suppression cleanly.
+      await _tapArrow(tester, game.controller.currentDirection);
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.reactionDuration,
+      );
+
       audio.played.clear();
-      await _advanceAndPump(tester, clock, const Duration(seconds: 10));
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.idleRepeatInterval,
+      );
       expect(audio.played, isEmpty);
 
       await tester.tapAt(game.controller.runnerPosition);
@@ -411,7 +423,7 @@ void main() {
       expect(audio.played, hasLength(1));
       expect(audio.played.single.volume, closeTo(0.5, 0.001));
 
-      for (var step = 1; step <= 4; step++) {
+      for (var step = 1; step <= 3; step++) {
         await _tapArrow(tester, game.controller.currentDirection);
         await _advanceAndPump(
           tester,
@@ -472,9 +484,11 @@ void main() {
       await tester.pump();
 
       expect(game.controller.isSleeping, isTrue);
+      expect(game.controller.isPathMoving, isFalse);
       expect(game.backgroundColor(), equals(MoveAndGoGame.nightSkyColor));
       expect(find.byType(DirectionalArrowButton), findsNothing);
 
+      audio.played.clear();
       await tester.tapAt(const Offset(683, 420));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tapAt(const Offset(683, 420));
@@ -550,10 +564,35 @@ void main() {
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
 
-      clock.advance(const Duration(minutes: 10));
+      // Advance to 1 second before the 10-minute Wind-Down mark, then begin a fresh Prompt.
+      clock.advance(const Duration(minutes: 9, seconds: 58));
+      await tester.pump(const Duration(milliseconds: 50));
+      if (game.controller.isStumbled) {
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.stumbleRubDuration,
+        );
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.jumpBackUpDuration,
+        );
+      } else {
+        await _tapArrow(tester, game.controller.currentDirection);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+      expect(game.controller.isPrompting, isTrue);
+
+      clock.advance(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 1));
 
       expect(game.controller.isWindDownPending, isTrue);
+      expect(game.controller.isPrompting, isTrue);
       expect(game.controller.isSleeping, isFalse);
       expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
 
@@ -568,8 +607,124 @@ void main() {
       );
 
       expect(game.controller.isSleeping, isTrue);
+      expect(game.controller.isPathMoving, isFalse);
       expect(find.byType(DirectionalArrowButton), findsNothing);
       expect(game.backgroundColor(), equals(MoveAndGoGame.nightSkyColor));
+    },
+  );
+
+  testWidgets(
+    'approaching obstacle scales from horizon to runner, collision stops path for head-rub & jump-back-up, and 5-prompt celebration cycles to City Street',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+
+      final startY = game.obstacleComponent.currentObstacleY;
+      final startScale = game.obstacleComponent.currentObstacleScale;
+      final scrollBefore = game.backdrop.scrollOffset;
+
+      // Obstacle approaches smoothly from horizon toward runner while path scrolls.
+      await _advanceAndPump(
+        tester,
+        clock,
+        const Duration(milliseconds: 2600),
+      );
+      expect(game.obstacleComponent.currentObstacleY, greaterThan(startY));
+      expect(
+        game.obstacleComponent.currentObstacleScale,
+        greaterThan(startScale),
+      );
+      expect(game.backdrop.scrollOffset, isNot(equals(scrollBefore)));
+
+      // Let obstacle collide with runner -> path stops, fallenRubbingHead, no loudAlert.
+      audio.played.clear();
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.obstacleApproachDuration -
+            const Duration(milliseconds: 2600),
+      );
+      expect(game.controller.isStumbled, isTrue);
+      expect(game.controller.isPathMoving, isFalse);
+      expect(game.controller.runnerPose, equals(RunnerPose.fallenRubbingHead));
+      expect(audio.played.last.cue, equals(SoundCue.shapeBounceBack));
+      expect(
+        audio.played.any((e) => e.intensity == SoundIntensity.loudAlert),
+        isFalse,
+      );
+
+      // Pump additional frames while fallen: path scroll stays frozen.
+      final frozenScroll = game.backdrop.scrollOffset;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(game.backdrop.scrollOffset, equals(frozenScroll));
+
+      // Beat 2: jumpingBackUp -> then resumes running cleanly.
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.stumbleRubDuration,
+      );
+      expect(game.controller.runnerPose, equals(RunnerPose.jumpingBackUp));
+      expect(audio.played.last.cue, equals(SoundCue.shapeHintPop));
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.jumpBackUpDuration,
+      );
+      expect(game.controller.isPrompting, isTrue);
+      expect(game.controller.isPathMoving, isTrue);
+      expect(game.controller.obstacleProgress, equals(0.0));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(game.backdrop.scrollOffset, isNot(equals(frozenScroll)));
+
+      // Complete 5 Prompts + rainbow celebration -> cycles to City Street!
+      for (var step = 1; step <= 5; step++) {
+        await _tapArrow(tester, game.controller.currentDirection);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+      expect(game.controller.isCelebrating, isTrue);
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.celebrationDuration,
+      );
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.cityStreet),
+      );
+      expect(game.backgroundColor(), equals(MoveAndGoGame.citySkyColor));
+      expect(
+        game.controller.currentObstacleKind,
+        anyOf(
+          equals(MoveAndGoObstacleKind.cityCar),
+          equals(MoveAndGoObstacleKind.cityPerson),
+          equals(MoveAndGoObstacleKind.cityPet),
+          equals(MoveAndGoObstacleKind.cityAwning),
+        ),
+      );
+
+      // Render several frames of City Street and verify zero exceptions / zero Text.
+      await _advanceAndPump(tester, clock, const Duration(milliseconds: 1000));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Text), findsNothing);
     },
   );
 }
