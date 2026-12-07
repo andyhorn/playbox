@@ -187,7 +187,7 @@ class ShapeSorterController extends ChangeNotifier {
   ];
 
   /// Radial magnetic snap distance around each matching cutout center.
-  static const double magneticSnapRadius = 105.0;
+  static const double magneticSnapRadius = 52.5;
 
   /// Generous radial hit distance for grabbing a shape from the lower tray.
   static const double grabHitRadius = 125.0;

@@ -133,7 +133,7 @@ void main() {
   );
 
   test(
-    'grabbing and dragging a shape follows the finger and magnetically snaps within 105 units with sparkle and shapeSnapChime',
+    'grabbing and dragging a shape follows the finger and magnetically snaps within 52.5 units with sparkle and shapeSnapChime',
     () {
       final subject = createSubject(seed: 13, masterVolume: 0.7);
       final controller = subject.controller;
@@ -150,7 +150,7 @@ void main() {
       expect(controller.activeDragShape, equals(firstPiece.shape));
       expect(controller.pieceFor(firstPiece.shape).isDragged, isTrue);
 
-      // Drag partway toward the cutout (still outside 105-unit snap radius).
+      // Drag partway toward the cutout (still outside 52.5-unit snap radius).
       final midPoint = Offset(
         (firstPiece.trayPosition.dx + matchingCutout.position.dx) / 2,
         560,
@@ -166,14 +166,14 @@ void main() {
       expect(controller.activeDragShape, equals(firstPiece.shape));
       expect(controller.pieceFor(firstPiece.shape).position, equals(midPoint));
 
-      // 120 units away is outside the tightened 105-unit magnetic snap radius.
-      final outsideSnap = matchingCutout.position + const Offset(120, 0);
+      // 70 units away is outside the tightened 52.5-unit magnetic snap radius.
+      final outsideSnap = matchingCutout.position + const Offset(70, 0);
       controller.handlePointerMove(1, outsideSnap);
       expect(controller.pieceFor(firstPiece.shape).isMatched, isFalse);
       expect(controller.pieceFor(firstPiece.shape).isDragged, isTrue);
 
-      // Drag within 105-unit magnetic snap radius -> snaps immediately!
-      final nearCutout = matchingCutout.position + const Offset(95, 0);
+      // Drag within 52.5-unit magnetic snap radius -> snaps immediately!
+      final nearCutout = matchingCutout.position + const Offset(45, 0);
       controller.handlePointerMove(1, nearCutout);
 
       final snappedPiece = controller.pieceFor(firstPiece.shape);
@@ -207,10 +207,10 @@ void main() {
       final secondCutout = controller.cutoutFor(secondPiece.shape);
       controller.handlePointerDown(4, secondPiece.trayPosition);
       controller.handlePointerMove(4, const Offset(683, 600));
-      // Release directly within 105-unit snap radius (~94.3 units away).
+      // Release directly within 52.5-unit snap radius (~44.7 units away).
       controller.handlePointerUp(
         4,
-        secondCutout.position + const Offset(-85, 40),
+        secondCutout.position + const Offset(-40, 20),
       );
       controller.handlePointerUp(3, const Offset(160, 880));
 

@@ -128,7 +128,7 @@ void main() {
   );
 
   testWidgets(
-    'dragging a shape scales it up under the finger, magnetically snaps within 105 units with sparkles, and wrong drop bounces back softly',
+    'dragging a shape scales it up under the finger, magnetically snaps within 52.5 units with sparkles, and wrong drop bounces back softly',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -170,12 +170,12 @@ void main() {
         isEmpty,
       );
 
-      // Drag first shape within 105 units of its matching cutout -> magnetic snap!
+      // Drag first shape within 52.5 units of its matching cutout -> magnetic snap!
       audio.played.clear();
       final matchingCutout = game.controller.cutoutFor(firstPiece.shape);
       final snapDrag = await tester.startGesture(firstPiece.trayPosition);
       await tester.pump(const Duration(milliseconds: 20));
-      await snapDrag.moveTo(matchingCutout.position + const Offset(90, 0));
+      await snapDrag.moveTo(matchingCutout.position + const Offset(45, 0));
       await tester.pump(const Duration(milliseconds: 50));
       await snapDrag.up();
       await tester.pump(const Duration(milliseconds: 50));
