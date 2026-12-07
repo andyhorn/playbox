@@ -13,6 +13,8 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
+import '../helpers/storybook_fade.dart';
+
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
       [];
@@ -62,6 +64,7 @@ Future<ConstructionGame> _enterDigSite(
   await tester.tap(find.bySemanticsLabel('Dig Site'));
   await tester.pump();
   await tester.pump();
+  await pumpStorybookFade(tester);
   await tester.pump(const Duration(milliseconds: 50));
 
   return tester
@@ -524,6 +527,7 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
       expect(find.byType(DigSiteStage), findsNothing);
       expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
     },

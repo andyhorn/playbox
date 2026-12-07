@@ -13,6 +13,8 @@ import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 
+import '../helpers/storybook_fade.dart';
+
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
       [];
@@ -76,6 +78,7 @@ Future<ShapeSorterGame> _enterShapeSorter(
   await tester.tap(find.bySemanticsLabel('Shape Sorter'));
   await tester.pump();
   await tester.pump();
+  await pumpStorybookFade(tester);
   await tester.pump(const Duration(milliseconds: 50));
 
   return tester
@@ -375,7 +378,7 @@ void main() {
         find.bySemanticsLabel('Parent Gate'),
         const Duration(seconds: 3),
       );
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byKey(const ValueKey('quietModeSwitch')));
       await tester.pump();
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
@@ -451,6 +454,7 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
       expect(find.byType(ShapeSorterStage), findsNothing);
       expect(find.bySemanticsLabel('Shape Sorter'), findsOneWidget);
     },

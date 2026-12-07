@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the Move & Go Flame canvas and oversized 4-way directional arrow overlay.
@@ -309,12 +310,9 @@ class _DirectionalArrowButtonState extends State<DirectionalArrowButton>
                 : widget.isPrompted
                     ? 1.0 + pulseValue * 0.08
                     : 0.96;
-            final fillColor = widget.isPrompted
-                ? baseColor
-                : baseColor.withValues(alpha: 0.78);
-            final borderColor = widget.isPrompted
-                ? const Color(0xFFFFEE58)
-                : const Color(0xE6FFFFFF);
+            final fillColor = pressed
+                ? StorybookPalette.birchWood
+                : StorybookPalette.paperCream;
 
             return Transform.scale(
               scale: scale,
@@ -323,24 +321,21 @@ class _DirectionalArrowButtonState extends State<DirectionalArrowButton>
                   color: fillColor,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: borderColor,
-                    width: widget.isPrompted ? 7 : 4,
+                    color: StorybookPalette.deepWalnut,
+                    width: 2.5,
                   ),
                   boxShadow: [
                     if (widget.isPrompted)
                       BoxShadow(
-                        color: const Color(0xFFFFEE58).withValues(
+                        color: StorybookPalette.marigoldOchre.withValues(
                           alpha: 0.55 + pulseValue * 0.35,
                         ),
                         blurRadius: 18 + pulseValue * 16,
                         spreadRadius: 4 + pulseValue * 5,
                       ),
                     BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: pressed ? 0.14 : 0.24,
-                      ),
-                      blurRadius: pressed ? 4 : 12,
-                      offset: Offset(0, pressed ? 2 : 6),
+                      color: StorybookPalette.birchLedge,
+                      offset: Offset(0, pressed ? 2 : 4),
                     ),
                   ],
                 ),
@@ -351,11 +346,7 @@ class _DirectionalArrowButtonState extends State<DirectionalArrowButton>
           child: SizedBox(
             width: buttonSize,
             height: buttonSize,
-            child: Icon(
-              widget.icon,
-              size: iconSize,
-              color: Colors.white,
-            ),
+            child: Icon(widget.icon, size: iconSize, color: baseColor),
           ),
         ),
       ),

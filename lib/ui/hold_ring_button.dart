@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:playbox/controllers/hold_controller.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 
 /// Circular icon button requiring a continuous press-and-hold of [duration].
 class HoldRingButton extends StatefulWidget {
@@ -14,10 +15,12 @@ class HoldRingButton extends StatefulWidget {
     required this.onCompleted,
     this.size = 68,
     this.iconSize = 32,
-    this.backgroundColor = const Color(0xD9FFFFFF),
-    this.iconColor = const Color(0xFF263238),
-    this.ringColor = const Color(0xFF1E88E5),
-    this.ringTrackColor = const Color(0x1A000000),
+    this.backgroundColor,
+    this.iconColor = StorybookPalette.deepWalnut,
+    this.ringColor = StorybookPalette.terracottaRed,
+    this.ringTrackColor,
+    this.borderColor = StorybookPalette.deepWalnut,
+    this.ledgeColor = StorybookPalette.birchLedge,
     this.showShadow = true,
   });
 
@@ -28,15 +31,31 @@ class HoldRingButton extends StatefulWidget {
   final VoidCallback onCompleted;
   final double size;
   final double iconSize;
-  final Color backgroundColor;
+
+  /// Face fill; defaults to paper cream at 92% opacity.
+  final Color? backgroundColor;
   final Color iconColor;
   final Color ringColor;
-  final Color ringTrackColor;
+
+  /// Unfilled ring track; defaults to deep walnut at 10% opacity.
+  final Color? ringTrackColor;
+
+  /// Edge drawn around the face.
+  final Color borderColor;
+
+  /// Hard ledge drawn beneath the face when [showShadow] is true.
+  final Color ledgeColor;
+
+  /// Whether to draw the [ledgeColor] ledge beneath the face; the edge is
+  /// always drawn.
   final bool showShadow;
 
   @override
   State<HoldRingButton> createState() => _HoldRingButtonState();
 }
+
+const double _faceOpacity = 0xEB / 0xFF;
+const double _trackOpacity = 0x1A / 0xFF;
 
 class _HoldRingButtonState extends State<HoldRingButton>
     with SingleTickerProviderStateMixin {
@@ -91,6 +110,12 @@ class _HoldRingButtonState extends State<HoldRingButton>
   Widget build(BuildContext context) {
     final innerSize = widget.size * 0.85;
     final ringSize = widget.size * 0.94;
+    final faceColor =
+        widget.backgroundColor ??
+        StorybookPalette.paperCream.withValues(alpha: _faceOpacity);
+    final trackColor =
+        widget.ringTrackColor ??
+        StorybookPalette.deepWalnut.withValues(alpha: _trackOpacity);
     return Semantics(
       button: true,
       label: widget.semanticsLabel,
@@ -110,13 +135,13 @@ class _HoldRingButtonState extends State<HoldRingButton>
                 children: [
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: widget.backgroundColor,
+                      color: faceColor,
                       shape: BoxShape.circle,
+                      border: Border.all(color: widget.borderColor, width: 2.5),
                       boxShadow: widget.showShadow
                           ? [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.14),
-                                blurRadius: 8,
+                                color: widget.ledgeColor,
                                 offset: const Offset(0, 3),
                               ),
                             ]
@@ -130,7 +155,7 @@ class _HoldRingButtonState extends State<HoldRingButton>
                     child: CircularProgressIndicator(
                       value: _holdController.progress,
                       strokeWidth: 5,
-                      backgroundColor: widget.ringTrackColor,
+                      backgroundColor: trackColor,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         widget.ringColor,
                       ),

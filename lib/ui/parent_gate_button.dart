@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ui/hold_ring_button.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 
 /// Subtle top-right gear button requiring a 3.0s hold to open Parent Corner.
 class ParentGateButton extends StatelessWidget {
@@ -23,10 +24,11 @@ class ParentGateButton extends StatelessWidget {
       onCompleted: onUnlocked,
       size: 56,
       iconSize: 26,
-      backgroundColor: Colors.white.withValues(alpha: 0.45),
-      iconColor: const Color(0xFF455A64).withValues(alpha: 0.78),
-      ringColor: const Color(0xFF546E7A),
-      ringTrackColor: Colors.black.withValues(alpha: 0.06),
+      backgroundColor: StorybookPalette.paperCream.withValues(alpha: 0.55),
+      iconColor: StorybookPalette.deepWalnut.withValues(alpha: 0.7),
+      ringColor: StorybookPalette.softSlate,
+      ringTrackColor: StorybookPalette.deepWalnut.withValues(alpha: 0.10),
+      borderColor: StorybookPalette.deepWalnut.withValues(alpha: 0.35),
       showShadow: false,
     );
   }

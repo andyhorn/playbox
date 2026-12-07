@@ -31,6 +31,13 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Airplane Sky Airplane Toy.
   static const String airplaneSprite = 'airplane.png';
 
+  /// Flutter asset path for the Home Hub playroom backdrop.
+  static const String playroomBackdropAsset =
+      '${imagePrefix}playroom_backdrop.png';
+
+  /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
+  static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -51,7 +58,7 @@ abstract final class WorldAssets {
     airplaneSprite,
   ];
 
-  /// Flutter asset path for a [WorldId] picture card on the Home Hub.
+  /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
@@ -63,9 +70,11 @@ abstract final class WorldAssets {
   /// Full Flutter asset path for a sprite filename relative to [imagePrefix].
   static String imageAssetPath(String spriteFile) => '$imagePrefix$spriteFile';
 
-  /// Bundled Home Hub destination card image asset paths.
+  /// Bundled Home Hub image asset paths: backdrop, toys, and paper grain.
   static List<String> get homeHubImageAssetPaths => [
+        playroomBackdropAsset,
         for (final world in WorldId.values) homeCardImageAsset(world),
+        paperGrainAsset,
       ];
 
   /// Bundled Fire Station sprite image asset paths.

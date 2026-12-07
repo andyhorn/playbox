@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 
 /// Parent-only settings overlay for Master Volume, Quiet Mode, and Wind-Down.
 class ParentCornerOverlay extends StatelessWidget {
@@ -14,56 +15,117 @@ class ParentCornerOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.52),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onClose,
+    final theme = _parentCornerTheme(Theme.of(context));
+
+    return Theme(
+      data: theme,
+      child: Material(
+        color: StorybookPalette.deepWalnut.withValues(alpha: 0.45),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onClose,
+              ),
             ),
-          ),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Material(
-                  color: const Color(0xFFFFFDF7),
-                  elevation: 12,
-                  borderRadius: BorderRadius.circular(28),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: ListenableBuilder(
-                      listenable: settings,
-                      builder: (context, _) {
-                        return SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _ParentCornerHeader(onClose: onClose),
-                              const SizedBox(height: 16),
-                              _MasterVolumeSection(settings: settings),
-                              const Divider(height: 24),
-                              _QuietModeToggle(settings: settings),
-                              const Divider(height: 24),
-                              _WindDownSection(settings: settings),
-                            ],
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: StorybookPalette.birchLedge,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: StorybookPalette.warmParchment,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        side: BorderSide(
+                          color: StorybookPalette.deepWalnut.withValues(
+                            alpha: 0.5,
                           ),
-                        );
-                      },
+                          width: 2,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: ListenableBuilder(
+                          listenable: settings,
+                          builder: (context, _) {
+                            return SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _ParentCornerHeader(onClose: onClose),
+                                  const SizedBox(height: 16),
+                                  _MasterVolumeSection(settings: settings),
+                                  const Divider(height: 24),
+                                  _QuietModeToggle(settings: settings),
+                                  const Divider(height: 24),
+                                  _WindDownSection(settings: settings),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+ThemeData _parentCornerTheme(ThemeData base) {
+  final trackTint = StorybookPalette.deepWalnut.withValues(alpha: 0.2);
+  final walnutButton = ButtonStyle(
+    foregroundColor: const WidgetStatePropertyAll(StorybookPalette.deepWalnut),
+  );
+  return base.copyWith(
+    dividerTheme: DividerThemeData(color: trackTint),
+    iconTheme: const IconThemeData(color: StorybookPalette.deepWalnut),
+    listTileTheme: const ListTileThemeData(
+      iconColor: StorybookPalette.deepWalnut,
+    ),
+    iconButtonTheme: IconButtonThemeData(style: walnutButton),
+    sliderTheme: base.sliderTheme.copyWith(
+      activeTrackColor: StorybookPalette.terracottaRed,
+      thumbColor: StorybookPalette.terracottaRed,
+      inactiveTrackColor: trackTint,
+      overlayColor: StorybookPalette.terracottaRed.withValues(alpha: 0.12),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: StorybookPalette.deepWalnut,
+        side: const BorderSide(color: StorybookPalette.terracottaRed),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: StorybookPalette.deepWalnut,
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: StorybookPalette.birchWood,
+        foregroundColor: StorybookPalette.deepWalnut,
+      ),
+    ),
+  );
 }
 
 class _ParentCornerHeader extends StatelessWidget {
@@ -81,7 +143,7 @@ class _ParentCornerHeader extends StatelessWidget {
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF263238),
+              color: StorybookPalette.deepWalnut,
             ),
           ),
         ),
@@ -107,17 +169,14 @@ class _MasterVolumeSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(
-              Icons.volume_up_rounded,
-              color: Color(0xFF455A64),
-            ),
+            const Icon(Icons.volume_up_rounded),
             const SizedBox(width: 12),
             const Text(
               'Master Volume',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF263238),
+                color: StorybookPalette.deepWalnut,
               ),
             ),
             const Spacer(),
@@ -125,7 +184,7 @@ class _MasterVolumeSection extends StatelessWidget {
               '${(settings.masterVolume * 100).round()}%',
               style: const TextStyle(
                 fontSize: 15,
-                color: Color(0xFF546E7A),
+                color: StorybookPalette.deepWalnut,
               ),
             ),
           ],
@@ -150,21 +209,24 @@ class _QuietModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SwitchListTile.adaptive(
+      key: const ValueKey('quietModeSwitch'),
       contentPadding: EdgeInsets.zero,
-      secondary: const Icon(
-        Icons.notifications_off_rounded,
-        color: Color(0xFF455A64),
-      ),
+      activeThumbColor: StorybookPalette.paperCream,
+      activeTrackColor: StorybookPalette.terracottaRed,
+      inactiveThumbColor: StorybookPalette.softSlate,
+      inactiveTrackColor: StorybookPalette.deepWalnut.withValues(alpha: 0.12),
+      secondary: const Icon(Icons.notifications_off_rounded),
       title: const Text(
         'Quiet Mode',
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF263238),
+          color: StorybookPalette.deepWalnut,
         ),
       ),
       subtitle: const Text(
         'Silences loud sirens while keeping soft chimes',
+        style: TextStyle(color: StorybookPalette.deepWalnut),
       ),
       value: settings.quietMode,
       onChanged: settings.setQuietMode,
@@ -191,7 +253,7 @@ class _WindDownSection extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF263238),
+            color: StorybookPalette.deepWalnut,
           ),
         ),
         const SizedBox(height: 12),
@@ -221,13 +283,13 @@ class _WindDownSection extends StatelessWidget {
                 const Icon(
                   Icons.bedtime_rounded,
                   size: 18,
-                  color: Color(0xFF546E7A),
+                  color: StorybookPalette.softSlate,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Wind-Down in ${_formatDuration(remaining)}',
                   style: const TextStyle(
-                    color: Color(0xFF455A64),
+                    color: StorybookPalette.deepWalnut,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -263,14 +325,17 @@ class _ActiveWindDownBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EAF6),
+        color: StorybookPalette.paperCream,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: StorybookPalette.deepWalnut.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.nights_stay_rounded,
-            color: Color(0xFF283593),
+            color: StorybookPalette.softSlate,
           ),
           const SizedBox(width: 10),
           const Expanded(
@@ -278,14 +343,11 @@ class _ActiveWindDownBanner extends StatelessWidget {
               'Wind-Down is active',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1A237E),
+                color: StorybookPalette.deepWalnut,
               ),
             ),
           ),
-          FilledButton(
-            onPressed: onWakeUp,
-            child: const Text('Wake Up'),
-          ),
+          FilledButton(onPressed: onWakeUp, child: const Text('Wake Up')),
         ],
       ),
     );

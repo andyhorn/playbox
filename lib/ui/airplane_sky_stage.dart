@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the Airplane Sky Flame canvas alongside oversized Up and Down hold controls.
@@ -116,8 +117,8 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
                           AltitudeHoldButton(
                             icon: Icons.arrow_upward_rounded,
                             semanticsLabel: 'Fly Up',
-                            color: const Color(0xFFFFA726),
-                            pressedColor: const Color(0xFFFB8C00),
+                            color: StorybookPalette.paperCream,
+                            iconColor: const Color(0xFFFB8C00),
                             compact: compact,
                             onActiveChanged: _controller.setHoldingUp,
                           ),
@@ -125,8 +126,8 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
                           AltitudeHoldButton(
                             icon: Icons.arrow_downward_rounded,
                             semanticsLabel: 'Fly Down',
-                            color: const Color(0xFF26A69A),
-                            pressedColor: const Color(0xFF00897B),
+                            color: StorybookPalette.paperCream,
+                            iconColor: const Color(0xFF00897B),
                             compact: compact,
                             onActiveChanged: _controller.setHoldingDown,
                           ),
@@ -151,7 +152,7 @@ class AltitudeHoldButton extends StatefulWidget {
     required this.icon,
     required this.semanticsLabel,
     required this.color,
-    required this.pressedColor,
+    required this.iconColor,
     required this.compact,
     required this.onActiveChanged,
   });
@@ -162,11 +163,11 @@ class AltitudeHoldButton extends StatefulWidget {
   /// Screen-reader and test-harness accessibility label for this control.
   final String semanticsLabel;
 
-  /// Cheerful idle fill color for this altitude button.
+  /// Idle face color for this altitude button.
   final Color color;
 
-  /// Tactile pressed fill color while at least one pointer holds this button.
-  final Color pressedColor;
+  /// Accent color of the arrow icon, cueing flight direction.
+  final Color iconColor;
 
   /// Whether to use compact dimensions on shorter landscape viewports.
   final bool compact;
@@ -219,28 +220,25 @@ class _AltitudeHoldButtonState extends State<AltitudeHoldButton> {
           duration: const Duration(milliseconds: 80),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: pressed ? widget.pressedColor : widget.color,
+              color: pressed ? StorybookPalette.birchWood : widget.color,
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white,
-                width: widget.compact ? 4 : 5,
+                color: StorybookPalette.deepWalnut,
+                width: 2.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: pressed ? 0.14 : 0.24),
-                  blurRadius: pressed ? 4 : 12,
-                  offset: Offset(0, pressed ? 2 : 6),
+                  color: pressed
+                      ? StorybookPalette.marigoldOchre
+                      : StorybookPalette.birchLedge,
+                  offset: Offset(0, pressed ? 2 : 4),
                 ),
               ],
             ),
             child: SizedBox(
               width: buttonSize,
               height: buttonSize,
-              child: Icon(
-                widget.icon,
-                size: iconSize,
-                color: Colors.white,
-              ),
+              child: Icon(widget.icon, size: iconSize, color: widget.iconColor),
             ),
           ),
         ),

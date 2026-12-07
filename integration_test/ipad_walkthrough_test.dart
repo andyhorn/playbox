@@ -16,6 +16,7 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
+import 'package:playbox/ui/storybook_fade.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const List<String> _allDestinationLabels = [
@@ -55,13 +56,18 @@ void _expectFiveTileHomeHub() {
   expect(find.byType(ParentGateButton), findsOneWidget);
 }
 
+Future<void> _pumpFade(WidgetTester tester) {
+  return tester.pump(kStorybookFadeDuration + const Duration(milliseconds: 16));
+}
+
 Future<void> _holdHomeToReturn(WidgetTester tester) async {
   final homeHold = await tester.startGesture(
     tester.getCenter(find.byType(HomeHoldButton)),
   );
   await tester.pump(const Duration(milliseconds: 950));
   await homeHold.up();
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await _pumpFade(tester);
   _expectFiveTileHomeHub();
 }
 
@@ -83,7 +89,8 @@ void main() {
     (tester) async {
       await _ensureSettingsChannelReady();
       await app.main();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       final mediaQuery = tester.element(find.bySemanticsLabel('Fire Station'));
       final viewport = MediaQuery.sizeOf(mediaQuery);
@@ -93,7 +100,7 @@ void main() {
       // 1. Fire Station World
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await _pumpFade(tester);
 
       final fireGameFinder = find.byType(GameWidget<FireStationGame>);
       final fireGame = tester
@@ -142,7 +149,7 @@ void main() {
       // 2. Dig Site World
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await _pumpFade(tester);
 
       final digSiteGame = tester
           .widget<GameWidget<ConstructionGame>>(
@@ -204,7 +211,7 @@ void main() {
       // 3. Airplane Sky World
       await tester.tap(find.bySemanticsLabel('Airplane Sky'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await _pumpFade(tester);
 
       final airplaneGameFinder = find.byType(GameWidget<AirplaneSkyGame>);
       final airplaneGame = tester
@@ -254,7 +261,7 @@ void main() {
       // 4. Shape Sorter Activity
       await tester.tap(find.bySemanticsLabel('Shape Sorter'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await _pumpFade(tester);
 
       final sorterGameFinder = find.byType(GameWidget<ShapeSorterGame>);
       final sorterGame = tester
@@ -300,7 +307,7 @@ void main() {
       // 5. Move & Go Activity + Parent Gate + Parent Corner + Quiet Mode + Wind-Down
       await tester.tap(find.bySemanticsLabel('Move & Go'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await _pumpFade(tester);
 
       final moveGameFinder = find.byType(GameWidget<MoveAndGoGame>);
       final moveGame = tester

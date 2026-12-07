@@ -23,7 +23,10 @@ class PlayboxController extends ChangeNotifier {
   WorldDefinition? get activeWorld => _activeWorld;
 
   /// Plays the World's signature sound and opens [id].
+  ///
+  /// Ignored while another World is already open.
   void enterWorld(WorldId id) {
+    if (_activeWorld != null) return;
     final world = _worlds.firstWhere((item) => item.id == id);
     if (_parentSettings?.windDownActive ?? false) {
       _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);

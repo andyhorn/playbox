@@ -57,7 +57,7 @@
 - **App Icon & Launch Screen:**
   - **App Icon (`1024×1024` + full iOS `AppIcon.appiconset`):** Illustrated Storybook Wooden Toy-Box on warm cream paper with a tiny red fire truck, blue airplane, and golden star peeking out (zero text).
   - **Launch Screen:** Seamless warm watercolor-cream launch background matching the Playroom Home Hub.
-- **Parent Corner:** Restyled as a warm storybook parchment card with soft rounded controls, adding a persisted **Ambient Soundscapes** toggle (default `true`, stored under a new optional `ParentSettingsKeys` entry without breaking existing keys).
+- **Parent Corner:** Restyled as a warm storybook parchment card with soft rounded controls, adding a persisted **Ambient Soundscapes** toggle (default `true`, stored under a new optional `ParentSettingsKeys` entry without breaking existing keys). The toggle ships in ticket 06 together with the ambient audio (decided 2026-12-07); ticket 02 does the parchment restyle only.
 
 ---
 

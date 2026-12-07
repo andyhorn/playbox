@@ -12,6 +12,8 @@ import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
+import '../helpers/storybook_fade.dart';
+
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
       [];
@@ -75,6 +77,7 @@ Future<FireStationGame> _enterFireStation(
   await tester.tap(find.bySemanticsLabel('Fire Station'));
   await tester.pump();
   await tester.pump();
+  await pumpStorybookFade(tester);
   await tester.pump(const Duration(milliseconds: 50));
 
   return tester
@@ -193,7 +196,7 @@ void main() {
       );
       expect(find.text('Parent Corner'), findsOneWidget);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byKey(const ValueKey('quietModeSwitch')));
       await tester.pump();
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
@@ -201,6 +204,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played, isEmpty);
 
@@ -326,6 +330,7 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
       expect(find.byType(FireStationStage), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     },

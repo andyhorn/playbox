@@ -116,4 +116,18 @@ void main() {
     expect(audio.played.first.cue, equals(SoundCue.windDownChime));
     expect(audio.played.first.intensity, equals(SoundIntensity.standard));
   });
+
+  test('enterWorld is ignored while a world is active', () {
+    final audio = _FakeAudioPort();
+    final controller = PlayboxController(audio: audio);
+    var notifications = 0;
+    controller.enterWorld(WorldId.fireStation);
+    controller.addListener(() => notifications++);
+
+    controller.enterWorld(WorldId.digSite);
+
+    expect(controller.activeWorld?.id, equals(WorldId.fireStation));
+    expect(audio.played.length, equals(1));
+    expect(notifications, equals(0));
+  });
 }

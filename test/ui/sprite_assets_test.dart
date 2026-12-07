@@ -12,6 +12,8 @@ import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
+import '../helpers/storybook_fade.dart';
+
 class _TestClock implements Clock {
   @override
   DateTime now() => DateTime(2026, 12, 6, 10, 0);
@@ -22,6 +24,8 @@ void main() {
 
   test('every active Home Hub and stage sprite asset resolves as a valid PNG', () async {
     const expectedActiveAssets = [
+      'assets/images/playroom_backdrop.png',
+      'assets/images/paper_grain.png',
       'assets/images/home_fire_station.png',
       'assets/images/home_dig_site.png',
       'assets/images/home_airplane_sky.png',
@@ -74,15 +78,17 @@ void main() {
     await tester.pump();
 
     expect(WorldRegistry.allWorlds, hasLength(5));
-    final images = tester.widgetList<Image>(find.byType(Image)).toList();
-    expect(images, hasLength(5));
+    final homeToyAssets = WorldId.values.map(WorldAssets.homeCardImageAsset).toSet();
     final renderedAssetNames = [
-      for (final image in images)
-        (image.image as AssetImage).assetName,
+      for (final image in tester.widgetList<Image>(find.byType(Image)))
+        if (image.image case AssetImage(:final assetName)
+            when homeToyAssets.contains(assetName))
+          assetName,
     ];
+    expect(renderedAssetNames, hasLength(5));
     expect(
       renderedAssetNames,
-      equals(const [
+      unorderedEquals(const [
         'assets/images/home_fire_station.png',
         'assets/images/home_dig_site.png',
         'assets/images/home_airplane_sky.png',
@@ -110,6 +116,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Fire Station'));
     await tester.pump();
     await tester.pump();
+    await pumpStorybookFade(tester);
     await tester.pump(const Duration(milliseconds: 20));
 
     final fireGame = tester
@@ -152,6 +159,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Dig Site'));
     await tester.pump();
     await tester.pump();
+    await pumpStorybookFade(tester);
     await tester.pump(const Duration(milliseconds: 20));
 
     final digSiteGame = tester
@@ -188,6 +196,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Airplane Sky'));
     await tester.pump();
     await tester.pump();
+    await pumpStorybookFade(tester);
     await tester.pump(const Duration(milliseconds: 20));
 
     final airplaneGame = tester

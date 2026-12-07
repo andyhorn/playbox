@@ -16,6 +16,8 @@ import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
+import '../helpers/storybook_fade.dart';
+
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
       [];
@@ -72,6 +74,7 @@ Future<MoveAndGoGame> _enterMoveAndGo(
   await tester.tap(find.bySemanticsLabel('Move & Go'));
   await tester.pump();
   await tester.pump();
+  await pumpStorybookFade(tester);
   await tester.pump(const Duration(milliseconds: 50));
 
   return tester
@@ -539,6 +542,7 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
       expect(find.byType(MoveAndGoStage), findsNothing);
       expect(find.bySemanticsLabel('Move & Go'), findsOneWidget);
     },

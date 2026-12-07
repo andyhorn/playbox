@@ -10,6 +10,7 @@ Upgrade Playbox's offline audio layer with cross-fading natural ambient soundsca
 Before generating the ~25 spoken voice clips, confirm an Apple Premium/Enhanced macOS voice (e.g., *Zoe (Premium)* or *Ava (Premium)*) is downloaded via **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices…**.
 
 ## Scope
+- Add persisted `ambientSoundscapesEnabled` (default `true`, key `ParentSettingsKeys.ambientSoundscapesEnabled`, never written on construction, setter no-op when unchanged) to `ParentSettingsController`, and an **Ambient Soundscapes** `SwitchListTile` (`ValueKey('ambientSoundscapesSwitch')`) in Parent Corner between Quiet Mode and Wind-Down. Moved here from ticket 02 on 2026-12-07.
 - Extend `ios/Runner/AppDelegate.swift`, `AudioPort`, `RoutedAudioPort`, and `BundledAudioPort` with `playAmbient`, `stopAmbient`, smooth ~1.2s cross-fades, Quiet Mode auto-muting, Parent Corner toggle binding, and subtle pitch variation (`0.96–1.04`) on repeated SFX.
 - Craft warm offline acoustic/Foley WAV replacements for SFX + 6 gentle looping ambient beds (Fire Station, Dig Site, Airplane Sky, Shape Sorter, Move & Go, Wind-Down lullaby).
 - Generate ~25 warm spoken clips (5 destination greetings, 12 shape names, 3 gentle praise phrases, 4 Move & Go prompts) using the downloaded Premium/Enhanced macOS voice, respecting Quiet Mode (50% volume) and suppressing entry greetings during Wind-Down.

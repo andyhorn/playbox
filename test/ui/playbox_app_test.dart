@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart' show ParticleSystemComponent;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
@@ -11,10 +13,16 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/dig_site_stage.dart';
+import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
+import 'package:playbox/ui/storybook_fade.dart';
+
+import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -72,7 +80,7 @@ void main() {
     );
   }
 
-  void expectBalancedFiveTileHomeHub(WidgetTester tester, Size viewport) {
+  void expectPlayroomHomeHub(WidgetTester tester, Size viewport) {
     const labels = [
       'Fire Station',
       'Dig Site',
@@ -89,6 +97,8 @@ void main() {
 
     expect(find.byType(Text), findsNothing);
 
+    final scale = math.min(viewport.width / 1366, viewport.height / 1024);
+    final minTarget = scale >= 0.7 ? 64.0 : 44.0;
     final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
     for (var i = 0; i < rects.length; i++) {
       final rect = rects[i];
@@ -101,30 +111,15 @@ void main() {
         isFalse,
         reason: '${labels[i]} ($rect) must stay clear of Parent Gate ($gateRect)',
       );
-      expect(
-        rect.width,
-        closeTo(rects.first.width, 1.5),
-        reason: '${labels[i]} should match tile width across both rows',
-      );
-      expect(
-        rect.height,
-        closeTo(rects.first.height, 1.5),
-        reason: '${labels[i]} should match tile height across both rows',
-      );
+      expect(rect.shortestSide, greaterThanOrEqualTo(minTarget - 0.01));
+      for (var j = i + 1; j < rects.length; j++) {
+        expect(
+          rect.overlaps(rects[j]),
+          isFalse,
+          reason: '${labels[i]} must not overlap ${labels[j]}',
+        );
+      }
     }
-
-    // Top row: 3 tiles aligned horizontally in left-to-right order.
-    expect(rects[1].center.dy, closeTo(rects[0].center.dy, 1.0));
-    expect(rects[2].center.dy, closeTo(rects[0].center.dy, 1.0));
-    expect(rects[0].right, lessThan(rects[1].left));
-    expect(rects[1].right, lessThan(rects[2].left));
-
-    // Bottom row: 2 centered tiles below the top row.
-    expect(rects[3].top, greaterThan(rects[0].bottom));
-    expect(rects[4].center.dy, closeTo(rects[3].center.dy, 1.0));
-    expect(rects[3].right, lessThan(rects[4].left));
-    final bottomRowCenterX = (rects[3].left + rects[4].right) / 2;
-    expect(bottomRowCenterX, closeTo(viewport.width / 2, 2.0));
   }
 
   testWidgets('launches straight into icon-only 5-tile Home Hub clear of Parent Gate', (
@@ -140,7 +135,7 @@ void main() {
     await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
     await tester.pump();
 
-    expectBalancedFiveTileHomeHub(tester, viewport);
+    expectPlayroomHomeHub(tester, viewport);
     expect(find.byType(GameWidget<FireStationGame>), findsNothing);
     expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
   });
@@ -160,6 +155,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Dig Site'));
     await tester.pump();
     await tester.pump();
+    await pumpStorybookFade(tester);
 
     expect(audio.played.length, equals(1));
     expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
@@ -188,6 +184,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       final homeButtonFinder = find.byType(HomeHoldButton);
@@ -222,6 +219,7 @@ void main() {
         homeButtonFinder,
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
 
       expect(find.byType(GameWidget<FireStationGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
@@ -244,6 +242,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       final homeButtonFinder = find.byType(HomeHoldButton);
@@ -263,6 +262,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await firstFinger.up();
       await tester.pump();
+      await pumpStorybookFade(tester);
 
       expect(find.byType(GameWidget<FireStationGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
@@ -283,7 +283,7 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expectBalancedFiveTileHomeHub(tester, viewport);
+    expectPlayroomHomeHub(tester, viewport);
   });
 
   testWidgets(
@@ -309,6 +309,7 @@ void main() {
         await tester.tap(find.bySemanticsLabel(label));
         await tester.pump();
         await tester.pump();
+        await pumpStorybookFade(tester);
 
         expect(audio.played.length, equals(1));
         expect(audio.played.single.cue, equals(expectedCue));
@@ -322,6 +323,7 @@ void main() {
           find.byType(HomeHoldButton),
           const Duration(milliseconds: 800),
         );
+        await pumpStorybookFade(tester);
 
         expect(find.byType(stageType), findsNothing);
         expect(find.bySemanticsLabel(label), findsOneWidget);
@@ -395,7 +397,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byKey(const ValueKey('quietModeSwitch')));
       await tester.pump();
 
       await tester.tap(find.byTooltip('Close Parent Corner'));
@@ -405,6 +407,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played, isEmpty);
 
@@ -414,10 +417,12 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 800),
       );
+      await pumpStorybookFade(tester);
 
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(audio.played.length, equals(1));
@@ -444,6 +449,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
@@ -513,6 +519,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       final restartedGame = tester
@@ -543,6 +550,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
@@ -596,6 +604,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
@@ -683,6 +692,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       final fireGame = tester
@@ -720,10 +730,12 @@ void main() {
         find.byType(HomeHoldButton),
         const Duration(milliseconds: 900),
       );
+      await pumpStorybookFade(tester);
 
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
+      await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
       final digSiteGame = tester
@@ -736,4 +748,288 @@ void main() {
       expect(digSiteGame.controller.isReacting, isTrue);
     },
   );
+
+  testWidgets('two-finger toy tap enters exactly one world', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    final fireFinger = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Fire Station')),
+    );
+    final digFinger = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Dig Site')),
+    );
+    await fireFinger.up();
+    await digFinger.up();
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    expect(audio.played.length, equals(1));
+    expect(audio.played.single.cue, equals(SoundCue.fireStationEntry));
+    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(DigSiteStage), findsNothing);
+  });
+
+  testWidgets('fade hides outgoing at midpoint', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 256));
+
+    final outgoingFade = tester.widget<FadeTransition>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.byType(HomeHubView),
+          matching: find.byType(StorybookFadeTransition),
+        ),
+        matching: find.byType(FadeTransition),
+      ).first,
+    );
+    expect(outgoingFade.opacity.value, lessThanOrEqualTo(0.01));
+  });
+
+  testWidgets('incoming home ignores taps until visible', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    final digCenter = tester.getCenter(find.bySemanticsLabel('Dig Site'));
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    await _holdAndAdvance(
+      tester,
+      clock,
+      find.byType(HomeHoldButton),
+      const Duration(milliseconds: 800),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    audio.played.clear();
+
+    await tester.tapAt(digCenter);
+    await tester.pump();
+    await tester.pump();
+
+    expect(audio.played, isEmpty);
+    expect(find.byType(DigSiteStage), findsNothing);
+    expect(find.byType(FireStationStage), findsOneWidget);
+  });
+
+  testWidgets('toys become tappable again after returning home', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    await _holdAndAdvance(
+      tester,
+      clock,
+      find.byType(HomeHoldButton),
+      const Duration(milliseconds: 800),
+    );
+    await pumpStorybookFade(tester);
+    expect(find.byType(FireStationStage), findsNothing);
+
+    audio.played.clear();
+    await tester.tap(find.bySemanticsLabel('Dig Site'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(find.byType(DigSiteStage), findsOneWidget);
+  });
+
+  testWidgets('reduce motion swaps instantly', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+
+    expect(find.byType(StorybookFadeTransition), findsOneWidget);
+    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(HomeHubView), findsNothing);
+  });
+
+  testWidgets('reduce motion enabled at runtime swaps instantly', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    expect(find.byType(FireStationStage), findsOneWidget);
+
+    await _holdAndAdvance(
+      tester,
+      clock,
+      find.byType(HomeHoldButton),
+      const Duration(milliseconds: 800),
+    );
+
+    expect(find.byType(StorybookFadeTransition), findsOneWidget);
+    expect(find.byType(FireStationStage), findsNothing);
+    expect(find.byType(HomeHubView), findsOneWidget);
+  });
+
+  testWidgets('disable animations swaps instantly', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+
+    expect(find.byType(StorybookFadeTransition), findsOneWidget);
+    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(HomeHubView), findsNothing);
+  });
+
+  testWidgets('swapping the settings store while in a world returns home', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    expect(find.byType(FireStationStage), findsOneWidget);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        audio: audio,
+        clock: clock,
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(FireStationStage), findsNothing);
+    expect(find.byType(HomeHubView), findsOneWidget);
+
+    audio.played.clear();
+    await tester.tap(find.bySemanticsLabel('Dig Site'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(find.byType(DigSiteStage), findsOneWidget);
+  });
+
+  testWidgets('outgoing world stage is muted during the fade back home', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Move & Go'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+
+    final stageAudio = tester
+        .widget<MoveAndGoStage>(find.byType(MoveAndGoStage))
+        .audio;
+    audio.played.clear();
+    stageAudio.play(SoundCue.moveGoLeft);
+    expect(audio.played.single.cue, equals(SoundCue.moveGoLeft));
+
+    await _holdAndAdvance(
+      tester,
+      clock,
+      find.byType(HomeHoldButton),
+      const Duration(milliseconds: 800),
+    );
+    audio.played.clear();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(MoveAndGoStage), findsOneWidget);
+    expect(find.byType(HomeHubView), findsOneWidget);
+
+    stageAudio.play(SoundCue.moveGoLeft);
+    expect(audio.played, isEmpty);
+
+    await pumpStorybookFade(tester);
+    expect(find.byType(MoveAndGoStage), findsNothing);
+  });
 }
