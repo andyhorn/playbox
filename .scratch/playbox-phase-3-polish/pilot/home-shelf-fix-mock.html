@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Playbox — Updated Playroom Home Hub (Shelf-Grounded Toys)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--background, #ffffff);
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    line-height: 1.45;
+  }
+  .section {
+    background: var(--card, #f9f9f9);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e5e5);
+    border-radius: var(--radius, 12px);
+    padding: 16px;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .section-title { font-size: 15px; font-weight: 700; }
+  .section-sub { font-size: 12px; color: var(--muted-foreground, #6b7280); }
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1366 / 1024;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #5A4032;
+    background: #FAF4E6;
+  }
+  .stage-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .paper-overlay {
+    position: absolute;
+    inset: 0;
+    background-image: url('/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/paper_grain.png');
+    background-repeat: repeat;
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .shadow-pill {
+    position: absolute;
+    border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(90, 64, 50, 0.28) 0%, rgba(90, 64, 50, 0.0) 72%);
+    pointer-events: none;
+  }
+  .toy {
+    position: absolute;
+    transition: transform 0.18s ease;
+    cursor: pointer;
+  }
+  .toy:hover {
+    transform: translateY(-4px) scale(1.03);
+  }
+  .chrome-gate {
+    position: absolute;
+    top: 2.6%;
+    right: 2.2%;
+    width: 5.8%;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    background: rgba(250, 244, 230, 0.92);
+    border: 2.5px solid #5A4032;
+    box-shadow: 0 3px 0 #C49A6C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #5A4032;
+    font-weight: 700;
+    font-size: 16px;
+  }
+</style>
+</head>
+<body>
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Updated Sunlit Playroom Home Hub — Grounded on Shelf &amp; Rug</div>
+      <div class="section-sub">Bottom-anchored to the birch shelf top (y=528) with leveled Shape Sorter tray &amp; soft contact shadows</div>
+    </div>
+    <div class="stage-wrap">
+      <img class="stage-bg" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/playroom_backdrop.png" alt="Sunlit Playroom" />
+      <!-- Grounded shelf contact shadows -->
+      <div class="shadow-pill" style="left:33.5%; top:50.2%; width:17.2%; height:2.8%;"></div>
+      <div class="shadow-pill" style="left:55.0%; top:50.2%; width:14.8%; height:2.8%;"></div>
+      <div class="shadow-pill" style="left:77.8%; top:50.2%; width:10.6%; height:2.8%;"></div>
+      <!-- Grounded rug contact shadows -->
+      <div class="shadow-pill" style="left:21.8%; top:87.0%; width:23.8%; height:3.4%;"></div>
+      <div class="shadow-pill" style="left:54.2%; top:87.0%; width:23.0%; height:3.4%;"></div>
+      <!-- Shelf toys anchored by bottom edge onto the shelf plank -->
+      <img class="toy" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/toy_airplane_sky.png" style="left:32.1%; bottom:47.5%; width:20.1%;" alt="Airplane Sky" />
+      <img class="toy" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/toy_shape_sorter.png" style="left:55.0%; bottom:47.6%; width:15.4%;" alt="Shape Sorter" />
+      <img class="toy" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/toy_move_and_go.png" style="left:78.2%; bottom:47.6%; width:9.7%;" alt="Move &amp; Go" />
+      <!-- Rug toys anchored onto the braided rug -->
+      <img class="toy" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/fire_truck.png" style="left:21.2%; bottom:10.2%; width:25.3%;" alt="Fire Station" />
+      <img class="toy" src="/Users/andrew/Development/playbox/.scratch/playbox-phase-3-polish/pilot/toy_dig_site.png" style="left:53.8%; bottom:10.4%; width:24.5%;" alt="Dig Site" />
+      <div class="chrome-gate" title="3s Parent Gate">⚙</div>
+      <div class="paper-overlay"></div>
+    </div>
+  </div>
+</body>
+</html>

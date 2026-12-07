@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Playbox — Warm Picture-Book Design System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #EDE4D3;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", sans-serif;
+    color: #5A4032;
+    padding: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    width: 1462px;
+  }
+  .board {
+    background: #FAF4E6;
+    border: 3px solid #D8B07E;
+    border-radius: 28px;
+    padding: 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .board-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #5A4032;
+    letter-spacing: -0.01em;
+  }
+  .board-sub {
+    font-size: 15px;
+    color: #846958;
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .swatch {
+    width: 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .chip {
+    height: 76px;
+    border-radius: 18px;
+    border: 3px solid #5A4032;
+  }
+  .swatch-name { font-size: 13px; font-weight: 700; color: #5A4032; }
+  .swatch-hex { font-size: 12px; color: #846958; }
+
+  .chrome-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .wood-btn {
+    background: #FAF4E6;
+    border: 4px solid #5A4032;
+    border-radius: 24px;
+    box-shadow: 0 6px 0 #C49A6C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #5A4032;
+    font-weight: 700;
+  }
+  .wood-circle {
+    width: 84px;
+    height: 84px;
+    border-radius: 42px;
+  }
+  .wood-pill {
+    width: 112px;
+    height: 112px;
+    border-radius: 32px;
+  }
+  .stage-frame {
+    position: relative;
+    width: 1366px;
+    height: 1024px;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 4px solid #5A4032;
+    background: #FAF4E6;
+  }
+  .stage-bg {
+    position: absolute;
+    inset: 0;
+    width: 1366px;
+    height: 1024px;
+    object-fit: cover;
+  }
+  .corner-gate {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    width: 78px;
+    height: 78px;
+    border-radius: 39px;
+    background: rgba(250, 244, 230, 0.92);
+    border: 4px solid #5A4032;
+    box-shadow: 0 5px 0 #C49A6C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+  }
+  .corner-home {
+    position: absolute;
+    top: 28px;
+    left: 28px;
+    width: 78px;
+    height: 78px;
+    border-radius: 39px;
+    background: rgba(250, 244, 230, 0.94);
+    border: 4px solid #5A4032;
+    box-shadow: 0 5px 0 #C49A6C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+  }
+  .parent-card {
+    width: 680px;
+    background: #FAF4E6;
+    border: 4px solid #5A4032;
+    border-radius: 32px;
+    padding: 36px;
+    box-shadow: 0 12px 0 #D8B07E;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .pc-row {
+    background: #F2E6CE;
+    border: 2px solid #D8B07E;
+    border-radius: 20px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pc-label { font-size: 18px; font-weight: 700; color: #5A4032; }
+  .pc-desc { font-size: 13px; color: #846958; margin-top: 2px; }
+  .toggle-on {
+    width: 60px; height: 34px; border-radius: 17px;
+    background: #7BA674; border: 3px solid #5A4032;
+    padding: 3px; display: flex; justify-content: flex-end; align-items: center;
+  }
+  .toggle-off {
+    width: 60px; height: 34px; border-radius: 17px;
+    background: #E2D5BE; border: 3px solid #5A4032;
+    padding: 3px; display: flex; justify-content: flex-start; align-items: center;
+  }
+  .knob {
+    width: 22px; height: 22px; border-radius: 11px;
+    background: #FAF4E6; border: 2px solid #5A4032;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Board 1: Warm Picture-Book Palette & Tactile UI Chrome -->
+  <section class="board" id="tokens-and-chrome">
+    <div>
+      <div class="board-title">Playbox — Warm Picture-Book Tokens &amp; Tactile Chrome</div>
+      <div class="board-sub">Soft walnut-brown storybook edges (#5A4032) + sunlit gouache fills + warm birch shadows</div>
+    </div>
+    <div class="swatches">
+      <div class="swatch"><div class="chip" style="background:#FAF4E6"></div><div class="swatch-name">Paper Cream</div><div class="swatch-hex">#FAF4E6</div></div>
+      <div class="swatch"><div class="chip" style="background:#F2E6CE"></div><div class="swatch-name">Warm Parchment</div><div class="swatch-hex">#F2E6CE</div></div>
+      <div class="swatch"><div class="chip" style="background:#D8B07E"></div><div class="swatch-name">Birch Wood</div><div class="swatch-hex">#D8B07E</div></div>
+      <div class="swatch"><div class="chip" style="background:#5A4032"></div><div class="swatch-name">Deep Walnut</div><div class="swatch-hex">#5A4032</div></div>
+      <div class="swatch"><div class="chip" style="background:#D9533F"></div><div class="swatch-name">Terracotta Red</div><div class="swatch-hex">#D9533F</div></div>
+      <div class="swatch"><div class="chip" style="background:#E9B44C"></div><div class="swatch-name">Marigold Ochre</div><div class="swatch-hex">#E9B44C</div></div>
+      <div class="swatch"><div class="chip" style="background:#7BA674"></div><div class="swatch-name">Sage Meadow</div><div class="swatch-hex">#7BA674</div></div>
+      <div class="swatch"><div class="chip" style="background:#9BC8DE"></div><div class="swatch-name">Sky Watercolor</div><div class="swatch-hex">#9BC8DE</div></div>
+      <div class="swatch"><div class="chip" style="background:#6C8294"></div><div class="swatch-name">Soft Slate</div><div class="swatch-hex">#6C8294</div></div>
+      <div class="swatch"><div class="chip" style="background:#2B3553"></div><div class="swatch-name">Dusk Indigo</div><div class="swatch-hex">#2B3553</div></div>
+    </div>
+    <div class="chrome-row">
+      <div class="wood-btn wood-circle">Home</div>
+      <div class="wood-btn wood-circle">Lock</div>
+      <div class="wood-btn wood-pill" style="background:#EBF4F8">Up</div>
+      <div class="wood-btn wood-pill" style="background:#FDF4E0">Down</div>
+      <div class="wood-btn wood-pill" style="background:#FBEBE6">Left</div>
+      <div class="wood-btn wood-pill" style="background:#EDF5EB">Right</div>
+    </div>
+  </section>
+
+  <!-- Board 2: Sunlit Playroom Home Hub (1366x1024) -->
+  <section class="board" id="playroom-home-hub">
+    <div>
+      <div class="board-title">Home Hub — Sunlit Playroom Shelves &amp; Rug (1366×1024)</div>
+      <div class="board-sub">Zero child-facing text • 5 generous toy tap targets • Clear top-right 3s Parent Gate</div>
+    </div>
+    <div class="stage-frame">
+      <img class="stage-bg" src="../.scratch/playbox-phase-3-polish/pilot/playroom_backdrop.png" alt="Playroom" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/toy_airplane_sky.png" style="position:absolute; left:438px; top:397px; width:275px;" alt="Airplane Sky" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/toy_shape_sorter.png" style="position:absolute; left:752px; top:329px; width:210px;" alt="Shape Sorter" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/toy_move_and_go.png" style="position:absolute; left:1069px; top:307px; width:132px;" alt="Move and Go" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/fire_truck.png" style="position:absolute; left:290px; top:678px; width:345px;" alt="Fire Station" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/toy_dig_site.png" style="position:absolute; left:735px; top:666px; width:335px;" alt="Dig Site" />
+      <div class="corner-gate">⚙</div>
+    </div>
+  </section>
+
+  <!-- Board 3: Fire Station Pilot (1366x1024) -->
+  <section class="board" id="fire-station-pilot">
+    <div>
+      <div class="board-title">Pilot World — Fire Station Storybook Stage (1366×1024)</div>
+      <div class="board-sub">Anchored Fire Truck (230, 820) + Friendly Pop-Up Flames on scenic slots + Tactile corner chrome</div>
+    </div>
+    <div class="stage-frame">
+      <img class="stage-bg" src="../.scratch/playbox-phase-3-polish/pilot/fire_station_backdrop.png" alt="Fire Station" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/popup_flames.png" style="position:absolute; left:350px; top:265px; width:120px;" alt="Flame 1" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/popup_flames.png" style="position:absolute; left:685px; top:375px; width:115px;" alt="Flame 2" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/popup_flames.png" style="position:absolute; left:1050px; top:305px; width:120px;" alt="Flame 3" />
+      <img src="../.scratch/playbox-phase-3-polish/pilot/fire_truck.png" style="position:absolute; left:95px; top:735px; width:275px;" alt="Fire Truck" />
+      <div class="corner-home">⌂</div>
+      <div class="corner-gate">⚙</div>
+    </div>
+  </section>
+
+  <!-- Board 4: Parent Corner Storybook Card & App Icon -->
+  <section class="board" id="parent-corner-and-icon">
+    <div>
+      <div class="board-title">Parent Corner Card &amp; Storybook App Icon</div>
+      <div class="board-sub">Warm parchment card with Ambient Soundscapes toggle + 1024×1024 iPad Wooden Toy-Box Icon</div>
+    </div>
+    <div style="display:flex; gap:48px; align-items:flex-start;">
+      <div class="parent-card">
+        <div style="font-size:26px; font-weight:700; color:#5A4032;">Parent Corner</div>
+        <div class="pc-row">
+          <div><div class="pc-label">Master Volume</div><div class="pc-desc">Gentle overall audio level</div></div>
+          <div style="width:180px; height:12px; border-radius:6px; background:#D8B07E; border:2px solid #5A4032;"></div>
+        </div>
+        <div class="pc-row">
+          <div><div class="pc-label">Ambient Soundscapes</div><div class="pc-desc">Soft birds, breeze &amp; lullaby (auto-mutes in Quiet Mode)</div></div>
+          <div class="toggle-on"><div class="knob"></div></div>
+        </div>
+        <div class="pc-row">
+          <div><div class="pc-label">Quiet Mode</div><div class="pc-desc">Silences sirens &amp; ambient beds; softens voices 50%</div></div>
+          <div class="toggle-off"><div class="knob"></div></div>
+        </div>
+        <div class="pc-row">
+          <div><div class="pc-label">Wind-Down</div><div class="pc-desc">Cozy twilight &amp; sleepy toys for bedtime</div></div>
+          <div style="background:#2B3553; color:#FAF4E6; padding:10px 18px; border-radius:16px; font-weight:700;">Start Now</div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:16px; align-items:center;">
+        <img src="../.scratch/playbox-phase-3-polish/pilot/app_icon_1024.png" style="width:280px; height:280px; border-radius:62px; border:3px solid #D8B07E;" alt="App Icon" />
+        <div class="swatch-name">iPad App Icon (1024×1024)</div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>
