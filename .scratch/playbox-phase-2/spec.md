@@ -1,6 +1,6 @@
 # Playbox v2 (Phase 2) — Airplane Sky World, Shape Sorter Activity & Move & Go Activity
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
