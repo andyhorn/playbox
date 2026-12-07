@@ -2,6 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/flame/toy_component.dart';
@@ -55,45 +56,75 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1366, 1024));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    for (final label in ['Fire Station', 'Dig Site']) {
-      await tester.pumpWidget(
-        PlayboxApp(
-          key: ValueKey(label),
-          audio: const SilentAudioPort(),
-          clock: _TestClock(),
-          settings: InMemorySettingsStore(),
-        ),
+    await tester.pumpWidget(
+      PlayboxApp(
+        key: const ValueKey('Fire Station'),
+        audio: const SilentAudioPort(),
+        clock: _TestClock(),
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Fire Station'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final fireGame = tester
+        .widget<GameWidget<PlayboxWorldGame>>(
+          find.byType(GameWidget<PlayboxWorldGame>),
+        )
+        .game!;
+    await tester.runAsync(() => fireGame.preloadSprites());
+    await tester.pump();
+
+    final toys = fireGame.world.children.whereType<ToyComponent>().toList();
+    final hotspots =
+        fireGame.world.children.whereType<HotspotComponent>().toList();
+    expect(toys, isNotEmpty);
+    expect(hotspots, isNotEmpty);
+
+    for (final toy in toys) {
+      expect(toy.hasSprite, isTrue, reason: '${toy.toyId} should load sprite');
+    }
+    for (final hotspot in hotspots) {
+      expect(
+        hotspot.hasSprite,
+        isTrue,
+        reason: '${hotspot.hotspotId} should load sprite',
       );
-      await tester.pump();
-      await tester.tap(find.bySemanticsLabel(label));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 20));
+    }
 
-      final game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
-          )
-          .game!;
-      await tester.runAsync(() => game.preloadSprites());
-      await tester.pump();
+    await tester.pumpWidget(
+      PlayboxApp(
+        key: const ValueKey('Dig Site'),
+        audio: const SilentAudioPort(),
+        clock: _TestClock(),
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Dig Site'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
 
-      final toys = game.world.children.whereType<ToyComponent>().toList();
-      final hotspots =
-          game.world.children.whereType<HotspotComponent>().toList();
-      expect(toys, isNotEmpty);
-      expect(hotspots, isNotEmpty);
+    final digSiteGame = tester
+        .widget<GameWidget<ConstructionGame>>(
+          find.byType(GameWidget<ConstructionGame>),
+        )
+        .game!;
+    await tester.runAsync(() => digSiteGame.preloadSprites());
+    await tester.pump();
 
-      for (final toy in toys) {
-        expect(toy.hasSprite, isTrue, reason: '${toy.toyId} should load sprite');
-      }
-      for (final hotspot in hotspots) {
-        expect(
-          hotspot.hasSprite,
-          isTrue,
-          reason: '${hotspot.hotspotId} should load sprite',
-        );
-      }
+    expect(digSiteGame.spriteComponents.length, equals(6));
+    expect(digSiteGame.hasAllSpritesLoaded, isTrue);
+    for (final sprite in digSiteGame.spriteComponents) {
+      expect(
+        sprite.hasSprite,
+        isTrue,
+        reason: '${sprite.spriteAssetFile} should load sprite',
+      );
     }
   });
 }

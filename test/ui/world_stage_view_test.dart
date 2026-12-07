@@ -2,12 +2,14 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
@@ -155,13 +157,14 @@ void main() {
 
       expect(find.byType(FireStationStageHost), findsNothing);
       expect(find.byType(DigSiteStageHost), findsOneWidget);
+      expect(find.byType(DigSiteStage), findsOneWidget);
 
       final game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+          .widget<GameWidget<ConstructionGame>>(
+            find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
-      expect(game.controller.definition.id, equals(WorldId.digSite));
+      expect(game.controller.viewportSize, equals(const Size(1366, 1024)));
       expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);
 
       final homeButton = find.byType(HomeHoldButton);

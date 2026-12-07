@@ -1,0 +1,512 @@
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/clock.dart';
+import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/worlds/world_definition.dart';
+
+/// Hosts the simplified Dig Site Flame canvas and icon-only toddler controls.
+class DigSiteStage extends StatefulWidget {
+  /// Creates a Dig Site stage for [world] with shared shell ports.
+  const DigSiteStage({
+    super.key,
+    required this.world,
+    required this.clock,
+    required this.parentSettings,
+    required this.audio,
+  });
+
+  final WorldDefinition world;
+  final Clock clock;
+  final ParentSettingsController parentSettings;
+  final AudioPort audio;
+
+  @override
+  State<DigSiteStage> createState() => _DigSiteStageState();
+}
+
+class _DigSiteStageState extends State<DigSiteStage> {
+  late ConstructionController _controller;
+  late ConstructionGame _game;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStage();
+  }
+
+  @override
+  void didUpdateWidget(covariant DigSiteStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.world.id != widget.world.id ||
+        oldWidget.clock != widget.clock ||
+        oldWidget.parentSettings != widget.parentSettings ||
+        oldWidget.audio != widget.audio) {
+      _controller.dispose();
+      _initStage();
+    }
+  }
+
+  void _initStage() {
+    _controller = ConstructionController(
+      audio: widget.audio,
+      clock: widget.clock,
+      parentSettings: widget.parentSettings,
+      viewportSize: Size(widget.world.virtualWidth, widget.world.virtualHeight),
+    );
+    _game = ConstructionGame(
+      controller: _controller,
+      skyColor: widget.world.skyColor,
+      groundColor: widget.world.groundColor,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final compact = MediaQuery.sizeOf(context).height < 500;
+        final edgePadding = compact ? 14.0 : 24.0;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GameWidget<ConstructionGame>(game: _game),
+            ),
+            if (!_controller.isSleeping) ...[
+              Positioned(
+                top: 16,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: VehicleSwitcherBar(
+                      activeVehicle: _controller.activeVehicle,
+                      compact: compact,
+                      onSelectVehicle: _controller.selectVehicle,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: edgePadding,
+                bottom: edgePadding,
+                child: SafeArea(
+                  top: false,
+                  child: DriveControlPad(
+                    compact: compact,
+                    onDriveChanged: (direction, active) {
+                      _controller.setDriving(direction, active: active);
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                right: edgePadding,
+                bottom: edgePadding,
+                child: SafeArea(
+                  top: false,
+                  child: VehicleActionButton(
+                    vehicle: _controller.activeVehicle,
+                    isDumpTruckLoaded: _controller.isDumpTruckLoaded,
+                    craneStackHeight: _controller.craneStackHeight,
+                    compact: compact,
+                    onTriggered: _controller.triggerAction,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Top-center icon-only 3-vehicle picture switcher for Dig Site.
+class VehicleSwitcherBar extends StatelessWidget {
+  /// Creates a 3-vehicle picture switcher highlighting [activeVehicle].
+  const VehicleSwitcherBar({
+    super.key,
+    required this.activeVehicle,
+    required this.compact,
+    required this.onSelectVehicle,
+  });
+
+  final ConstructionVehicle activeVehicle;
+  final bool compact;
+  final ValueChanged<ConstructionVehicle> onSelectVehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = compact ? 8.0 : 12.0;
+    final padding = compact ? 6.0 : 8.0;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xCCFFFFFF),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(padding),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            VehicleSwitcherButton(
+              vehicle: ConstructionVehicle.excavator,
+              semanticsLabel: 'Excavator',
+              isSelected: activeVehicle == ConstructionVehicle.excavator,
+              compact: compact,
+              onSelected: () => onSelectVehicle(ConstructionVehicle.excavator),
+            ),
+            SizedBox(width: gap),
+            VehicleSwitcherButton(
+              vehicle: ConstructionVehicle.dumpTruck,
+              semanticsLabel: 'Dump Truck',
+              isSelected: activeVehicle == ConstructionVehicle.dumpTruck,
+              compact: compact,
+              onSelected: () => onSelectVehicle(ConstructionVehicle.dumpTruck),
+            ),
+            SizedBox(width: gap),
+            VehicleSwitcherButton(
+              vehicle: ConstructionVehicle.crane,
+              semanticsLabel: 'Crane',
+              isSelected: activeVehicle == ConstructionVehicle.crane,
+              compact: compact,
+              onSelected: () => onSelectVehicle(ConstructionVehicle.crane),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Individual icon-only picture button inside [VehicleSwitcherBar].
+class VehicleSwitcherButton extends StatelessWidget {
+  /// Creates a picture button for [vehicle].
+  const VehicleSwitcherButton({
+    super.key,
+    required this.vehicle,
+    required this.semanticsLabel,
+    required this.isSelected,
+    required this.compact,
+    required this.onSelected,
+  });
+
+  final ConstructionVehicle vehicle;
+  final String semanticsLabel;
+  final bool isSelected;
+  final bool compact;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = compact ? 68.0 : 88.0;
+    final height = compact ? 54.0 : 68.0;
+    final assetPath =
+        '${WorldAssets.imagePrefix}${ConstructionSprites.vehicleSpriteFile(vehicle)}';
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: semanticsLabel,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => onSelected(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: width,
+          height: height,
+          padding: EdgeInsets.all(compact ? 6 : 8),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? const Color(0xFFFFCA28)
+                : const Color(0xFFF5F5F5),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFF5D4037)
+                  : const Color(0x33000000),
+              width: isSelected ? 4 : 2,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFF9A825).withValues(alpha: 0.45),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Image.asset(
+            assetPath,
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom-left pair of oversized press-and-hold horizontal drive buttons.
+class DriveControlPad extends StatelessWidget {
+  /// Creates the left/right press-and-hold drive button pair.
+  const DriveControlPad({
+    super.key,
+    required this.compact,
+    required this.onDriveChanged,
+  });
+
+  final bool compact;
+  final void Function(DriveDirection direction, bool active) onDriveChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DriveHoldButton(
+          icon: Icons.arrow_back_rounded,
+          semanticsLabel: 'Drive Left',
+          compact: compact,
+          onActiveChanged: (active) =>
+              onDriveChanged(DriveDirection.left, active),
+        ),
+        SizedBox(width: compact ? 12 : 18),
+        DriveHoldButton(
+          icon: Icons.arrow_forward_rounded,
+          semanticsLabel: 'Drive Right',
+          compact: compact,
+          onActiveChanged: (active) =>
+              onDriveChanged(DriveDirection.right, active),
+        ),
+      ],
+    );
+  }
+}
+
+/// Oversized circular hold button tracking raw pointers for multi-touch safety.
+class DriveHoldButton extends StatefulWidget {
+  /// Creates a press-and-hold drive button with [icon] and [semanticsLabel].
+  const DriveHoldButton({
+    super.key,
+    required this.icon,
+    required this.semanticsLabel,
+    required this.compact,
+    required this.onActiveChanged,
+  });
+
+  final IconData icon;
+  final String semanticsLabel;
+  final bool compact;
+  final ValueChanged<bool> onActiveChanged;
+
+  @override
+  State<DriveHoldButton> createState() => _DriveHoldButtonState();
+}
+
+class _DriveHoldButtonState extends State<DriveHoldButton> {
+  final Set<int> _activePointers = {};
+
+  void _handlePointerDown(PointerDownEvent event) {
+    final wasEmpty = _activePointers.isEmpty;
+    _activePointers.add(event.pointer);
+    if (wasEmpty) {
+      setState(() {});
+      widget.onActiveChanged(true);
+    }
+  }
+
+  void _handlePointerRelease(PointerEvent event) {
+    if (!_activePointers.remove(event.pointer)) return;
+    if (_activePointers.isEmpty) {
+      if (mounted) {
+        setState(() {});
+      }
+      widget.onActiveChanged(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pressed = _activePointers.isNotEmpty;
+    final buttonSize = widget.compact ? 74.0 : 96.0;
+    final iconSize = widget.compact ? 42.0 : 54.0;
+
+    return Semantics(
+      button: true,
+      label: widget.semanticsLabel,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _handlePointerDown,
+        onPointerUp: _handlePointerRelease,
+        onPointerCancel: _handlePointerRelease,
+        child: AnimatedScale(
+          scale: pressed ? 0.94 : 1.0,
+          duration: const Duration(milliseconds: 80),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: pressed
+                  ? const Color(0xFFFFB300)
+                  : const Color(0xE6FFFFFF),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color(0xFF5D4037),
+                width: 4,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: pressed ? 0.10 : 0.20),
+                  blurRadius: pressed ? 4 : 10,
+                  offset: Offset(0, pressed ? 2 : 5),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: buttonSize,
+              height: buttonSize,
+              child: Icon(
+                widget.icon,
+                size: iconSize,
+                color: const Color(0xFF3E2723),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Oversized bottom-right circular Action button with vehicle-specific icon.
+class VehicleActionButton extends StatefulWidget {
+  /// Creates the vehicle Action button reflecting current vehicle state.
+  const VehicleActionButton({
+    super.key,
+    required this.vehicle,
+    required this.isDumpTruckLoaded,
+    required this.craneStackHeight,
+    required this.compact,
+    required this.onTriggered,
+  });
+
+  final ConstructionVehicle vehicle;
+  final bool isDumpTruckLoaded;
+  final int craneStackHeight;
+  final bool compact;
+  final VoidCallback onTriggered;
+
+  @override
+  State<VehicleActionButton> createState() => _VehicleActionButtonState();
+}
+
+class _VehicleActionButtonState extends State<VehicleActionButton> {
+  final Set<int> _activePointers = {};
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _activePointers.add(event.pointer);
+    setState(() {});
+    widget.onTriggered();
+  }
+
+  void _handlePointerRelease(PointerEvent event) {
+    if (!_activePointers.remove(event.pointer)) return;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  IconData _iconForState() {
+    return switch (widget.vehicle) {
+      ConstructionVehicle.excavator => Icons.construction_rounded,
+      ConstructionVehicle.dumpTruck => widget.isDumpTruckLoaded
+          ? Icons.upload_rounded
+          : Icons.download_rounded,
+      ConstructionVehicle.crane =>
+        widget.craneStackHeight >= ConstructionController.maxCraneStackHeight
+            ? Icons.auto_awesome_rounded
+            : Icons.layers_rounded,
+    };
+  }
+
+  Color _fillColorForState() {
+    return switch (widget.vehicle) {
+      ConstructionVehicle.excavator => const Color(0xFFFFB300),
+      ConstructionVehicle.dumpTruck => widget.isDumpTruckLoaded
+          ? const Color(0xFFFF7043)
+          : const Color(0xFFFFCA28),
+      ConstructionVehicle.crane =>
+        widget.craneStackHeight >= ConstructionController.maxCraneStackHeight
+            ? const Color(0xFFEF5350)
+            : const Color(0xFF29B6F6),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pressed = _activePointers.isNotEmpty;
+    final buttonSize = widget.compact ? 84.0 : 108.0;
+    final iconSize = widget.compact ? 44.0 : 56.0;
+
+    return Semantics(
+      button: true,
+      label: 'Vehicle Action',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _handlePointerDown,
+        onPointerUp: _handlePointerRelease,
+        onPointerCancel: _handlePointerRelease,
+        child: AnimatedScale(
+          scale: pressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 80),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _fillColorForState(),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white,
+                width: 5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: pressed ? 0.12 : 0.24),
+                  blurRadius: pressed ? 4 : 12,
+                  offset: Offset(0, pressed ? 2 : 6),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: buttonSize,
+              height: buttonSize,
+              child: Icon(
+                _iconForState(),
+                size: iconSize,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

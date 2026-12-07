@@ -3,10 +3,10 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
-import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
-import 'package:playbox/flame/toy_component.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -106,11 +106,11 @@ void main() {
 
     expect(audio.played.length, equals(1));
     expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
-    expect(find.byType(GameWidget<PlayboxWorldGame>), findsOneWidget);
+    expect(find.byType(GameWidget<ConstructionGame>), findsOneWidget);
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
 
-    final gameWidget = tester.widget<GameWidget<PlayboxWorldGame>>(
-      find.byType(GameWidget<PlayboxWorldGame>),
+    final gameWidget = tester.widget<GameWidget<ConstructionGame>>(
+      find.byType(GameWidget<ConstructionGame>),
     );
     final game = gameWidget.game!;
     expect(game.controller.viewportSize, equals(const Size(1366, 1024)));
@@ -416,14 +416,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final restartedGame = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+          .widget<GameWidget<ConstructionGame>>(
+            find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
       expect(restartedGame.controller.isSleeping, isTrue);
       expect(
         restartedGame.backgroundColor(),
-        equals(PlayboxWorldGame.nightSkyColor),
+        equals(ConstructionGame.nightSkyColor),
       );
     },
   );
@@ -519,7 +519,7 @@ void main() {
   );
 
   testWidgets(
-    'Dig Site canvas supports Excavator scoop, Dump Truck haul/tip, Crane 3-block stack/knock, Traffic Cone wobble, and Wind-Down',
+    'Dig Site canvas supports single-vehicle Excavator scoop, Dump Truck load/dump, Crane stack/smash, and mound regrow',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -538,8 +538,8 @@ void main() {
       audio.played.clear();
 
       final game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+          .widget<GameWidget<ConstructionGame>>(
+            find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
       expect(
@@ -547,122 +547,62 @@ void main() {
         isNotEmpty,
       );
 
-      final excavatorStart = game.controller.toy(ToyId.excavator).position;
-      final moundsPos =
-          game.controller.hotspot(HotspotId.dirtMounds).definition.position;
-      final excavatorDrag = await tester.startGesture(excavatorStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await excavatorDrag.moveBy(moundsPos - excavatorStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await excavatorDrag.up();
+      final driveLeft = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Drive Left')),
+      );
+      for (var i = 0; i < 18; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await driveLeft.up();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(game.controller.hotspot(HotspotId.dirtMounds).isActive, isFalse);
-      expect(game.controller.hotspot(HotspotId.dirtMounds).count, equals(1));
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.dirtMounds[0].isActive, isFalse);
       expect(audio.played.last.cue, equals(SoundCue.excavatorScoop));
       expect(
         game.world.children.whereType<ParticleSystemComponent>(),
         isNotEmpty,
       );
 
-      final parkExcavator = await tester.startGesture(
-        game.controller.toy(ToyId.excavator).position,
+      await tester.tap(find.bySemanticsLabel('Dump Truck'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        game.controller.activeVehicle,
+        equals(ConstructionVehicle.dumpTruck),
       );
-      await tester.pump(const Duration(milliseconds: 20));
-      await parkExcavator.moveBy(const Offset(-280, 0));
-      await tester.pump(const Duration(milliseconds: 20));
-      await parkExcavator.up();
-      await tester.pump(const Duration(milliseconds: 50));
 
-      final truckStart = game.controller.toy(ToyId.dumpTruck).position;
-      final truckLoadDrag = await tester.startGesture(truckStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckLoadDrag.moveBy(moundsPos - truckStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckLoadDrag.up();
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 50));
-
-      expect(game.controller.toy(ToyId.dumpTruck).loadCount, equals(1));
-      expect(game.controller.hotspot(HotspotId.dirtMounds).count, equals(0));
+      expect(game.controller.isDumpTruckLoaded, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
-
-      final truckDriveOff = await tester.startGesture(
-        game.controller.toy(ToyId.dumpTruck).position,
+      expect(
+        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        isNotEmpty,
       );
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckDriveOff.moveBy(const Offset(260, 0));
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckDriveOff.up();
-      await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tapAt(game.controller.toy(ToyId.dumpTruck).position);
+      await tester.tapAt(game.controller.vehiclePosition);
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 20));
-      expect(game.controller.toy(ToyId.dumpTruck).loadCount, equals(0));
-      expect(game.controller.toy(ToyId.dumpTruck).isReacting, isTrue);
+      expect(game.controller.isDumpTruckLoaded, isFalse);
       expect(audio.played.last.cue, equals(SoundCue.dumpTruckRumble));
-      final dumpTruckComp = game.world.children
-          .whereType<ToyComponent>()
-          .firstWhere((c) => c.toyId == ToyId.dumpTruck);
-      expect(dumpTruckComp.children.whereType<ScaleEffect>(), isNotEmpty);
 
-      final padPos =
-          game.controller.hotspot(HotspotId.blockPad).definition.position;
-      final craneRest =
-          game.controller.toy(ToyId.crane).definition.initialPosition;
-      for (var i = 0; i < 3; i++) {
-        final cranePos = game.controller.toy(ToyId.crane).position;
-        final stackDrag = await tester.startGesture(cranePos);
-        await tester.pump(const Duration(milliseconds: 20));
-        await stackDrag.moveBy(padPos - cranePos);
-        await tester.pump(const Duration(milliseconds: 20));
-        await stackDrag.moveBy(craneRest - padPos);
-        await tester.pump(const Duration(milliseconds: 20));
-        await stackDrag.up();
+      await tester.tap(find.bySemanticsLabel('Crane'));
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.bySemanticsLabel('Vehicle Action'));
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(3));
+      expect(game.controller.craneStackHeight, equals(4));
       expect(audio.played.last.cue, equals(SoundCue.craneStack));
 
-      await tester.tapAt(padPos);
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(0));
+      expect(game.controller.craneStackHeight, equals(0));
       expect(audio.played.last.cue, equals(SoundCue.blockKnock));
 
-      final stackOneDrag = await tester.startGesture(
-        game.controller.toy(ToyId.crane).position,
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-      await stackOneDrag.moveBy(
-        padPos - game.controller.toy(ToyId.crane).position,
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-      await stackOneDrag.moveBy(craneRest - padPos);
-      await tester.pump(const Duration(milliseconds: 20));
-      await stackOneDrag.up();
+      clock.advance(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(1));
-
-      await tester.tapAt(game.controller.toy(ToyId.crane).position);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.hotspot(HotspotId.blockPad).count, equals(0));
-      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
-
-      final conePos =
-          game.controller.hotspot(HotspotId.trafficCone).definition.position;
-      await tester.tapAt(conePos);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 20));
-      expect(game.controller.hotspot(HotspotId.trafficCone).isReacting, isTrue);
-      expect(audio.played.last.cue, equals(SoundCue.trafficConeBeep));
-      final coneComp = game.world.children
-          .whereType<HotspotComponent>()
-          .firstWhere((c) => c.hotspotId == HotspotId.trafficCone);
-      expect(coneComp.children.whereType<RotateEffect>(), isNotEmpty);
-
-      clock.advance(const Duration(seconds: 5));
-      await tester.pump(const Duration(seconds: 1));
-      expect(game.controller.hotspot(HotspotId.dirtMounds).isActive, isTrue);
+      expect(game.controller.dirtMounds[0].isActive, isTrue);
     },
   );
 
@@ -738,19 +678,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+      final digSiteGame = tester
+          .widget<GameWidget<ConstructionGame>>(
+            find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
-      final conePos =
-          game.controller.hotspot(HotspotId.trafficCone).definition.position;
-      await tester.tapAt(conePos);
+      await tester.tapAt(digSiteGame.controller.vehiclePosition);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        game.controller.hotspot(HotspotId.trafficCone).isReacting,
-        isTrue,
-      );
+      expect(digSiteGame.controller.isReacting, isTrue);
     },
   );
 }
