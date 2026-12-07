@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
@@ -213,21 +214,28 @@ void main() {
       expect(airplaneGame.controller.targets, isNotEmpty);
 
       final initialPlanePos = airplaneGame.controller.airplanePosition;
-      final steerTargetScreen = _toScreen(
-        tester,
-        airplaneGame,
-        airplaneGameFinder,
-        const Offset(960, 320),
+      expect(
+        initialPlanePos.dx,
+        equals(AirplaneSkyController.fixedAirplaneX),
       );
-      final steerGesture = await tester.startGesture(steerTargetScreen);
+      expect(find.bySemanticsLabel('Fly Up'), findsOneWidget);
+      expect(find.bySemanticsLabel('Fly Down'), findsOneWidget);
+
+      final climbGesture = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Fly Up')),
+      );
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      await steerGesture.up();
+      await climbGesture.up();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         airplaneGame.controller.airplanePosition.dx,
-        greaterThan(initialPlanePos.dx),
+        equals(AirplaneSkyController.fixedAirplaneX),
+      );
+      expect(
+        airplaneGame.controller.airplanePosition.dy,
+        lessThan(initialPlanePos.dy),
       );
 
       await tester.tapAt(
