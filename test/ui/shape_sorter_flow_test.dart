@@ -3,6 +3,7 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/shape_sorter_controller.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
@@ -92,6 +93,68 @@ Offset _toScreen(ShapeSorterGame game, Offset virtualPoint) {
 }
 
 void main() {
+  test(
+    'buildSorterShapePath produces valid non-empty toddler silhouettes for all 12 shapes including crescent moon and wide oval',
+    () {
+      const boxSize = Size(184, 184);
+      final boundsByShape = <SorterShapeKind, Rect>{};
+
+      for (final shape in SorterShapeKind.values) {
+        final path = buildSorterShapePath(shape, boxSize);
+        final bounds = path.getBounds();
+        boundsByShape[shape] = bounds;
+
+        expect(
+          bounds.isEmpty,
+          isFalse,
+          reason: '$shape path should have non-empty bounds',
+        );
+        expect(
+          bounds.width,
+          greaterThan(boxSize.width * 0.45),
+          reason: '$shape should fill a chunky toddler-friendly width',
+        );
+        expect(
+          bounds.height,
+          greaterThan(boxSize.height * 0.45),
+          reason: '$shape should fill a chunky toddler-friendly height',
+        );
+        expect(
+          bounds.width,
+          lessThanOrEqualTo(boxSize.width * 1.15),
+          reason: '$shape should stay reasonably sized inside the shape slot',
+        );
+        expect(
+          bounds.height,
+          lessThanOrEqualTo(boxSize.height * 1.15),
+          reason: '$shape should stay reasonably sized inside the shape slot',
+        );
+        expect(
+          (bounds.center - const Offset(92, 92)).distance,
+          lessThan(24),
+          reason: '$shape should stay visually centered in the shape slot',
+        );
+      }
+
+      // Oval must be unmistakably wide horizontally compared to circle.
+      final circleBounds = boundsByShape[SorterShapeKind.circle]!;
+      final ovalBounds = boundsByShape[SorterShapeKind.oval]!;
+      expect(
+        circleBounds.width / circleBounds.height,
+        closeTo(1.0, 0.05),
+      );
+      expect(
+        ovalBounds.width / ovalBounds.height,
+        greaterThan(1.55),
+      );
+
+      // Crescent moon should contain its curved left body and carve out its inner right cavity.
+      final moonPath = buildSorterShapePath(SorterShapeKind.moon, boxSize);
+      expect(moonPath.contains(const Offset(44, 92)), isTrue);
+      expect(moonPath.contains(const Offset(122, 82)), isFalse);
+    },
+  );
+
   testWidgets(
     'entering Shape Sorter from Home Hub shows wooden board with 3 cutouts, 3 tray shapes, Home hold button, and zero Text',
     (tester) async {
@@ -121,6 +184,12 @@ void main() {
         game.world.children.whereType<ShapePieceComponent>(),
         hasLength(3),
       );
+      final celebrationOverlays = game.world.children
+          .whereType<ShapeCelebrationOverlayComponent>()
+          .toList();
+      expect(celebrationOverlays, hasLength(1));
+      expect(celebrationOverlays.single.isCelebrationVisible, isFalse);
+      expect(celebrationOverlays.single.priority, equals(22));
       expect(game.controller.pieces, hasLength(3));
       expect(game.controller.cutouts, hasLength(3));
       expect(audio.played.single.cue, equals(SoundCue.shapeSorterEntry));
@@ -227,7 +296,7 @@ void main() {
   );
 
   testWidgets(
-    'matching all 3 shapes celebrates for ~1.2s before dealing a fresh board, and Quiet Mode mutes loud celebrationFanfare',
+    'matching all 3 shapes plays big visual celebration overlay and dancing pieces before dealing a fresh board, and Quiet Mode subdues visuals and mutes celebrationFanfare',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -237,6 +306,21 @@ void main() {
         clock: clock,
       );
       audio.played.clear();
+
+      final overlay = game.world.children
+          .whereType<ShapeCelebrationOverlayComponent>()
+          .single;
+      final nightSky =
+          game.world.children.whereType<stage.NightSkyComponent>().single;
+      final pieces =
+          game.world.children.whereType<ShapePieceComponent>().toList();
+
+      expect(overlay.isCelebrationVisible, isFalse);
+      expect(overlay.activeConfettiCount, equals(0));
+      expect(overlay.priority, lessThan(nightSky.priority));
+      for (final pieceComponent in pieces) {
+        expect(overlay.priority, greaterThan(pieceComponent.priority));
+      }
 
       for (var i = 0; i < 3; i++) {
         final piece = game.controller.pieces.firstWhere((p) => !p.isMatched);
@@ -249,18 +333,40 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
 
+      // Advance partway into the celebration window so dance & overlay animate visibly.
+      clock.advance(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 120));
+
       expect(game.controller.isCelebrating, isTrue);
+      expect(overlay.isCelebrationVisible, isTrue);
+      expect(overlay.celebrationProgress, greaterThan(0.0));
+      expect(game.celebrationProgress, greaterThan(0.0));
+      final normalConfettiCount = overlay.activeConfettiCount;
+      expect(normalConfettiCount, greaterThan(0));
+      expect(
+        pieces.any((component) => component.angle.abs() > 0.001),
+        isTrue,
+        reason: 'Matched pieces should tilt playfully during celebration dance',
+      );
+      expect(find.byType(Text), findsNothing);
       expect(
         audio.played.map((e) => e.cue),
         containsAll([SoundCue.shapeSnapChime, SoundCue.celebrationFanfare]),
       );
 
-      clock.advance(const Duration(milliseconds: 1250));
+      // Advance past the full boardCelebrationDuration -> fresh board deals and resets cleanly.
+      clock.advance(ShapeSorterController.boardCelebrationDuration);
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(game.controller.isCelebrating, isFalse);
+      expect(overlay.isCelebrationVisible, isFalse);
+      expect(overlay.activeConfettiCount, equals(0));
+      expect(game.celebrationProgress, equals(0.0));
       expect(game.controller.matchedCount, equals(0));
       expect(game.controller.pieces.every((p) => !p.isMatched), isTrue);
+      for (final pieceComponent in pieces) {
+        expect(pieceComponent.angle, equals(0.0));
+      }
 
       // Enable Quiet Mode in Parent Corner and complete another board.
       await _holdAndAdvance(
@@ -286,7 +392,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
 
+      clock.advance(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 80));
+
       expect(game.controller.isCelebrating, isTrue);
+      expect(overlay.isCelebrationVisible, isTrue);
+      expect(overlay.activeConfettiCount, greaterThan(0));
+      expect(overlay.activeConfettiCount, lessThan(normalConfettiCount));
+      expect(find.byType(Text), findsNothing);
       expect(
         audio.played.where((e) => e.cue == SoundCue.celebrationFanfare),
         isEmpty,
