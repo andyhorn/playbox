@@ -19,8 +19,25 @@ class _TestClock implements Clock {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('every v1 Home Hub, Toy, and Hotspot asset resolves as a valid PNG', () async {
-    for (final path in WorldAssets.allImageAssetPaths) {
+  test('every active Home Hub, Fire Station, and Dig Site asset resolves as a valid PNG', () async {
+    const expectedActiveAssets = [
+      'assets/images/home_fire_station.png',
+      'assets/images/home_dig_site.png',
+      'assets/images/fire_truck.png',
+      'assets/images/popup_flames.png',
+      'assets/images/excavator.png',
+      'assets/images/dump_truck.png',
+      'assets/images/crane.png',
+      'assets/images/dirt_mound.png',
+      'assets/images/block_pad.png',
+    ];
+
+    expect(
+      WorldAssets.activeImageAssetPaths,
+      unorderedEquals(expectedActiveAssets),
+    );
+
+    for (final path in WorldAssets.activeImageAssetPaths) {
       final data = await rootBundle.load(path);
       final bytes = data.buffer.asUint8List();
       expect(bytes.length, greaterThan(64), reason: '$path should be non-empty');
@@ -90,6 +107,11 @@ void main() {
         reason: 'fire slot ${slot.slotIndex} should load sprite',
       );
     }
+    final fireSpriteFiles = {
+      trucks.single.spriteAssetFile,
+      for (final slot in fireSlots) slot.spriteAssetFile,
+    };
+    expect(fireSpriteFiles, unorderedEquals(WorldAssets.fireStationSpriteFiles));
 
     await tester.pumpWidget(
       PlayboxApp(
@@ -122,5 +144,9 @@ void main() {
         reason: '${sprite.spriteAssetFile} should load sprite',
       );
     }
+    final digSiteSpriteFiles = {
+      for (final sprite in digSiteGame.spriteComponents) sprite.spriteAssetFile,
+    };
+    expect(digSiteSpriteFiles, unorderedEquals(WorldAssets.digSiteSpriteFiles));
   });
 }

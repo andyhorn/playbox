@@ -7,7 +7,6 @@ import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -85,7 +84,8 @@ void main() {
     expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
     expect(find.byType(Text), findsNothing);
-    expect(find.byType(GameWidget<PlayboxWorldGame>), findsNothing);
+    expect(find.byType(GameWidget<FireStationGame>), findsNothing);
+    expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
   });
 
   testWidgets('tapping a World card plays sound and opens Flame World stage', (

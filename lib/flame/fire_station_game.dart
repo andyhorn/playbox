@@ -9,6 +9,7 @@ import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/worlds/world_assets.dart';
 
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame {
@@ -261,7 +262,7 @@ class FireTruckComponent extends PositionComponent
   double _flashElapsed = 0;
 
   @override
-  String get spriteAssetFile => 'fire_truck.png';
+  String get spriteAssetFile => WorldAssets.fireTruckSprite;
 
   /// Plays a playful squash-and-stretch bounce tween on the Fire Truck.
   void playBounce() {
@@ -343,7 +344,7 @@ class FireSlotComponent extends PositionComponent
   double _elapsed = 0;
 
   @override
-  String get spriteAssetFile => 'popup_flames.png';
+  String get spriteAssetFile => WorldAssets.popupFlamesSprite;
 
   @override
   void update(double dt) {

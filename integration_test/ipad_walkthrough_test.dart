@@ -2,25 +2,32 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
+import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/main.dart' as app;
+import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
-import 'package:playbox/worlds/sandbox_definition.dart';
-import 'package:playbox/worlds/world_definition.dart';
 
-Offset _toScreen(PlayboxWorldGame game, Offset worldPoint) {
-  final global = game.camera.viewport.localToGlobal(
+Offset _toScreen(
+  WidgetTester tester,
+  FlameGame game,
+  Finder gameFinder,
+  Offset worldPoint,
+) {
+  final origin = tester.getTopLeft(gameFinder);
+  final local = game.camera.localToGlobal(
     Vector2(worldPoint.dx, worldPoint.dy),
   );
-  return Offset(global.x, global.y);
+  return origin + Offset(local.x, local.y);
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Playbox runs cleanly in landscape across Home Hub, Fire Station, Dig Site, Parent Gate, and Parent Corner',
+    'Playbox runs cleanly in landscape across Home Hub, simplified Fire Station, simplified Dig Site, Parent Gate, and Parent Corner',
     (tester) async {
       await app.main();
       await tester.pumpAndSettle();
@@ -33,25 +40,42 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      var game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
-          )
+      final fireGameFinder = find.byType(GameWidget<FireStationGame>);
+      final fireGame = tester
+          .widget<GameWidget<FireStationGame>>(fireGameFinder)
           .game!;
-      expect(game.controller.definition.id, equals(WorldId.fireStation));
+      expect(fireGame.controller.activeFires.length, inInclusiveRange(2, 3));
 
-      final hoseScreen = _toScreen(game, game.controller.toy(ToyId.waterHose).position);
-      final flamesScreen = _toScreen(
-        game,
-        game.controller.hotspot(HotspotId.popupFlames).definition.position,
+      final firstFire = fireGame.controller.activeFires.first;
+      await tester.tapAt(
+        _toScreen(tester, fireGame, fireGameFinder, firstFire.position),
       );
-      final sprayDrag = await tester.startGesture(hoseScreen);
-      await tester.pump(const Duration(milliseconds: 20));
-      await sprayDrag.moveBy(flamesScreen - hoseScreen);
-      await tester.pump(const Duration(milliseconds: 40));
-      await sprayDrag.up();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(game.controller.hotspot(HotspotId.popupFlames).isActive, isFalse);
+      expect(fireGame.controller.isSlotActive(firstFire.slotIndex), isFalse);
+      expect(fireGame.controller.waveExtinguishedCount, equals(1));
+
+      if (fireGame.controller.activeFires.isNotEmpty) {
+        final nextFire = fireGame.controller.activeFires.first;
+        final nozzleScreen = _toScreen(
+          tester,
+          fireGame,
+          fireGameFinder,
+          fireGame.controller.nozzlePosition,
+        );
+        final nextFireScreen = _toScreen(
+          tester,
+          fireGame,
+          fireGameFinder,
+          nextFire.position,
+        );
+        final sprayDrag = await tester.startGesture(nozzleScreen);
+        await tester.pump(const Duration(milliseconds: 20));
+        await sprayDrag.moveTo(nextFireScreen);
+        await tester.pump(const Duration(milliseconds: 60));
+        await sprayDrag.up();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fireGame.controller.isSlotActive(nextFire.slotIndex), isFalse);
+      }
 
       final homeHold = await tester.startGesture(
         tester.getCenter(find.byType(HomeHoldButton)),
@@ -65,23 +89,57 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+      final digSiteGame = tester
+          .widget<GameWidget<ConstructionGame>>(
+            find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
-      expect(game.controller.definition.id, equals(WorldId.digSite));
-
-      final coneScreen = _toScreen(
-        game,
-        game.controller.hotspot(HotspotId.trafficCone).definition.position,
+      expect(
+        digSiteGame.controller.activeVehicle,
+        equals(ConstructionVehicle.excavator),
       );
-      await tester.tapAt(coneScreen);
+
+      final initialX = digSiteGame.controller.vehicleX;
+      final driveRight = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Drive Right')),
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await driveRight.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(digSiteGame.controller.facingRight, isTrue);
+      expect(digSiteGame.controller.vehicleX, greaterThan(initialX));
+
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(digSiteGame.controller.isReacting, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Dump Truck'));
       await tester.pump(const Duration(milliseconds: 80));
       expect(
-        game.controller.hotspot(HotspotId.trafficCone).isReacting,
-        isTrue,
+        digSiteGame.controller.activeVehicle,
+        equals(ConstructionVehicle.dumpTruck),
       );
+
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(digSiteGame.controller.isDumpTruckLoaded, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(digSiteGame.controller.isDumpTruckLoaded, isFalse);
+
+      await tester.tap(find.bySemanticsLabel('Crane'));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        digSiteGame.controller.activeVehicle,
+        equals(ConstructionVehicle.crane),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(digSiteGame.controller.craneStackHeight, equals(1));
 
       final gateHold = await tester.startGesture(
         tester.getCenter(find.byType(ParentGateButton)),
@@ -94,11 +152,17 @@ void main() {
       await tester.tap(find.text('Sleep Now'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Wake Up'), findsOneWidget);
-      expect(game.controller.isSleeping, isTrue);
+      expect(digSiteGame.controller.isSleeping, isTrue);
+      expect(find.byType(VehicleSwitcherBar), findsNothing);
+      expect(find.byType(DriveControlPad), findsNothing);
+      expect(find.byType(VehicleActionButton), findsNothing);
 
       await tester.tap(find.text('Wake Up'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(game.controller.isSleeping, isFalse);
+      expect(digSiteGame.controller.isSleeping, isFalse);
+      expect(find.byType(VehicleSwitcherBar), findsOneWidget);
+      expect(find.byType(DriveControlPad), findsOneWidget);
+      expect(find.byType(VehicleActionButton), findsOneWidget);
 
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump(const Duration(milliseconds: 200));

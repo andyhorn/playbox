@@ -9,21 +9,22 @@ import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/worlds/world_assets.dart';
 
 /// Bundled sprite filenames used by the simplified Dig Site World.
 abstract final class ConstructionSprites {
   /// Filename relative to `assets/images/` for [vehicle].
   static String vehicleSpriteFile(ConstructionVehicle vehicle) => switch (vehicle) {
-        ConstructionVehicle.excavator => 'excavator.png',
-        ConstructionVehicle.dumpTruck => 'dump_truck.png',
-        ConstructionVehicle.crane => 'crane.png',
+        ConstructionVehicle.excavator => WorldAssets.excavatorSprite,
+        ConstructionVehicle.dumpTruck => WorldAssets.dumpTruckSprite,
+        ConstructionVehicle.crane => WorldAssets.craneSprite,
       };
 
   /// Filename relative to `assets/images/` for the scenic dirt mound Hotspot.
-  static const String dirtMound = 'dirt_mound.png';
+  static const String dirtMound = WorldAssets.dirtMoundSprite;
 
   /// Filename relative to `assets/images/` for the Crane block stack base pad.
-  static const String blockPad = 'block_pad.png';
+  static const String blockPad = WorldAssets.blockPadSprite;
 }
 
 /// Flame 2D canvas rendering the simplified single-vehicle Dig Site World.

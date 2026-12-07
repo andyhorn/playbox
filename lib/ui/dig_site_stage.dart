@@ -221,8 +221,9 @@ class VehicleSwitcherButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = compact ? 68.0 : 88.0;
     final height = compact ? 54.0 : 68.0;
-    final assetPath =
-        '${WorldAssets.imagePrefix}${ConstructionSprites.vehicleSpriteFile(vehicle)}';
+    final assetPath = WorldAssets.imageAssetPath(
+      ConstructionSprites.vehicleSpriteFile(vehicle),
+    );
 
     return Semantics(
       button: true,

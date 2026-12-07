@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -100,7 +99,6 @@ void main() {
 
       expect(find.byType(FireStationStage), findsOneWidget);
       expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
-      expect(find.byType(GameWidget<PlayboxWorldGame>), findsNothing);
       expect(find.byType(HomeHoldButton), findsOneWidget);
 
       expect(
