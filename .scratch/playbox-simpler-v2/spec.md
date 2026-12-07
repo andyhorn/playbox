@@ -1,6 +1,6 @@
 # Playbox v2 (Phase 1) — Simplified Fire Station & Dig Site Worlds
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -89,3 +89,7 @@ Rework both existing **Worlds** (**Fire Station** and **Dig Site**) into ultra-s
 - Keep `GLOSSARY.md` terms canonical across tickets, code, and tests (**World**, **Toy**, **Hotspot**, **Home Hub**, **Parent Corner**, **Parent Gate**, **Quiet Mode**, **Wind-Down**).
 - Note that `ParentGateButton` occupies the top-right corner of the root shell, so **Dig Site**'s 3-vehicle switcher is intentionally placed **top-center** to avoid any touch collision.
 - Run `fvm flutter analyze` and `fvm flutter test` as the verification gate on every slice.
+
+## Comments
+
+- Implemented and verified on integration branch `feat/playbox-simpler-v2` across tickets 01–04 (`1d73d67`, `ecd4f77`, `6f727d1`, `d8c352e`, `f9e0eb6`) and code-review fixes (`87e4cd1`).
