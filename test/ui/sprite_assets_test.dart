@@ -2,6 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -57,7 +58,9 @@ void main() {
     }
   });
 
-  testWidgets('Home Hub cards render bundled 2D artwork images', (tester) async {
+  testWidgets('Home Hub cards render bundled 2D artwork images for all 5 destinations', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1366, 1024));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -70,12 +73,28 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(Image), findsNWidgets(WorldRegistry.v1Worlds.length));
+    expect(WorldRegistry.v1Worlds, hasLength(5));
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(images, hasLength(5));
+    final renderedAssetNames = [
+      for (final image in images)
+        (image.image as AssetImage).assetName,
+    ];
+    expect(
+      renderedAssetNames,
+      equals(const [
+        'assets/images/home_fire_station.png',
+        'assets/images/home_dig_site.png',
+        'assets/images/home_airplane_sky.png',
+        'assets/images/home_shape_sorter.png',
+        'assets/images/home_move_and_go.png',
+      ]),
+    );
   });
 
-  testWidgets('Fire Station and Dig Site load 2D sprites for all Toys and Hotspots', (
-    tester,
-  ) async {
+  testWidgets(
+    'Fire Station, Dig Site, and Airplane Sky preload bundled 2D sprites cleanly',
+    (tester) async {
     await tester.binding.setSurfaceSize(const Size(1366, 1024));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -156,5 +175,58 @@ void main() {
       for (final sprite in digSiteGame.spriteComponents) sprite.spriteAssetFile,
     };
     expect(digSiteSpriteFiles, unorderedEquals(WorldAssets.digSiteSpriteFiles));
+
+    await tester.pumpWidget(
+      PlayboxApp(
+        key: const ValueKey('Airplane Sky'),
+        audio: const SilentAudioPort(),
+        clock: _TestClock(),
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Airplane Sky'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final airplaneGame = tester
+        .widget<GameWidget<AirplaneSkyGame>>(
+          find.byType(GameWidget<AirplaneSkyGame>),
+        )
+        .game!;
+    await tester.runAsync(() => airplaneGame.preloadSprites());
+    await tester.pump();
+
+    final airplanes =
+        airplaneGame.world.children.whereType<AirplaneToyComponent>().toList();
+    expect(airplanes, hasLength(1));
+    expect(airplaneGame.hasAllSpritesLoaded, isTrue);
+    expect(airplanes.single.hasSprite, isTrue);
+    expect(
+      airplanes.single.spriteAssetFile,
+      equals(WorldAssets.airplaneSprite),
+    );
+    final airplaneSpriteFiles = {airplanes.single.spriteAssetFile};
+    expect(
+      airplaneSpriteFiles,
+      unorderedEquals(WorldAssets.airplaneSkySpriteFiles),
+    );
+
+    final loadedStageAssetPaths = {
+      for (final file in {
+        ...fireSpriteFiles,
+        ...digSiteSpriteFiles,
+        ...airplaneSpriteFiles,
+      })
+        WorldAssets.imageAssetPath(file),
+    };
+    expect(
+      {
+        ...WorldAssets.homeHubImageAssetPaths,
+        ...loadedStageAssetPaths,
+      },
+      unorderedEquals(WorldAssets.activeImageAssetPaths),
+    );
   });
 }

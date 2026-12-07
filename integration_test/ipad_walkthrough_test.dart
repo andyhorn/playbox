@@ -1,14 +1,29 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/controllers/move_and_go_controller.dart';
+import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/main.dart' as app;
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const List<String> _allDestinationLabels = [
+  'Fire Station',
+  'Dig Site',
+  'Airplane Sky',
+  'Shape Sorter',
+  'Move & Go',
+];
 
 Offset _toScreen(
   WidgetTester tester,
@@ -23,19 +38,58 @@ Offset _toScreen(
   return origin + Offset(local.x, local.y);
 }
 
+String _semanticsLabelForDirection(MoveDirection direction) =>
+    switch (direction) {
+      MoveDirection.left => 'Go Left',
+      MoveDirection.right => 'Go Right',
+      MoveDirection.up => 'Jump Up',
+      MoveDirection.down => 'Duck Down',
+    };
+
+void _expectFiveTileHomeHub() {
+  expect(find.byType(Text), findsNothing);
+  for (final label in _allDestinationLabels) {
+    expect(find.bySemanticsLabel(label), findsOneWidget);
+  }
+  expect(find.byType(ParentGateButton), findsOneWidget);
+}
+
+Future<void> _holdHomeToReturn(WidgetTester tester) async {
+  final homeHold = await tester.startGesture(
+    tester.getCenter(find.byType(HomeHoldButton)),
+  );
+  await tester.pump(const Duration(milliseconds: 950));
+  await homeHold.up();
+  await tester.pumpAndSettle();
+  _expectFiveTileHomeHub();
+}
+
+Future<void> _ensureSettingsChannelReady() async {
+  try {
+    await SharedPreferences.getInstance();
+  } on PlatformException {
+    // Allow running this walkthrough headless on flutter-tester where native
+    // iOS/macOS SharedPreferences channels are not registered.
+    SharedPreferences.setMockInitialValues({});
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Playbox runs cleanly in landscape across Home Hub, simplified Fire Station, simplified Dig Site, Parent Gate, and Parent Corner',
+    'Playbox runs cleanly in landscape across all 5 destinations, Home hold, Parent Gate, Parent Corner, Quiet Mode, and Wind-Down',
     (tester) async {
+      await _ensureSettingsChannelReady();
       await app.main();
       await tester.pumpAndSettle();
 
       final mediaQuery = tester.element(find.bySemanticsLabel('Fire Station'));
       final viewport = MediaQuery.sizeOf(mediaQuery);
       expect(viewport.width, greaterThan(viewport.height));
+      _expectFiveTileHomeHub();
 
+      // 1. Fire Station World
       await tester.tap(find.bySemanticsLabel('Fire Station'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -77,14 +131,14 @@ void main() {
         expect(fireGame.controller.isSlotActive(nextFire.slotIndex), isFalse);
       }
 
-      final homeHold = await tester.startGesture(
-        tester.getCenter(find.byType(HomeHoldButton)),
-      );
-      await tester.pump(const Duration(milliseconds: 950));
-      await homeHold.up();
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
+      // Confirm accidental quick tap on Home does not exit before 0.8s hold.
+      await tester.tap(find.byType(HomeHoldButton));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fireGameFinder, findsOneWidget);
 
+      await _holdHomeToReturn(tester);
+
+      // 2. Dig Site World
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -99,7 +153,7 @@ void main() {
         equals(ConstructionVehicle.excavator),
       );
 
-      final initialX = digSiteGame.controller.vehicleX;
+      final initialVehicleX = digSiteGame.controller.vehicleX;
       final driveRight = await tester.startGesture(
         tester.getCenter(find.bySemanticsLabel('Drive Right')),
       );
@@ -109,7 +163,7 @@ void main() {
       await driveRight.up();
       await tester.pump(const Duration(milliseconds: 50));
       expect(digSiteGame.controller.facingRight, isTrue);
-      expect(digSiteGame.controller.vehicleX, greaterThan(initialX));
+      expect(digSiteGame.controller.vehicleX, greaterThan(initialVehicleX));
 
       await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 80));
@@ -140,7 +194,126 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 80));
       expect(digSiteGame.controller.craneStackHeight, equals(1));
+      expect(find.byType(VehicleSwitcherBar), findsOneWidget);
+      expect(find.byType(DriveControlPad), findsOneWidget);
+      expect(find.byType(VehicleActionButton), findsOneWidget);
 
+      await _holdHomeToReturn(tester);
+
+      // 3. Airplane Sky World
+      await tester.tap(find.bySemanticsLabel('Airplane Sky'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final airplaneGameFinder = find.byType(GameWidget<AirplaneSkyGame>);
+      final airplaneGame = tester
+          .widget<GameWidget<AirplaneSkyGame>>(airplaneGameFinder)
+          .game!;
+      expect(find.byType(Text), findsNothing);
+      expect(airplaneGame.controller.targets, isNotEmpty);
+
+      final initialPlanePos = airplaneGame.controller.airplanePosition;
+      final steerTargetScreen = _toScreen(
+        tester,
+        airplaneGame,
+        airplaneGameFinder,
+        const Offset(960, 320),
+      );
+      final steerGesture = await tester.startGesture(steerTargetScreen);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await steerGesture.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        airplaneGame.controller.airplanePosition.dx,
+        greaterThan(initialPlanePos.dx),
+      );
+
+      await tester.tapAt(
+        _toScreen(
+          tester,
+          airplaneGame,
+          airplaneGameFinder,
+          airplaneGame.controller.airplanePosition,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(airplaneGame.controller.isBarrelRolling, isTrue);
+
+      await _holdHomeToReturn(tester);
+
+      // 4. Shape Sorter Activity
+      await tester.tap(find.bySemanticsLabel('Shape Sorter'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final sorterGameFinder = find.byType(GameWidget<ShapeSorterGame>);
+      final sorterGame = tester
+          .widget<GameWidget<ShapeSorterGame>>(sorterGameFinder)
+          .game!;
+      expect(find.byType(Text), findsNothing);
+      expect(sorterGame.controller.pieces, hasLength(3));
+      expect(sorterGame.controller.cutouts, hasLength(3));
+
+      final piece = sorterGame.controller.pieces.first;
+      final matchingCutout = sorterGame.controller.cutoutFor(piece.shape);
+
+      final pieceScreen = _toScreen(
+        tester,
+        sorterGame,
+        sorterGameFinder,
+        piece.position,
+      );
+      await tester.tapAt(pieceScreen);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(sorterGame.controller.hintedCutoutShape, equals(piece.shape));
+
+      final cutoutScreen = _toScreen(
+        tester,
+        sorterGame,
+        sorterGameFinder,
+        matchingCutout.position,
+      );
+      final dragShape = await tester.startGesture(pieceScreen);
+      await tester.pump(const Duration(milliseconds: 30));
+      await dragShape.moveTo(cutoutScreen);
+      await tester.pump(const Duration(milliseconds: 60));
+      await dragShape.up();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(sorterGame.controller.matchedCount, equals(1));
+      expect(
+        sorterGame.controller.cutoutFor(piece.shape).isFilled,
+        isTrue,
+      );
+
+      await _holdHomeToReturn(tester);
+
+      // 5. Move & Go Activity + Parent Gate + Parent Corner + Quiet Mode + Wind-Down
+      await tester.tap(find.bySemanticsLabel('Move & Go'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final moveGameFinder = find.byType(GameWidget<MoveAndGoGame>);
+      final moveGame = tester
+          .widget<GameWidget<MoveAndGoGame>>(moveGameFinder)
+          .game!;
+      expect(find.byType(Text), findsNothing);
+      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+
+      final promptedDirection = moveGame.controller.currentDirection;
+      await tester.tap(
+        find.bySemanticsLabel(_semanticsLabelForDirection(promptedDirection)),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(moveGame.controller.completedStreak, equals(1));
+
+      // Confirm short tap on Parent Gate does not open Parent Corner.
+      await tester.tap(find.byType(ParentGateButton));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Parent Corner'), findsNothing);
+
+      // Complete 3.0s hold on Parent Gate to open Parent Corner.
       final gateHold = await tester.startGesture(
         tester.getCenter(find.byType(ParentGateButton)),
       );
@@ -149,24 +322,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Parent Corner'), findsOneWidget);
 
+      // Verify Quiet Mode toggle propagates to the active stage and resets cleanly.
+      final quietModeSwitch = find.text('Quiet Mode');
+      expect(moveGame.controller.isQuietMode, isFalse);
+      await tester.tap(quietModeSwitch);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(moveGame.controller.isQuietMode, isTrue);
+
+      await tester.tap(quietModeSwitch);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(moveGame.controller.isQuietMode, isFalse);
+
+      // Verify Wind-Down Sleep Now hides Move & Go controls and Wake Up restores them.
       await tester.tap(find.text('Sleep Now'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Wake Up'), findsOneWidget);
-      expect(digSiteGame.controller.isSleeping, isTrue);
-      expect(find.byType(VehicleSwitcherBar), findsNothing);
-      expect(find.byType(DriveControlPad), findsNothing);
-      expect(find.byType(VehicleActionButton), findsNothing);
+      expect(moveGame.controller.isSleeping, isTrue);
+      expect(find.byType(DirectionalArrowButton), findsNothing);
 
       await tester.tap(find.text('Wake Up'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(digSiteGame.controller.isSleeping, isFalse);
-      expect(find.byType(VehicleSwitcherBar), findsOneWidget);
-      expect(find.byType(DriveControlPad), findsOneWidget);
-      expect(find.byType(VehicleActionButton), findsOneWidget);
+      expect(moveGame.controller.isSleeping, isFalse);
+      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
 
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Parent Corner'), findsNothing);
+
+      await _holdHomeToReturn(tester);
     },
   );
 }

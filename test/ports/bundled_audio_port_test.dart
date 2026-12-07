@@ -1,24 +1,83 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/bundled_audio_port.dart';
 
+({int? fmtChunkSize, int? dataChunkSize}) _inspectRiffWaveChunks(
+  Uint8List bytes,
+) {
+  final byteData = ByteData.sublistView(bytes);
+  int? fmtChunkSize;
+  int? dataChunkSize;
+
+  var offset = 12;
+  while (offset + 8 <= bytes.length) {
+    final chunkId = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+    final chunkSize = byteData.getUint32(offset + 4, Endian.little);
+    final payloadEnd = offset + 8 + chunkSize;
+    expect(
+      payloadEnd,
+      lessThanOrEqualTo(bytes.length),
+      reason: 'RIFF chunk "$chunkId" size ($chunkSize) must fit within file',
+    );
+    if (chunkId == 'fmt ') {
+      fmtChunkSize = chunkSize;
+    } else if (chunkId == 'data') {
+      dataChunkSize = chunkSize;
+    }
+    offset = payloadEnd + (chunkSize.isOdd ? 1 : 0);
+  }
+
+  return (fmtChunkSize: fmtChunkSize, dataChunkSize: dataChunkSize);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('every SoundCue maps to a bundled offline RIFF/WAVE asset', () async {
+  test('every SoundCue maps to a bundled offline RIFF/WAVE asset with non-empty PCM data chunk', () async {
+    expect(SoundCue.values, hasLength(31));
+
+    final seenPaths = <String>{};
     for (final cue in SoundCue.values) {
       final assetPath = BundledAudioPort.assetForCue(cue);
       expect(assetPath, startsWith('assets/audio/'));
       expect(assetPath, endsWith('.wav'));
+      expect(
+        seenPaths.add(assetPath),
+        isTrue,
+        reason: '$cue should map to a dedicated audio asset path',
+      );
 
       final data = await rootBundle.load(assetPath);
       final bytes = data.buffer.asUint8List();
       expect(bytes.length, greaterThan(44), reason: '$assetPath must have PCM data');
       expect(String.fromCharCodes(bytes.sublist(0, 4)), equals('RIFF'));
       expect(String.fromCharCodes(bytes.sublist(8, 12)), equals('WAVE'));
+
+      final chunks = _inspectRiffWaveChunks(bytes);
+      expect(
+        chunks.fmtChunkSize,
+        isNotNull,
+        reason: '$assetPath must contain a WAV fmt chunk',
+      );
+      expect(
+        chunks.fmtChunkSize!,
+        greaterThanOrEqualTo(16),
+        reason: '$assetPath fmt chunk must be at least 16 bytes',
+      );
+      expect(
+        chunks.dataChunkSize,
+        isNotNull,
+        reason: '$assetPath must contain a WAV data chunk',
+      );
+      expect(
+        chunks.dataChunkSize!,
+        greaterThan(0),
+        reason: '$assetPath data chunk must contain non-zero audio sample bytes',
+      );
     }
   });
 
@@ -82,16 +141,33 @@ void main() {
 
   test('app manifest and iOS Info.plist contain zero network, ad, or external URL entries', () async {
     final pubspec = await File('pubspec.yaml').readAsString();
-    expect(pubspec, isNot(contains('http:')));
-    expect(pubspec, isNot(contains('dio:')));
-    expect(pubspec, isNot(contains('google_mobile_ads')));
-    expect(pubspec, isNot(contains('firebase')));
-    expect(pubspec, isNot(contains('url_launcher')));
+    final pubspecActiveLines = pubspec
+        .split('\n')
+        .map((line) => line.split('#').first.trim())
+        .where((line) => line.isNotEmpty)
+        .join('\n');
+    expect(pubspecActiveLines, isNot(contains('http:')));
+    expect(pubspecActiveLines, isNot(contains('dio:')));
+    expect(pubspecActiveLines, isNot(contains('google_mobile_ads')));
+    expect(pubspecActiveLines, isNot(contains('firebase')));
+    expect(pubspecActiveLines, isNot(contains('url_launcher')));
+    expect(pubspecActiveLines, isNot(contains('webview_flutter')));
+    expect(pubspecActiveLines, isNot(contains('in_app_purchase')));
+    expect(pubspecActiveLines, isNot(contains('http://')));
+    expect(pubspecActiveLines, isNot(contains('https://')));
 
     final infoPlist = await File('ios/Runner/Info.plist').readAsString();
+    final infoPlistWithoutDoctype = infoPlist
+        .split('\n')
+        .where((line) => !line.trimLeft().startsWith('<!DOCTYPE'))
+        .join('\n');
     expect(infoPlist, isNot(contains('NSAppTransportSecurity')));
     expect(infoPlist, isNot(contains('NSUserTrackingUsageDescription')));
     expect(infoPlist, isNot(contains('LSApplicationQueriesSchemes')));
+    expect(infoPlist, isNot(contains('CFBundleURLTypes')));
+    expect(infoPlist, isNot(contains('GADApplicationIdentifier')));
+    expect(infoPlistWithoutDoctype, isNot(contains('http://')));
+    expect(infoPlistWithoutDoctype, isNot(contains('https://')));
     expect(infoPlist, contains('UIInterfaceOrientationLandscapeLeft'));
     expect(infoPlist, contains('UIInterfaceOrientationLandscapeRight'));
   });

@@ -2,10 +2,13 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -189,7 +192,7 @@ void main() {
   );
 
   testWidgets(
-    'WorldStageView routes Phase 2 destinations to dedicated Wind-Down-safe stages with HomeHoldButton',
+    'WorldStageView routes Phase 2 destinations directly to full Flame stages with HomeHoldButton and Wind-Down support',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -199,6 +202,17 @@ void main() {
         (WorldId.shapeSorter, ShapeSorterStage),
         (WorldId.moveAndGo, MoveAndGoStage),
       ];
+
+      expect(
+        WorldId.values,
+        equals(const [
+          WorldId.fireStation,
+          WorldId.digSite,
+          WorldId.airplaneSky,
+          WorldId.shapeSorter,
+          WorldId.moveAndGo,
+        ]),
+      );
 
       for (final (worldId, stageType) in destinations) {
         final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
@@ -223,10 +237,72 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
         expect(find.byType(stageType), findsOneWidget);
         expect(find.byKey(ValueKey(worldId)), findsOneWidget);
         expect(find.byType(Text), findsNothing);
+
+        switch (worldId) {
+          case WorldId.airplaneSky:
+            final game = tester
+                .widget<GameWidget<AirplaneSkyGame>>(
+                  find.byType(GameWidget<AirplaneSkyGame>),
+                )
+                .game!;
+            expect(
+              game.world.children.whereType<AirplaneSkyBackdrop>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<AirplaneToyComponent>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<SkyTargetsLayer>(),
+              hasLength(1),
+            );
+          case WorldId.shapeSorter:
+            final game = tester
+                .widget<GameWidget<ShapeSorterGame>>(
+                  find.byType(GameWidget<ShapeSorterGame>),
+                )
+                .game!;
+            expect(
+              game.world.children.whereType<ShapeSorterBoardComponent>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<ShapeCutoutComponent>(),
+              hasLength(3),
+            );
+            expect(
+              game.world.children.whereType<ShapePieceComponent>(),
+              hasLength(3),
+            );
+          case WorldId.moveAndGo:
+            final game = tester
+                .widget<GameWidget<MoveAndGoGame>>(
+                  find.byType(GameWidget<MoveAndGoGame>),
+                )
+                .game!;
+            expect(
+              game.world.children.whereType<AdventurePathBackdrop>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<TrailRunnerComponent>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<MoveAndGoObstacleComponent>(),
+              hasLength(1),
+            );
+            expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+          case WorldId.fireStation:
+          case WorldId.digSite:
+            fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
+        }
 
         final homeButton = find.byType(HomeHoldButton);
         expect(homeButton, findsOneWidget);
@@ -234,6 +310,9 @@ void main() {
 
         parentSettings.triggerWindDownNow();
         await tester.pump();
+        if (worldId == WorldId.moveAndGo) {
+          expect(find.byType(DirectionalArrowButton), findsNothing);
+        }
 
         await tester.tapAt(const Offset(683, 512));
         await tester.pump();
