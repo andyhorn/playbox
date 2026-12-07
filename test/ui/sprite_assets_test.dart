@@ -2,6 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/flame/toy_component.dart';
@@ -69,6 +70,32 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
+
+      if (label == 'Fire Station') {
+        final game = tester
+            .widget<GameWidget<FireStationGame>>(
+              find.byType(GameWidget<FireStationGame>),
+            )
+            .game!;
+        await tester.runAsync(() => game.preloadSprites());
+        await tester.pump();
+
+        final trucks =
+            game.world.children.whereType<FireTruckComponent>().toList();
+        final fireSlots =
+            game.world.children.whereType<FireSlotComponent>().toList();
+        expect(trucks, hasLength(1));
+        expect(fireSlots, hasLength(6));
+        expect(trucks.single.hasSprite, isTrue);
+        for (final slot in fireSlots) {
+          expect(
+            slot.hasSprite,
+            isTrue,
+            reason: 'fire slot ${slot.slotIndex} should load sprite',
+          );
+        }
+        continue;
+      }
 
       final game = tester
           .widget<GameWidget<PlayboxWorldGame>>(

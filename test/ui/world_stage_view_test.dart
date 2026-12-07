@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
@@ -87,15 +89,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byType(FireStationStageHost), findsOneWidget);
+      expect(find.byType(FireStationStage), findsOneWidget);
       expect(find.byType(DigSiteStageHost), findsNothing);
 
       final game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+          .widget<GameWidget<FireStationGame>>(
+            find.byType(GameWidget<FireStationGame>),
           )
           .game!;
-      expect(game.controller.definition.id, equals(WorldId.fireStation));
       expect(game.world.children.whereType<FireStationBackdrop>(), isNotEmpty);
+      expect(game.world.children.whereType<FireTruckComponent>(), hasLength(1));
+      expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
 
       final homeButton = find.byType(HomeHoldButton);
       expect(homeButton, findsOneWidget);
