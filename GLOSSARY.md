@@ -5,15 +5,15 @@ An ad-free, offline-first iPad play app for a 3-year-old built around open-ended
 ## Language
 
 **World**:
-A themed, landscape play environment (such as Fire Station or Dig Site) presented as a single interactive scene.
+A themed, landscape play environment (such as Fire Station, Dig Site, or Airplane Sky) presented as a single interactive scene.
 _Avoid_: Level, map, screen, mini-game.
 
 **Activity**:
-A guided, prompt-and-response play experience (such as Letter Find, Number Find, or Count Play) that gives right/wrong feedback alongside open-ended Worlds.
+A guided, prompt-and-response play experience (such as Shape Sorter, Move & Go, or early-learning Find and Count play) paired with gentle feedback alongside open-ended Worlds.
 _Avoid_: Mini-game, quiz, level, test, drill.
 
 **Prompt**:
-A single spoken request inside an Activity (such as finding a letter or counting to a target number) paired with the interactive stage elements needed to complete it.
+A single spoken or visual cue inside an Activity (such as a direction in Move & Go or a shape board in Shape Sorter) paired with the interactive stage elements needed to complete it.
 _Avoid_: Question, challenge, card, round.
 
 **Choice Tile**:
@@ -25,11 +25,11 @@ The oversized target container in Count Play (such as a dump truck bed or basket
 _Avoid_: Bucket, bin, slot, hitbox.
 
 **Toy**:
-A primary draggable or interactive object inside a World (such as a fire truck, excavator, or dump truck) that responds to touch and triggers reactions.
+A primary interactive object inside a World (such as a fire truck, excavator, dump truck, crane, or airplane) that responds to touch and triggers reactions.
 _Avoid_: Sprite, entity, widget, character.
 
 **Hotspot**:
-A fixed interactive target or prop in a World (such as a flame, dirt mound, fire hydrant, or tree with a cat) that triggers a visual and audio response when tapped or paired with a Toy.
+An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
 _Avoid_: Trigger, zone, button, prop.
 
 **Home Hub**:
