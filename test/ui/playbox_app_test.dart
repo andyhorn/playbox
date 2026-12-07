@@ -6,13 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/playbox_world_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
-import 'package:playbox/worlds/sandbox_definition.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -157,7 +157,7 @@ void main() {
 
       await shortGesture.up();
       await tester.pump();
-      expect(find.byType(GameWidget<PlayboxWorldGame>), findsOneWidget);
+      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
 
       await _holdAndAdvance(
         tester,
@@ -166,7 +166,7 @@ void main() {
         const Duration(milliseconds: 800),
       );
 
-      expect(find.byType(GameWidget<PlayboxWorldGame>), findsNothing);
+      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
       expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
     },
@@ -207,7 +207,7 @@ void main() {
       await firstFinger.up();
       await tester.pump();
 
-      expect(find.byType(GameWidget<PlayboxWorldGame>), findsNothing);
+      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     },
   );
@@ -347,8 +347,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
-      final gameWidget = tester.widget<GameWidget<PlayboxWorldGame>>(
-        find.byType(GameWidget<PlayboxWorldGame>),
+      final gameWidget = tester.widget<GameWidget<FireStationGame>>(
+        find.byType(GameWidget<FireStationGame>),
       );
       final game = gameWidget.game!;
       expect(game.controller.isSleeping, isFalse);
@@ -372,7 +372,7 @@ void main() {
       await tester.pump();
 
       expect(game.controller.isSleeping, isTrue);
-      expect(game.backgroundColor(), equals(PlayboxWorldGame.nightSkyColor));
+      expect(game.backgroundColor(), equals(FireStationGame.nightSkyColor));
 
       await tester.tapAt(const Offset(683, 512));
       await tester.pump(const Duration(milliseconds: 50));
@@ -429,7 +429,7 @@ void main() {
   );
 
   testWidgets(
-    'Fire Station canvas supports dragging/tapping Toys, pairings, hydrant splash, and cooldown resets',
+    'Fire Station canvas supports anchored Fire Truck siren, tap/drag water spray extinguishing, empty splash, and replacement spawns',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -448,73 +448,36 @@ void main() {
       audio.played.clear();
 
       final game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+          .widget<GameWidget<FireStationGame>>(
+            find.byType(GameWidget<FireStationGame>),
           )
           .game!;
 
-      final truckStart = game.controller.toy(ToyId.fireTruck).position;
-      await tester.tapAt(truckStart);
+      await tester.tapAt(game.controller.truckPosition);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.toy(ToyId.fireTruck).isReacting, isTrue);
+      expect(game.controller.isTruckReacting, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
 
-      clock.advance(const Duration(seconds: 3));
+      clock.advance(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.isTruckReacting, isFalse);
       audio.played.clear();
 
-      final truckDrag = await tester.startGesture(truckStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckDrag.moveBy(const Offset(120, -40));
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckDrag.up();
+      final initialCount = game.controller.activeFires.length;
+      final firstFire = game.controller.activeFires.first;
+      await tester.tapAt(firstFire.position);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        game.controller.toy(ToyId.fireTruck).position.dx,
-        closeTo(truckStart.dx + 120, 5),
-      );
-      expect(audio.played, isEmpty);
-
-      final hydrantPos =
-          game.controller.hotspot(HotspotId.fireHydrant).definition.position;
-      await tester.tapAt(hydrantPos);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(audio.played.last.cue, equals(SoundCue.hydrantSplash));
-
-      final hoseStart = game.controller.toy(ToyId.waterHose).position;
-      final flamesPos =
-          game.controller.hotspot(HotspotId.popupFlames).definition.position;
-      final hoseDrag = await tester.startGesture(hoseStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await hoseDrag.moveBy(flamesPos - hoseStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await hoseDrag.up();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        game.controller.hotspot(HotspotId.popupFlames).isActive,
-        isFalse,
-      );
+      expect(game.controller.isSlotActive(firstFire.slotIndex), isFalse);
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
 
-      final ladderStart = game.controller.toy(ToyId.ladder).position;
-      final catPos =
-          game.controller.hotspot(HotspotId.catInTree).definition.position;
-      final ladderDrag = await tester.startGesture(ladderStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await ladderDrag.moveBy(catPos - ladderStart);
-      await tester.pump(const Duration(milliseconds: 20));
-      await ladderDrag.up();
+      audio.played.clear();
+      await tester.tapAt(const Offset(900, 170));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.hotspot(HotspotId.catInTree).isActive, isFalse);
-      expect(audio.played.last.cue, equals(SoundCue.catMeow));
+      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
 
-      clock.advance(const Duration(seconds: 5));
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        game.controller.hotspot(HotspotId.popupFlames).isActive,
-        isTrue,
-      );
-      expect(game.controller.hotspot(HotspotId.catInTree).isActive, isTrue);
+      clock.advance(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.activeFires.length, equals(initialCount));
     },
   );
 
@@ -622,9 +585,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      var game = tester
-          .widget<GameWidget<PlayboxWorldGame>>(
-            find.byType(GameWidget<PlayboxWorldGame>),
+      final fireGame = tester
+          .widget<GameWidget<FireStationGame>>(
+            find.byType(GameWidget<FireStationGame>),
           )
           .game!;
 
@@ -633,37 +596,22 @@ void main() {
       await palmBefore.moveBy(const Offset(12, 6));
       await tester.pump(const Duration(milliseconds: 20));
 
-      final truckStart = game.controller.toy(ToyId.fireTruck).position;
-      final truckDrag = await tester.startGesture(
-        truckStart + const Offset(0, 80),
-      );
+      final activeFires = fireGame.controller.activeFires.toList();
+      final sweep = await tester.startGesture(activeFires[0].position);
       await tester.pump(const Duration(milliseconds: 20));
-      await truckDrag.moveBy(const Offset(120, -40));
+      await sweep.moveTo(activeFires[1].position);
       await tester.pump(const Duration(milliseconds: 20));
-
-      final palmDuring = await tester.startGesture(
-        game.controller.hotspot(HotspotId.fireHydrant).definition.position,
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-      await palmDuring.moveBy(const Offset(4, 2));
-      await tester.pump(const Duration(milliseconds: 20));
-      await palmDuring.up();
-      await tester.pump(const Duration(milliseconds: 20));
-
-      await truckDrag.moveBy(const Offset(60, 0));
-      await tester.pump(const Duration(milliseconds: 20));
-      await truckDrag.up();
-      await tester.pump(const Duration(milliseconds: 20));
+      await sweep.up();
       await palmBefore.up();
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(
-        game.controller.toy(ToyId.fireTruck).position.dx,
-        closeTo(truckStart.dx + 180, 1.0),
+        fireGame.controller.isSlotActive(activeFires[0].slotIndex),
+        isFalse,
       );
       expect(
-        game.controller.toy(ToyId.fireTruck).position.dy,
-        closeTo(truckStart.dy - 40, 1.0),
+        fireGame.controller.isSlotActive(activeFires[1].slotIndex),
+        isFalse,
       );
 
       await _holdAndAdvance(

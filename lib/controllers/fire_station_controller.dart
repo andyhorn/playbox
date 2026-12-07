@@ -1,0 +1,445 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/clock.dart';
+
+/// Visual effect types emitted by [FireStationController] for the Flame canvas.
+enum FireStationEffectType {
+  waterStream,
+  waterSplash,
+  fireExtinguished,
+  fireTruckBounce,
+  waveCelebration,
+  sleepyZzz,
+}
+
+/// Transient visual effect event emitted by [FireStationController].
+class FireStationEffectEvent {
+  /// Creates a Fire Station visual effect event at [position].
+  const FireStationEffectEvent({
+    required this.type,
+    required this.position,
+    this.targetPosition,
+    this.subdued = false,
+  });
+
+  /// Kind of visual effect to spawn.
+  final FireStationEffectType type;
+
+  /// Origin coordinate in virtual World space.
+  final Offset position;
+
+  /// Optional destination coordinate for directional water streams.
+  final Offset? targetPosition;
+
+  /// Whether Quiet Mode asks the canvas to soften celebratory sparkles.
+  final bool subdued;
+}
+
+/// Active pop-up fire Hotspot on one of the Fire Station's scenic slots.
+class PopUpFire {
+  /// Creates an active fire at [slotIndex] and [position].
+  const PopUpFire({
+    required this.slotIndex,
+    required this.position,
+    required this.spawnedAt,
+  });
+
+  /// Index into [FireStationController.fireSlots].
+  final int slotIndex;
+
+  /// Center coordinate in virtual World space.
+  final Offset position;
+
+  /// Timestamp when this fire popped up.
+  final DateTime spawnedAt;
+}
+
+/// Pure-Dart controller for the simplified Fire Station World.
+class FireStationController extends ChangeNotifier {
+  /// Creates a Fire Station controller backed by [audio], [clock], and [parentSettings].
+  FireStationController({
+    required this._audio,
+    required this._clock,
+    required ParentSettingsController parentSettings,
+    math.Random? random,
+  })  : _parentSettings = parentSettings,
+        _random = random ?? math.Random(),
+        _wasSleeping = parentSettings.windDownActive {
+    _parentSettings.addListener(_handleParentSettingsChanged);
+    if (!isSleeping) {
+      _spawnInitialWave(_clock.now());
+    }
+  }
+
+  /// Fixed virtual landscape viewport size for the Fire Station canvas.
+  static const Size defaultViewportSize = Size(1366, 1024);
+
+  /// Anchored lower-left center coordinate for the Fire Truck Toy.
+  static const Offset defaultTruckPosition = Offset(230, 820);
+
+  /// Display dimensions for the anchored Fire Truck Toy.
+  static const Size defaultTruckSize = Size(260, 154);
+
+  /// Roof nozzle origin on the Fire Truck where water streams arc from.
+  static const Offset defaultNozzlePosition = Offset(325, 755);
+
+  /// Six scenic fire slots clear of Home, Parent Gate, and the Fire Truck.
+  static const List<Offset> scenicFireSlots = [
+    Offset(410, 330),
+    Offset(540, 585),
+    Offset(745, 435),
+    Offset(700, 775),
+    Offset(1110, 370),
+    Offset(1055, 735),
+  ];
+
+  /// Generous radial hit distance around active fire centers in virtual units.
+  static const double fireHitRadius = 130.0;
+
+  /// Number of extinguished fires required to trigger a wave celebration.
+  static const int waveTarget = 5;
+
+  /// Delay before a replacement pop-up fire appears after an extinguish.
+  static const Duration replacementSpawnDelay = Duration(milliseconds: 1000);
+
+  /// Duration of the end-of-wave celebratory water fountain and sparkle burst.
+  static const Duration waveCelebrationDuration = Duration(milliseconds: 1200);
+
+  /// Minimum interval between continuous water-spray audio cues while dragging.
+  static const Duration dragSprayAudioInterval = Duration(milliseconds: 250);
+
+  /// Duration the Fire Truck flashes lights and bounces after a tap.
+  static const Duration truckReactionDuration = Duration(milliseconds: 1600);
+
+  static const double _truckHitPadding = 20.0;
+  static const int _maxConcurrentFires = 3;
+
+  final AudioPort _audio;
+  final Clock _clock;
+  final ParentSettingsController _parentSettings;
+  final math.Random _random;
+
+  final List<PopUpFire> _activeFires = [];
+  final List<({DateTime spawnAt, int? avoidedSlot})> _pendingSpawns = [];
+  final StreamController<FireStationEffectEvent> _effectsController =
+      StreamController<FireStationEffectEvent>.broadcast(sync: true);
+
+  int _waveExtinguishedCount = 0;
+  bool _isCelebrating = false;
+  DateTime? _celebrationEndsAt;
+  bool _isTruckReacting = false;
+  DateTime? _truckReactionEndsAt;
+  DateTime? _lastSprayAudioAt;
+  bool _wasSleeping;
+  bool _nextSleepCueIsChime = false;
+
+  /// Fixed virtual landscape viewport size for the World canvas.
+  Size get viewportSize => defaultViewportSize;
+
+  /// Anchored center coordinate for the Fire Truck Toy.
+  Offset get truckPosition => defaultTruckPosition;
+
+  /// Display size for the anchored Fire Truck Toy.
+  Size get truckSize => defaultTruckSize;
+
+  /// Fixed water nozzle origin on the Fire Truck roof.
+  Offset get nozzlePosition => defaultNozzlePosition;
+
+  /// All six scenic fire slots in virtual World coordinates.
+  List<Offset> get fireSlots => scenicFireSlots;
+
+  /// Currently burning pop-up fires.
+  List<PopUpFire> get activeFires => List.unmodifiable(_activeFires);
+
+  /// Number of fires extinguished so far in the current wave.
+  int get waveExtinguishedCount => _waveExtinguishedCount;
+
+  /// Whether the end-of-wave water fountain celebration is active.
+  bool get isCelebrating => _isCelebrating;
+
+  /// Whether the Fire Truck is currently bouncing with flashing lights.
+  bool get isTruckReacting => _isTruckReacting;
+
+  /// Whether Wind-Down sleep mode is currently active.
+  bool get isSleeping => _parentSettings.windDownActive;
+
+  /// Whether Quiet Mode is currently enabled.
+  bool get isQuietMode => _parentSettings.quietMode;
+
+  /// Broadcast stream of transient visual effects emitted by interactions.
+  Stream<FireStationEffectEvent> get effects => _effectsController.stream;
+
+  /// Returns whether scenic slot [slotIndex] currently has an active fire.
+  bool isSlotActive(int slotIndex) {
+    return _activeFires.any((fire) => fire.slotIndex == slotIndex);
+  }
+
+  /// Returns whether [position] falls inside the anchored Fire Truck hit area.
+  bool isTruckHit(Offset position) {
+    final hitRect = Rect.fromCenter(
+      center: truckPosition,
+      width: truckSize.width + _truckHitPadding * 2,
+      height: truckSize.height + _truckHitPadding * 2,
+    );
+    return hitRect.contains(position);
+  }
+
+  /// Handles a pointer down at [position] in virtual World coordinates.
+  void handleTapDown(Offset position) {
+    if (isSleeping) {
+      _interactDuringSleep(position);
+      return;
+    }
+
+    final now = _clock.now();
+    if (isTruckHit(position)) {
+      _triggerTruckReaction(now);
+      return;
+    }
+
+    _emitWaterStream(position);
+    _playWaterSpray(now);
+
+    final extinguished = _extinguishFiresNear(position, now);
+    if (!extinguished) {
+      _effectsController.add(
+        FireStationEffectEvent(
+          type: FireStationEffectType.waterSplash,
+          position: position,
+        ),
+      );
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Handles continuous pointer drag updates at [position] in virtual World space.
+  void handleDragUpdate(Offset position) {
+    if (isSleeping || isTruckHit(position)) return;
+    final now = _clock.now();
+
+    _emitWaterStream(position);
+    if (_lastSprayAudioAt == null ||
+        now.difference(_lastSprayAudioAt!) >= dragSprayAudioInterval) {
+      _playWaterSpray(now);
+    }
+
+    final extinguished = _extinguishFiresNear(position, now);
+    if (extinguished) {
+      notifyListeners();
+    }
+  }
+
+  void _playWaterSpray(DateTime now) {
+    _lastSprayAudioAt = now;
+    _audio.play(SoundCue.waterSpray, intensity: SoundIntensity.standard);
+  }
+
+  void _interactDuringSleep(Offset position) {
+    final cue =
+        _nextSleepCueIsChime ? SoundCue.windDownChime : SoundCue.windDownYawn;
+    _nextSleepCueIsChime = !_nextSleepCueIsChime;
+    _audio.play(cue, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.sleepyZzz,
+        position: position,
+      ),
+    );
+  }
+
+  /// Advances timed reactions, spawns, and celebrations against [Clock.now].
+  void tick() {
+    final now = _clock.now();
+    var changed = false;
+
+    if (_isTruckReacting && _isExpired(_truckReactionEndsAt, now)) {
+      _isTruckReacting = false;
+      _truckReactionEndsAt = null;
+      changed = true;
+    }
+
+    if (isSleeping) {
+      if (changed) notifyListeners();
+      return;
+    }
+
+    if (_isCelebrating && _isExpired(_celebrationEndsAt, now)) {
+      _isCelebrating = false;
+      _celebrationEndsAt = null;
+      _waveExtinguishedCount = 0;
+      _spawnInitialWave(now);
+      changed = true;
+    } else if (!_isCelebrating && _spawnDueReplacements(now)) {
+      changed = true;
+    }
+
+    if (!_isCelebrating && _activeFires.isEmpty && _pendingSpawns.isEmpty) {
+      _spawnSingleFire(now);
+      changed = true;
+    }
+
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  void _emitWaterStream(Offset target) {
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.waterStream,
+        position: nozzlePosition,
+        targetPosition: target,
+      ),
+    );
+  }
+
+  bool _extinguishFiresNear(Offset position, DateTime now) {
+    final hits = _activeFires
+        .where((fire) => (fire.position - position).distance <= fireHitRadius)
+        .toList();
+    if (hits.isEmpty) return false;
+
+    for (final fire in hits) {
+      _activeFires.remove(fire);
+      _waveExtinguishedCount += 1;
+      _effectsController.add(
+        FireStationEffectEvent(
+          type: FireStationEffectType.fireExtinguished,
+          position: fire.position,
+          subdued: isQuietMode,
+        ),
+      );
+      if (_waveExtinguishedCount >= waveTarget) {
+        _startWaveCelebration(now);
+        return true;
+      }
+      _pendingSpawns.add((
+        spawnAt: now.add(replacementSpawnDelay),
+        avoidedSlot: fire.slotIndex,
+      ));
+    }
+    return true;
+  }
+
+  void _startWaveCelebration(DateTime now) {
+    _activeFires.clear();
+    _pendingSpawns.clear();
+    _isCelebrating = true;
+    _celebrationEndsAt = now.add(waveCelebrationDuration);
+    _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+    _audio.play(SoundCue.fireStationEntry, intensity: SoundIntensity.loudAlert);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.waveCelebration,
+        position: nozzlePosition,
+        subdued: isQuietMode,
+      ),
+    );
+  }
+
+  bool _spawnDueReplacements(DateTime now) {
+    var spawned = false;
+    while (_pendingSpawns.isNotEmpty &&
+        _isExpired(_pendingSpawns.first.spawnAt, now)) {
+      final entry = _pendingSpawns.removeAt(0);
+      if (_activeFires.length < _maxConcurrentFires) {
+        if (_spawnSingleFire(now, avoidedSlot: entry.avoidedSlot)) {
+          spawned = true;
+        }
+      }
+    }
+    return spawned;
+  }
+
+  bool _spawnSingleFire(DateTime now, {int? avoidedSlot}) {
+    final occupied = _activeFires.map((f) => f.slotIndex).toSet();
+    final openSlots = [
+      for (var i = 0; i < scenicFireSlots.length; i++)
+        if (!occupied.contains(i)) i,
+    ];
+    if (openSlots.isEmpty) return false;
+
+    final preferred = avoidedSlot == null
+        ? openSlots
+        : openSlots.where((slot) => slot != avoidedSlot).toList();
+    final pool = preferred.isNotEmpty ? preferred : openSlots;
+    final slotIndex = pool[_random.nextInt(pool.length)];
+    _activeFires.add(
+      PopUpFire(
+        slotIndex: slotIndex,
+        position: scenicFireSlots[slotIndex],
+        spawnedAt: now,
+      ),
+    );
+    return true;
+  }
+
+  void _triggerTruckReaction(DateTime now) {
+    _isTruckReacting = true;
+    _truckReactionEndsAt = now.add(truckReactionDuration);
+    _audio.play(
+      SoundCue.fireTruckSiren,
+      intensity: SoundIntensity.loudAlert,
+    );
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.fireTruckBounce,
+        position: truckPosition,
+      ),
+    );
+    notifyListeners();
+  }
+
+  void _spawnInitialWave(DateTime now) {
+    final count = 2 + _random.nextInt(2);
+    final availableIndices = List<int>.generate(scenicFireSlots.length, (i) => i);
+    for (var i = 0; i < count && availableIndices.isNotEmpty; i++) {
+      final pick = _random.nextInt(availableIndices.length);
+      final slotIndex = availableIndices.removeAt(pick);
+      _activeFires.add(
+        PopUpFire(
+          slotIndex: slotIndex,
+          position: scenicFireSlots[slotIndex],
+          spawnedAt: now,
+        ),
+      );
+    }
+  }
+
+  bool _isExpired(DateTime? deadline, DateTime now) {
+    return deadline != null && !now.isBefore(deadline);
+  }
+
+  void _handleParentSettingsChanged() {
+    final sleepingNow = isSleeping;
+    if (sleepingNow == _wasSleeping) return;
+    _wasSleeping = sleepingNow;
+
+    if (sleepingNow) {
+      _activeFires.clear();
+      _pendingSpawns.clear();
+      _isCelebrating = false;
+      _celebrationEndsAt = null;
+      _isTruckReacting = false;
+      _truckReactionEndsAt = null;
+      _lastSprayAudioAt = null;
+    } else {
+      _waveExtinguishedCount = 0;
+      _spawnInitialWave(_clock.now());
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _parentSettings.removeListener(_handleParentSettingsChanged);
+    _effectsController.close();
+    super.dispose();
+  }
+}

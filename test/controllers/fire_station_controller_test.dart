@@ -1,0 +1,458 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/routed_audio_port.dart';
+import 'package:playbox/ports/settings_store.dart';
+
+class _RecordingAudioPort implements AudioPort {
+  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
+      [];
+
+  @override
+  void play(
+    SoundCue cue, {
+    SoundIntensity intensity = SoundIntensity.standard,
+    double volume = 1.0,
+  }) {
+    played.add((cue: cue, intensity: intensity, volume: volume));
+  }
+}
+
+class _FakeClock implements Clock {
+  _FakeClock(this._now);
+
+  DateTime _now;
+
+  void advance(Duration delta) {
+    _now = _now.add(delta);
+  }
+
+  @override
+  DateTime now() => _now;
+}
+
+void main() {
+  ({
+    FireStationController controller,
+    _RecordingAudioPort audio,
+    _FakeClock clock,
+    ParentSettingsController parentSettings,
+  }) createSubject({
+    int seed = 7,
+    bool quietMode = false,
+    double masterVolume = 1.0,
+    bool startSleeping = false,
+  }) {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final store = InMemorySettingsStore();
+    final parentSettings = ParentSettingsController(
+      settings: store,
+      clock: clock,
+    );
+    parentSettings.setMasterVolume(masterVolume);
+    parentSettings.setQuietMode(quietMode);
+    if (startSleeping) {
+      parentSettings.triggerWindDownNow();
+    }
+    final rawAudio = _RecordingAudioPort();
+    final routedAudio = RoutedAudioPort(
+      delegate: rawAudio,
+      settings: parentSettings,
+    );
+    final controller = FireStationController(
+      audio: routedAudio,
+      clock: clock,
+      parentSettings: parentSettings,
+      random: math.Random(seed),
+    );
+    addTearDown(() {
+      controller.dispose();
+      parentSettings.dispose();
+    });
+    return (
+      controller: controller,
+      audio: rawAudio,
+      clock: clock,
+      parentSettings: parentSettings,
+    );
+  }
+
+  test(
+    'initializes 2-3 active fires across 6 scenic slots clear of Home, Parent Gate, and Fire Truck',
+    () {
+      final subject = createSubject(seed: 11);
+      final controller = subject.controller;
+
+      expect(controller.fireSlots.length, equals(6));
+      expect(controller.activeFires.length, inInclusiveRange(2, 3));
+      expect(
+        controller.activeFires.map((f) => f.slotIndex).toSet().length,
+        equals(controller.activeFires.length),
+      );
+      expect(controller.waveExtinguishedCount, equals(0));
+      expect(controller.isCelebrating, isFalse);
+      expect(controller.isSleeping, isFalse);
+
+      final truckRect = Rect.fromCenter(
+        center: controller.truckPosition,
+        width: controller.truckSize.width,
+        height: controller.truckSize.height,
+      );
+      expect(truckRect.left, greaterThanOrEqualTo(0));
+      expect(truckRect.bottom, lessThanOrEqualTo(1024));
+      expect(controller.truckPosition.dx, lessThan(450));
+      expect(controller.truckPosition.dy, greaterThan(650));
+
+      for (final slot in controller.fireSlots) {
+        final overlapsHome = slot.dx < 120 && slot.dy < 120;
+        final overlapsParentGate = slot.dx > 1240 && slot.dy < 120;
+        expect(overlapsHome, isFalse, reason: 'slot $slot overlaps Home');
+        expect(
+          overlapsParentGate,
+          isFalse,
+          reason: 'slot $slot overlaps Parent Gate',
+        );
+        expect(
+          truckRect.inflate(60).contains(slot),
+          isFalse,
+          reason: 'slot $slot overlaps Fire Truck',
+        );
+      }
+    },
+  );
+
+  test(
+    'tapping anchored Fire Truck bounces, flashes lights, plays loudAlert siren, and respects Quiet Mode and Master Volume',
+    () {
+      final subject = createSubject(masterVolume: 0.6);
+      final effects = <FireStationEffectEvent>[];
+      final sub = subject.controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      subject.controller.handleTapDown(subject.controller.truckPosition);
+
+      expect(subject.controller.isTruckReacting, isTrue);
+      expect(subject.audio.played.length, equals(1));
+      expect(subject.audio.played.first.cue, equals(SoundCue.fireTruckSiren));
+      expect(
+        subject.audio.played.first.intensity,
+        equals(SoundIntensity.loudAlert),
+      );
+      expect(subject.audio.played.first.volume, closeTo(0.6, 0.001));
+      expect(
+        effects.map((e) => e.type),
+        equals([FireStationEffectType.fireTruckBounce]),
+      );
+
+      subject.clock.advance(const Duration(seconds: 2));
+      subject.controller.tick();
+      expect(subject.controller.isTruckReacting, isFalse);
+
+      subject.audio.played.clear();
+      subject.parentSettings.setQuietMode(true);
+      subject.controller.handleTapDown(subject.controller.truckPosition);
+
+      expect(subject.controller.isTruckReacting, isTrue);
+      expect(subject.audio.played, isEmpty);
+    },
+  );
+
+  test(
+    'tapping within 130 virtual units extinguishes fire with stream, steam/sparkle, waterSpray audio, and 1.0s replacement spawn',
+    () {
+      final subject = createSubject(seed: 3, masterVolume: 0.5);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      final initialCount = controller.activeFires.length;
+      final targetFire = controller.activeFires.first;
+      final coarseTouch = targetFire.position + const Offset(120, 0);
+
+      controller.handleTapDown(coarseTouch);
+
+      expect(controller.isSlotActive(targetFire.slotIndex), isFalse);
+      expect(controller.activeFires.length, equals(initialCount - 1));
+      expect(controller.waveExtinguishedCount, equals(1));
+      expect(subject.audio.played.length, equals(1));
+      expect(subject.audio.played.first.cue, equals(SoundCue.waterSpray));
+      expect(
+        subject.audio.played.first.intensity,
+        equals(SoundIntensity.standard),
+      );
+      expect(subject.audio.played.first.volume, closeTo(0.5, 0.001));
+
+      expect(
+        effects.map((e) => e.type),
+        equals([
+          FireStationEffectType.waterStream,
+          FireStationEffectType.fireExtinguished,
+        ]),
+      );
+      expect(effects.first.position, equals(controller.nozzlePosition));
+      expect(effects.first.targetPosition, equals(coarseTouch));
+      expect(effects.last.position, equals(targetFire.position));
+
+      subject.clock.advance(const Duration(milliseconds: 900));
+      controller.tick();
+      expect(controller.activeFires.length, equals(initialCount - 1));
+
+      subject.clock.advance(const Duration(milliseconds: 100));
+      controller.tick();
+      expect(controller.activeFires.length, equals(initialCount));
+      expect(
+        controller.activeFires.map((f) => f.slotIndex).toSet().length,
+        equals(initialCount),
+      );
+    },
+  );
+
+  test(
+    'tapping empty space sprays water stream and splash burst with waterSpray audio',
+    () {
+      final subject = createSubject(seed: 5);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      const emptyPoint = Offset(900, 180);
+      final initialFires = controller.activeFires.map((f) => f.slotIndex).toSet();
+
+      controller.handleTapDown(emptyPoint);
+
+      expect(
+        controller.activeFires.map((f) => f.slotIndex).toSet(),
+        equals(initialFires),
+      );
+      expect(controller.waveExtinguishedCount, equals(0));
+      expect(subject.audio.played.length, equals(1));
+      expect(subject.audio.played.first.cue, equals(SoundCue.waterSpray));
+      expect(
+        effects.map((e) => e.type),
+        equals([
+          FireStationEffectType.waterStream,
+          FireStationEffectType.waterSplash,
+        ]),
+      );
+      expect(effects.first.position, equals(controller.nozzlePosition));
+      expect(effects.first.targetPosition, equals(emptyPoint));
+      expect(effects.last.position, equals(emptyPoint));
+    },
+  );
+
+  test(
+    'dragging sweeps water stream, extinguishes crossed fires, and rate-limits waterSpray audio to 250ms',
+    () {
+      final subject = createSubject(seed: 13);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      final fires = controller.activeFires.toList();
+      expect(fires.length, greaterThanOrEqualTo(2));
+
+      controller.handleTapDown(const Offset(600, 220));
+      expect(subject.audio.played.length, equals(1));
+
+      subject.clock.advance(const Duration(milliseconds: 100));
+      controller.handleDragUpdate(fires[0].position + const Offset(90, 0));
+      expect(controller.isSlotActive(fires[0].slotIndex), isFalse);
+      expect(subject.audio.played.length, equals(1));
+
+      subject.clock.advance(const Duration(milliseconds: 100));
+      controller.handleDragUpdate(const Offset(800, 250));
+      expect(subject.audio.played.length, equals(1));
+
+      subject.clock.advance(const Duration(milliseconds: 50));
+      controller.handleDragUpdate(fires[1].position + const Offset(-80, 30));
+      expect(controller.isSlotActive(fires[1].slotIndex), isFalse);
+      expect(subject.audio.played.length, equals(2));
+      expect(
+        subject.audio.played.every((e) => e.cue == SoundCue.waterSpray),
+        isTrue,
+      );
+      expect(controller.waveExtinguishedCount, equals(2));
+      expect(
+        effects.where((e) => e.type == FireStationEffectType.waterStream).length,
+        equals(4),
+      );
+      expect(
+        effects
+            .where((e) => e.type == FireStationEffectType.fireExtinguished)
+            .length,
+        equals(2),
+      );
+    },
+  );
+
+  test(
+    'extinguishing 5 fires clears remaining fires, runs 1.2s wave celebration, resets count, and spawns fresh wave',
+    () {
+      final subject = createSubject(seed: 19);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      for (var i = 0; i < 4; i++) {
+        final fire = controller.activeFires.first;
+        controller.handleTapDown(fire.position);
+        subject.clock.advance(const Duration(seconds: 1));
+        controller.tick();
+      }
+
+      expect(controller.waveExtinguishedCount, equals(4));
+      expect(controller.isCelebrating, isFalse);
+      expect(controller.activeFires.length, inInclusiveRange(2, 3));
+
+      subject.audio.played.clear();
+      effects.clear();
+
+      final fifthFire = controller.activeFires.first;
+      controller.handleTapDown(fifthFire.position);
+
+      expect(controller.isCelebrating, isTrue);
+      expect(controller.activeFires, isEmpty);
+      expect(controller.waveExtinguishedCount, equals(5));
+      expect(
+        effects.map((e) => e.type),
+        contains(FireStationEffectType.waveCelebration),
+      );
+      expect(
+        effects
+            .firstWhere((e) => e.type == FireStationEffectType.waveCelebration)
+            .subdued,
+        isFalse,
+      );
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        containsAll([
+          SoundCue.waterSpray,
+          SoundCue.windDownChime,
+          SoundCue.fireStationEntry,
+        ]),
+      );
+
+      subject.clock.advance(const Duration(milliseconds: 1100));
+      controller.tick();
+      expect(controller.isCelebrating, isTrue);
+      expect(controller.activeFires, isEmpty);
+
+      subject.clock.advance(const Duration(milliseconds: 100));
+      controller.tick();
+      expect(controller.isCelebrating, isFalse);
+      expect(controller.waveExtinguishedCount, equals(0));
+      expect(controller.activeFires.length, inInclusiveRange(2, 3));
+    },
+  );
+
+  test(
+    'wave celebration respects Quiet Mode by silencing loudAlert horn and subduing visual burst',
+    () {
+      final subject = createSubject(seed: 23, quietMode: true);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      for (var i = 0; i < 4; i++) {
+        controller.handleTapDown(controller.activeFires.first.position);
+        subject.clock.advance(const Duration(seconds: 1));
+        controller.tick();
+      }
+      subject.audio.played.clear();
+      effects.clear();
+
+      controller.handleTapDown(controller.activeFires.first.position);
+
+      expect(controller.isCelebrating, isTrue);
+      expect(
+        subject.audio.played
+            .where((e) => e.intensity == SoundIntensity.loudAlert),
+        isEmpty,
+      );
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        contains(SoundCue.windDownChime),
+      );
+      final celebration = effects.firstWhere(
+        (e) => e.type == FireStationEffectType.waveCelebration,
+      );
+      expect(celebration.subdued, isTrue);
+    },
+  );
+
+  test(
+    'Wind-Down clears active fires, turns taps into alternating yawns/chimes with Zzz, and Wake Up restores fires',
+    () {
+      final subject = createSubject(seed: 29);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      controller.handleTapDown(controller.activeFires.first.position);
+      controller.handleTapDown(controller.truckPosition);
+      expect(controller.isTruckReacting, isTrue);
+
+      subject.audio.played.clear();
+      effects.clear();
+
+      subject.parentSettings.triggerWindDownNow();
+
+      expect(controller.isSleeping, isTrue);
+      expect(controller.activeFires, isEmpty);
+      expect(controller.isTruckReacting, isFalse);
+
+      subject.clock.advance(const Duration(seconds: 2));
+      controller.tick();
+      expect(controller.activeFires, isEmpty);
+
+      controller.handleTapDown(controller.truckPosition);
+      controller.handleTapDown(const Offset(700, 500));
+      controller.handleDragUpdate(const Offset(800, 500));
+
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.windDownYawn, SoundCue.windDownChime]),
+      );
+      expect(
+        effects.map((e) => e.type),
+        equals([
+          FireStationEffectType.sleepyZzz,
+          FireStationEffectType.sleepyZzz,
+        ]),
+      );
+      expect(effects.first.position, equals(controller.truckPosition));
+      expect(effects.last.position, equals(const Offset(700, 500)));
+
+      subject.parentSettings.wakeUp();
+      expect(controller.isSleeping, isFalse);
+      expect(controller.waveExtinguishedCount, equals(0));
+      expect(controller.activeFires.length, inInclusiveRange(2, 3));
+    },
+  );
+
+  test(
+    'starting already in Wind-Down keeps fires hidden until Wake Up',
+    () {
+      final subject = createSubject(seed: 31, startSleeping: true);
+      final controller = subject.controller;
+
+      expect(controller.isSleeping, isTrue);
+      expect(controller.activeFires, isEmpty);
+
+      subject.parentSettings.wakeUp();
+      expect(controller.isSleeping, isFalse);
+      expect(controller.activeFires.length, inInclusiveRange(2, 3));
+    },
+  );
+}

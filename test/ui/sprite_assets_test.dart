@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/construction_game.dart';
-import 'package:playbox/flame/hotspot_component.dart';
-import 'package:playbox/flame/playbox_world_game.dart';
-import 'package:playbox/flame/toy_component.dart';
+import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -71,27 +69,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     final fireGame = tester
-        .widget<GameWidget<PlayboxWorldGame>>(
-          find.byType(GameWidget<PlayboxWorldGame>),
+        .widget<GameWidget<FireStationGame>>(
+          find.byType(GameWidget<FireStationGame>),
         )
         .game!;
     await tester.runAsync(() => fireGame.preloadSprites());
     await tester.pump();
 
-    final toys = fireGame.world.children.whereType<ToyComponent>().toList();
-    final hotspots =
-        fireGame.world.children.whereType<HotspotComponent>().toList();
-    expect(toys, isNotEmpty);
-    expect(hotspots, isNotEmpty);
-
-    for (final toy in toys) {
-      expect(toy.hasSprite, isTrue, reason: '${toy.toyId} should load sprite');
-    }
-    for (final hotspot in hotspots) {
+    final trucks =
+        fireGame.world.children.whereType<FireTruckComponent>().toList();
+    final fireSlots =
+        fireGame.world.children.whereType<FireSlotComponent>().toList();
+    expect(trucks, hasLength(1));
+    expect(fireSlots, hasLength(6));
+    expect(trucks.single.hasSprite, isTrue);
+    for (final slot in fireSlots) {
       expect(
-        hotspot.hasSprite,
+        slot.hasSprite,
         isTrue,
-        reason: '${hotspot.hotspotId} should load sprite',
+        reason: 'fire slot ${slot.slotIndex} should load sprite',
       );
     }
 
