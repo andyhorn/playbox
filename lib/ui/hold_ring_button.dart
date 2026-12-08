@@ -13,8 +13,8 @@ class HoldRingButton extends StatefulWidget {
     required this.semanticsLabel,
     required this.icon,
     required this.onCompleted,
-    this.size = 68,
-    this.iconSize = 32,
+    this.size = 88,
+    this.iconSize = 42,
     this.backgroundColor,
     this.iconColor = StorybookPalette.deepWalnut,
     this.ringColor = StorybookPalette.terracottaRed,
@@ -29,6 +29,8 @@ class HoldRingButton extends StatefulWidget {
   final String semanticsLabel;
   final IconData icon;
   final VoidCallback onCompleted;
+
+  /// Diameter of the button face, excluding the surrounding progress ring.
   final double size;
   final double iconSize;
 
@@ -56,6 +58,8 @@ class HoldRingButton extends StatefulWidget {
 
 const double _faceOpacity = 0xEB / 0xFF;
 const double _trackOpacity = 0x1A / 0xFF;
+const double _ringGap = 4;
+const double _ringStroke = 8;
 
 class _HoldRingButtonState extends State<HoldRingButton>
     with SingleTickerProviderStateMixin {
@@ -108,8 +112,7 @@ class _HoldRingButtonState extends State<HoldRingButton>
 
   @override
   Widget build(BuildContext context) {
-    final innerSize = widget.size * 0.85;
-    final ringSize = widget.size * 0.94;
+    final outerSize = widget.size + 2 * (_ringGap + _ringStroke);
     final faceColor =
         widget.backgroundColor ??
         StorybookPalette.paperCream.withValues(alpha: _faceOpacity);
@@ -128,8 +131,8 @@ class _HoldRingButtonState extends State<HoldRingButton>
           listenable: _holdController,
           builder: (context, _) {
             return SizedBox(
-              width: widget.size,
-              height: widget.size,
+              width: outerSize,
+              height: outerSize,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -147,14 +150,15 @@ class _HoldRingButtonState extends State<HoldRingButton>
                             ]
                           : null,
                     ),
-                    child: SizedBox(width: innerSize, height: innerSize),
+                    child: SizedBox(width: widget.size, height: widget.size),
                   ),
                   SizedBox(
-                    width: ringSize,
-                    height: ringSize,
+                    width: outerSize,
+                    height: outerSize,
                     child: CircularProgressIndicator(
                       value: _holdController.progress,
-                      strokeWidth: 5,
+                      strokeWidth: _ringStroke,
+                      strokeAlign: CircularProgressIndicator.strokeAlignInside,
                       backgroundColor: trackColor,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         widget.ringColor,

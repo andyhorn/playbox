@@ -15,12 +15,15 @@ class HomeHoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 500;
     return HoldRingButton(
       clock: clock,
       duration: const Duration(milliseconds: 800),
       semanticsLabel: 'Home',
       icon: Icons.home_rounded,
       onCompleted: onReturnHome,
+      size: compact ? 44 : 88,
+      iconSize: compact ? 26 : 42,
     );
   }
 }

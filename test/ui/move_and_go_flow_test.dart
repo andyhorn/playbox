@@ -59,8 +59,10 @@ Future<MoveAndGoGame> _enterMoveAndGo(
   SettingsStore? settings,
   Size surfaceSize = const Size(1366, 1024),
 }) async {
-  await tester.binding.setSurfaceSize(surfaceSize);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = surfaceSize;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
     PlayboxApp(

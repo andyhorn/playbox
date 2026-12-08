@@ -153,7 +153,13 @@ void main() {
 
       final scale = math.min(viewport.width / 1366, viewport.height / 1024);
       final minTarget = scale >= 0.7 ? 64.0 : 44.0;
-      final gateRect = Rect.fromLTWH(viewport.width - 72, 16, 56, 56);
+      final gateOuter = viewport.height < 500 ? 56.0 : 100.0;
+      final gateRect = Rect.fromLTWH(
+        viewport.width - 16 - gateOuter,
+        16,
+        gateOuter,
+        gateOuter,
+      );
       final screen = Offset.zero & viewport;
 
       expect(find.byType(Text), findsNothing, reason: '$viewport');

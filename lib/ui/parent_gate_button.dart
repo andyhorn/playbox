@@ -16,14 +16,15 @@ class ParentGateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 500;
     return HoldRingButton(
       clock: clock,
       duration: const Duration(seconds: 3),
       semanticsLabel: 'Parent Gate',
       icon: Icons.settings_rounded,
       onCompleted: onUnlocked,
-      size: 56,
-      iconSize: 26,
+      size: compact ? 32 : 76,
+      iconSize: compact ? 20 : 36,
       backgroundColor: StorybookPalette.paperCream.withValues(alpha: 0.55),
       iconColor: StorybookPalette.deepWalnut.withValues(alpha: 0.7),
       ringColor: StorybookPalette.softSlate,
