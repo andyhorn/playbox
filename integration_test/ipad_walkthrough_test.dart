@@ -225,13 +225,21 @@ void main() {
         initialPlanePos.dx,
         equals(AirplaneSkyController.fixedAirplaneX),
       );
-      expect(find.bySemanticsLabel('Fly Up'), findsOneWidget);
-      expect(find.bySemanticsLabel('Fly Down'), findsOneWidget);
+      expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
 
-      final climbGesture = await tester.startGesture(
-        tester.getCenter(find.bySemanticsLabel('Fly Up')),
+      final skyCenter = tester.getCenter(
+        find.bySemanticsLabel('Fly the Plane'),
       );
-      for (var i = 0; i < 6; i++) {
+      final climbGesture = await tester.startGesture(skyCenter);
+      await climbGesture.moveTo(
+        _toScreen(
+          tester,
+          airplaneGame,
+          airplaneGameFinder,
+          const Offset(683, 260),
+        ),
+      );
+      for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await climbGesture.up();

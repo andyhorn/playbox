@@ -106,6 +106,50 @@ void main() {
     expect(viewport.resolution, equals(Vector2(1366.0, 1024.0)));
   });
 
+  testWidgets('fromWorldStageOffset round-trips toWorldStageOffset', (
+    tester,
+  ) async {
+    const widgetSizes = [Size(1366, 1024), Size(1194, 834), Size(667, 375)];
+    const virtualPoints = [
+      Offset(0, 0),
+      Offset(683, 220),
+      Offset(683, 640),
+      Offset(343, 640),
+      Offset(1023, 640),
+      Offset(683, 900),
+      Offset(1366, 1024),
+    ];
+
+    for (final widgetSize in widgetSizes) {
+      tester.view.physicalSize = widgetSize;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final game = FlameGame(camera: createWorldStageCamera());
+      await tester.pumpWidget(GameWidget<FlameGame>(game: game));
+      await tester.pump();
+      await tester.runAsync(() => game.ready());
+
+      for (final point in virtualPoints) {
+        final widgetPoint = fromWorldStageOffset(widgetSize, point);
+        final roundTrip = toWorldStageOffset(game.camera, widgetPoint);
+        expect(
+          (roundTrip - point).distance,
+          lessThanOrEqualTo(0.5),
+          reason: '$point on $widgetSize came back as $roundTrip',
+        );
+      }
+
+      final viewport = game.camera.viewport as FixedResolutionViewport;
+      expect(
+        worldStageScale(widgetSize),
+        closeTo(viewport.scale.x, 1e-9),
+        reason: 'scale on $widgetSize',
+      );
+    }
+  });
+
   test('NightSkyComponent draws stars and crescent moon only when visible', () async {
     var visible = false;
     final nightSky = NightSkyComponent(isVisible: () => visible);

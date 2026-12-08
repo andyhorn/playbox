@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -120,6 +121,69 @@ Future<void> _advanceAndPump(
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+Offset _stageToScreen(WidgetTester tester, Offset virtualPoint) {
+  final stageRect = tester.getRect(find.byType(MoveAndGoStage));
+  return stageRect.topLeft +
+      fromWorldStageOffset(stageRect.size, virtualPoint);
+}
+
+bool _rectIntersectsCircle(Rect rect, Offset center, double radius) {
+  final nearest = Offset(
+    center.dx.clamp(rect.left, rect.right),
+    center.dy.clamp(rect.top, rect.bottom),
+  );
+  return (nearest - center).distance < radius;
+}
+
+double _arrowOpacity(WidgetTester tester, MoveDirection direction) {
+  final button = find.byWidgetPredicate(
+    (widget) =>
+        widget is DirectionalArrowButton && widget.direction == direction,
+  );
+  final opacity = find.ancestor(of: button, matching: find.byType(Opacity));
+  return tester.widget<Opacity>(opacity.first).opacity;
+}
+
+Future<MoveAndGoGame> _enterSeededStage(
+  WidgetTester tester, {
+  required _FakeAudioPort audio,
+  required _FakeClock clock,
+  required int seed,
+}) async {
+  tester.view.physicalSize = const Size(1366, 1024);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final parentSettings = ParentSettingsController(
+    settings: InMemorySettingsStore(),
+    clock: clock,
+  );
+  addTearDown(parentSettings.dispose);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: MoveAndGoStage(
+          world: WorldRegistry.byId(WorldId.moveAndGo),
+          clock: clock,
+          parentSettings: parentSettings,
+          audio: audio,
+          random: math.Random(seed),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+
+  return tester
+      .widget<GameWidget<MoveAndGoGame>>(
+        find.byType(GameWidget<MoveAndGoGame>),
+      )
+      .game!;
+}
+
 void main() {
   testWidgets(
     'entering Move & Go renders animated runner canvas, zero Text widgets, and 4 giant arrow controls clear of Home and Parent Gate',
@@ -218,6 +282,313 @@ void main() {
           expect(arrowRects[i].overlaps(arrowRects[j]), isFalse);
         }
       }
+    },
+  );
+
+  final arrowLayoutSizes = ValueVariant<Size>({
+    const Size(1366, 1024),
+    const Size(1194, 834),
+    const Size(667, 375),
+  });
+
+  testWidgets(
+    'arrows sit around the runner on iPad, 11-inch and compact',
+    (tester) async {
+      final screen = arrowLayoutSizes.currentValue!;
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      await _enterMoveAndGo(
+        tester,
+        audio: audio,
+        clock: clock,
+        surfaceSize: screen,
+      );
+
+      final runnerCentre = _stageToScreen(
+        tester,
+        MoveAndGoController.defaultRunnerPosition,
+      );
+      final stageSize = tester.getSize(find.byType(MoveAndGoStage));
+      final runnerHitRadius =
+          MoveAndGoController.runnerHitRadius * worldStageScale(stageSize);
+      final horizonY = _stageToScreen(
+        tester,
+        Offset(0, worldStageVirtualHeight * 0.36),
+      ).dy;
+
+      final up = tester.getRect(find.bySemanticsLabel('Jump Up'));
+      final down = tester.getRect(find.bySemanticsLabel('Duck Down'));
+      final left = tester.getRect(find.bySemanticsLabel('Go Left'));
+      final right = tester.getRect(find.bySemanticsLabel('Go Right'));
+
+      expect(up.bottom, lessThan(runnerCentre.dy));
+      expect(up.bottom, lessThan(horizonY));
+      expect(down.top, greaterThan(runnerCentre.dy));
+      expect(left.center.dx, lessThan(runnerCentre.dx));
+      expect(right.center.dx, greaterThan(runnerCentre.dx));
+      expect(
+        (left.center.dy - runnerCentre.dy).abs(),
+        lessThanOrEqualTo(left.height),
+      );
+      expect(
+        (right.center.dy - runnerCentre.dy).abs(),
+        lessThanOrEqualTo(right.height),
+      );
+
+      for (final rect in [up, down, left, right]) {
+        expect(
+          _rectIntersectsCircle(rect, runnerCentre, runnerHitRadius),
+          isFalse,
+        );
+        expect(rect.left, greaterThanOrEqualTo(8));
+        expect(rect.top, greaterThanOrEqualTo(8));
+        expect(rect.right, lessThanOrEqualTo(screen.width - 8));
+        expect(rect.bottom, lessThanOrEqualTo(screen.height - 8));
+      }
+    },
+    variant: arrowLayoutSizes,
+  );
+
+  final safeAreaInsets = ValueVariant<FakeViewPadding>({
+    const FakeViewPadding(bottom: 20),
+    const FakeViewPadding(left: 44, bottom: 20),
+    // Exaggerated so every edge clamp engages; real iPad insets leave headroom.
+    const FakeViewPadding(left: 270, top: 120, right: 270, bottom: 60),
+  });
+
+  testWidgets(
+    'arrows stay inside the iPad landscape safe area',
+    (tester) async {
+      final padding = safeAreaInsets.currentValue!;
+      const screen = Size(1194, 834);
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      await _enterMoveAndGo(
+        tester,
+        audio: audio,
+        clock: clock,
+        surfaceSize: screen,
+      );
+      tester.view.padding = padding;
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+
+      for (final direction in MoveDirection.values) {
+        final rect = tester.getRect(
+          find.bySemanticsLabel(_labelForDirection(direction)),
+        );
+        expect(rect.left, greaterThanOrEqualTo(padding.left + 8));
+        expect(rect.top, greaterThanOrEqualTo(padding.top + 8));
+        expect(rect.right, lessThanOrEqualTo(screen.width - padding.right - 8));
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(screen.height - padding.bottom - 8),
+        );
+      }
+    },
+    variant: safeAreaInsets,
+  );
+
+  testWidgets(
+    'tap on runner centre reaches tapRunner, not an arrow',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+      audio.played.clear();
+      final pulseBefore = game.controller.promptPulseVersion;
+
+      await tester.tapAt(
+        _stageToScreen(tester, MoveAndGoController.defaultRunnerPosition),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(game.controller.promptPulseVersion, greaterThan(pulseBefore));
+      expect(
+        audio.played.single.cue,
+        equals(
+          MoveAndGoController.spokenCueFor(game.controller.currentDirection),
+        ),
+      );
+    },
+  );
+
+  testWidgets(
+    'non-prompted arrows are dimmed but still trigger the wiggle',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+
+      final target = game.controller.currentDirection;
+      for (final direction in MoveDirection.values) {
+        expect(
+          _arrowOpacity(tester, direction),
+          equals(direction == target ? 1.0 : 0.5),
+        );
+      }
+
+      for (final direction in MoveDirection.values.where((d) => d != target)) {
+        audio.played.clear();
+        final pulseBefore = game.controller.promptPulseVersion;
+        await _tapArrow(tester, direction);
+        expect(game.controller.promptPulseVersion, greaterThan(pulseBefore));
+        expect(audio.played.single.cue, equals(SoundCue.moveGentleWiggle));
+        expect(game.controller.currentDirection, equals(target));
+      }
+
+      await _tapArrow(tester, target);
+      expect(game.controller.isReacting, isTrue);
+      for (final direction in MoveDirection.values) {
+        expect(_arrowOpacity(tester, direction), equals(0.5));
+      }
+    },
+  );
+
+  testWidgets(
+    'second finger on an arrow with a resting palm still presses',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterSeededStage(
+        tester,
+        audio: audio,
+        clock: clock,
+        seed: 7,
+      );
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+      if (game.controller.currentDirection == MoveDirection.down) {
+        await _tapArrow(tester, MoveDirection.down);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+      expect(game.controller.isPrompting, isTrue);
+      expect(game.controller.currentDirection, isNot(MoveDirection.down));
+
+      final duckDown = find.bySemanticsLabel('Duck Down');
+      final palm = await tester.startGesture(tester.getCenter(duckDown));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(game.controller.isReacting, isFalse);
+      expect(
+        audio.played.any((e) => e.cue == SoundCue.moveStepReward),
+        isFalse,
+      );
+
+      var prompts = 0;
+      while (!(game.controller.isPrompting &&
+          game.controller.currentDirection == MoveDirection.down)) {
+        expect(++prompts, lessThanOrEqualTo(20), reason: 'Down never came');
+        if (game.controller.isPrompting) {
+          await _tapArrow(tester, game.controller.currentDirection);
+        }
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+        if (game.controller.isCelebrating) {
+          await _advanceAndPump(
+            tester,
+            clock,
+            MoveAndGoController.celebrationDuration,
+          );
+        }
+      }
+      expect(game.controller.isReacting, isFalse);
+
+      audio.played.clear();
+      final secondFinger = await tester.startGesture(
+        tester.getCenter(duckDown),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(game.controller.isReacting, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.moveStepReward));
+
+      await secondFinger.up();
+      await palm.up();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'prompt cue spawns no burst particles',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      final particlesBefore =
+          game.world.children.whereType<ParticleSystemComponent>().length;
+      final runnerEffectsBefore =
+          game.runnerComponent.children.whereType<ScaleEffect>().length;
+      expect(particlesBefore, isZero);
+      expect(runnerEffectsBefore, isZero);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+      expect(
+        audio.played.last.cue,
+        equals(
+          MoveAndGoController.spokenCueFor(game.controller.currentDirection),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        game.world.children.whereType<ParticleSystemComponent>(),
+        hasLength(particlesBefore),
+      );
+      expect(
+        game.runnerComponent.children.whereType<ScaleEffect>(),
+        hasLength(runnerEffectsBefore),
+      );
+
+      final pulseBeforeNudge = game.controller.promptPulseVersion;
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.idleRepeatInterval,
+      );
+      expect(
+        game.controller.promptPulseVersion,
+        greaterThan(pulseBeforeNudge),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        game.world.children.whereType<ParticleSystemComponent>(),
+        hasLength(particlesBefore),
+      );
+      expect(
+        game.runnerComponent.children.whereType<ScaleEffect>(),
+        hasLength(runnerEffectsBefore),
+      );
     },
   );
 

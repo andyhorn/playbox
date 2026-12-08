@@ -17,7 +17,7 @@
 - **Pacing & Animation Energy:** **Calm, unhurried Montessori / Pok Pok energy everywhere.**
   - Preserve all playtested gameplay mechanics exact:
     - **Shape Sorter:** `52.5px` magnetic snap radius, 12 shapes, non-repeating 3-shape boards, bidirectional tap-to-hint.
-    - **Airplane Sky:** Fixed horizontal position (`x = 340`), raw-pointer Up/Down altitude hold buttons, barrel roll tap.
+    - **Airplane Sky:** Fixed horizontal position (`x = 340`), drag anywhere in the sky to set altitude (amended 2026-12-07 after toddler playtest), barrel roll tap.
     - **Move & Go:** `5.2s` horizon obstacle approach, rear-facing runner, comical stumble/rub-head recovery, Forest Trail & Town Street cycling.
     - **Fire Station & Dig Site:** All existing Tap/Drag/Hotspot behaviors intact.
   - Upgrade transitions, ambient life, and celebrations to calm storybook motion: warm cream cross-fades between Home Hub and destinations, slow drifting clouds/sunbeams, gentle floating paper stars and soft warm sunbursts instead of rapid bright confetti bursts, and gradual Wind-Down twilight dimming.
@@ -53,7 +53,7 @@
   - **Lower woven rug (2 toys):** **Red Fire Truck**, **Yellow Excavator**.
   - Top-right corner stays completely open above the shelf for the 3s **Parent Gate**.
   - Each toy is a generous icon-only tap target (zero `Text`) with subtle idle breathing/sway, soft wooden press-lift feedback on tap, gentle chime, and a warm cream storybook fade into the destination.
-- **Tactile UI Chrome:** Soft painted-wood / warm-cream buttons with warm-brown edges for the 0.8s top-left `HomeHoldButton`, 3s top-right `ParentGateButton`, Airplane Up/Down hold buttons, and Move & Go 4-way arrow buttons.
+- **Tactile UI Chrome:** Soft painted-wood / warm-cream buttons with warm-brown edges for the 0.8s top-left `HomeHoldButton`, 3s top-right `ParentGateButton`, and Move & Go arrows placed around the runner.
 - **App Icon & Launch Screen:**
   - **App Icon (`1024×1024` + full iOS `AppIcon.appiconset`):** Illustrated Storybook Wooden Toy-Box on warm cream paper with a tiny red fire truck, blue airplane, and golden star peeking out (zero text).
   - **Launch Screen:** Seamless warm watercolor-cream launch background matching the Playroom Home Hub.

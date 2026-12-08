@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the Move & Go Flame canvas and oversized 4-way directional arrow overlay.
+/// Hosts the Move & Go Flame canvas and oversized directional arrows placed around the runner.
 class MoveAndGoStage extends StatefulWidget {
   /// Creates a Move & Go stage widget for [world] and shared shell ports.
   const MoveAndGoStage({
@@ -97,94 +98,193 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
       listenable: _controller,
       builder: (context, _) {
         final compact = MediaQuery.sizeOf(context).height < 500;
-        final edgePadding = compact ? 16.0 : 28.0;
-        final gap = compact ? 14.0 : 20.0;
         final activePrompt = _controller.isPrompting
             ? _controller.currentDirection
             : null;
-        final pulseVersion = _controller.promptPulseVersion;
 
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (event) =>
-                    _game.handlePointerDown(event.localPosition),
-                child: GameWidget<MoveAndGoGame>(game: _game),
-              ),
-            ),
-            if (!_controller.isSleeping) ...[
-              Positioned(
-                left: edgePadding,
-                bottom: edgePadding,
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DirectionalArrowButton(
-                        direction: MoveDirection.left,
-                        icon: Icons.arrow_back_rounded,
-                        semanticsLabel: 'Go Left',
-                        isPrompted: activePrompt == MoveDirection.left,
-                        pulseVersion: pulseVersion,
-                        compact: compact,
-                        onPressed: () =>
-                            _controller.pressDirection(MoveDirection.left),
-                      ),
-                      SizedBox(width: gap),
-                      DirectionalArrowButton(
-                        direction: MoveDirection.right,
-                        icon: Icons.arrow_forward_rounded,
-                        semanticsLabel: 'Go Right',
-                        isPrompted: activePrompt == MoveDirection.right,
-                        pulseVersion: pulseVersion,
-                        compact: compact,
-                        onPressed: () =>
-                            _controller.pressDirection(MoveDirection.right),
-                      ),
-                    ],
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (event) =>
+                        _game.handlePointerDown(event.localPosition),
+                    child: GameWidget<MoveAndGoGame>(game: _game),
                   ),
                 ),
-              ),
-              Positioned(
-                right: edgePadding,
-                bottom: edgePadding,
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DirectionalArrowButton(
-                        direction: MoveDirection.up,
-                        icon: Icons.arrow_upward_rounded,
-                        semanticsLabel: 'Jump Up',
-                        isPrompted: activePrompt == MoveDirection.up,
-                        pulseVersion: pulseVersion,
-                        compact: compact,
-                        onPressed: () =>
-                            _controller.pressDirection(MoveDirection.up),
-                      ),
-                      SizedBox(height: gap),
-                      DirectionalArrowButton(
-                        direction: MoveDirection.down,
-                        icon: Icons.arrow_downward_rounded,
-                        semanticsLabel: 'Duck Down',
-                        isPrompted: activePrompt == MoveDirection.down,
-                        pulseVersion: pulseVersion,
-                        compact: compact,
-                        onPressed: () =>
-                            _controller.pressDirection(MoveDirection.down),
-                      ),
-                    ],
+                if (!_controller.isSleeping)
+                  Positioned.fill(
+                    child: _RunnerArrows(
+                      stageSize: constraints.biggest,
+                      virtualSize: _controller.viewportSize,
+                      compact: compact,
+                      activePrompt: activePrompt,
+                      pulseVersion: _controller.promptPulseVersion,
+                      onPressed: _controller.pressDirection,
+                    ),
                   ),
-                ),
-              ),
-            ],
-          ],
+              ],
+            );
+          },
         );
       },
+    );
+  }
+}
+
+class _ArrowSpec {
+  const _ArrowSpec({
+    required this.direction,
+    required this.icon,
+    required this.semanticsLabel,
+    required this.offset,
+  });
+
+  final MoveDirection direction;
+  final IconData icon;
+  final String semanticsLabel;
+  final Offset offset;
+}
+
+const double _arrowEdgeInset = 8.0;
+
+const List<_ArrowSpec> _arrowSpecs = [
+  _ArrowSpec(
+    direction: MoveDirection.up,
+    icon: Icons.arrow_upward_rounded,
+    semanticsLabel: 'Jump Up',
+    offset: Offset(0, -420),
+  ),
+  _ArrowSpec(
+    direction: MoveDirection.down,
+    icon: Icons.arrow_downward_rounded,
+    semanticsLabel: 'Duck Down',
+    offset: Offset(0, 260),
+  ),
+  _ArrowSpec(
+    direction: MoveDirection.left,
+    icon: Icons.arrow_back_rounded,
+    semanticsLabel: 'Go Left',
+    offset: Offset(-340, 0),
+  ),
+  _ArrowSpec(
+    direction: MoveDirection.right,
+    icon: Icons.arrow_forward_rounded,
+    semanticsLabel: 'Go Right',
+    offset: Offset(340, 0),
+  ),
+];
+
+/// Four directional arrows placed around the runner at their true directions.
+class _RunnerArrows extends StatelessWidget {
+  const _RunnerArrows({
+    required this.stageSize,
+    required this.virtualSize,
+    required this.compact,
+    required this.activePrompt,
+    required this.pulseVersion,
+    required this.onPressed,
+  });
+
+  final Size stageSize;
+  final Size virtualSize;
+  final bool compact;
+  final MoveDirection? activePrompt;
+  final int pulseVersion;
+  final ValueChanged<MoveDirection> onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final buttonSize = compact ? 76.0 : 124.0;
+    final minLeft = padding.left + _arrowEdgeInset;
+    final maxLeft = math.max(
+      minLeft,
+      stageSize.width - padding.right - _arrowEdgeInset - buttonSize,
+    );
+    final minTop = padding.top + _arrowEdgeInset;
+    final maxTop = math.max(
+      minTop,
+      stageSize.height - padding.bottom - _arrowEdgeInset - buttonSize,
+    );
+
+    return Stack(
+      children: [
+        for (final spec in _arrowSpecs)
+          _RunnerArrow(
+            spec: spec,
+            stageSize: stageSize,
+            virtualSize: virtualSize,
+            buttonSize: buttonSize,
+            minLeft: minLeft,
+            maxLeft: maxLeft,
+            minTop: minTop,
+            maxTop: maxTop,
+            compact: compact,
+            isPrompted: spec.direction == activePrompt,
+            pulseVersion: pulseVersion,
+            onPressed: onPressed,
+          ),
+      ],
+    );
+  }
+}
+
+/// One arrow button positioned around the runner and clamped inside the safe area.
+class _RunnerArrow extends StatelessWidget {
+  const _RunnerArrow({
+    required this.spec,
+    required this.stageSize,
+    required this.virtualSize,
+    required this.buttonSize,
+    required this.minLeft,
+    required this.maxLeft,
+    required this.minTop,
+    required this.maxTop,
+    required this.compact,
+    required this.isPrompted,
+    required this.pulseVersion,
+    required this.onPressed,
+  });
+
+  final _ArrowSpec spec;
+  final Size stageSize;
+  final Size virtualSize;
+  final double buttonSize;
+  final double minLeft;
+  final double maxLeft;
+  final double minTop;
+  final double maxTop;
+  final bool compact;
+  final bool isPrompted;
+  final int pulseVersion;
+  final ValueChanged<MoveDirection> onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final center = fromWorldStageOffset(
+      stageSize,
+      MoveAndGoController.defaultRunnerPosition + spec.offset,
+      virtualSize: virtualSize,
+    );
+
+    return Positioned(
+      left: (center.dx - buttonSize / 2).clamp(minLeft, maxLeft),
+      top: (center.dy - buttonSize / 2).clamp(minTop, maxTop),
+      child: Opacity(
+        opacity: isPrompted ? 1.0 : 0.5,
+        child: DirectionalArrowButton(
+          direction: spec.direction,
+          icon: spec.icon,
+          semanticsLabel: spec.semanticsLabel,
+          isPrompted: isPrompted,
+          pulseVersion: pulseVersion,
+          compact: compact,
+          onPressed: () => onPressed(spec.direction),
+        ),
+      ),
     );
   }
 }
@@ -221,7 +321,7 @@ class DirectionalArrowButton extends StatefulWidget {
   /// Whether to use compact dimensions on shorter landscape viewports.
   final bool compact;
 
-  /// Called immediately on raw pointer down so resting palms never block taps.
+  /// Called on every new raw pointer down, even beside a resting palm, so taps are never swallowed.
   final VoidCallback onPressed;
 
   @override
@@ -268,8 +368,8 @@ class _DirectionalArrowButtonState extends State<DirectionalArrowButton>
     _activePointers.add(event.pointer);
     if (wasEmpty) {
       setState(() {});
-      widget.onPressed();
     }
+    widget.onPressed();
   }
 
   void _handlePointerRelease(PointerEvent event) {

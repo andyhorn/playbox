@@ -92,10 +92,32 @@ class AirplaneSkyGame extends FlameGame {
   }
 
   /// Handles a raw canvas pointer down in widget-local coordinates.
-  void handlePointerDown(Offset widgetPosition) {
+  void handlePointerDown(int pointer, Offset widgetPosition) {
     controller.handlePointerDown(
+      pointer,
       stage.toWorldStageOffset(camera, widgetPosition),
     );
+  }
+
+  /// Handles a raw canvas pointer move in widget-local coordinates.
+  void handlePointerMove(int pointer, Offset widgetPosition) {
+    controller.handlePointerMove(
+      pointer,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
+  }
+
+  /// Handles a raw canvas pointer up in widget-local coordinates.
+  void handlePointerUp(int pointer, Offset widgetPosition) {
+    controller.handlePointerUp(
+      pointer,
+      stage.toWorldStageOffset(camera, widgetPosition),
+    );
+  }
+
+  /// Handles a cancelled raw canvas pointer.
+  void handlePointerCancel(int pointer) {
+    controller.handlePointerCancel(pointer);
   }
 
   void _handleEffect(AirplaneSkyEffectEvent event) {
@@ -181,6 +203,19 @@ class AirplaneSkyGame extends FlameGame {
         }
       case AirplaneSkyEffectType.sleepyZzz:
         world.add(stage.createSleepyZzzParticles(origin: event.position));
+    }
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    final viewportScale = stage.worldStageScale(
+      Size(size.x, size.y),
+      virtualSize: controller.viewportSize,
+    );
+    if (viewportScale > 0) {
+      controller.touchSlop =
+          AirplaneSkyController.defaultTouchSlop / viewportScale;
     }
   }
 

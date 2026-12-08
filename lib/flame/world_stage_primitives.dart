@@ -53,6 +53,29 @@ Offset toWorldStageOffset(CameraComponent camera, Offset widgetPosition) {
   return Offset(converted.x, converted.y);
 }
 
+/// Returns the uniform scale from virtual World units to a stage of [widgetSize].
+double worldStageScale(
+  Size widgetSize, {
+  Size virtualSize = worldStageVirtualSize,
+}) {
+  return math.min(
+    widgetSize.width / virtualSize.width,
+    widgetSize.height / virtualSize.height,
+  );
+}
+
+/// Maps a virtual World [point] into widget-local coordinates for a stage of [widgetSize].
+Offset fromWorldStageOffset(
+  Size widgetSize,
+  Offset point, {
+  Size virtualSize = worldStageVirtualSize,
+}) {
+  final scale = worldStageScale(widgetSize, virtualSize: virtualSize);
+  final letterboxX = (widgetSize.width - virtualSize.width * scale) / 2;
+  final letterboxY = (widgetSize.height - virtualSize.height * scale) / 2;
+  return Offset(letterboxX + point.dx * scale, letterboxY + point.dy * scale);
+}
+
 /// Builds a closed multi-pointed star [Path] centered at [center].
 Path buildStarPath(
   Offset center, {

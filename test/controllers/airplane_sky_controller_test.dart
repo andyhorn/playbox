@@ -36,18 +36,20 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
-void _steerVerticallyToward(AirplaneSkyController controller, double targetY) {
-  final deltaY = targetY - controller.airplanePosition.dy;
-  if (deltaY < -18) {
-    controller.setHoldingUp(true);
-    controller.setHoldingDown(false);
-  } else if (deltaY > 18) {
-    controller.setHoldingUp(false);
-    controller.setHoldingDown(true);
-  } else {
-    controller.setHoldingUp(false);
-    controller.setHoldingDown(false);
-  }
+const double _skyX = 900.0;
+
+void _dragTowardAltitude(
+  AirplaneSkyController controller,
+  double targetY, {
+  int pointer = 1,
+}) {
+  controller.handlePointerDown(
+    pointer,
+    Offset(_skyX, controller.airplanePosition.dy),
+  );
+  controller.handlePointerMove(pointer, Offset(_skyX, targetY));
+  controller.update(0.05);
+  controller.handlePointerUp(pointer, Offset(_skyX, targetY));
 }
 
 void main() {
@@ -61,6 +63,7 @@ void main() {
     bool quietMode = false,
     double masterVolume = 1.0,
     bool startSleeping = false,
+    bool autoDispose = true,
   }) {
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final store = InMemorySettingsStore();
@@ -85,7 +88,7 @@ void main() {
       random: math.Random(seed),
     );
     addTearDown(() {
-      controller.dispose();
+      if (autoDispose) controller.dispose();
       parentSettings.dispose();
     });
     return (
@@ -107,8 +110,7 @@ void main() {
         controller.airplanePosition.dx,
         equals(AirplaneSkyController.fixedAirplaneX),
       );
-      expect(controller.isHoldingUp, isFalse);
-      expect(controller.isHoldingDown, isFalse);
+      expect(controller.touchSlop, equals(18.0));
       expect(controller.isSleeping, isFalse);
       expect(controller.isCelebrating, isFalse);
       expect(controller.isBarrelRolling, isFalse);
@@ -141,101 +143,60 @@ void main() {
   );
 
   test(
-    'holding Up and Down flies vertically with nose-pitch tilt, keeps fixed X invariant, cruises level on release or opposing hold, and clamps inside safeFlightBounds',
+    'drag sets target altitude, clamps to safe bounds, pitches nose, keeps fixed x',
     () {
       final subject = createSubject(seed: 13);
       final controller = subject.controller;
       final startY = controller.airplanePosition.dy;
 
-      // Holding Up climbs smoothly with upward nose-pitch tilt and fixed X.
-      controller.setHoldingUp(true);
-      expect(controller.isHoldingUp, isTrue);
-      expect(controller.isHoldingDown, isFalse);
+      void expectFixedX() => expect(
+            controller.airplanePosition.dx,
+            equals(AirplaneSkyController.fixedAirplaneX),
+          );
 
-      for (var i = 0; i < 6; i++) {
+      controller.handlePointerDown(1, Offset(_skyX, startY));
+      controller.handlePointerMove(1, const Offset(_skyX, 300));
+      for (var i = 0; i < 2; i++) {
         controller.update(0.05);
-        expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
-        );
+        expectFixedX();
       }
-      expect(controller.airplanePosition.dy, lessThan(startY - 80));
+      expect(controller.airplanePosition.dy, lessThan(startY - 40));
       expect(controller.airplanePitchRadians, lessThan(-0.25));
       expect(
         controller.airplanePitchRadians,
         greaterThanOrEqualTo(-AirplaneSkyController.maxNosePitchRadians - 0.01),
       );
 
-      // Releasing Up smoothly levels the nose back toward 0 and cruises near current altitude.
-      controller.setHoldingUp(false);
-      expect(controller.isHoldingUp, isFalse);
-      final altitudeOnRelease = controller.airplanePosition.dy;
-      final scrollOnRelease = controller.skyScrollOffset;
-
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 40; i++) {
         controller.update(0.05);
-        expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
-        );
+        expectFixedX();
       }
-      expect(controller.skyScrollOffset, greaterThan(scrollOnRelease));
-      expect(
-        (controller.airplanePosition.dy - altitudeOnRelease).abs(),
-        lessThan(25),
-      );
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
       expect(controller.airplanePitchRadians.abs(), lessThan(0.05));
 
-      // Holding Down descends smoothly with downward nose-pitch tilt and fixed X.
-      final beforeDiveY = controller.airplanePosition.dy;
-      controller.setHoldingDown(true);
-      expect(controller.isHoldingDown, isTrue);
-
-      for (var i = 0; i < 8; i++) {
+      controller.handlePointerMove(1, const Offset(_skyX, 700));
+      for (var i = 0; i < 2; i++) {
         controller.update(0.05);
-        expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
-        );
+        expectFixedX();
       }
-      expect(controller.airplanePosition.dy, greaterThan(beforeDiveY + 100));
       expect(controller.airplanePitchRadians, greaterThan(0.25));
       expect(
         controller.airplanePitchRadians,
         lessThanOrEqualTo(AirplaneSkyController.maxNosePitchRadians + 0.01),
       );
 
-      // Holding both Up and Down simultaneously levels nose and cruises at current altitude.
-      controller.setHoldingUp(true);
-      expect(controller.isHoldingUp, isTrue);
-      expect(controller.isHoldingDown, isTrue);
-      final bothHeldAltitude = controller.airplanePosition.dy;
-
-      for (var i = 0; i < 20; i++) {
+      controller.handlePointerMove(1, const Offset(_skyX, -500));
+      for (var i = 0; i < 60; i++) {
         controller.update(0.05);
+        expectFixedX();
         expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
-        );
-      }
-      expect(
-        (controller.airplanePosition.dy - bothHeldAltitude).abs(),
-        lessThan(25),
-      );
-      expect(controller.airplanePitchRadians.abs(), lessThan(0.05));
-
-      // Holding Up continuously clamps strictly at safeFlightBounds.top (clear of Home & Parent Gate).
-      controller.setHoldingDown(false);
-      for (var i = 0; i < 40; i++) {
-        controller.update(0.05);
-        expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
+          controller.airplanePosition.dy,
+          greaterThanOrEqualTo(AirplaneSkyController.safeFlightBounds.top),
         );
       }
       expect(
         controller.airplanePosition.dy,
-        equals(AirplaneSkyController.safeFlightBounds.top),
+        closeTo(AirplaneSkyController.safeFlightBounds.top, 1),
       );
       final topRect = Rect.fromCenter(
         center: controller.airplanePosition,
@@ -244,44 +205,68 @@ void main() {
       );
       expect(topRect.top, greaterThanOrEqualTo(110));
 
-      // Holding Down continuously clamps strictly at safeFlightBounds.bottom.
-      controller.setHoldingUp(false);
-      controller.setHoldingDown(true);
-      for (var i = 0; i < 50; i++) {
+      controller.handlePointerMove(1, const Offset(_skyX, 5000));
+      for (var i = 0; i < 80; i++) {
         controller.update(0.05);
+        expectFixedX();
         expect(
-          controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
+          controller.airplanePosition.dy,
+          lessThanOrEqualTo(AirplaneSkyController.safeFlightBounds.bottom),
         );
       }
       expect(
         controller.airplanePosition.dy,
-        equals(AirplaneSkyController.safeFlightBounds.bottom),
+        closeTo(AirplaneSkyController.safeFlightBounds.bottom, 1),
       );
-      controller.setHoldingDown(false);
+
+      controller.handlePointerUp(1, const Offset(_skyX, 5000));
+      final cruiseY = controller.airplanePosition.dy;
+      for (var i = 0; i < 20; i++) {
+        controller.update(0.05);
+        expectFixedX();
+      }
+      expect((controller.airplanePosition.dy - cruiseY).abs(), lessThan(25));
+      expect(controller.airplanePitchRadians.abs(), lessThan(0.05));
     },
   );
 
   test(
-    'tapping empty daytime sky does not move or yank the Airplane',
+    'tap in empty sky flies to that height and cruises there',
     () {
       final subject = createSubject(seed: 15);
       final controller = subject.controller;
-      final startPos = controller.airplanePosition;
 
-      controller.handlePointerDown(const Offset(1020, 240));
-      controller.handlePointerDown(const Offset(960, 780));
-      for (var i = 0; i < 16; i++) {
+      controller.handlePointerDown(1, const Offset(960, 240));
+      for (var i = 0; i < 2; i++) {
         controller.update(0.05);
       }
+      final pitchBeforeLift = controller.airplanePitchRadians;
+      expect(pitchBeforeLift, lessThan(-0.25));
 
+      controller.handlePointerUp(1, const Offset(960, 240));
+      controller.update(0.05);
+      expect(controller.airplanePitchRadians, lessThan(-0.25));
+      expect(controller.airplanePosition.dy, greaterThan(240));
+      expect(controller.isBarrelRolling, isFalse);
+
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+      }
       expect(
         controller.airplanePosition.dx,
         equals(AirplaneSkyController.fixedAirplaneX),
       );
-      expect((controller.airplanePosition.dy - startPos.dy).abs(), lessThan(20));
+      expect(controller.airplanePosition.dy, closeTo(240, 12));
       expect(controller.airplanePitchRadians.abs(), lessThan(0.05));
-      expect(controller.isBarrelRolling, isFalse);
+
+      final cruiseSamples = <double>[];
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+        cruiseSamples.add(controller.airplanePosition.dy);
+      }
+      for (final y in cruiseSamples) {
+        expect(y, closeTo(240, 12));
+      }
     },
   );
 
@@ -339,15 +324,12 @@ void main() {
         final currentCloud = controller.targets.firstWhere(
           (t) => t.id == cloud.id,
         );
-        _steerVerticallyToward(controller, currentCloud.position.dy);
-        controller.update(0.05);
+        _dragTowardAltitude(controller, currentCloud.position.dy);
         expect(
           controller.airplanePosition.dx,
           equals(AirplaneSkyController.fixedAirplaneX),
         );
       }
-      controller.setHoldingUp(false);
-      controller.setHoldingDown(false);
 
       expect(controller.targets.any((t) => t.id == cloud.id), isFalse);
       expect(controller.collectedCount, equals(0));
@@ -392,12 +374,10 @@ void main() {
           ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
 
         if (approaching.isNotEmpty) {
-          _steerVerticallyToward(controller, approaching.first.position.dy);
+          _dragTowardAltitude(controller, approaching.first.position.dy);
         } else {
-          controller.setHoldingUp(false);
-          controller.setHoldingDown(false);
+          controller.update(0.05);
         }
-        controller.update(0.05);
         expect(
           controller.airplanePosition.dx,
           equals(AirplaneSkyController.fixedAirplaneX),
@@ -411,8 +391,6 @@ void main() {
           sawRingChime = true;
         }
       }
-      controller.setHoldingUp(false);
-      controller.setHoldingDown(false);
 
       expect(sawStarChime, isTrue);
       expect(sawRingChime, isTrue);
@@ -469,15 +447,11 @@ void main() {
             .toList()
           ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
         if (approaching.isNotEmpty) {
-          _steerVerticallyToward(controller, approaching.first.position.dy);
+          _dragTowardAltitude(controller, approaching.first.position.dy);
         } else {
-          controller.setHoldingUp(false);
-          controller.setHoldingDown(false);
+          controller.update(0.05);
         }
-        controller.update(0.05);
       }
-      controller.setHoldingUp(false);
-      controller.setHoldingDown(false);
 
       expect(controller.isCelebrating, isTrue);
       expect(
@@ -501,18 +475,29 @@ void main() {
   );
 
   test(
-    'tapping directly on Airplane triggers barrel roll spin with sparkle trail and airplaneBarrelRoll sound without shifting horizontal position',
+    'barrel roll fires on tap-up on the plane, not on down, drag, slow hold or cancel',
     () {
       final subject = createSubject(seed: 31, masterVolume: 0.8);
       final controller = subject.controller;
       final effects = <AirplaneSkyEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
+      final planeCenter = controller.airplanePosition;
 
       expect(controller.isBarrelRolling, isFalse);
       expect(controller.barrelRollProgress, equals(0.0));
 
-      controller.handlePointerDown(controller.airplanePosition);
+      controller.handlePointerDown(1, planeCenter);
+      expect(controller.isBarrelRolling, isFalse);
+      expect(subject.audio.played, isEmpty);
+      for (var i = 0; i < 6; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(planeCenter.dy, 12));
+      expect(controller.airplanePitchRadians.abs(), lessThan(0.05));
+
+      subject.clock.advance(const Duration(milliseconds: 150));
+      controller.handlePointerUp(1, planeCenter.translate(8, 6));
 
       expect(controller.isBarrelRolling, isTrue);
       expect(
@@ -550,7 +535,274 @@ void main() {
   );
 
   test(
-    'Wind-Down clears Up/Down holds and targets, slows glide, turns taps into alternating yawns/chimes with Zzz, and Wake Up or new day restores daytime play',
+    'a pointer landing on the plane does not steer, so a later finger does',
+    () {
+      final subject = createSubject(seed: 32);
+      final controller = subject.controller;
+      final planeCenter = controller.airplanePosition;
+      final skyY = planeCenter.dy + 200;
+
+      controller.handlePointerDown(1, planeCenter);
+      controller.handlePointerDown(2, Offset(_skyX, skyY));
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(skyY, 1));
+
+      subject.clock.advance(const Duration(milliseconds: 150));
+      controller.handlePointerUp(1, planeCenter.translate(8, 6));
+      expect(controller.isBarrelRolling, isTrue);
+    },
+  );
+
+  group('barrel roll tap rejections', () {
+    void expectNoRoll(
+      void Function(
+        AirplaneSkyController controller,
+        _FakeClock clock,
+        Offset planeCenter,
+      ) gesture,
+    ) {
+      final subject = createSubject(seed: 31);
+      final controller = subject.controller;
+      gesture(controller, subject.clock, controller.airplanePosition);
+      expect(controller.isBarrelRolling, isFalse);
+      expect(subject.audio.played, isEmpty);
+    }
+
+    test('dragging off the plane then lifting never rolls', () {
+      expectNoRoll((controller, clock, planeCenter) {
+        controller.handlePointerDown(1, planeCenter);
+        controller.handlePointerMove(1, planeCenter.translate(0, 60));
+        controller.handlePointerUp(1, planeCenter.translate(0, 60));
+      });
+    });
+
+    test('dragging off the plane and back to the start never rolls', () {
+      expectNoRoll((controller, clock, planeCenter) {
+        controller.handlePointerDown(1, planeCenter);
+        controller.handlePointerMove(1, planeCenter.translate(0, 60));
+        controller.handlePointerMove(1, planeCenter);
+        controller.handlePointerUp(1, planeCenter);
+      });
+    });
+
+    test('a hold longer than the tap window never rolls', () {
+      expectNoRoll((controller, clock, planeCenter) {
+        controller.handlePointerDown(1, planeCenter);
+        clock.advance(
+          AirplaneSkyController.barrelRollTapWindow +
+              const Duration(milliseconds: 1),
+        );
+        controller.handlePointerUp(1, planeCenter);
+      });
+    });
+
+    test('a cancelled press never rolls', () {
+      expectNoRoll((controller, clock, planeCenter) {
+        controller.handlePointerDown(1, planeCenter);
+        controller.handlePointerCancel(1);
+        controller.handlePointerUp(1, planeCenter);
+      });
+    });
+
+    test('a pointer that landed in empty sky never rolls', () {
+      expectNoRoll((controller, clock, planeCenter) {
+        controller.handlePointerDown(1, const Offset(900, 300));
+        controller.handlePointerUp(1, const Offset(900, 300));
+      });
+    });
+
+    test('a hold exactly at the tap window still rolls', () {
+      final subject = createSubject(seed: 31);
+      final controller = subject.controller;
+      final planeCenter = controller.airplanePosition;
+
+      controller.handlePointerDown(1, planeCenter);
+      subject.clock.advance(AirplaneSkyController.barrelRollTapWindow);
+      controller.handlePointerUp(1, planeCenter);
+
+      expect(controller.isBarrelRolling, isTrue);
+    });
+  });
+
+  test(
+    'later pointer steers only after moving past slop; a lost steerer cannot reclaim',
+    () {
+      final subject = createSubject(seed: 47);
+      final controller = subject.controller;
+      void settle() {
+        for (var i = 0; i < 40; i++) {
+          controller.update(0.05);
+        }
+      }
+
+      controller.handlePointerDown(1, const Offset(900, 300));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+
+      controller.handlePointerDown(2, const Offset(1000, 700));
+      controller.handlePointerMove(2, const Offset(1008, 710));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+
+      controller.handlePointerMove(2, const Offset(1000, 740));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(740, 1));
+
+      controller.handlePointerMove(1, const Offset(900, 200));
+      controller.handlePointerMove(1, const Offset(900, 250));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(740, 1));
+
+      controller.handlePointerUp(2, const Offset(1000, 740));
+      controller.handlePointerMove(1, const Offset(900, 230));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(740, 12));
+
+      controller.handlePointerUp(1, const Offset(900, 230));
+      controller.handlePointerDown(3, const Offset(900, 400));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(400, 1));
+    },
+  );
+
+  test(
+    'a pointer that landed on the plane takes steering once it moves past slop while another pointer steers',
+    () {
+      final subject = createSubject(seed: 49);
+      final controller = subject.controller;
+      final planeCenter = controller.airplanePosition;
+      void settle() {
+        for (var i = 0; i < 40; i++) {
+          controller.update(0.05);
+        }
+      }
+
+      controller.handlePointerDown(1, const Offset(900, 300));
+      controller.handlePointerDown(2, planeCenter);
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+
+      controller.handlePointerMove(2, planeCenter.translate(0, 8));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+
+      controller.handlePointerMove(2, const Offset(340, 700));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(700, 1));
+
+      controller.handlePointerUp(2, const Offset(340, 700));
+      expect(controller.isBarrelRolling, isFalse);
+    },
+  );
+
+  test(
+    'resting palm that lands second never steers',
+    () {
+      final subject = createSubject(seed: 51);
+      final controller = subject.controller;
+
+      controller.handlePointerDown(1, const Offset(900, 300));
+      controller.handlePointerDown(2, const Offset(700, 800));
+      controller.handlePointerMove(2, const Offset(706, 804));
+      for (var i = 0; i < 30; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+
+      controller.handlePointerUp(1, const Offset(900, 300));
+      controller.handlePointerMove(2, const Offset(698, 796));
+      controller.handlePointerMove(2, const Offset(710, 808));
+      final samples = <double>[];
+      for (var i = 0; i < 60; i++) {
+        controller.update(0.05);
+        samples.add(controller.airplanePosition.dy);
+      }
+      for (final y in samples) {
+        expect(y, closeTo(300, 12));
+      }
+      expect(controller.isBarrelRolling, isFalse);
+    },
+  );
+
+  test(
+    'palm that lands first pins altitude until a moving finger takes over',
+    () {
+      final subject = createSubject(seed: 53);
+      final controller = subject.controller;
+      void settle() {
+        for (var i = 0; i < 40; i++) {
+          controller.update(0.05);
+        }
+      }
+
+      controller.handlePointerDown(1, const Offset(700, 800));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(800, 1));
+
+      controller.handlePointerDown(2, const Offset(900, 250));
+      controller.handlePointerMove(2, const Offset(902, 252));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(800, 1));
+
+      controller.handlePointerMove(2, const Offset(900, 225));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(225, 1));
+
+      controller.handlePointerMove(1, const Offset(700, 820));
+      settle();
+      expect(controller.airplanePosition.dy, closeTo(225, 1));
+    },
+  );
+
+  test(
+    'unknown pointers are ignored',
+    () {
+      final subject = createSubject(seed: 55);
+      final controller = subject.controller;
+      final startY = controller.airplanePosition.dy;
+
+      controller.handlePointerMove(9, const Offset(900, 300));
+      controller.handlePointerUp(9, controller.airplanePosition);
+      controller.handlePointerCancel(9);
+      for (var i = 0; i < 20; i++) {
+        controller.update(0.05);
+      }
+
+      expect(controller.airplanePosition.dy, closeTo(startY, 12));
+      expect(controller.isBarrelRolling, isFalse);
+      expect(subject.audio.played, isEmpty);
+    },
+  );
+
+  test(
+    'pointer events after dispose are ignored',
+    () {
+      final subject = createSubject(seed: 57, autoDispose: false);
+      final controller = subject.controller;
+      final planeCenter = controller.airplanePosition;
+      var effectCount = 0;
+      final sub = controller.effects.listen((_) => effectCount += 1);
+      addTearDown(sub.cancel);
+
+      controller.handlePointerDown(1, planeCenter);
+      controller.handlePointerDown(2, const Offset(900, 300));
+      controller.dispose();
+
+      expect(() {
+        controller.handlePointerMove(2, const Offset(900, 600));
+        controller.handlePointerUp(1, planeCenter);
+        controller.handlePointerCancel(2);
+        controller.handlePointerDown(3, planeCenter);
+      }, returnsNormally);
+      expect(effectCount, equals(0));
+      expect(subject.audio.played, isEmpty);
+    },
+  );
+
+  test(
+    'Wind-Down clears drag steering and targets, slows glide, turns taps into alternating yawns/chimes with Zzz, and Wake Up or new day restores daytime play',
     () {
       final subject = createSubject(seed: 41);
       final controller = subject.controller;
@@ -558,14 +810,16 @@ void main() {
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
 
-      // Hold Up actively before Wind-Down activates.
-      controller.setHoldingUp(true);
-      expect(controller.isHoldingUp, isTrue);
+      controller.handlePointerDown(1, const Offset(900, 600));
+      controller.handlePointerMove(1, const Offset(900, 700));
 
       // Measure daytime scroll speed.
       final dayStart = controller.skyScrollOffset;
-      controller.update(1.0);
+      for (var i = 0; i < 20; i++) {
+        controller.update(0.05);
+      }
       final dayScrollDelta = controller.skyScrollOffset - dayStart;
+      expect(controller.airplanePosition.dy, closeTo(700, 5));
 
       // Trigger Wind-Down.
       subject.audio.played.clear();
@@ -573,17 +827,18 @@ void main() {
       subject.parentSettings.triggerWindDownNow();
 
       expect(controller.isSleeping, isTrue);
-      expect(controller.isHoldingUp, isFalse);
-      expect(controller.isHoldingDown, isFalse);
       expect(controller.targets, isEmpty);
       expect(controller.isBarrelRolling, isFalse);
       expect(controller.isCelebrating, isFalse);
 
-      // Attempting to hold Up/Down during Wind-Down is ignored cleanly.
-      controller.setHoldingUp(true);
-      controller.setHoldingDown(true);
-      expect(controller.isHoldingUp, isFalse);
-      expect(controller.isHoldingDown, isFalse);
+      final sleepY = controller.airplanePosition.dy;
+      controller.handlePointerMove(1, const Offset(900, 250));
+      controller.handlePointerUp(1, const Offset(900, 250));
+      controller.update(1.0);
+      controller.update(1.0);
+      expect((controller.airplanePosition.dy - sleepY).abs(), lessThan(25));
+      expect(effects, isEmpty);
+      expect(subject.audio.played, isEmpty);
 
       // Sleepy scroll is noticeably slower and does not respawn targets.
       final sleepStart = controller.skyScrollOffset;
@@ -599,8 +854,10 @@ void main() {
       );
 
       // Tapping anywhere (including on Airplane) plays alternating yawn/chime + rising Zzzs.
-      controller.handlePointerDown(controller.airplanePosition);
-      controller.handlePointerDown(const Offset(800, 420));
+      controller.handlePointerDown(2, controller.airplanePosition);
+      controller.handlePointerUp(2, controller.airplanePosition);
+      controller.handlePointerDown(3, const Offset(800, 420));
+      controller.handlePointerUp(3, const Offset(800, 420));
 
       expect(controller.isBarrelRolling, isFalse);
       expect(
@@ -615,7 +872,7 @@ void main() {
         ]),
       );
 
-      // Wake Up cleanly restores daytime sky, drifting targets, and vertical hold controls.
+      // Wake Up cleanly restores daytime sky, drifting targets, and drag flight.
       subject.parentSettings.wakeUp();
       expect(controller.isSleeping, isFalse);
       expect(controller.targets, isNotEmpty);
@@ -627,9 +884,12 @@ void main() {
           AirplaneSkyTargetKind.rainbowRing,
         ]),
       );
-      controller.setHoldingDown(true);
-      expect(controller.isHoldingDown, isTrue);
-      controller.setHoldingDown(false);
+      controller.handlePointerDown(4, const Offset(900, 300));
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(300, 1));
+      controller.handlePointerUp(4, const Offset(900, 300));
 
       // New calendar day also automatically wakes up and restores targets.
       subject.parentSettings.triggerWindDownNow();
@@ -640,6 +900,39 @@ void main() {
       subject.parentSettings.tick();
       expect(controller.isSleeping, isFalse);
       expect(controller.targets, isNotEmpty);
+    },
+  );
+
+  test(
+    'a pointer that went down asleep does nothing after Wake Up',
+    () {
+      final subject = createSubject(seed: 45, startSleeping: true);
+      final controller = subject.controller;
+      final planeCenter = controller.airplanePosition;
+
+      controller.handlePointerDown(1, planeCenter);
+      controller.handlePointerDown(2, const Offset(900, 700));
+      subject.audio.played.clear();
+
+      subject.parentSettings.wakeUp();
+      expect(controller.isSleeping, isFalse);
+
+      controller.handlePointerMove(2, const Offset(900, 760));
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(planeCenter.dy, 12));
+
+      controller.handlePointerUp(1, planeCenter);
+      controller.handlePointerUp(2, const Offset(900, 760));
+      expect(controller.isBarrelRolling, isFalse);
+      expect(subject.audio.played, isEmpty);
+
+      controller.handlePointerDown(3, const Offset(900, 700));
+      for (var i = 0; i < 40; i++) {
+        controller.update(0.05);
+      }
+      expect(controller.airplanePosition.dy, closeTo(700, 1));
     },
   );
 

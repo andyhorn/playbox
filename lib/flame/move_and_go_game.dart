@@ -71,7 +71,7 @@ class MoveAndGoGame extends FlameGame {
   /// Animated rear-facing trail runner component rendered on the path.
   TrailRunnerComponent get runnerComponent => _runnerComponent;
 
-  /// Animated perspective-approaching obstacle and directional badge component.
+  /// Animated perspective-approaching obstacle component.
   MoveAndGoObstacleComponent get obstacleComponent => _obstacleComponent;
 
   @override
@@ -124,7 +124,7 @@ class MoveAndGoGame extends FlameGame {
     switch (event.type) {
       case MoveAndGoEffectType.promptCue:
       case MoveAndGoEffectType.promptNudge:
-        _obstacleComponent.triggerPulse();
+        break;
       case MoveAndGoEffectType.stepReward:
         _runnerComponent.playBounce();
         final accent = moveDirectionAccentColor(
@@ -148,12 +148,8 @@ class MoveAndGoGame extends FlameGame {
         );
       case MoveAndGoEffectType.gentleWiggle:
         _runnerComponent.playBounce(targetScale: Vector2(1.08, 0.94));
-        _obstacleComponent.triggerPulse();
       case MoveAndGoEffectType.runnerBounce:
         _runnerComponent.playBounce();
-        if (controller.isPrompting) {
-          _obstacleComponent.triggerPulse();
-        }
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
@@ -737,9 +733,9 @@ class AdventurePathBackdrop extends Component {
   }
 }
 
-/// Perspective-approaching themed obstacle and floating directional badge synchronized with each Prompt.
+/// Perspective-approaching themed obstacle synchronized with each Prompt.
 class MoveAndGoObstacleComponent extends PositionComponent {
-  /// Creates the approaching obstacle and arrow cue component bound to [controller].
+  /// Creates the approaching obstacle component bound to [controller].
   MoveAndGoObstacleComponent({required this.controller})
       : super(
           anchor: Anchor.topLeft,
@@ -766,7 +762,6 @@ class MoveAndGoObstacleComponent extends PositionComponent {
   final MoveAndGoController controller;
 
   double _elapsed = 0;
-  double _pulseBoost = 0;
 
   /// Current world Y coordinate of the approaching obstacle's ground contact point.
   double get currentObstacleY =>
@@ -777,11 +772,6 @@ class MoveAndGoObstacleComponent extends PositionComponent {
   double get currentObstacleScale =>
       horizonScale + _depthFor(controller.obstacleProgress) *
           (arrivalScale - horizonScale);
-
-  /// Triggers an extra visual highlight pop on the floating directional badge.
-  void triggerPulse() {
-    _pulseBoost = 1.0;
-  }
 
   double _depthFor(double progress) {
     if (progress <= 1.0) {
@@ -795,9 +785,6 @@ class MoveAndGoObstacleComponent extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
-    if (_pulseBoost > 0) {
-      _pulseBoost = math.max(0.0, _pulseBoost - dt * 2.5);
-    }
   }
 
   @override
@@ -861,16 +848,6 @@ class MoveAndGoObstacleComponent extends PositionComponent {
         canvas.restore();
       }
       canvas.restore();
-    }
-
-    if (controller.isPrompting) {
-      final pulse = 1.0 + math.sin(_elapsed * 6.5) * 0.06 + _pulseBoost * 0.14;
-      _renderDirectionBadge(
-        canvas,
-        direction: direction,
-        center: Offset(cx, 250),
-        scale: pulse,
-      );
     }
   }
 
@@ -1849,58 +1826,6 @@ class MoveAndGoObstacleComponent extends PositionComponent {
           ..strokeCap = StrokeCap.round,
       );
     }
-  }
-
-  void _renderDirectionBadge(
-    Canvas canvas, {
-    required MoveDirection direction,
-    required Offset center,
-    required double scale,
-  }) {
-    final accent = moveDirectionAccentColor(direction);
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.scale(scale, scale);
-
-    canvas.drawCircle(
-      Offset.zero,
-      58,
-      Paint()..color = const Color(0x66FFEE58),
-    );
-    canvas.drawCircle(Offset.zero, 46, Paint()..color = accent);
-    canvas.drawCircle(
-      Offset.zero,
-      46,
-      Paint()
-        ..color = const Color(0xFFFFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6,
-    );
-
-    final angle = switch (direction) {
-      MoveDirection.right => 0.0,
-      MoveDirection.down => math.pi / 2,
-      MoveDirection.left => math.pi,
-      MoveDirection.up => -math.pi / 2,
-    };
-    canvas.rotate(angle);
-
-    final arrowPaint = Paint()
-      ..color = const Color(0xFFFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final arrowPath = Path()
-      ..moveTo(-20, 0)
-      ..lineTo(18, 0)
-      ..moveTo(4, -15)
-      ..lineTo(20, 0)
-      ..lineTo(4, 15);
-    canvas.drawPath(arrowPath, arrowPaint);
-
-    canvas.restore();
   }
 }
 
