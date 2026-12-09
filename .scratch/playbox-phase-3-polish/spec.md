@@ -75,7 +75,7 @@
   - **Shape Sorter:** Speak all 12 shape names (*"Circle!"*, *"Square!"*, *"Triangle!"*, *"Star!"*, *"Heart!"*, *"Diamond!"*, *"Hexagon!"*, *"Moon!"*, *"Cloud!"*, *"Flower!"*, *"Plus!"*, *"Oval!"*) on snap-match + gentle rotating praise (*"You did it!"*, *"Nice job!"*, *"Way to go!"*) on 3-of-3 board completion. Tap-to-hint remains a calm wooden pop.
   - **Move & Go:** All 4 directional prompts (*"Go Left!"*, *"Go Right!"*, *"Jump Up!"*, *"Duck Down!"*) + gentle celebration praise.
   - **Quiet Mode:** Spoken prompts/names play at 50% relative volume.
-  - **Voice Source & Parent Drop-In:** (Amended 2026-12-09: the 4 Move & Go prompts are already done as parent-picked generated voice clips; see ticket 06.) Pause before voice generation for user to install an Apple Premium/Enhanced macOS voice (*Zoe (Premium)* or *Ava (Premium)*), plus provide `tool/import_voices.sh` so Mom/Dad can drop in custom family `.m4a`/`.wav` recordings anytime and auto-normalize them to 16-bit mono 22050 Hz WAVs.
+  - **Voice Source & Parent Drop-In:** (Amended 2026-12-09: all spoken clips use the parent-picked generated voice already used for the 4 Move & Go prompts, replacing the Apple Premium/Enhanced macOS voice plan; see ticket 06.) Provide `tool/import_voices.sh` so Mom/Dad can drop in custom family `.m4a`/`.wav` recordings anytime and auto-normalize them to 16-bit mono 22050 Hz WAVs.
 
 ---
 
