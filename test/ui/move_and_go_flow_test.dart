@@ -135,13 +135,58 @@ bool _rectIntersectsCircle(Rect rect, Offset center, double radius) {
   return (nearest - center).distance < radius;
 }
 
-double _arrowOpacity(WidgetTester tester, MoveDirection direction) {
-  final button = find.byWidgetPredicate(
-    (widget) =>
-        widget is DirectionalArrowButton && widget.direction == direction,
+Future<void> _visitEveryPrompt(
+  WidgetTester tester,
+  _FakeClock clock,
+  MoveAndGoGame game,
+  Future<void> Function(MoveDirection direction) visit,
+) async {
+  final seen = <MoveDirection>{};
+  for (var step = 0; step < 80 && seen.length < MoveDirection.values.length;
+      step++) {
+    if (game.controller.isPrompting) {
+      final direction = game.controller.currentDirection;
+      if (seen.add(direction)) {
+        await visit(direction);
+      }
+      await _tapArrow(tester, direction);
+    }
+    await _advanceAndPump(tester, clock, MoveAndGoController.reactionDuration);
+    if (game.controller.isCelebrating) {
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.celebrationDuration,
+      );
+    }
+  }
+  expect(seen, hasLength(MoveDirection.values.length));
+}
+
+Finder _arrowButtons() => find.byType(DirectionalArrowButton);
+
+Rect _arrowScreenRect(
+  WidgetTester tester,
+  MoveDirection direction, {
+  required double buttonSize,
+}) {
+  final stageRect = tester.getRect(find.byType(MoveAndGoStage));
+  final offset = switch (direction) {
+    MoveDirection.up => const Offset(0, -420),
+    MoveDirection.down => const Offset(0, 260),
+    MoveDirection.left => const Offset(-340, 0),
+    MoveDirection.right => const Offset(340, 0),
+  };
+  final center = stageRect.topLeft +
+      fromWorldStageOffset(
+        stageRect.size,
+        MoveAndGoController.defaultRunnerPosition + offset,
+      );
+  return Rect.fromCenter(
+    center: center,
+    width: buttonSize,
+    height: buttonSize,
   );
-  final opacity = find.ancestor(of: button, matching: find.byType(Opacity));
-  return tester.widget<Opacity>(opacity.first).opacity;
 }
 
 Future<MoveAndGoGame> _enterSeededStage(
@@ -186,7 +231,7 @@ Future<MoveAndGoGame> _enterSeededStage(
 
 void main() {
   testWidgets(
-    'entering Move & Go renders animated runner canvas, zero Text widgets, and 4 giant arrow controls clear of Home and Parent Gate',
+    'entering Move & Go renders animated runner canvas, zero Text widgets, and one giant arrow control per prompt clear of Home and Parent Gate',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -209,26 +254,6 @@ void main() {
         hasLength(1),
       );
 
-      final homeRect = tester.getRect(find.byType(HomeHoldButton));
-      final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
-      final arrowRects = <Rect>[];
-      for (final direction in MoveDirection.values) {
-        final finder = find.bySemanticsLabel(_labelForDirection(direction));
-        expect(finder, findsOneWidget);
-        final rect = tester.getRect(finder);
-        expect(rect.width, greaterThanOrEqualTo(100));
-        expect(rect.height, greaterThanOrEqualTo(100));
-        expect(rect.overlaps(homeRect), isFalse);
-        expect(rect.overlaps(gateRect), isFalse);
-        arrowRects.add(rect);
-      }
-
-      for (var i = 0; i < arrowRects.length; i++) {
-        for (var j = i + 1; j < arrowRects.length; j++) {
-          expect(arrowRects[i].overlaps(arrowRects[j]), isFalse);
-        }
-      }
-
       await _advanceAndPump(
         tester,
         clock,
@@ -241,16 +266,37 @@ void main() {
         ),
       );
       expect(audio.played.last.intensity, equals(SoundIntensity.spokenPrompt));
+
+      final homeRect = tester.getRect(find.byType(HomeHoldButton));
+      final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
+      final arrowRects = <Rect>[];
+      await _visitEveryPrompt(tester, clock, game, (direction) async {
+        final finder = find.bySemanticsLabel(_labelForDirection(direction));
+        expect(finder, findsOneWidget);
+        expect(_arrowButtons(), findsOneWidget);
+        final rect = tester.getRect(finder);
+        expect(rect.width, greaterThanOrEqualTo(100));
+        expect(rect.height, greaterThanOrEqualTo(100));
+        expect(rect.overlaps(homeRect), isFalse);
+        expect(rect.overlaps(gateRect), isFalse);
+        arrowRects.add(rect);
+      });
+
+      for (var i = 0; i < arrowRects.length; i++) {
+        for (var j = i + 1; j < arrowRects.length; j++) {
+          expect(arrowRects[i].overlaps(arrowRects[j]), isFalse);
+        }
+      }
     },
   );
 
   testWidgets(
-    'Move & Go 4-way arrow buttons lay out cleanly without overlap on compact 667x375 landscape viewport',
+    'Move & Go arrow buttons lay out cleanly without overlap on compact 667x375 landscape viewport',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
 
-      await _enterMoveAndGo(
+      final game = await _enterMoveAndGo(
         tester,
         audio: audio,
         clock: clock,
@@ -264,7 +310,7 @@ void main() {
       final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
       final arrowRects = <Rect>[];
 
-      for (final direction in MoveDirection.values) {
+      await _visitEveryPrompt(tester, clock, game, (direction) async {
         final rect = tester.getRect(
           find.bySemanticsLabel(_labelForDirection(direction)),
         );
@@ -275,7 +321,7 @@ void main() {
         expect(rect.overlaps(homeRect), isFalse);
         expect(rect.overlaps(gateRect), isFalse);
         arrowRects.add(rect);
-      }
+      });
 
       for (var i = 0; i < arrowRects.length; i++) {
         for (var j = i + 1; j < arrowRects.length; j++) {
@@ -297,7 +343,7 @@ void main() {
       final screen = arrowLayoutSizes.currentValue!;
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      await _enterMoveAndGo(
+      final game = await _enterMoveAndGo(
         tester,
         audio: audio,
         clock: clock,
@@ -316,10 +362,16 @@ void main() {
         Offset(0, worldStageVirtualHeight * 0.36),
       ).dy;
 
-      final up = tester.getRect(find.bySemanticsLabel('Jump Up'));
-      final down = tester.getRect(find.bySemanticsLabel('Duck Down'));
-      final left = tester.getRect(find.bySemanticsLabel('Go Left'));
-      final right = tester.getRect(find.bySemanticsLabel('Go Right'));
+      final rects = <MoveDirection, Rect>{};
+      await _visitEveryPrompt(tester, clock, game, (direction) async {
+        rects[direction] = tester.getRect(
+          find.bySemanticsLabel(_labelForDirection(direction)),
+        );
+      });
+      final up = rects[MoveDirection.up]!;
+      final down = rects[MoveDirection.down]!;
+      final left = rects[MoveDirection.left]!;
+      final right = rects[MoveDirection.right]!;
 
       expect(up.bottom, lessThan(runnerCentre.dy));
       expect(up.bottom, lessThan(horizonY));
@@ -363,7 +415,7 @@ void main() {
       const screen = Size(1194, 834);
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      await _enterMoveAndGo(
+      final game = await _enterMoveAndGo(
         tester,
         audio: audio,
         clock: clock,
@@ -373,7 +425,7 @@ void main() {
       addTearDown(tester.view.resetPadding);
       await tester.pump();
 
-      for (final direction in MoveDirection.values) {
+      await _visitEveryPrompt(tester, clock, game, (direction) async {
         final rect = tester.getRect(
           find.bySemanticsLabel(_labelForDirection(direction)),
         );
@@ -384,7 +436,7 @@ void main() {
           rect.bottom,
           lessThanOrEqualTo(screen.height - padding.bottom - 8),
         );
-      }
+      });
     },
     variant: safeAreaInsets,
   );
@@ -420,7 +472,7 @@ void main() {
   );
 
   testWidgets(
-    'non-prompted arrows are dimmed but still trigger the wiggle',
+    'only the prompted arrow exists and arrows that are not shown ignore taps',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -433,32 +485,90 @@ void main() {
       );
 
       final target = game.controller.currentDirection;
-      for (final direction in MoveDirection.values) {
-        expect(
-          _arrowOpacity(tester, direction),
-          equals(direction == target ? 1.0 : 0.5),
-        );
-      }
+      expect(_arrowButtons(), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(_labelForDirection(target)),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<DirectionalArrowButton>(_arrowButtons()).isPrompted,
+        isTrue,
+      );
 
+      final buttonSize = tester.getSize(_arrowButtons()).width;
+      final stageRect = tester.getRect(find.byType(MoveAndGoStage));
+      final visibleRect = tester.getRect(_arrowButtons());
       for (final direction in MoveDirection.values.where((d) => d != target)) {
         audio.played.clear();
         final pulseBefore = game.controller.promptPulseVersion;
-        await _tapArrow(tester, direction);
-        expect(game.controller.promptPulseVersion, greaterThan(pulseBefore));
-        expect(audio.played.single.cue, equals(SoundCue.moveGentleWiggle));
+        final hiddenSpot =
+            _arrowScreenRect(tester, direction, buttonSize: buttonSize).center;
+        expect(stageRect.contains(hiddenSpot), isTrue);
+        expect(visibleRect.contains(hiddenSpot), isFalse);
+        final gesture = await tester.startGesture(hiddenSpot);
+        await tester.pump(const Duration(milliseconds: 20));
+        await gesture.up();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(game.controller.promptPulseVersion, equals(pulseBefore));
+        expect(
+          audio.played.where((e) => e.cue == SoundCue.moveGentleWiggle),
+          isEmpty,
+        );
         expect(game.controller.currentDirection, equals(target));
+        expect(game.controller.isPrompting, isTrue);
       }
 
       await _tapArrow(tester, target);
       expect(game.controller.isReacting, isTrue);
-      for (final direction in MoveDirection.values) {
-        expect(_arrowOpacity(tester, direction), equals(0.5));
-      }
+      expect(_arrowButtons(), findsNothing);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.reactionDuration,
+      );
+      expect(game.controller.isPrompting, isTrue);
+      expect(_arrowButtons(), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          _labelForDirection(game.controller.currentDirection),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
   testWidgets(
-    'second finger on an arrow with a resting palm still presses',
+    'a freshly shown arrow starts glowing immediately',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      await _tapArrow(tester, game.controller.currentDirection);
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.reactionDuration,
+      );
+      expect(_arrowButtons(), findsOneWidget);
+
+      final scale = find.descendant(
+        of: _arrowButtons(),
+        matching: find.byType(Transform),
+      );
+      final scaleBefore = tester.widget<Transform>(scale.first).transform;
+      await tester.pump(const Duration(milliseconds: 350));
+      final scaleAfter = tester.widget<Transform>(scale.first).transform;
+
+      expect(scaleAfter.getMaxScaleOnAxis(), greaterThan(1.0));
+      expect(scaleAfter, isNot(equals(scaleBefore)));
+    },
+  );
+
+  testWidgets(
+    'a finger on the arrow presses even with a palm already resting on its spot',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -485,8 +595,12 @@ void main() {
       expect(game.controller.isPrompting, isTrue);
       expect(game.controller.currentDirection, isNot(MoveDirection.down));
 
-      final duckDown = find.bySemanticsLabel('Duck Down');
-      final palm = await tester.startGesture(tester.getCenter(duckDown));
+      final duckDownSpot = _arrowScreenRect(
+        tester,
+        MoveDirection.down,
+        buttonSize: 124,
+      ).center;
+      final palm = await tester.startGesture(duckDownSpot);
       await tester.pump(const Duration(milliseconds: 20));
       expect(game.controller.isReacting, isFalse);
       expect(
@@ -517,9 +631,7 @@ void main() {
       expect(game.controller.isReacting, isFalse);
 
       audio.played.clear();
-      final secondFinger = await tester.startGesture(
-        tester.getCenter(duckDown),
-      );
+      final secondFinger = await tester.startGesture(duckDownSpot);
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(game.controller.isReacting, isTrue);
@@ -593,7 +705,7 @@ void main() {
   );
 
   testWidgets(
-    'matching and non-matching arrow presses, 5-prompt directional action then rainbow celebration, idle repeat, and direct runner tap work end to end',
+    'matching arrow presses, 5-prompt directional action then rainbow celebration, idle repeat, and direct runner tap work end to end',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -607,15 +719,6 @@ void main() {
       audio.played.clear();
 
       final initialTarget = game.controller.currentDirection;
-      final wrongDirection = MoveDirection.values.firstWhere(
-        (d) => d != initialTarget,
-      );
-      final pulseBefore = game.controller.promptPulseVersion;
-
-      await _tapArrow(tester, wrongDirection);
-      expect(game.controller.currentDirection, equals(initialTarget));
-      expect(game.controller.promptPulseVersion, greaterThan(pulseBefore));
-      expect(audio.played.single.cue, equals(SoundCue.moveGentleWiggle));
 
       await _advanceAndPump(
         tester,
@@ -895,7 +998,7 @@ void main() {
       await tester.pump();
 
       expect(game.controller.isSleeping, isFalse);
-      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+      expect(find.byType(DirectionalArrowButton), findsOneWidget);
 
       await _advanceAndPump(
         tester,
@@ -975,7 +1078,7 @@ void main() {
       expect(game.controller.isWindDownPending, isTrue);
       expect(game.controller.isPrompting, isTrue);
       expect(game.controller.isSleeping, isFalse);
-      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+      expect(find.byType(DirectionalArrowButton), findsOneWidget);
 
       audio.played.clear();
       await _tapArrow(tester, game.controller.currentDirection);

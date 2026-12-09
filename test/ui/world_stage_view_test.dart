@@ -298,7 +298,7 @@ void main() {
               game.world.children.whereType<MoveAndGoObstacleComponent>(),
               hasLength(1),
             );
-            expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+            expect(find.byType(DirectionalArrowButton), findsOneWidget);
           case WorldId.fireStation:
           case WorldId.digSite:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');

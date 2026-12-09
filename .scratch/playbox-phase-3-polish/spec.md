@@ -53,7 +53,7 @@
   - **Lower woven rug (2 toys):** **Red Fire Truck**, **Yellow Excavator**.
   - Top-right corner stays completely open above the shelf for the 3s **Parent Gate**.
   - Each toy is a generous icon-only tap target (zero `Text`) with subtle idle breathing/sway, soft wooden press-lift feedback on tap, gentle chime, and a warm cream storybook fade into the destination.
-- **Tactile UI Chrome:** Soft painted-wood / warm-cream buttons with warm-brown edges for the 0.8s top-left `HomeHoldButton`, 3s top-right `ParentGateButton`, and Move & Go arrows placed around the runner.
+- **Tactile UI Chrome:** Soft painted-wood / warm-cream buttons with warm-brown edges for the 0.8s top-left `HomeHoldButton`, 3s top-right `ParentGateButton`, and the Move & Go arrow placed around the runner (amended 2026-12-08: only the prompted arrow is shown).
 - **App Icon & Launch Screen:**
   - **App Icon (`1024×1024` + full iOS `AppIcon.appiconset`):** Illustrated Storybook Wooden Toy-Box on warm cream paper with a tiny red fire truck, blue airplane, and golden star peeking out (zero text).
   - **Launch Screen:** Seamless warm watercolor-cream launch background matching the Playroom Home Hub.
@@ -75,7 +75,7 @@
   - **Shape Sorter:** Speak all 12 shape names (*"Circle!"*, *"Square!"*, *"Triangle!"*, *"Star!"*, *"Heart!"*, *"Diamond!"*, *"Hexagon!"*, *"Moon!"*, *"Cloud!"*, *"Flower!"*, *"Plus!"*, *"Oval!"*) on snap-match + gentle rotating praise (*"You did it!"*, *"Nice job!"*, *"Way to go!"*) on 3-of-3 board completion. Tap-to-hint remains a calm wooden pop.
   - **Move & Go:** All 4 directional prompts (*"Go Left!"*, *"Go Right!"*, *"Jump Up!"*, *"Duck Down!"*) + gentle celebration praise.
   - **Quiet Mode:** Spoken prompts/names play at 50% relative volume.
-  - **Voice Source & Parent Drop-In:** Pause before voice generation for user to install an Apple Premium/Enhanced macOS voice (*Zoe (Premium)* or *Ava (Premium)*), plus provide `tool/import_voices.sh` so Mom/Dad can drop in custom family `.m4a`/`.wav` recordings anytime and auto-normalize them to 16-bit mono 22050 Hz WAVs.
+  - **Voice Source & Parent Drop-In:** (Amended 2026-12-09: the 4 Move & Go prompts are already done as parent-picked generated voice clips; see ticket 06.) Pause before voice generation for user to install an Apple Premium/Enhanced macOS voice (*Zoe (Premium)* or *Ava (Premium)*), plus provide `tool/import_voices.sh` so Mom/Dad can drop in custom family `.m4a`/`.wav` recordings anytime and auto-normalize them to 16-bit mono 22050 Hz WAVs.
 
 ---
 

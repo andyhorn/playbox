@@ -322,7 +322,7 @@ void main() {
           .widget<GameWidget<MoveAndGoGame>>(moveGameFinder)
           .game!;
       expect(find.byType(Text), findsNothing);
-      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+      expect(find.byType(DirectionalArrowButton), findsOneWidget);
 
       final promptedDirection = moveGame.controller.currentDirection;
       await tester.tap(
@@ -366,7 +366,7 @@ void main() {
       await tester.tap(find.text('Wake Up'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(moveGame.controller.isSleeping, isFalse);
-      expect(find.byType(DirectionalArrowButton), findsNWidgets(4));
+      expect(find.byType(DirectionalArrowButton), findsOneWidget);
 
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump(const Duration(milliseconds: 200));

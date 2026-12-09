@@ -351,7 +351,7 @@ class MoveAndGoController extends ChangeNotifier {
     return (worldPoint - runnerPosition).distance <= runnerHitRadius;
   }
 
-  /// Handles a tap on one of the four directional arrow controls.
+  /// Handles a press of the directional arrow control.
   void pressDirection(MoveDirection direction) {
     if (isSleeping) {
       interactDuringSleep(position: runnerPosition);

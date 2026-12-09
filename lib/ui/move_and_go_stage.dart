@@ -11,7 +11,7 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the Move & Go Flame canvas and oversized directional arrows placed around the runner.
+/// Hosts the Move & Go Flame canvas and the oversized arrow for the active prompt, placed around the runner.
 class MoveAndGoStage extends StatefulWidget {
   /// Creates a Move & Go stage widget for [world] and shared shell ports.
   const MoveAndGoStage({
@@ -177,7 +177,7 @@ const List<_ArrowSpec> _arrowSpecs = [
   ),
 ];
 
-/// Four directional arrows placed around the runner at their true directions.
+/// The single arrow for the active prompt, placed in its true direction.
 class _RunnerArrows extends StatelessWidget {
   const _RunnerArrows({
     required this.stageSize,
@@ -197,6 +197,10 @@ class _RunnerArrows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final prompt = activePrompt;
+    if (prompt == null) return const SizedBox.shrink();
+    final spec = _arrowSpecs.firstWhere((spec) => spec.direction == prompt);
+
     final padding = MediaQuery.paddingOf(context);
     final buttonSize = compact ? 76.0 : 124.0;
     final minLeft = padding.left + _arrowEdgeInset;
@@ -212,21 +216,20 @@ class _RunnerArrows extends StatelessWidget {
 
     return Stack(
       children: [
-        for (final spec in _arrowSpecs)
-          _RunnerArrow(
-            spec: spec,
-            stageSize: stageSize,
-            virtualSize: virtualSize,
-            buttonSize: buttonSize,
-            minLeft: minLeft,
-            maxLeft: maxLeft,
-            minTop: minTop,
-            maxTop: maxTop,
-            compact: compact,
-            isPrompted: spec.direction == activePrompt,
-            pulseVersion: pulseVersion,
-            onPressed: onPressed,
-          ),
+        _RunnerArrow(
+          key: ValueKey(spec.direction),
+          spec: spec,
+          stageSize: stageSize,
+          virtualSize: virtualSize,
+          buttonSize: buttonSize,
+          minLeft: minLeft,
+          maxLeft: maxLeft,
+          minTop: minTop,
+          maxTop: maxTop,
+          compact: compact,
+          pulseVersion: pulseVersion,
+          onPressed: onPressed,
+        ),
       ],
     );
   }
@@ -235,6 +238,7 @@ class _RunnerArrows extends StatelessWidget {
 /// One arrow button positioned around the runner and clamped inside the safe area.
 class _RunnerArrow extends StatelessWidget {
   const _RunnerArrow({
+    super.key,
     required this.spec,
     required this.stageSize,
     required this.virtualSize,
@@ -244,7 +248,6 @@ class _RunnerArrow extends StatelessWidget {
     required this.minTop,
     required this.maxTop,
     required this.compact,
-    required this.isPrompted,
     required this.pulseVersion,
     required this.onPressed,
   });
@@ -258,7 +261,6 @@ class _RunnerArrow extends StatelessWidget {
   final double minTop;
   final double maxTop;
   final bool compact;
-  final bool isPrompted;
   final int pulseVersion;
   final ValueChanged<MoveDirection> onPressed;
 
@@ -273,17 +275,14 @@ class _RunnerArrow extends StatelessWidget {
     return Positioned(
       left: (center.dx - buttonSize / 2).clamp(minLeft, maxLeft),
       top: (center.dy - buttonSize / 2).clamp(minTop, maxTop),
-      child: Opacity(
-        opacity: isPrompted ? 1.0 : 0.5,
-        child: DirectionalArrowButton(
-          direction: spec.direction,
-          icon: spec.icon,
-          semanticsLabel: spec.semanticsLabel,
-          isPrompted: isPrompted,
-          pulseVersion: pulseVersion,
-          compact: compact,
-          onPressed: () => onPressed(spec.direction),
-        ),
+      child: DirectionalArrowButton(
+        direction: spec.direction,
+        icon: spec.icon,
+        semanticsLabel: spec.semanticsLabel,
+        isPrompted: true,
+        pulseVersion: pulseVersion,
+        compact: compact,
+        onPressed: () => onPressed(spec.direction),
       ),
     );
   }
@@ -312,7 +311,7 @@ class DirectionalArrowButton extends StatefulWidget {
   /// Screen-reader and test-harness accessibility label for this control.
   final String semanticsLabel;
 
-  /// Whether this button matches the currently active Move & Go Prompt.
+  /// Whether this button glows as the active Move & Go Prompt; the stage only builds the prompted arrow.
   final bool isPrompted;
 
   /// Monotonic counter incremented to re-pulse the glowing target button.
