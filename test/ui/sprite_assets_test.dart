@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -127,8 +128,10 @@ void main() {
     await tester.runAsync(() => fireGame.preloadSprites());
     await tester.pump();
 
-    final trucks =
-        fireGame.world.children.whereType<FireTruckComponent>().toList();
+    final trucks = fireGame.world.children
+        .whereType<RiveActorSlot<FireTruckComponent>>()
+        .map((slot) => slot.fallback)
+        .toList();
     final fireSlots =
         fireGame.world.children.whereType<FireSlotComponent>().toList();
     expect(trucks, hasLength(1));

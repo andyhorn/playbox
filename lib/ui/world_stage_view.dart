@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
@@ -20,6 +21,7 @@ class WorldStageView extends StatelessWidget {
     required this.parentSettings,
     required this.audio,
     required this.onReturnHome,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Active World definition determining which stage and palette to render.
@@ -37,6 +39,9 @@ class WorldStageView extends StatelessWidget {
   /// Called when the child completes the 0.8s Home hold gesture.
   final VoidCallback onReturnHome;
 
+  /// Supplies Rive files for World Actors.
+  final RiveActorPort riveActors;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -48,6 +53,7 @@ class WorldStageView extends StatelessWidget {
               clock: clock,
               parentSettings: parentSettings,
               audio: audio,
+              riveActors: riveActors,
             ),
           ),
           Positioned(
@@ -75,6 +81,7 @@ class WorldStageRouter extends StatelessWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Active World definition selecting the routed stage widget.
@@ -89,6 +96,9 @@ class WorldStageRouter extends StatelessWidget {
   /// Routed audio port passed to the routed World stage.
   final AudioPort audio;
 
+  /// Supplies Rive files for World Actors.
+  final RiveActorPort riveActors;
+
   @override
   Widget build(BuildContext context) {
     return switch (world.id) {
@@ -98,6 +108,7 @@ class WorldStageRouter extends StatelessWidget {
         clock: clock,
         parentSettings: parentSettings,
         audio: audio,
+        riveActors: riveActors,
       ),
       WorldId.digSite => DigSiteStage(
         key: const ValueKey(WorldId.digSite),

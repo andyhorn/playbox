@@ -1,12 +1,15 @@
-import 'package:flame/components.dart' show ParticleSystemComponent;
+import 'package:flame/components.dart'
+    show ParticleSystemComponent, PositionComponent, Vector2;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_hold_button.dart';
@@ -41,6 +44,40 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
+class _FakeRiveActorBinding implements RiveActorBinding {
+  final List<String> calls = [];
+  int disposeCount = 0;
+
+  @override
+  void setBool(String name, bool value) => calls.add('bool:$name:$value');
+
+  @override
+  void setNumber(String name, double value) => calls.add('number:$name:$value');
+
+  @override
+  void setString(String name, String value) => calls.add('string:$name:$value');
+
+  @override
+  void fire(String trigger) => calls.add('fire:$trigger');
+
+  @override
+  void apply() => calls.add('apply');
+
+  @override
+  void dispose() => disposeCount++;
+}
+
+class _FakeRiveActorPort implements RiveActorPort {
+  final List<_FakeRiveActorBinding> bindings = [];
+
+  @override
+  Future<LoadedRiveActor?> load(RiveActorContract contract) async {
+    final binding = _FakeRiveActorBinding();
+    bindings.add(binding);
+    return LoadedRiveActor(PositionComponent(), binding);
+  }
+}
+
 Future<void> _holdAndAdvance(
   WidgetTester tester,
   _FakeClock clock,
@@ -60,6 +97,7 @@ Future<FireStationGame> _enterFireStation(
   required _FakeAudioPort audio,
   required _FakeClock clock,
   SettingsStore? settings,
+  RiveActorPort riveActors = const NoRiveActorPort(),
   Size surfaceSize = const Size(1366, 1024),
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
@@ -70,10 +108,14 @@ Future<FireStationGame> _enterFireStation(
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      riveActors: riveActors,
     ),
   );
   await tester.pump();
+  return _openFireStation(tester);
+}
 
+Future<FireStationGame> _openFireStation(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel('Fire Station'));
   await tester.pump();
   await tester.pump();
@@ -85,6 +127,13 @@ Future<FireStationGame> _enterFireStation(
         find.byType(GameWidget<FireStationGame>),
       )
       .game!;
+}
+
+Future<void> _settleRiveSwap(WidgetTester tester, FireStationGame game) async {
+  await tester.runAsync(() => game.preloadSprites());
+  await tester.pump();
+  await tester.pump();
+  await tester.pump();
 }
 
 void main() {
@@ -109,7 +158,7 @@ void main() {
         hasLength(1),
       );
       expect(
-        game.world.children.whereType<FireTruckComponent>(),
+        game.world.children.whereType<RiveActorSlot<FireTruckComponent>>(),
         hasLength(1),
       );
       expect(
@@ -121,7 +170,7 @@ void main() {
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
 
-      final truck = game.world.children.whereType<FireTruckComponent>().single;
+      final truck = game.truckSlot.fallback;
       expect(truck.hasSprite, isTrue);
       for (final slot in game.world.children.whereType<FireSlotComponent>()) {
         expect(slot.hasSprite, isTrue);
@@ -165,7 +214,7 @@ void main() {
       expect(game.controller.isTruckReacting, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
       expect(audio.played.last.intensity, equals(SoundIntensity.loudAlert));
-      final truck = game.world.children.whereType<FireTruckComponent>().single;
+      final truck = game.truckSlot.fallback;
       expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
     },
   );
@@ -219,7 +268,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(game.controller.isTruckReacting, isTrue);
-      final truck = game.world.children.whereType<FireTruckComponent>().single;
+      final truck = game.truckSlot.fallback;
       expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
       expect(
         audio.played.where((e) => e.cue == SoundCue.fireTruckSiren),
@@ -415,6 +464,142 @@ void main() {
 
       expect(game.controller.isSlotActive(fire.slotIndex), isFalse);
       expect(game.controller.waveExtinguishedCount, equals(1));
+    },
+  );
+
+  testWidgets(
+    'fire truck uses the sprite fallback when no Rive file is present',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      await _settleRiveSwap(tester, game);
+
+      final slot = game.truckSlot;
+      expect(slot.isShowingRive, isFalse);
+      expect(slot.fallback.isMounted, isTrue);
+      expect(slot.fallback.hasSprite, isTrue);
+      final expected = game.controller.truckPosition;
+      expect(slot.fallback.absoluteCenter.x, closeTo(expected.dx, 0.01));
+      expect(slot.fallback.absoluteCenter.y, closeTo(expected.dy, 0.01));
+    },
+  );
+
+  testWidgets('Rive fire truck receives isSleeping and isReacting', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = _FakeRiveActorPort();
+    final game = await _enterFireStation(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+
+    expect(rive.bindings, hasLength(1));
+    final calls = rive.bindings.single.calls;
+    expect(game.truckSlot.isShowingRive, isTrue);
+    expect(
+      calls,
+      containsAllInOrder([
+        'bool:isSleeping:false',
+        'bool:isReacting:false',
+        'apply',
+      ]),
+    );
+
+    final gateHold = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Parent Gate')),
+    );
+    await tester.pump();
+    clock.advance(const Duration(milliseconds: 2400));
+    await tester.pump(const Duration(milliseconds: 16));
+
+    await tester.tapAt(game.controller.truckPosition);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(game.controller.isTruckReacting, isTrue);
+    expect(calls, contains('bool:isReacting:true'));
+
+    clock.advance(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gateHold.up();
+    await tester.pump();
+    expect(game.controller.isTruckReacting, isTrue);
+
+    calls.clear();
+    await tester.tap(find.text('Sleep Now'));
+    expect(game.controller.isSleeping, isTrue);
+    expect(game.controller.isTruckReacting, isFalse);
+    expect(calls, isEmpty);
+
+    await tester.pump();
+    expect(
+      calls,
+      unorderedEquals(['bool:isSleeping:true', 'bool:isReacting:false']),
+    );
+  });
+
+  testWidgets(
+    'Rive fire truck bounce fires the trigger once without a Flame squash',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = _FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: audio,
+        clock: clock,
+        riveActors: rive,
+      );
+      await _settleRiveSwap(tester, game);
+      final calls = rive.bindings.single.calls;
+
+      await tester.tapAt(game.controller.truckPosition);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(calls.where((call) => call == 'fire:bounce'), hasLength(1));
+      expect(game.truckSlot.children.whereType<ScaleEffect>(), isEmpty);
+      expect(
+        game.truckSlot.fallback.children.whereType<ScaleEffect>(),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'leaving and re-entering Fire Station disposes and reloads the Rive truck',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = _FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: audio,
+        clock: clock,
+        riveActors: rive,
+      );
+      await _settleRiveSwap(tester, game);
+      expect(rive.bindings, hasLength(1));
+      expect(rive.bindings.first.disposeCount, equals(0));
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.byType(HomeHoldButton),
+        const Duration(milliseconds: 800),
+      );
+      await pumpStorybookFade(tester);
+      expect(find.byType(FireStationStage), findsNothing);
+      expect(rive.bindings.first.disposeCount, equals(1));
+
+      final reentered = await _openFireStation(tester);
+      await _settleRiveSwap(tester, reentered);
+      expect(rive.bindings, hasLength(2));
+      expect(rive.bindings.last.disposeCount, equals(0));
+      expect(reentered.truckSlot.isShowingRive, isTrue);
     },
   );
 }

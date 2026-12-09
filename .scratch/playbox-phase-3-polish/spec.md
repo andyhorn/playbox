@@ -36,7 +36,7 @@
     4. `assets/rive/crane.riv`
     5. `assets/rive/airplane.riv`
     6. `assets/rive/move_runner.riv`
-  - Every slot has a documented artboard size, state-machine name, and boolean/trigger inputs (`isSleeping`, action triggers, pose states).
+  - Every slot has a documented artboard size, state-machine name, and view-model properties (`isSleeping`, action triggers, a `pose` string) bound through Rive data binding.
   - When a `.riv` file is absent, the slot seamlessly renders our Warm Picture-Book Flame sprite/articulated component so Playbox ships complete immediately and upgrades automatically when `.riv` files are dropped in.
 
 ### Two-Stage Visual Sign-Off

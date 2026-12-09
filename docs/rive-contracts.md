@@ -1,0 +1,178 @@
+# Rive Actor contracts
+
+An **Actor** is any animated figure that can have a Rive slot: the World Toys plus the Move & Go runner. Each Actor is drawn by a `RiveActorSlot` (`lib/flame/rive_actor_slot.dart`).
+
+- When `assets/rive/<actor>.riv` loads and matches its contract, the slot shows the Rive file.
+- Otherwise the slot shows the Actor's existing Flame component: a PNG sprite for the vehicles, and procedural drawing for the runner.
+
+This document is the authoring contract for those files. The code mirrors it in `RiveActorContract` (`lib/ports/rive_actor_port.dart`).
+
+## Rules for every Actor
+
+- **Names.**
+  - The artboard is the PascalCase Actor name, such as `FireTruck`.
+  - The state machine is `<Artboard>Machine`, such as `FireTruckMachine`.
+  - The view model is `<Artboard> Data`, such as `FireTruck Data`. OpenRive gives an artboard's view model this name and cannot rename it.
+  - Names are matched exactly, including case and spaces.
+- **Data binding, not inputs.** State comes in through view-model properties bound with `bindViewModelInstance`. Don't use state-machine inputs; Rive has deprecated them.
+- **Property types.**
+  - The available types are boolean, number, string and trigger.
+  - Rive's enum properties are not used, because OpenRive cannot author them.
+  - A value that is a Dart enum in code, such as `RunnerPose`, is sent as a **string** holding the enum value's name (`RiveEnumSync`). The file's transitions compare against those names.
+- **Renderer limits.**
+  - Files load with `Factory.flutter`, which draws through Flutter's canvas.
+  - Don't use **vector feathering** or **layer masks**. Both need the Rive renderer and are not available with `Factory.flutter` (https://rive.app/docs/feature-support).
+- **Offline only.**
+  - Files are bundled under `assets/rive/` and loaded with `File.asset`.
+  - Don't reference images, fonts or any other external asset.
+  - The app makes no network requests at runtime.
+- **Size and fit.**
+  - The slot draws the artboard at the listed size with contain fit, in the Actor's existing position and size.
+  - Keep the artboard at exactly the listed size, so it has the same aspect ratio as the sprite.
+  - Animations may draw outside the artboard, for example a squash. Turn off artboard clipping so they are not cut off.
+- **Transparent background.** Set the artboard fill to fully transparent.
+- **The file owns its whole look.** In Rive mode the sprite is not drawn, and neither is anything the Flame component adds to it:
+  - Its sleep dimming, Zzz cue and per-Actor effects, such as the fire truck's beacon flash, must come from the file.
+  - `isSleeping` drives the Wind-Down look. The sprite version dims with a `#7B8CA8` modulate, and the file should match it.
+  - World-level effects such as water arcs, particles and dust stay in Flame and are unchanged.
+- **Triggers fire once.**
+  - A trigger fires on a controller event, or on a false-to-true change of controller state.
+  - It is never re-fired every frame.
+- **Quiet Mode has no property.** Quiet Mode changes sound, not Actor motion. For example, `fireTruckBounce` is never sent subdued (`fire_station_controller.dart:390-394`), so files need no quiet variant.
+- **All or nothing.** A file that misses any listed artboard, state machine, view model or property, has a property of the wrong type, or has an artboard that isn't exactly the listed size, is rejected as a whole, and the slot shows the fallback. The reason is printed with `debugPrint` as a `[rive]` line in the `flutter run` log. A successful load prints `[rive] <asset>: showing Rive.`
+
+## Actors
+
+Sizes are in logical pixels. They come from the code that sizes each Actor's component today.
+
+- **Wired:** the Actor's slot is wired in code today.
+- **Ticket 04 / ticket 05:** that ticket wires the slot and may add properties.
+- **Getter:** the controller getter or effect event that will drive the property. All listed getters and events exist today.
+
+### Fire Truck: wired
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/fire_truck.riv` (shipped proof file) |
+| Artboard | `FireTruck`, 260×154 (`fire_station_controller.dart:86`) |
+| State machine | `FireTruckMachine` |
+| View model | `FireTruck Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `FireStationController.isSleeping` |
+| `isReacting` | boolean | `FireStationController.isTruckReacting`. Drives the beacon flash. |
+| `bounce` | trigger | `FireStationEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
+
+### Excavator: ticket 04
+
+The Excavator, Dump Truck and Crane are one slot per vehicle inside `ConstructionVehicleComponent` (`construction_game.dart:438`), which shows the active vehicle.
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/excavator.riv` |
+| Artboard | `Excavator`, 220×150 (`construction_game.dart:464`) |
+| State machine | `ExcavatorMachine` |
+| View model | `Excavator Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `ConstructionController.isSleeping` |
+| `facingRight` | boolean | `ConstructionController.facingRight` |
+| `isDriving` | boolean | `ConstructionController.isDriving` |
+| `bounce` | trigger | Tap bounce, as for the Fire Truck |
+| `scoop` | trigger | `ConstructionEffectType.excavatorScoop` |
+
+### Dump Truck: ticket 04
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/dump_truck.riv` |
+| Artboard | `DumpTruck`, 230×146 (`construction_game.dart:465`) |
+| State machine | `DumpTruckMachine` |
+| View model | `DumpTruck Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `ConstructionController.isSleeping` |
+| `facingRight` | boolean | `ConstructionController.facingRight` |
+| `isDriving` | boolean | `ConstructionController.isDriving` |
+| `isLoaded` | boolean | `ConstructionController.isDumpTruckLoaded` |
+| `isTipping` | boolean | `ConstructionController.isDumpTruckTipping` |
+| `bounce` | trigger | Tap bounce |
+
+### Crane: ticket 04
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/crane.riv` |
+| Artboard | `Crane`, 196×276 (`construction_game.dart:466`) |
+| State machine | `CraneMachine` |
+| View model | `Crane Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `ConstructionController.isSleeping` |
+| `facingRight` | boolean | `ConstructionController.facingRight` |
+| `isDriving` | boolean | `ConstructionController.isDriving` |
+| `stackHeight` | number | `ConstructionController.craneStackHeight` |
+| `isReacting` | boolean | The shared `ConstructionController.isReacting`, pushed only while the Crane is the active vehicle |
+| `bounce` | trigger | Tap bounce |
+
+### Airplane: ticket 04
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/airplane.riv` |
+| Artboard | `Airplane`, 216×128 (`airplane_sky_controller.dart:137`) |
+| State machine | `AirplaneMachine` |
+| View model | `Airplane Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `AirplaneSkyController.isSleeping` |
+| `pitch` | number (radians) | `AirplaneSkyController.airplanePitchRadians` |
+| `barrelRoll` | trigger | `AirplaneSkyEffectType.barrelRoll` |
+| `isCelebrating` | boolean | `AirplaneSkyController.isCelebrating` |
+| `bounce` | trigger | Tap bounce |
+
+Ticket 04 may add a propeller property.
+
+### Move & Go runner: ticket 05
+
+| Item | Value |
+|---|---|
+| Asset | `assets/rive/move_runner.riv` |
+| Artboard | `MoveRunner`, 220×260 (`move_and_go_game.dart:1842`) |
+| State machine | `MoveRunnerMachine` |
+| View model | `MoveRunner Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `MoveAndGoController.isSleeping` |
+| `pose` | string | `MoveAndGoController.runnerPose`, sent as its name. It is one of: `jogging`, `dodgeLeft`, `dodgeRight`, `jumpUp`, `duckDown`, `wiggleLeft`, `wiggleRight`, `wiggleUp`, `wiggleDown`, `fallenRubbingHead`, `jumpingBackUp`, `celebrateDance`, `sleeping`. |
+| `reactionProgress` | number, 0-1 | `MoveAndGoController.reactionProgress` |
+| `bounce` | trigger | Tap bounce |
+
+## Checking a file
+
+1. **Get the exact bytes.**
+   - Download the export from the local OpenRive server: `curl -o assets/rive/<actor>.riv http://127.0.0.1:<port>/api/projects/<id>/riv`.
+   - Don't copy the base64 that `export_riv` returns by hand. It is easy to truncate.
+   - The file size must match the size `export_riv` reports.
+2. **Run OpenRive `diagnose_project`.** It must report `valid` with `assets: 0`.
+3. **Check the names and the look in the real runtime.**
+   - Load the file on the host with rive 0.14.11 and `Factory.flutter`.
+   - Resolve the artboard, state machine, view model and every property by name and type.
+   - Render each state to a PNG and look at it.
+   - The host needs `fvm dart run rive_native:setup --clean --platform macos` after any `flutter clean`.
+4. **Check on the iPad, unlocked, over USB.**
+   - Run `fvm flutter clean` first: incremental device builds have failed to install with a `Flutter.framework` signature error.
+   - Then run:
+     - `fvm flutter build ios --profile`
+     - `xcrun devicectl device install app --device <id> build/ios/iphoneos/Runner.app`
+     - `xcrun devicectl device process launch --device <id> --console com.embercitystudio.playbox`
+   - This route does not relay `debugPrint`, so the check is visual. The Actor must show the Rive art, not the sprite, and must look right in every state.
+   - To read the `[rive]` fallback lines, use `fvm flutter run --profile` instead, when it can attach.
+
+To remove a Rive Actor, delete its `.riv`. The slot falls back to the Flame component with no code change.

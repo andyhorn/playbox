@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the simplified Fire Station Flame canvas with raw multi-touch pointer input.
@@ -19,6 +20,7 @@ class FireStationStage extends StatefulWidget {
     required this.parentSettings,
     required this.audio,
     this.random,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Fire Station metadata supplying daytime sky and ground colors.
@@ -35,6 +37,9 @@ class FireStationStage extends StatefulWidget {
 
   /// Optional seeded random generator for deterministic fire-slot selection.
   final math.Random? random;
+
+  /// Supplies Rive files for the Fire Truck Actor.
+  final RiveActorPort riveActors;
 
   @override
   State<FireStationStage> createState() => _FireStationStageState();
@@ -57,7 +62,8 @@ class _FireStationStageState extends State<FireStationStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
-        oldWidget.random != widget.random) {
+        oldWidget.random != widget.random ||
+        oldWidget.riveActors != widget.riveActors) {
       _controller.dispose();
       _initGame();
     }
@@ -74,6 +80,7 @@ class _FireStationStageState extends State<FireStationStage> {
       controller: _controller,
       skyColor: widget.world.skyColor,
       groundColor: widget.world.groundColor,
+      riveActors: widget.riveActors,
     );
   }
 

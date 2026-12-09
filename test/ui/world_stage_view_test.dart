@@ -8,6 +8,7 @@ import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -114,7 +115,10 @@ void main() {
           )
           .game!;
       expect(game.world.children.whereType<FireStationBackdrop>(), isNotEmpty);
-      expect(game.world.children.whereType<FireTruckComponent>(), hasLength(1));
+      final truckSlots = game.world.children
+          .whereType<RiveActorSlot<FireTruckComponent>>();
+      expect(truckSlots, hasLength(1));
+      expect(truckSlots.single.fallback, isA<FireTruckComponent>());
       expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
 
       final homeButton = find.byType(HomeHoldButton);

@@ -1,6 +1,6 @@
 # 03 — Pluggable Rive Actor Slots & Flame Fallback Architecture
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 ## Goal
@@ -15,5 +15,6 @@ Introduce clean pluggable Rive (`.riv`) actor slots for Playbox's 6 hero animate
   4. `assets/rive/crane.riv`
   5. `assets/rive/airplane.riv`
   6. `assets/rive/move_runner.riv`
-- Write `docs/rive-contracts.md` detailing exact artboard dimensions, state-machine names, and boolean/trigger inputs for authoring in Rive Editor.
+- Write `docs/rive-contracts.md` detailing exact artboard dimensions, state-machine names, and view-model boolean, number, string and trigger properties (data binding) for authoring in Rive Editor.
 - Add unit/widget tests verifying graceful fallback when `.riv` assets are absent and state forwarding when present.
+- Wire the Fire Truck slot and ship one proof file (`fire_truck.riv`); tickets 04 and 05 wire the other five.

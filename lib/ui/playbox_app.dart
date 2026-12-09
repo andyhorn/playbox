@@ -5,6 +5,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/routed_audio_port.dart';
 import 'package:playbox/ports/screen_scoped_audio_port.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -24,11 +25,15 @@ class PlayboxApp extends StatefulWidget {
     required this.audio,
     required this.clock,
     required this.settings,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   final AudioPort audio;
   final Clock clock;
   final SettingsStore settings;
+
+  /// Supplies Rive files for Actors.
+  final RiveActorPort riveActors;
 
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
@@ -190,6 +195,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                     parentSettings: _parentSettings,
                     audio: _screenAudio,
                     onReturnHome: _controller.returnToHomeHub,
+                    riveActors: widget.riveActors,
                   );
                 }
                 return ColoredBox(

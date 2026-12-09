@@ -28,6 +28,10 @@ _Avoid_: Bucket, bin, slot, hitbox.
 A primary interactive object inside a World (such as a fire truck, excavator, dump truck, crane, or airplane) that responds to touch and triggers reactions.
 _Avoid_: Sprite, entity, widget, character.
 
+**Actor**:
+Any animated figure that can have a Rive slot: the World Toys plus the Move & Go runner.
+_Avoid_: Character, sprite, hero.
+
 **Hotspot**:
 An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
 _Avoid_: Trigger, zone, button, prop.

@@ -3,11 +3,15 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 const List<Offset> _celebrationFountainTargets = [
@@ -23,6 +27,7 @@ class FireStationGame extends FlameGame {
     required this.controller,
     this.skyColor = const Color(0xFF90CAF9),
     this.groundColor = const Color(0xFF8D99AE),
+    this.riveActors = const NoRiveActorPort(),
   }) : super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
@@ -41,10 +46,13 @@ class FireStationGame extends FlameGame {
   /// Daytime ground color for the station yard.
   final Color groundColor;
 
+  /// Supplies Rive files for Actors; the default shows every sprite fallback.
+  final RiveActorPort riveActors;
+
   StreamSubscription<FireStationEffectEvent>? _effectsSubscription;
   late RectangleComponent _ground;
   late stage.NightSkyComponent _nightSky;
-  late FireTruckComponent _truckComponent;
+  RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
   final List<FireSlotComponent> _fireSlots = [];
   final Set<int> _activePointers = {};
@@ -68,7 +76,20 @@ class FireStationGame extends FlameGame {
       size: Vector2(size.width, groundHeight),
       paint: Paint()..color = _currentGroundColor(),
     );
-    _truckComponent = FireTruckComponent(controller: controller);
+    final truck = FireTruckComponent(controller: controller);
+    final truckSlot = RiveActorSlot<FireTruckComponent>(
+      port: riveActors,
+      contract: RiveActorContract.fireTruck,
+      fallback: truck,
+      syncs: [
+        RiveBoolSync('isSleeping', () => controller.isSleeping),
+        RiveBoolSync('isReacting', () => controller.isTruckReacting),
+      ],
+      position: controller.truckPosition.toVector2(),
+      size: controller.truckSize.toVector2(),
+      prepareFallback: truck.ensureSpriteLoaded,
+    );
+    _truckSlot = truckSlot;
     _waterStreamArc = _WaterStreamArcComponent(
       nozzlePosition: controller.nozzlePosition,
     );
@@ -83,7 +104,7 @@ class FireStationGame extends FlameGame {
       world.add(slot);
     }
 
-    world.add(_truckComponent);
+    world.add(truckSlot);
     world.add(_waterStreamArc);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
@@ -91,10 +112,14 @@ class FireStationGame extends FlameGame {
     unawaited(preloadSprites());
   }
 
+  /// The slot wrapping the Fire Truck, for tests.
+  @visibleForTesting
+  RiveActorSlot<FireTruckComponent> get truckSlot => _truckSlot!;
+
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
-      _truckComponent.ensureSpriteLoaded(),
+      _truckSlot!.fallback.ensureSpriteLoaded(),
       for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
     ];
     await Future.wait(futures);
@@ -186,7 +211,10 @@ class FireStationGame extends FlameGame {
           ),
         );
       case FireStationEffectType.fireTruckBounce:
-        _truckComponent.playBounce();
+        _truckSlot?.fireTrigger(
+          'bounce',
+          orElse: (truck) => truck.playBounce(),
+        );
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(70, -56),
@@ -235,6 +263,7 @@ class FireStationGame extends FlameGame {
   @override
   void onRemove() {
     _effectsSubscription?.cancel();
+    _truckSlot?.dispose();
     controller.removeListener(_syncSleepState);
     super.onRemove();
   }
@@ -244,8 +273,8 @@ class FireStationGame extends FlameGame {
 class FireTruckComponent extends PositionComponent
     with HasGameReference<FlameGame>, BundledSprite {
   /// Creates the anchored Fire Truck component driven by [controller].
-  FireTruckComponent({required this.controller}) : super(anchor: Anchor.center) {
-    position = Vector2(controller.truckPosition.dx, controller.truckPosition.dy);
+  FireTruckComponent({required this.controller})
+    : super(anchor: Anchor.center) {
     size = Vector2(controller.truckSize.width, controller.truckSize.height);
   }
 
