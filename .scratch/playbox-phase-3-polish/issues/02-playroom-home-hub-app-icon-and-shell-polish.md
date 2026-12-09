@@ -1,6 +1,6 @@
 # 02 — Playroom Home Hub, Storybook UI Chrome, App Icon & Launch Screen
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 ## Goal
