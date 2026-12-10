@@ -1,0 +1,18 @@
+# 02 — Move & Go: replace auto-switching with an environment picker
+
+Status: needs-triage
+Type: feature
+
+## Goal
+The two Move & Go environments must **not** auto-switch. The player chooses which environment to play in via a picker control.
+
+## Acceptance
+- No automatic environment change during play.
+- A picker control lets the player choose between the two environments; the choice persists for the session.
+- Picker is usable by a 3-year-old (big, icon-based, zero `Text`) and respects the shell's safety guarantees.
+
+## Open questions
+- Default environment on first open? Remember across launches?
+- Picker placement (corner vs. start screen) so it isn't tapped accidentally mid-play.
+
+## Comments
