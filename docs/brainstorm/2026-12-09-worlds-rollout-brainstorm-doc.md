@@ -47,11 +47,11 @@ Three splits were considered:
 ## Key Decisions
 
 - **Work happens on the branch `feat/worlds-rollout-foundation`.** It was cut from `main` at `ab7dc0e`. 04a is built on it; 04b and 04c get their own branches.
-- **The user generates the art with Gemini, and Claude processes and wires it.**
-  - The user confirmed that Gemini works again. Separately, Claude found the Antigravity `agy` CLI at `~/.local/bin/agy`; whether the user generates through it is unconfirmed. Claude does not call it.
+- **Claude generates the art with the Antigravity `agy` CLI, then processes and wires it.**
+  - The user chose `agy` (`~/.local/bin/agy`) as the art tool on 2026-12-09, after a trial run produced the Fire Station clean plate on the first try. Gemini by hand stays the fallback.
   - The workflow:
     1. Claude writes an exact prompt for each asset: style, size, transparent background and view angle.
-    2. The user runs it and saves the PNG in `.scratch/playbox-phase-3-polish/pilot/`.
+    2. Claude runs it with `agy -p` in an isolated scratch folder, attaching the reference image when the entry needs one, without `--dangerously-skip-permissions`. Claude checks the size and aspect, keeps the raw output, and saves the PNG in `.scratch/playbox-phase-3-polish/pilot/`.
     3. Claude processes it with `tool/process_storybook_assets.py`, which has `sprite` and `backdrop` modes and needs ImageMagick 7.
     4. Claude wires it in. A sprite that replaces an existing one keeps its file name, so `WorldAssets` (`lib/worlds/world_assets.dart`) and `test/ui/sprite_assets_test.dart` change only for new assets, such as the backdrops.
   - Every image is approved by the user before it is bundled, as in ticket 01.

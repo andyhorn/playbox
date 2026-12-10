@@ -1,11 +1,11 @@
 # Art prompts: Worlds rollout (ticket 04)
 
-One Gemini prompt for each image that 04a part 3, 04b and 04c need. Each prompt block below is complete on its own: paste it into Gemini as-is.
+One image prompt for each image that 04a part 3, 04b and 04c need. Each prompt block below is complete on its own. The art tool is the Antigravity `agy` CLI (user decision, 2026-12-09); Gemini by hand is the fallback.
 
 ## How to use this file
 
-1. Paste one prompt block into Gemini. Where an entry says **Aspect ratio** and your Gemini lets you choose one, pick it.
-2. Save the result, under the exact file name given, in `.scratch/playbox-phase-3-polish/pilot/`.
+1. Claude runs one prompt block with `agy -p` in an isolated scratch folder, verbatim, asking for the **Aspect ratio** given. Where an entry says to upload an image, Claude copies that image into the folder and tells `agy` to pass it to the image tool as the input image. Claude doesn't use `--dangerously-skip-permissions`.
+2. Claude checks the output's size and aspect ratio, and saves it under the exact file name given in `.scratch/playbox-phase-3-polish/pilot/`, with the raw output beside it. `agy` returns a JPEG (1152×864 for 4:3 on 2026-12-09), so check a sprite's background for JPEG noise before the flood-fill.
 3. Claude processes it into `.scratch/playbox-phase-3-polish/pilot/processed/` with the command given, and shows it to you.
 4. Only after you approve it does Claude copy it into `assets/images/`, under the same name. A sprite that replaces an existing one keeps its file name, so the code that loads it doesn't change.
 
@@ -21,7 +21,7 @@ Every processing command runs from the repo root and needs ImageMagick 7 (`/opt/
 
 ### Shared style
 
-Every prompt below except the clean plate includes this paragraph. The clean plate is an edit of the approved painting, so its prompt asks Gemini to match that painting instead of restyling it. The paragraph matches the approved `pilot/fire_station_backdrop.png` and `pilot/fire_truck.png`.
+Every prompt below except the clean plate includes this paragraph. The clean plate is an edit of the approved painting, so its prompt asks the image tool to match that painting instead of restyling it. The paragraph matches the approved `pilot/fire_station_backdrop.png` and `pilot/fire_truck.png`.
 
 > Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
 
@@ -32,7 +32,8 @@ Every prompt below except the clean plate includes this paragraph. The clean pla
 ### `fire_station_backdrop_plate.png` (clean plate)
 
 - **What it is:** the approved Fire Station backdrop with the tree and the four clouds removed. Part 3 cuts the tree and clouds from the original painting and lays them over this plate so they can sway. Only the areas where the tree and clouds were are taken from this image. Everything else stays the original art.
-- **How:** in Gemini, upload `assets/images/fire_station_backdrop.png` (1366×1024), then paste the prompt.
+- **How:** pass `assets/images/fire_station_backdrop.png` (1366×1024) to the image tool as the input image, with the prompt below.
+- **Generated:** 2026-12-09 with `agy` on the first try (1152×864 JPEG output, exactly 4:3, upscaled to 1366×1024). Saved as `pilot/fire_station_backdrop_plate.png`, with the raw output as `pilot/fire_station_backdrop_plate_raw.jpg`. Registration is checked in part 3.
 - **Aspect ratio:** 4:3, the same as the upload.
 - **Processing:** none. Don't crop or resize it. Part 3's registration check (`docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`, step 3b) measures whether anything moved, and records the result in this file. If the check fails, try once more, or stop: sway then moves to 04b.
 

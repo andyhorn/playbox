@@ -1,7 +1,7 @@
 # 02 — Picture Content Pipeline: Art, Path Data & Dot Data
 
 Status: needs-triage
-Blocked by: nothing on art tooling. Gemini was reported unavailable on 2026-12-07, but the user confirmed on 2026-12-09 that it works again: the user generates each image in Gemini, and Claude processes it with `tool/process_storybook_assets.py`, as in Phase 3 ticket 04 (`.scratch/playbox-phase-3-polish/art-prompts.md`).
+Blocked by: nothing on art tooling. Gemini was reported unavailable on 2026-12-07, and on 2026-12-09 the user chose the Antigravity `agy` CLI as the art tool: Claude generates each image with `agy -p` (Gemini by hand is the fallback) and processes it with `tool/process_storybook_assets.py`, as in Phase 3 ticket 04 (`.scratch/playbox-phase-3-polish/art-prompts.md`).
 
 ## Goal
 Produce the starter content and a repeatable way to add more. The content is about 8 tracing items (4 path scenes and 4 shapes) and about 8 dot pictures of everyday things. Each comes with art plus the data that drives it.
