@@ -5,9 +5,14 @@ import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/particles.dart';
+import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart' show HSLColor;
 
 final math.Random _defaultParticleRandom = math.Random();
+
+double _between(math.Random rng, double min, double max) =>
+    min + rng.nextDouble() * (max - min);
 
 /// Virtual landscape width shared by all Flame Worlds.
 const double worldStageVirtualWidth = 1366.0;
@@ -99,26 +104,30 @@ Path buildStarPath(
   return path;
 }
 
+bool _alwaysVisible() => true;
+
 /// Starry night sky and crescent moon overlay rendered during Wind-Down.
 class NightSkyComponent extends Component {
   /// Creates a Wind-Down night sky overlay covering [viewportSize].
+  ///
+  /// [isVisible] defaults to always visible. [opacity] scales the veil, stars
+  /// and moon, and nothing is drawn at 0. [starPositions] and [moonCenter] are
+  /// normalised to [viewportSize] and default to the shared sky layout.
   NightSkyComponent({
     this.viewportSize = worldStageVirtualSize,
-    required this.isVisible,
+    this.isVisible = _alwaysVisible,
+    this.opacity,
     this.veilColor,
-  }) : _veilPaint = veilColor != null ? (Paint()..color = veilColor) : null {
-    final moonCenter = Offset(
-      viewportSize.width * 0.82,
-      viewportSize.height * 0.22,
-    );
+    List<Offset>? starPositions,
+    Offset? moonCenter,
+  }) : _starPositions = starPositions ?? _defaultStarPositions,
+       _moonCenter = moonCenter ?? _defaultMoonCenter {
+    final moonPixels = _moonCenterPixels;
     final fullMoon = Path()
-      ..addOval(Rect.fromCircle(center: moonCenter, radius: 38));
+      ..addOval(Rect.fromCircle(center: moonPixels, radius: _moonRadius));
     final moonCutout = Path()
       ..addOval(
-        Rect.fromCircle(
-          center: moonCenter.translate(14, -8),
-          radius: 32,
-        ),
+        Rect.fromCircle(center: moonPixels.translate(14, -8), radius: 32),
       );
     _crescentMoonPath = Path.combine(
       PathOperation.difference,
@@ -133,10 +142,15 @@ class NightSkyComponent extends Component {
   /// Returns whether the night sky overlay should be drawn on the current frame.
   final bool Function() isVisible;
 
+  /// Optional 0-1 multiplier for the veil, star and moon alpha.
+  ///
+  /// A null callback means fully opaque.
+  final double Function()? opacity;
+
   /// Optional translucent night veil painted behind the stars and crescent moon.
   final Color? veilColor;
 
-  static const List<Offset> _starPositions = [
+  static const List<Offset> _defaultStarPositions = [
     Offset(0.12, 0.14),
     Offset(0.24, 0.28),
     Offset(0.37, 0.11),
@@ -148,35 +162,244 @@ class NightSkyComponent extends Component {
     Offset(0.55, 0.39),
     Offset(0.79, 0.44),
   ];
+  static const Offset _defaultMoonCenter = Offset(0.82, 0.22);
+  static const double _moonRadius = 38;
+  static const Color _starColor = Color(0xFFFFF59D);
+  static const Color _moonColor = Color(0xFFFFE082);
 
-  final Paint _starPaint = Paint()..color = const Color(0xFFFFF59D);
-  final Paint _moonPaint = Paint()..color = const Color(0xFFFFE082);
-  final Paint? _veilPaint;
+  final List<Offset> _starPositions;
+  final Offset _moonCenter;
+  final Paint _starPaint = Paint()..color = _starColor;
+  final Paint _moonPaint = Paint()..color = _moonColor;
+  final Paint _veilPaint = Paint();
   late final Path _crescentMoonPath;
+
+  Offset _toPixels(Offset normalised) => Offset(
+    viewportSize.width * normalised.dx,
+    viewportSize.height * normalised.dy,
+  );
+
+  Offset get _moonCenterPixels => _toPixels(_moonCenter);
+
+  double _starRadius(int index) => index.isEven ? 4.5 : 3.0;
+
+  /// Resolved star centres in stage pixels.
+  @visibleForTesting
+  List<Offset> get starCenters => [
+    for (final normalised in _starPositions) _toPixels(normalised),
+  ];
+
+  /// Resolved star radii in stage pixels, matching [starCenters].
+  @visibleForTesting
+  List<double> get starRadii => [
+    for (var i = 0; i < _starPositions.length; i++) _starRadius(i),
+  ];
+
+  /// Resolved moon centre in stage pixels.
+  @visibleForTesting
+  Offset get moonCenterPixels => _moonCenterPixels;
+
+  /// Moon disk radius in stage pixels.
+  @visibleForTesting
+  double get moonRadius => _moonRadius;
 
   @override
   void render(Canvas canvas) {
     if (!isVisible()) return;
-    if (_veilPaint != null) {
+    final level = (opacity?.call() ?? 1.0).clamp(0.0, 1.0);
+    if (level <= 0) return;
+    final veilBase = veilColor;
+    if (veilBase != null) {
+      _veilPaint.color = veilBase.withValues(alpha: veilBase.a * level);
       canvas.drawRect(
         Rect.fromLTWH(0, 0, viewportSize.width, viewportSize.height),
         _veilPaint,
       );
     }
+    _starPaint.color = _starColor.withValues(alpha: level);
     for (var i = 0; i < _starPositions.length; i++) {
-      final norm = _starPositions[i];
-      final radius = i.isEven ? 4.5 : 3.0;
       canvas.drawCircle(
-        Offset(
-          viewportSize.width * norm.dx,
-          viewportSize.height * norm.dy,
-        ),
-        radius,
+        _toPixels(_starPositions[i]),
+        _starRadius(i),
         _starPaint,
       );
     }
 
+    _moonPaint.color = _moonColor.withValues(alpha: level);
     canvas.drawPath(_crescentMoonPath, _moonPaint);
+  }
+}
+
+class _Firefly {
+  _Firefly({
+    required this.center,
+    required this.amplitude,
+    required this.angularSpeed,
+    required this.phase,
+    required this.pulsePeriod,
+    required this.pulsePhase,
+  });
+
+  final Offset center;
+  final Offset amplitude;
+  final Offset angularSpeed;
+  final Offset phase;
+  final double pulsePeriod;
+  final double pulsePhase;
+}
+
+class _Glint {
+  _Glint({
+    required this.center,
+    required this.radius,
+    required this.period,
+    required this.phase,
+  }) : starPath = buildStarPath(
+         center,
+         outerRadius: radius,
+         innerRadius: radius * 0.25,
+         points: 4,
+       );
+
+  final Offset center;
+  final double radius;
+  final double period;
+  final double phase;
+  final Path starPath;
+
+  Rect get bounds => Rect.fromCircle(center: center, radius: radius);
+}
+
+/// Soft fireflies and starlight glints that fade in with Wind-Down nightness.
+class SleepAtmosphereComponent extends Component {
+  /// Creates an atmosphere covering [viewportSize], faded by [nightness].
+  ///
+  /// Starlight glints stay inside [starlightRegion], which defaults to the
+  /// upper 40% of the viewport. Pass a seeded [random] for repeatable layouts.
+  SleepAtmosphereComponent({
+    this.viewportSize = worldStageVirtualSize,
+    required this.nightness,
+    math.Random? random,
+    Rect? starlightRegion,
+  }) {
+    final rng = random ?? _defaultParticleRandom;
+    final region =
+        starlightRegion ??
+        Rect.fromLTWH(0, 0, viewportSize.width, viewportSize.height * 0.4);
+    _fireflies = [for (var i = 0; i < _fireflyCount; i++) _spawnFirefly(rng)];
+    _glints = [for (var i = 0; i < _glintCount; i++) _spawnGlint(rng, region)];
+  }
+
+  /// Virtual dimensions the atmosphere drifts across.
+  final Size viewportSize;
+
+  /// Returns the current 0-1 nightness that scales every alpha.
+  final double Function() nightness;
+
+  static const int _fireflyCount = 8;
+  static const int _glintCount = 6;
+  static const Color _fireflyColor = Color(0xFFFFF3A0);
+  static const Color _glintColor = Color(0xFFFFF3C4);
+  static const double _fireflyCoreRadius = 3;
+  static const double _fireflyGlowRadius = 10;
+  static const double _fireflyGlowAlpha = 0.35;
+
+  late final List<_Firefly> _fireflies;
+  late final List<_Glint> _glints;
+  final Paint _paint = Paint();
+  double _time = 0;
+
+  _Firefly _spawnFirefly(math.Random rng) {
+    final width = viewportSize.width;
+    final height = viewportSize.height;
+    final amplitude = Offset(
+      _between(rng, 40, 80),
+      _between(rng, 0.03, 0.045) * height,
+    );
+    final speed = Offset(_between(rng, 12, 20), _between(rng, 12, 20));
+    return _Firefly(
+      center: Offset(
+        _between(rng, 0.08, 0.92) * width,
+        _between(rng, 0.6, 0.9) * height,
+      ),
+      amplitude: amplitude,
+      angularSpeed: Offset(speed.dx / amplitude.dx, speed.dy / amplitude.dy),
+      phase: Offset(
+        _between(rng, 0, math.pi * 2),
+        _between(rng, 0, math.pi * 2),
+      ),
+      pulsePeriod: _between(rng, 2, 4),
+      pulsePhase: _between(rng, 0, math.pi * 2),
+    );
+  }
+
+  _Glint _spawnGlint(math.Random rng, Rect region) {
+    final radius = math.min(_between(rng, 7, 11), region.shortestSide / 2);
+    final bounds = region.deflate(radius);
+    return _Glint(
+      center: Offset(
+        _between(rng, bounds.left, bounds.right),
+        _between(rng, bounds.top, bounds.bottom),
+      ),
+      radius: radius,
+      period: _between(rng, 3, 5),
+      phase: _between(rng, 0, math.pi * 2),
+    );
+  }
+
+  Offset _fireflyPosition(_Firefly firefly) {
+    return Offset(
+      firefly.center.dx +
+          math.sin(_time * firefly.angularSpeed.dx + firefly.phase.dx) *
+              firefly.amplitude.dx,
+      firefly.center.dy +
+          math.sin(_time * firefly.angularSpeed.dy + firefly.phase.dy) *
+              firefly.amplitude.dy,
+    );
+  }
+
+  double _wave(double period, double phase) {
+    return 0.5 + 0.5 * math.sin(_time * math.pi * 2 / period + phase);
+  }
+
+  /// Current firefly centres in stage pixels.
+  @visibleForTesting
+  List<Offset> get fireflyPositions => [
+    for (final firefly in _fireflies) _fireflyPosition(firefly),
+  ];
+
+  /// Bounding rect of each starlight glint in stage pixels.
+  @visibleForTesting
+  List<Rect> get starlightBounds => [for (final glint in _glints) glint.bounds];
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (nightness() <= 0) return;
+    _time += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final level = nightness().clamp(0.0, 1.0);
+    if (level <= 0) return;
+
+    for (final glint in _glints) {
+      final twinkle = 0.3 + 0.7 * _wave(glint.period, glint.phase);
+      _paint.color = _glintColor.withValues(alpha: twinkle * level);
+      canvas.drawPath(glint.starPath, _paint);
+    }
+
+    for (final firefly in _fireflies) {
+      final pulse = 0.5 + 0.5 * _wave(firefly.pulsePeriod, firefly.pulsePhase);
+      final position = _fireflyPosition(firefly);
+      _paint.color = _fireflyColor.withValues(
+        alpha: _fireflyGlowAlpha * pulse * level,
+      );
+      canvas.drawCircle(position, _fireflyGlowRadius, _paint);
+      _paint.color = _fireflyColor.withValues(alpha: pulse * level);
+      canvas.drawCircle(position, _fireflyCoreRadius, _paint);
+    }
   }
 }
 
@@ -207,6 +430,64 @@ ParticleSystemComponent createBurstParticles({
             radius: 5 + rng.nextDouble() * 4,
             paint: Paint()..color = color,
           ),
+        );
+      },
+    ),
+  );
+}
+
+/// The celebration's floating paper stars that drift up and fade out.
+class FloatingStarParticles extends ParticleSystemComponent {
+  /// Creates a floating-star system rendering [particle] at [position].
+  FloatingStarParticles({super.particle, super.position});
+}
+
+/// Creates [count] paper stars that drift up and fade out from [origin].
+FloatingStarParticles createFloatingStarParticles({
+  required Offset origin,
+  int count = 7,
+  double lifespan = 1.8,
+  math.Random? random,
+}) {
+  const colors = [Color(0xFFFFF3C4), Color(0xFFFFE08A), Color(0xFFFFC9A8)];
+  const fadeInShare = 0.15;
+  final rng = random ?? _defaultParticleRandom;
+
+  return FloatingStarParticles(
+    position: Vector2(origin.dx, origin.dy),
+    particle: Particle.generate(
+      count: count,
+      lifespan: lifespan,
+      generator: (index) {
+        final outerRadius = _between(rng, 9, 14);
+        final starPath = buildStarPath(
+          Offset.zero,
+          outerRadius: outerRadius,
+          innerRadius: outerRadius / 2,
+        );
+        final color = colors[rng.nextInt(colors.length)];
+        final spin = _between(rng, -0.6, 0.6);
+        final paint = Paint();
+        final start = Vector2(_between(rng, -10, 10), _between(rng, -6, 6));
+        final end = Vector2(_between(rng, -40, 40), -_between(rng, 140, 220));
+        final star = ComputedParticle(
+          renderer: (canvas, particle) {
+            final progress = particle.progress;
+            final alpha = progress < fadeInShare
+                ? progress / fadeInShare
+                : (1 - progress) / (1 - fadeInShare);
+            paint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+            canvas.save();
+            canvas.rotate(spin * progress);
+            canvas.drawPath(starPath, paint);
+            canvas.restore();
+          },
+        );
+        return MovingParticle(
+          from: start,
+          to: end,
+          curve: Curves.easeOut,
+          child: star,
         );
       },
     ),

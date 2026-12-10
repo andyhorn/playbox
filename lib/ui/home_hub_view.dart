@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
@@ -386,15 +387,7 @@ class _PlayroomOverlay extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage(WorldAssets.paperGrainAsset),
-              repeat: ImageRepeat.repeat,
-              opacity: 0.4,
-            ),
-          ),
-        ),
+        const PaperGrainOverlay(opacity: 0.4),
         AnimatedOpacity(
           key: const ValueKey('playroomWindDownTint'),
           opacity: windDownActive ? 1 : 0,

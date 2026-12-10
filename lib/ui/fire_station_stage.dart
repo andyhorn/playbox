@@ -8,6 +8,7 @@ import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the simplified Fire Station Flame canvas with raw multi-touch pointer input.
@@ -23,7 +24,7 @@ class FireStationStage extends StatefulWidget {
     this.riveActors = const NoRiveActorPort(),
   });
 
-  /// Fire Station metadata supplying daytime sky and ground colors.
+  /// Fire Station metadata supplying the daytime sky color.
   final WorldDefinition world;
 
   /// Clock used for spawn delays, audio throttling, and wave celebration timing.
@@ -79,7 +80,6 @@ class _FireStationStageState extends State<FireStationStage> {
     _game = FireStationGame(
       controller: _controller,
       skyColor: widget.world.skyColor,
-      groundColor: widget.world.groundColor,
       riveActors: widget.riveActors,
     );
   }
@@ -100,7 +100,12 @@ class _FireStationStageState extends State<FireStationStage> {
           _game.handlePointerMove(event.pointer, event.localPosition),
       onPointerUp: (event) => _game.handlePointerUp(event.pointer),
       onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
-      child: GameWidget<FireStationGame>(game: _game),
+      child: Stack(
+        children: [
+          Positioned.fill(child: GameWidget<FireStationGame>(game: _game)),
+          const Positioned.fill(child: PaperGrainOverlay()),
+        ],
+      ),
     );
   }
 }

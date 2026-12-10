@@ -18,6 +18,7 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
@@ -51,6 +52,7 @@ class _FakeClock implements Clock {
 
 class _TestStageShell extends StatelessWidget {
   const _TestStageShell({
+    super.key,
     required this.worldId,
     required this.clock,
     required this.parentSettings,
@@ -336,6 +338,48 @@ void main() {
         await tester.pump();
 
         expect(returnedHome, isTrue);
+      }
+    },
+  );
+
+  testWidgets(
+    'each sandbox stage draws exactly one PaperGrainOverlay covering the stage',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final sandboxStages = [
+        (WorldId.fireStation, FireStationStage),
+        (WorldId.digSite, DigSiteStage),
+        (WorldId.airplaneSky, AirplaneSkyStage),
+      ];
+
+      for (final (worldId, stageType) in sandboxStages) {
+        final clock = _FakeClock(DateTime(2026, 12, 7, 9, 0));
+        final parentSettings = ParentSettingsController(
+          settings: InMemorySettingsStore(),
+          clock: clock,
+        );
+        addTearDown(parentSettings.dispose);
+
+        await tester.pumpWidget(
+          _TestStageShell(
+            key: ValueKey('grain-${worldId.name}'),
+            worldId: worldId,
+            clock: clock,
+            parentSettings: parentSettings,
+            onReturnHome: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(find.byType(stageType), findsOneWidget);
+        expect(find.byType(PaperGrainOverlay), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(PaperGrainOverlay)),
+          equals(tester.getSize(find.byType(stageType))),
+        );
       }
     },
   );

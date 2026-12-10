@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/ui/home_hub_view.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -112,6 +113,22 @@ Future<void> _pumpHub(
 }
 
 void main() {
+  testWidgets('paints paper grain over the playroom at 0.4 opacity', (
+    tester,
+  ) async {
+    await _pumpHub(
+      tester,
+      viewport: const Size(1366, 1024),
+      onSelectWorld: (_) {},
+      reduceMotion: true,
+    );
+
+    final overlay = tester.widget<PaperGrainOverlay>(
+      find.byType(PaperGrainOverlay),
+    );
+    expect(overlay.opacity, 0.4);
+  });
+
   testWidgets('places toys on shelf and rug', (tester) async {
     await _pumpHub(
       tester,

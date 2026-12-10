@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
@@ -93,6 +94,13 @@ Future<void> _holdAndAdvance(
   await tester.pump();
 }
 
+Future<void> _pumpSeconds(WidgetTester tester, double seconds) async {
+  final steps = (seconds * 10).round();
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<FireStationGame> _enterFireStation(
   WidgetTester tester, {
   required _FakeAudioPort audio,
@@ -171,6 +179,153 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'World layers stack backdrop, night sky, atmosphere, fires, truck, then water arc',
+    (tester) async {
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+      );
+      await _settleRiveSwap(tester, game);
+
+      final layers = game.world.children.toList();
+      int indexOfType<T>() => layers.indexWhere((layer) => layer is T);
+      final backdrop = indexOfType<FireStationBackdrop>();
+      final nightSky = indexOfType<NightSkyComponent>();
+      final atmosphere = indexOfType<SleepAtmosphereComponent>();
+      final firstFire = indexOfType<FireSlotComponent>();
+      final lastFire = layers.lastIndexWhere((l) => l is FireSlotComponent);
+      final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
+
+      expect(backdrop, equals(0));
+      expect(nightSky, equals(backdrop + 1));
+      expect(atmosphere, equals(nightSky + 1));
+      expect(firstFire, equals(atmosphere + 1));
+      expect(
+        lastFire,
+        equals(firstFire + game.controller.fireSlots.length - 1),
+      );
+      expect(truck, equals(lastFire + 1));
+      expect(layers, hasLength(truck + 2));
+    },
+  );
+
+  testWidgets(
+    'night stars and moon sit entirely inside the open sky of the backdrop',
+    (tester) async {
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+      );
+      final nightSky =
+          game.world.children.whereType<NightSkyComponent>().single;
+
+      expect(nightSky.starCenters, hasLength(10));
+      for (var i = 0; i < nightSky.starCenters.length; i++) {
+        final disk = Rect.fromCircle(
+          center: nightSky.starCenters[i],
+          radius: 4.5,
+        );
+        expect(
+          fireStationOpenSky.contains(disk.topLeft) &&
+              fireStationOpenSky.contains(disk.bottomRight),
+          isTrue,
+          reason: 'star $i at ${nightSky.starCenters[i]} leaves the open sky',
+        );
+      }
+      final moon = Rect.fromCircle(
+        center: nightSky.moonCenterPixels,
+        radius: nightSky.moonRadius,
+      );
+      expect(fireStationOpenSky.contains(moon.topLeft), isTrue);
+      expect(fireStationOpenSky.contains(moon.bottomRight), isTrue);
+    },
+  );
+
+  testWidgets(
+    'Wind-Down eases the World in over time and Wake Up eases it back out',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final nightSky =
+          game.world.children.whereType<NightSkyComponent>().single;
+      expect(game.fade.nightness, equals(0));
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+
+      await _pumpSeconds(tester, 1.25);
+      expect(game.fade.nightness, inExclusiveRange(0, 1));
+      expect(nightSky.opacity!(), equals(game.fade.nightness));
+      final backdrop =
+          game.world.children.whereType<FireStationBackdrop>().single;
+      expect(backdrop.nightness(), equals(game.fade.nightness));
+
+      await _pumpSeconds(tester, 3);
+      expect(game.fade.nightness, equals(1));
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      await tester.tap(find.text('Wake Up'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+
+      await _pumpSeconds(tester, 3);
+      expect(game.fade.nightness, equals(0));
+    },
+  );
+
+  testWidgets('a Fire Station opened during Wind-Down is fully night once open', (
+    tester,
+  ) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      PlayboxApp(
+        audio: _FakeAudioPort(),
+        clock: clock,
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+
+    await _holdAndAdvance(
+      tester,
+      clock,
+      find.bySemanticsLabel('Parent Gate'),
+      const Duration(seconds: 3),
+    );
+    await tester.tap(find.text('Sleep Now'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Close Parent Corner'));
+    await tester.pump();
+
+    final game = await _openFireStation(tester);
+
+    expect(game.controller.isSleeping, isTrue);
+    expect(game.fade.nightness, equals(1));
+  });
 
   testWidgets(
     'tapping fire extinguishes with particles and waterSpray, empty space splashes, and Fire Truck tap bounces with siren',
@@ -321,6 +476,10 @@ void main() {
 
       expect(game.controller.isCelebrating, isTrue);
       expect(game.controller.activeFires, isEmpty);
+      expect(
+        game.world.children.whereType<FloatingStarParticles>(),
+        hasLength(3),
+      );
 
       clock.advance(const Duration(milliseconds: 1300));
       await tester.pump(const Duration(milliseconds: 50));

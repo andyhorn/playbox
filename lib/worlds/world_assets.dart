@@ -38,6 +38,13 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
+  /// Filename relative to [imagePrefix] for the painted Fire Station backdrop.
+  static const String fireStationBackdrop = 'fire_station_backdrop.png';
+
+  /// Flutter asset path for the painted Fire Station backdrop.
+  static const String fireStationBackdropAsset =
+      '$imagePrefix$fireStationBackdrop';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -77,8 +84,9 @@ abstract final class WorldAssets {
         paperGrainAsset,
       ];
 
-  /// Bundled Fire Station sprite image asset paths.
+  /// Bundled Fire Station image asset paths: sprites and the painted backdrop.
   static List<String> get fireStationImageAssetPaths => [
+        fireStationBackdropAsset,
         for (final file in fireStationSpriteFiles) imageAssetPath(file),
       ];
 
@@ -100,13 +108,18 @@ abstract final class WorldAssets {
         ...airplaneSkyImageAssetPaths,
       ];
 
-  /// Returns a [Paint] that gently dims a 2D sprite during Wind-Down sleep.
-  static Paint spritePaint({required bool sleeping}) {
-    if (!sleeping) return Paint();
-    return Paint()
-      ..colorFilter = const ColorFilter.mode(
-        Color(0xFF7B8CA8),
-        BlendMode.modulate,
-      );
+  /// Returns a [Paint] that dims a 2D sprite by [nightness] into Wind-Down.
+  static Paint spritePaint({required double nightness}) {
+    return nightTintPaint(nightness, const Color(0xFF7B8CA8));
   }
+}
+
+/// Returns a [Paint] that modulates a drawn image toward [tint] by [nightness].
+///
+/// At a [nightness] of 0 or less this is a plain [Paint] with no colour filter.
+Paint nightTintPaint(double nightness, Color tint) {
+  if (nightness <= 0) return Paint();
+  final amount = nightness.clamp(0.0, 1.0);
+  final modulate = Color.lerp(const Color(0xFFFFFFFF), tint, amount)!;
+  return Paint()..colorFilter = ColorFilter.mode(modulate, BlendMode.modulate);
 }

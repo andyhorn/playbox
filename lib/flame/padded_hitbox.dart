@@ -48,9 +48,11 @@ mixin BundledSprite on PositionComponent, HasGameReference<FlameGame> {
   }
 
   /// Draws the decoded [Sprite], or a soft placeholder while loading.
+  ///
+  /// [nightness] is the 0-1 Wind-Down dimming applied to the sprite tint.
   void renderSpriteOrFallback(
     Canvas canvas, {
-    required bool sleeping,
+    required double nightness,
     Vector2? position,
     Vector2? renderSize,
     double fallbackRadius = 16,
@@ -63,12 +65,12 @@ mixin BundledSprite on PositionComponent, HasGameReference<FlameGame> {
         canvas,
         position: targetPosition,
         size: targetSize,
-        overridePaint: WorldAssets.spritePaint(sleeping: sleeping),
+        overridePaint: WorldAssets.spritePaint(nightness: nightness),
       );
       return;
     }
     final paint = Paint()
-      ..color = sleeping
+      ..color = nightness >= 0.5
           ? const Color(0xFF546E7A).withValues(alpha: 0.45)
           : const Color(0xFF90A4AE).withValues(alpha: 0.35);
     canvas.drawRRect(

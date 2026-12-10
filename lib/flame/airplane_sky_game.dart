@@ -582,7 +582,11 @@ class AirplaneToyComponent extends PositionComponent
       _renderContrailWisps(canvas);
     }
 
-    renderSpriteOrFallback(canvas, sleeping: sleeping, fallbackRadius: 24);
+    renderSpriteOrFallback(
+      canvas,
+      nightness: sleeping ? 1 : 0,
+      fallbackRadius: 24,
+    );
 
     if (sleeping) {
       stage.renderClosedSleepEyes(

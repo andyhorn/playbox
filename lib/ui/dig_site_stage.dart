@@ -5,6 +5,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -89,6 +90,7 @@ class _DigSiteStageState extends State<DigSiteStage> {
             Positioned.fill(
               child: GameWidget<ConstructionGame>(game: _game),
             ),
+            const Positioned.fill(child: PaperGrainOverlay()),
             if (!_controller.isSleeping) ...[
               Positioned(
                 top: 16,

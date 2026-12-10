@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +36,7 @@ void main() {
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
+      'assets/images/fire_station_backdrop.png',
       'assets/images/excavator.png',
       'assets/images/dump_truck.png',
       'assets/images/crane.png',
@@ -61,6 +64,16 @@ void main() {
         reason: '$path must have a valid PNG signature',
       );
     }
+  });
+
+  test('Fire Station backdrop matches the 1366x1024 virtual stage', () async {
+    final data = await rootBundle.load(WorldAssets.fireStationBackdropAsset);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    addTearDown(frame.image.dispose);
+
+    expect(frame.image.width, 1366);
+    expect(frame.image.height, 1024);
   });
 
   testWidgets('Home Hub cards render bundled 2D artwork images for all 5 destinations', (
@@ -226,6 +239,7 @@ void main() {
     );
 
     final loadedStageAssetPaths = {
+      WorldAssets.fireStationBackdropAsset,
       for (final file in {
         ...fireSpriteFiles,
         ...digSiteSpriteFiles,

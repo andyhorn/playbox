@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the Airplane Sky Flame canvas, flown by dragging a finger anywhere in the sky.
@@ -101,7 +102,14 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
                 _game.handlePointerUp(event.pointer, event.localPosition),
             onPointerCancel: (event) =>
                 _game.handlePointerCancel(event.pointer),
-            child: GameWidget<AirplaneSkyGame>(game: _game),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GameWidget<AirplaneSkyGame>(game: _game),
+                ),
+                const Positioned.fill(child: PaperGrainOverlay()),
+              ],
+            ),
           ),
         );
       },

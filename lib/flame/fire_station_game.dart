@@ -11,6 +11,7 @@ import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
@@ -22,15 +23,33 @@ const List<Offset> _celebrationFountainTargets = [
   Offset(980, 280),
 ];
 
+final List<Offset> _nightStarPositions = [
+  for (final (x, y) in const [
+    (90.0, 60.0),
+    (200.0, 130.0),
+    (310.0, 45.0),
+    (370.0, 160.0),
+    (420.0, 110.0),
+    (530.0, 60.0),
+    (640.0, 150.0),
+    (860.0, 50.0),
+    (900.0, 140.0),
+    (140.0, 165.0),
+  ])
+    Offset(x / stage.worldStageVirtualWidth, y / stage.worldStageVirtualHeight),
+];
+
+const Offset _nightMoonCenter = Offset(0.55, 0.11);
+
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Creates a Flame canvas driven by [controller] at the fixed virtual landscape resolution.
   FireStationGame({
     required this.controller,
     this.skyColor = const Color(0xFF90CAF9),
-    this.groundColor = const Color(0xFF8D99AE),
     this.riveActors = const NoRiveActorPort(),
-  }) : super(
+  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+       super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
           ),
@@ -42,17 +61,19 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Pure-Dart Fire Station simulation controller.
   final FireStationController controller;
 
-  /// Daytime sky color for the Fire Station backdrop.
+  /// Daytime colour behind the painted backdrop: the letterbox fill, and the
+  /// stage fill until the backdrop decodes.
   final Color skyColor;
-
-  /// Daytime ground color for the station yard.
-  final Color groundColor;
 
   /// Supplies Rive files for Actors; the default shows every sprite fallback.
   final RiveActorPort riveActors;
 
   StreamSubscription<FireStationEffectEvent>? _effectsSubscription;
-  late RectangleComponent _ground;
+  final WindDownFade _fade;
+  late final FireStationBackdrop _backdrop = FireStationBackdrop(
+    size: controller.viewportSize,
+    nightness: () => _fade.nightness,
+  );
   late stage.NightSkyComponent _nightSky;
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
@@ -67,18 +88,22 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   Future<void> onLoad() async {
     await super.onLoad();
     final size = controller.viewportSize;
-    final groundHeight = size.height * stage.worldStageGroundHeightRatio;
 
     _nightSky = stage.NightSkyComponent(
       viewportSize: size,
-      isVisible: () => controller.isSleeping,
+      opacity: () => _fade.nightness,
+      starPositions: _nightStarPositions,
+      moonCenter: _nightMoonCenter,
     );
-    _ground = RectangleComponent(
-      position: Vector2(0, size.height - groundHeight),
-      size: Vector2(size.width, groundHeight),
-      paint: Paint()..color = _currentGroundColor(),
+    final atmosphere = stage.SleepAtmosphereComponent(
+      viewportSize: size,
+      nightness: () => _fade.nightness,
+      starlightRegion: fireStationOpenSky.deflate(12),
     );
-    final truck = FireTruckComponent(controller: controller);
+    final truck = FireTruckComponent(
+      controller: controller,
+      nightness: () => _fade.nightness,
+    );
     final truckSlot = RiveActorSlot<FireTruckComponent>(
       port: riveActors,
       contract: RiveActorContracts.fireTruck,
@@ -96,9 +121,9 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       nozzlePosition: controller.nozzlePosition,
     );
 
+    world.add(_backdrop);
     world.add(_nightSky);
-    world.add(_ground);
-    world.add(FireStationBackdrop(isSleeping: () => controller.isSleeping));
+    world.add(atmosphere);
 
     for (var i = 0; i < controller.fireSlots.length; i++) {
       final slot = FireSlotComponent(slotIndex: i, controller: controller);
@@ -118,9 +143,14 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @visibleForTesting
   RiveActorSlot<FireTruckComponent> get truckSlot => _truckSlot!;
 
+  /// The Wind-Down fade driving this World's dimming, for tests.
+  @visibleForTesting
+  WindDownFade get fade => _fade;
+
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
+      _backdrop.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
       for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
     ];
@@ -160,13 +190,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _truckOriginPointers.remove(pointerId);
   }
 
-  Color _currentGroundColor() {
-    if (!controller.isSleeping) return groundColor;
-    return stage.dimGroundForWindDown(groundColor);
-  }
-
   void _syncSleepState() {
-    _ground.paint.color = _currentGroundColor();
     if (controller.isSleeping) {
       _waterStreamArc.clear();
     }
@@ -233,7 +257,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   }
 
   void _spawnWaveCelebration(FireStationEffectEvent event) {
-    final sparkleCount = event.subdued ? 6 : 16;
     _waterStreamArc.showCelebrationFountain();
     for (final target in _celebrationFountainTargets) {
       world.add(
@@ -246,11 +269,9 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         ),
       );
       world.add(
-        stage.createBurstParticles(
+        stage.createFloatingStarParticles(
           origin: target,
-          color: const Color(0xFFFFD54F),
-          count: sparkleCount,
-          lifespan: 0.95,
+          count: event.subdued ? 3 : 7,
         ),
       );
     }
@@ -258,6 +279,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   @override
   void update(double dt) {
+    _fade.advance(dt);
     super.update(dt);
     controller.tick();
   }
@@ -274,13 +296,16 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 class FireTruckComponent extends PositionComponent
     with HasGameReference<FlameGame>, BundledSprite {
   /// Creates the anchored Fire Truck component driven by [controller].
-  FireTruckComponent({required this.controller})
+  FireTruckComponent({required this.controller, required this.nightness})
     : super(anchor: Anchor.center) {
     size = Vector2(controller.truckSize.width, controller.truckSize.height);
   }
 
   /// Fire Station controller supplying reaction and sleep state.
   final FireStationController controller;
+
+  /// Returns the current 0-1 Wind-Down dimming applied to the truck sprite.
+  final double Function() nightness;
 
   double _flashElapsed = 0;
 
@@ -301,7 +326,11 @@ class FireTruckComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     final sleeping = controller.isSleeping;
-    renderSpriteOrFallback(canvas, sleeping: sleeping, fallbackRadius: 18);
+    renderSpriteOrFallback(
+      canvas,
+      nightness: nightness(),
+      fallbackRadius: 18,
+    );
     if (!sleeping && controller.isTruckReacting) {
       _renderBeaconFlash(canvas);
     }
@@ -369,7 +398,7 @@ class FireSlotComponent extends PositionComponent
     canvas.translate(cx, bottom);
     canvas.scale(1.0 + math.sin(phase * 0.8) * 0.03, pulse);
     canvas.translate(-cx, -bottom);
-    renderSpriteOrFallback(canvas, sleeping: false, fallbackRadius: 14);
+    renderSpriteOrFallback(canvas, nightness: 0, fallbackRadius: 14);
     canvas.restore();
   }
 }
@@ -441,18 +470,57 @@ class _WaterStreamArcComponent extends Component {
       ..moveTo(start.dx, start.dy)
       ..quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
 
-    final outerPaint = Paint()
-      ..color = const Color(0xFF29B6F6).withValues(alpha: 0.75 * alpha)
+    final haloPaint = Paint()
+      ..color = const Color(0xFF9AD4F5).withValues(alpha: 0.28 * alpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 22
-      ..strokeCap = StrokeCap.round;
-    final corePaint = Paint()
-      ..color = const Color(0xFFE1F5FE).withValues(alpha: 0.9 * alpha)
+      ..strokeWidth = 30
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    final ribbonPaint = Paint()
+      ..color = const Color(0xFF7CC6EE).withValues(alpha: 0.7 * alpha);
+    final highlightPaint = Paint()
+      ..color = const Color(0xFFF4FBFF).withValues(alpha: 0.8 * alpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawPath(path, outerPaint);
-    canvas.drawPath(path, corePaint);
+    canvas.drawPath(path, haloPaint);
+    canvas.drawPath(_buildRibbon(start, control, end), ribbonPaint);
+    canvas.drawPath(path, highlightPaint);
+  }
+
+  Path _buildRibbon(Offset start, Offset control, Offset end) {
+    const samples = 24;
+    const nozzleHalfWidth = 10.0;
+    const targetHalfWidth = 5.0;
+
+    final leftEdge = <Offset>[];
+    final rightEdge = <Offset>[];
+    var normal = const Offset(1, 0);
+    for (var i = 0; i <= samples; i++) {
+      final t = i / samples;
+      final point = _quadraticPoint(start, control, end, t);
+      final tangent = _quadraticTangent(start, control, end, t);
+      if (tangent.distance > 1e-6) {
+        normal = Offset(-tangent.dy, tangent.dx) / tangent.distance;
+      }
+      final halfWidth =
+          nozzleHalfWidth + (targetHalfWidth - nozzleHalfWidth) * t;
+      leftEdge.add(point + normal * halfWidth);
+      rightEdge.add(point - normal * halfWidth);
+    }
+
+    final outline = [...leftEdge, ...rightEdge.reversed];
+    return Path()..addPolygon(outline, true);
+  }
+
+  Offset _quadraticPoint(Offset p0, Offset p1, Offset p2, double t) {
+    final inverse = 1 - t;
+    return p0 * (inverse * inverse) + p1 * (2 * inverse * t) + p2 * (t * t);
+  }
+
+  Offset _quadraticTangent(Offset p0, Offset p1, Offset p2, double t) {
+    final inverse = 1 - t;
+    return (p1 - p0) * (2 * inverse) + (p2 - p1) * (2 * t);
   }
 }

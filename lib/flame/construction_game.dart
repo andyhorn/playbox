@@ -311,7 +311,11 @@ class DirtMoundComponent extends PositionComponent
     );
 
     if (mound.isActive) {
-      renderSpriteOrFallback(canvas, sleeping: sleeping, fallbackRadius: 14);
+      renderSpriteOrFallback(
+        canvas,
+        nightness: sleeping ? 1 : 0,
+        fallbackRadius: 14,
+      );
       return;
     }
 
@@ -391,7 +395,7 @@ class CraneBlockStackComponent extends PositionComponent
 
     renderSpriteOrFallback(
       canvas,
-      sleeping: sleeping,
+      nightness: sleeping ? 1 : 0,
       position: Vector2(0, size.y - 120),
       renderSize: Vector2(size.x, 120),
       fallbackRadius: 12,
@@ -525,7 +529,7 @@ class ConstructionVehicleComponent extends PositionComponent
       case ConstructionVehicle.excavator:
         layer.renderSpriteOrFallback(
           canvas,
-          sleeping: sleeping,
+          nightness: sleeping ? 1 : 0,
           renderSize: size,
           fallbackRadius: 18,
         );
@@ -534,7 +538,7 @@ class ConstructionVehicleComponent extends PositionComponent
       case ConstructionVehicle.crane:
         layer.renderSpriteOrFallback(
           canvas,
-          sleeping: sleeping,
+          nightness: sleeping ? 1 : 0,
           renderSize: size,
           fallbackRadius: 18,
         );
@@ -566,7 +570,7 @@ class ConstructionVehicleComponent extends PositionComponent
 
     layer.renderSpriteOrFallback(
       canvas,
-      sleeping: sleeping,
+      nightness: sleeping ? 1 : 0,
       renderSize: size,
       fallbackRadius: 18,
     );

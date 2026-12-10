@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
+import 'package:flame/particles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
@@ -22,8 +24,31 @@ class _PlainSpriteComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    renderSpriteOrFallback(canvas, sleeping: sleeping);
+    renderSpriteOrFallback(canvas, nightness: sleeping ? 1 : 0);
   }
+}
+
+Future<ByteData> _rasterize(
+  void Function(Canvas canvas) draw, {
+  int width = 1366,
+  int height = 1024,
+}) async {
+  final recorder = PictureRecorder();
+  draw(Canvas(recorder));
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(width, height);
+  final byteData = await image.toByteData(format: ImageByteFormat.rawRgba);
+  image.dispose();
+  picture.dispose();
+  return byteData!;
+}
+
+int _litPixels(ByteData bytes) {
+  var lit = 0;
+  for (var i = 3; i < bytes.lengthInBytes; i += 4) {
+    if (bytes.getUint8(i) > 0) lit++;
+  }
+  return lit;
 }
 
 void main() {
@@ -178,6 +203,198 @@ void main() {
     visible = true;
     expect(await sampleAlphaAt(starX, starY), equals(255));
     expect(await sampleAlphaAt(moonLitX, moonLitY), equals(255));
+  });
+
+  test('NightSkyComponent defaults to visible when isVisible is omitted', () async {
+    final nightSky = NightSkyComponent();
+    final bytes = await _rasterize(nightSky.render);
+    expect(_litPixels(bytes), greaterThan(0));
+  });
+
+  test('NightSkyComponent scales star alpha by opacity and hides at 0', () async {
+    var opacity = 0.5;
+    final nightSky = NightSkyComponent(opacity: () => opacity);
+    final star = nightSky.starCenters.first;
+    final offset = (star.dy.round() * 1366 + star.dx.round()) * 4 + 3;
+
+    final half = await _rasterize(nightSky.render);
+    expect(half.getUint8(offset), inInclusiveRange(125, 131));
+
+    final moon = nightSky.moonCenterPixels;
+    final moonX = (moon.dx - 22).round();
+    final moonY = (moon.dy + 10).round();
+    final moonOffset = (moonY * 1366 + moonX) * 4 + 3;
+    expect(half.getUint8(moonOffset), inInclusiveRange(124, 132));
+
+    opacity = 0;
+    final none = await _rasterize(nightSky.render);
+    expect(_litPixels(none), equals(0));
+  });
+
+  test('NightSkyComponent scales its veil by opacity', () async {
+    var opacity = 0.5;
+    final nightSky = NightSkyComponent(
+      opacity: () => opacity,
+      veilColor: const Color(0x80000000),
+    );
+    const veilOnly = (1000 * 1366 + 100) * 4 + 3;
+
+    final half = await _rasterize(nightSky.render);
+    expect(half.getUint8(veilOnly), inInclusiveRange(60, 68));
+
+    opacity = 0;
+    final none = await _rasterize(nightSky.render);
+    expect(_litPixels(none), equals(0));
+  });
+
+  test('NightSkyComponent resolves custom star and moon positions', () {
+    final nightSky = NightSkyComponent(
+      starPositions: const [Offset(0.5, 0.1), Offset(0.25, 0.2)],
+      moonCenter: const Offset(0.55, 0.11),
+    );
+
+    expect(
+      nightSky.starCenters,
+      equals([const Offset(683, 102.4), const Offset(341.5, 204.8)]),
+    );
+    expect(nightSky.starRadii, equals([4.5, 3.0]));
+    expect(nightSky.moonCenterPixels.dx, closeTo(751.3, 0.01));
+    expect(nightSky.moonCenterPixels.dy, closeTo(112.64, 0.01));
+    expect(nightSky.moonRadius, equals(38));
+  });
+
+  test('SleepAtmosphereComponent draws nothing at nightness 0', () async {
+    final atmosphere = SleepAtmosphereComponent(
+      nightness: () => 0,
+      random: math.Random(7),
+    );
+    final bytes = await _rasterize(atmosphere.render);
+    expect(_litPixels(bytes), equals(0));
+  });
+
+  test('SleepAtmosphereComponent draws fireflies and starlight at nightness 1', () async {
+    final atmosphere = SleepAtmosphereComponent(
+      nightness: () => 1,
+      random: math.Random(7),
+    );
+    final bytes = await _rasterize(atmosphere.render);
+    expect(_litPixels(bytes), greaterThan(100));
+  });
+
+  test('SleepAtmosphereComponent fireflies move across updates', () {
+    final atmosphere = SleepAtmosphereComponent(
+      nightness: () => 1,
+      random: math.Random(7),
+    );
+    final before = atmosphere.fireflyPositions;
+    atmosphere.update(2);
+    final after = atmosphere.fireflyPositions;
+
+    expect(after, hasLength(before.length));
+    expect(after, isNot(equals(before)));
+  });
+
+  test('SleepAtmosphereComponent holds still while nightness is 0', () {
+    final atmosphere = SleepAtmosphereComponent(
+      nightness: () => 0,
+      random: math.Random(7),
+    );
+    final before = atmosphere.fireflyPositions;
+    atmosphere.update(2);
+
+    expect(atmosphere.fireflyPositions, equals(before));
+  });
+
+  test('SleepAtmosphereComponent keeps starlight inside its region', () {
+    const region = Rect.fromLTRB(12, 12, 948, 168);
+    for (var seed = 0; seed < 20; seed++) {
+      final atmosphere = SleepAtmosphereComponent(
+        nightness: () => 1,
+        random: math.Random(seed),
+        starlightRegion: region,
+      );
+      final bounds = atmosphere.starlightBounds;
+      expect(bounds, hasLength(6));
+      for (final rect in bounds) {
+        expect(rect.left, greaterThanOrEqualTo(region.left));
+        expect(rect.top, greaterThanOrEqualTo(region.top));
+        expect(rect.right, lessThanOrEqualTo(region.right));
+        expect(rect.bottom, lessThanOrEqualTo(region.bottom));
+      }
+    }
+  });
+
+  test('SleepAtmosphereComponent defaults starlight to the upper 40% of the viewport', () {
+    final atmosphere = SleepAtmosphereComponent(
+      nightness: () => 1,
+      random: math.Random(3),
+    );
+    for (final rect in atmosphere.starlightBounds) {
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(1024 * 0.4));
+    }
+  });
+
+  test('createFloatingStarParticles builds count stars that rise over time', () {
+    final system = createFloatingStarParticles(
+      origin: const Offset(300, 400),
+      count: 5,
+      random: math.Random(4),
+    );
+    expect(system, isA<FloatingStarParticles>());
+    expect(system.position, equals(Vector2(300, 400)));
+
+    final composed = system.particle! as ComposedParticle;
+    expect(composed.children, hasLength(5));
+
+    final star = composed.children.first as MovingParticle;
+    expect(star.lifespan, equals(1.8));
+  });
+
+  group('floating star rendering', () {
+    const width = 400;
+    const height = 500;
+    const lifespan = 1.8;
+
+    Future<ByteData> frameAt(double share) {
+      final system = createFloatingStarParticles(
+        origin: Offset.zero,
+        count: 1,
+        random: math.Random(4),
+      );
+      system.update(lifespan * share);
+      return _rasterize(
+        (canvas) {
+          canvas.translate(200, 450);
+          system.render(canvas);
+        },
+        width: width,
+        height: height,
+      );
+    }
+
+    double centroidY(ByteData bytes) {
+      var sum = 0;
+      var lit = 0;
+      for (var i = 3; i < bytes.lengthInBytes; i += 4) {
+        if (bytes.getUint8(i) > 0) {
+          sum += (i ~/ 4) ~/ width;
+          lit++;
+        }
+      }
+      return sum / lit;
+    }
+
+    test('draws lit pixels mid-life', () async {
+      expect(_litPixels(await frameAt(0.5)), greaterThan(0));
+    });
+
+    test('rises between early and late life', () async {
+      final early = centroidY(await frameAt(0.1));
+      final late = centroidY(await frameAt(0.8));
+
+      expect(late, lessThan(early));
+    });
   });
 
   testWidgets(
