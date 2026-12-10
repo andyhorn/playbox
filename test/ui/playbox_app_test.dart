@@ -15,13 +15,14 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/storybook_fade.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -109,7 +110,8 @@ void main() {
       expect(
         rect.overlaps(gateRect),
         isFalse,
-        reason: '${labels[i]} ($rect) must stay clear of Parent Gate ($gateRect)',
+        reason:
+            '${labels[i]} ($rect) must stay clear of Parent Gate ($gateRect)',
       );
       expect(rect.shortestSide, greaterThanOrEqualTo(minTarget - 0.01));
       for (var j = i + 1; j < rects.length; j++) {
@@ -122,23 +124,24 @@ void main() {
     }
   }
 
-  testWidgets('launches straight into icon-only 5-tile Home Hub clear of Parent Gate', (
-    tester,
-  ) async {
-    const viewport = Size(1366, 1024);
-    await tester.binding.setSurfaceSize(viewport);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'launches straight into icon-only 5-tile Home Hub clear of Parent Gate',
+    (tester) async {
+      const viewport = Size(1366, 1024);
+      await tester.binding.setSurfaceSize(viewport);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final audio = _FakeAudioPort();
-    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
 
-    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
-    await tester.pump();
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
 
-    expectPlayroomHomeHub(tester, viewport);
-    expect(find.byType(GameWidget<FireStationGame>), findsNothing);
-    expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
-  });
+      expectPlayroomHomeHub(tester, viewport);
+      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
+      expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
+    },
+  );
 
   testWidgets('tapping a World card plays sound and opens Flame World stage', (
     tester,
@@ -170,7 +173,7 @@ void main() {
   });
 
   testWidgets(
-    'holding top-left Home button for 0.8s returns to Home Hub; early release cancels',
+    'tapping top-left Home button twice returns to Home Hub; single accidental tap arms and expires safely',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -187,18 +190,19 @@ void main() {
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
-      final homeButtonFinder = find.byType(HomeHoldButton);
+      final homeButtonFinder = find.byType(HomeButton);
       expect(homeButtonFinder, findsOneWidget);
 
       final topLeft = tester.getTopLeft(homeButtonFinder);
       expect(topLeft.dx, lessThan(100));
       expect(topLeft.dy, lessThan(100));
 
-      final shortGesture = await tester.startGesture(
-        tester.getCenter(homeButtonFinder),
-      );
+      // Single tap arms with full countdown ring and does not exit.
+      await tester.tap(homeButtonFinder);
       await tester.pump();
-      clock.advance(const Duration(milliseconds: 400));
+      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+
+      clock.advance(const Duration(milliseconds: 1500));
       await tester.pump(const Duration(milliseconds: 16));
 
       final progressIndicator = tester.widget<CircularProgressIndicator>(
@@ -208,17 +212,15 @@ void main() {
         ),
       );
       expect(progressIndicator.value, closeTo(0.5, 0.05));
-
-      await shortGesture.up();
-      await tester.pump();
       expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        homeButtonFinder,
-        const Duration(milliseconds: 800),
-      );
+      // Letting the 3s armed window expire disarms cleanly.
+      clock.advance(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+
+      // Two taps within the window return cleanly to Home Hub.
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
       expect(find.byType(GameWidget<FireStationGame>), findsNothing);
@@ -228,7 +230,7 @@ void main() {
   );
 
   testWidgets(
-    'secondary pointer on Home button does not reset or cancel active hold',
+    'simultaneous second pointer on Home button does not double-trigger exit; resting palm on canvas still allows two-tap return',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -245,23 +247,27 @@ void main() {
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
-      final homeButtonFinder = find.byType(HomeHoldButton);
+      final homeButtonFinder = find.byType(HomeButton);
       final center = tester.getCenter(homeButtonFinder);
 
       final firstFinger = await tester.startGesture(center);
       await tester.pump();
-      clock.advance(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 16));
-
       final secondFinger = await tester.startGesture(center);
       await tester.pump();
       await secondFinger.up();
       await tester.pump();
-
-      clock.advance(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 16));
       await firstFinger.up();
       await tester.pump();
+
+      // Clumsy two-finger touch only armed the button; did not exit yet.
+      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+
+      // Even with a resting palm on the stage, tapping once more confirms exit.
+      final palm = await tester.startGesture(const Offset(900, 700));
+      await tester.pump();
+      await tester.tap(homeButtonFinder);
+      await tester.pump();
+      await palm.up();
       await pumpStorybookFade(tester);
 
       expect(find.byType(GameWidget<FireStationGame>), findsNothing);
@@ -269,25 +275,26 @@ void main() {
     },
   );
 
-  testWidgets('Home Hub lays out 5 tiles without overflow or Parent Gate overlap on compact landscape size', (
-    tester,
-  ) async {
-    const viewport = Size(667, 375);
-    await tester.binding.setSurfaceSize(viewport);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'Home Hub lays out 5 tiles without overflow or Parent Gate overlap on compact landscape size',
+    (tester) async {
+      const viewport = Size(667, 375);
+      await tester.binding.setSurfaceSize(viewport);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final audio = _FakeAudioPort();
-    final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
 
-    await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
-    await tester.pump();
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
 
-    expect(tester.takeException(), isNull);
-    expectPlayroomHomeHub(tester, viewport);
-  });
+      expect(tester.takeException(), isNull);
+      expectPlayroomHomeHub(tester, viewport);
+    },
+  );
 
   testWidgets(
-    'tapping each Phase 2 Home Hub tile enters its stage with entry sound, unobstructed Parent Gate, and 0.8s Home return',
+    'tapping each Phase 2 Home Hub tile enters its stage with entry sound, unobstructed Parent Gate, and two-tap Home return',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -317,12 +324,7 @@ void main() {
         expect(find.byType(Text), findsNothing);
         expect(find.bySemanticsLabel('Parent Gate'), findsOneWidget);
 
-        await _holdAndAdvance(
-          tester,
-          clock,
-          find.byType(HomeHoldButton),
-          const Duration(milliseconds: 800),
-        );
+        await tapHomeToReturn(tester);
         await pumpStorybookFade(tester);
 
         expect(find.byType(stageType), findsNothing);
@@ -411,12 +413,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played, isEmpty);
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
       await tester.tap(find.bySemanticsLabel('Dig Site'));
@@ -614,10 +611,7 @@ void main() {
             find.byType(GameWidget<ConstructionGame>),
           )
           .game!;
-      expect(
-        game.world.children.whereType<DigSiteBackdrop>(),
-        isNotEmpty,
-      );
+      expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);
 
       final driveLeft = await tester.startGesture(
         tester.getCenter(find.bySemanticsLabel('Drive Left')),
@@ -724,12 +718,7 @@ void main() {
         isFalse,
       );
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 900),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
       await tester.tap(find.bySemanticsLabel('Dig Site'));
@@ -792,13 +781,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 256));
 
     final outgoingFade = tester.widget<FadeTransition>(
-      find.descendant(
-        of: find.ancestor(
-          of: find.byType(HomeHubView),
-          matching: find.byType(StorybookFadeTransition),
-        ),
-        matching: find.byType(FadeTransition),
-      ).first,
+      find
+          .descendant(
+            of: find.ancestor(
+              of: find.byType(HomeHubView),
+              matching: find.byType(StorybookFadeTransition),
+            ),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
     );
     expect(outgoingFade.opacity.value, lessThanOrEqualTo(0.01));
   });
@@ -819,12 +810,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    await _holdAndAdvance(
-      tester,
-      clock,
-      find.byType(HomeHoldButton),
-      const Duration(milliseconds: 800),
-    );
+    await tapHomeToReturn(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     audio.played.clear();
@@ -855,12 +841,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    await _holdAndAdvance(
-      tester,
-      clock,
-      find.byType(HomeHoldButton),
-      const Duration(milliseconds: 800),
-    );
+    await tapHomeToReturn(tester);
     await pumpStorybookFade(tester);
     expect(find.byType(FireStationStage), findsNothing);
 
@@ -918,12 +899,7 @@ void main() {
     await pumpStorybookFade(tester);
     expect(find.byType(FireStationStage), findsOneWidget);
 
-    await _holdAndAdvance(
-      tester,
-      clock,
-      find.byType(HomeHoldButton),
-      const Duration(milliseconds: 800),
-    );
+    await tapHomeToReturn(tester);
 
     expect(find.byType(StorybookFadeTransition), findsOneWidget);
     expect(find.byType(FireStationStage), findsNothing);
@@ -1015,12 +991,7 @@ void main() {
     stageAudio.play(SoundCue.moveGoLeft);
     expect(audio.played.single.cue, equals(SoundCue.moveGoLeft));
 
-    await _holdAndAdvance(
-      tester,
-      clock,
-      find.byType(HomeHoldButton),
-      const Duration(milliseconds: 800),
-    );
+    await tapHomeToReturn(tester);
     audio.played.clear();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(MoveAndGoStage), findsOneWidget);

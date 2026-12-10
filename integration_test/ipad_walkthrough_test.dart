@@ -13,7 +13,7 @@ import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/main.dart' as app;
 import 'package:playbox/ui/dig_site_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
 import 'package:playbox/ui/storybook_fade.dart';
@@ -60,12 +60,11 @@ Future<void> _pumpFade(WidgetTester tester) {
   return tester.pump(kStorybookFadeDuration + const Duration(milliseconds: 16));
 }
 
-Future<void> _holdHomeToReturn(WidgetTester tester) async {
-  final homeHold = await tester.startGesture(
-    tester.getCenter(find.byType(HomeHoldButton)),
-  );
-  await tester.pump(const Duration(milliseconds: 950));
-  await homeHold.up();
+Future<void> _tapHomeTwiceToReturn(WidgetTester tester) async {
+  final homeButton = find.byType(HomeButton);
+  await tester.tap(homeButton);
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.tap(homeButton);
   await tester.pump();
   await _pumpFade(tester);
   _expectFiveTileHomeHub();
@@ -85,7 +84,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Playbox runs cleanly in landscape across all 5 destinations, Home hold, Parent Gate, Parent Corner, Quiet Mode, and Wind-Down',
+    'Playbox runs cleanly in landscape across all 5 destinations, two-tap Home return, Parent Gate, Parent Corner, Quiet Mode, and Wind-Down',
     (tester) async {
       await _ensureSettingsChannelReady();
       await app.main();
@@ -139,12 +138,16 @@ void main() {
         expect(fireGame.controller.isSlotActive(nextFire.slotIndex), isFalse);
       }
 
-      // Confirm accidental quick tap on Home does not exit before 0.8s hold.
-      await tester.tap(find.byType(HomeHoldButton));
+      // Confirm accidental single tap on Home arms without exiting, and a
+      // second tap returns cleanly to the Home Hub.
+      await tester.tap(find.byType(HomeButton));
       await tester.pump(const Duration(milliseconds: 100));
       expect(fireGameFinder, findsOneWidget);
 
-      await _holdHomeToReturn(tester);
+      await tester.tap(find.byType(HomeButton));
+      await tester.pump();
+      await _pumpFade(tester);
+      _expectFiveTileHomeHub();
 
       // 2. Dig Site World
       await tester.tap(find.bySemanticsLabel('Dig Site'));
@@ -206,7 +209,7 @@ void main() {
       expect(find.byType(DriveControlPad), findsOneWidget);
       expect(find.byType(VehicleActionButton), findsOneWidget);
 
-      await _holdHomeToReturn(tester);
+      await _tapHomeTwiceToReturn(tester);
 
       // 3. Airplane Sky World
       await tester.tap(find.bySemanticsLabel('Airplane Sky'));
@@ -221,10 +224,7 @@ void main() {
       expect(airplaneGame.controller.targets, isNotEmpty);
 
       final initialPlanePos = airplaneGame.controller.airplanePosition;
-      expect(
-        initialPlanePos.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
-      );
+      expect(initialPlanePos.dx, equals(AirplaneSkyController.fixedAirplaneX));
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
 
       final skyCenter = tester.getCenter(
@@ -264,7 +264,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       expect(airplaneGame.controller.isBarrelRolling, isTrue);
 
-      await _holdHomeToReturn(tester);
+      await _tapHomeTwiceToReturn(tester);
 
       // 4. Shape Sorter Activity
       await tester.tap(find.bySemanticsLabel('Shape Sorter'));
@@ -305,12 +305,9 @@ void main() {
       await dragShape.up();
       await tester.pump(const Duration(milliseconds: 80));
       expect(sorterGame.controller.matchedCount, equals(1));
-      expect(
-        sorterGame.controller.cutoutFor(piece.shape).isFilled,
-        isTrue,
-      );
+      expect(sorterGame.controller.cutoutFor(piece.shape).isFilled, isTrue);
 
-      await _holdHomeToReturn(tester);
+      await _tapHomeTwiceToReturn(tester);
 
       // 5. Move & Go Activity + Parent Gate + Parent Corner + Quiet Mode + Wind-Down
       await tester.tap(find.bySemanticsLabel('Move & Go'));
@@ -372,7 +369,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Parent Corner'), findsNothing);
 
-      await _holdHomeToReturn(tester);
+      await _tapHomeTwiceToReturn(tester);
     },
   );
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ui/hold_ring_button.dart';
-import 'package:playbox/ui/home_hold_button.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 
@@ -106,32 +105,23 @@ void main() {
     expect(paintedInnerRadius - faceRect.width / 2, 4);
   });
 
-  for (final (viewport, homeOuter, gateOuter) in [
-    (const Size(1366, 1024), 112.0, 100.0),
-    (const Size(667, 375), 68.0, 56.0),
+  for (final (viewport, gateOuter) in [
+    (const Size(1366, 1024), 100.0),
+    (const Size(667, 375), 56.0),
   ]) {
-    testWidgets('Home and Parent Gate outer sizes at $viewport', (
-      tester,
-    ) async {
+    testWidgets('Parent Gate outer size at $viewport', (tester) async {
       tester.view.physicalSize = viewport;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Row(
-            children: [
-              HomeHoldButton(clock: _FixedClock(), onReturnHome: () {}),
-              ParentGateButton(clock: _FixedClock(), onUnlocked: () {}),
-            ],
+          home: Center(
+            child: ParentGateButton(clock: _FixedClock(), onUnlocked: () {}),
           ),
         ),
       );
 
-      expect(
-        tester.getSize(find.byType(HomeHoldButton)),
-        Size(homeOuter, homeOuter),
-      );
       expect(
         tester.getSize(find.byType(ParentGateButton)),
         Size(gateOuter, gateOuter),

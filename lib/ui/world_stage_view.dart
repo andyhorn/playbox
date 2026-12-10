@@ -6,12 +6,12 @@ import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the active Flame World stage alongside the 0.8s Home return button.
+/// Hosts the active Flame World stage alongside the two-tap Home return button.
 class WorldStageView extends StatelessWidget {
   /// Creates a stage view for [world] with shared shell ports and return callback.
   const WorldStageView({
@@ -27,7 +27,7 @@ class WorldStageView extends StatelessWidget {
   /// Active World definition determining which stage and palette to render.
   final WorldDefinition world;
 
-  /// Clock used by the Home hold button and active World stage timers.
+  /// Clock used by the Home button countdown and active World stage timers.
   final Clock clock;
 
   /// App-wide parent settings controlling Quiet Mode and Wind-Down sleep.
@@ -36,7 +36,7 @@ class WorldStageView extends StatelessWidget {
   /// Routed audio port passed to the active World stage.
   final AudioPort audio;
 
-  /// Called when the child completes the 0.8s Home hold gesture.
+  /// Called when the child confirms returning home via the two-tap Home button.
   final VoidCallback onReturnHome;
 
   /// Supplies Rive files for World Actors.
@@ -60,10 +60,7 @@ class WorldStageView extends StatelessWidget {
             top: 16,
             left: 16,
             child: SafeArea(
-              child: HomeHoldButton(
-                clock: clock,
-                onReturnHome: onReturnHome,
-              ),
+              child: HomeButton(clock: clock, onReturnHome: onReturnHome),
             ),
           ),
         ],

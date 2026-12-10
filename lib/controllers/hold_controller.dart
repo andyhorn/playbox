@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:playbox/ports/clock.dart';
 
-/// Pure Dart controller for continuous press-and-hold gestures (e.g., 0.8s Home hold).
+/// Pure Dart controller for continuous press-and-hold gestures (e.g., 3.0s Parent Gate hold).
 class HoldController extends ChangeNotifier {
   HoldController({
     required this._clock,
@@ -41,7 +41,9 @@ class HoldController extends ChangeNotifier {
 
     final elapsedMs = _clock.now().difference(startedAt).inMilliseconds;
     final targetMs = _duration.inMilliseconds;
-    final nextProgress = targetMs <= 0 ? 1.0 : (elapsedMs / targetMs).clamp(0.0, 1.0);
+    final nextProgress = targetMs <= 0
+        ? 1.0
+        : (elapsedMs / targetMs).clamp(0.0, 1.0);
     final completedNow = nextProgress >= 1.0;
 
     if (nextProgress == _progress && !completedNow) return;

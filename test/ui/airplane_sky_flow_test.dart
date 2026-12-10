@@ -10,10 +10,11 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -132,15 +133,11 @@ void main() {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
 
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
 
       expect(find.byType(AirplaneSkyStage), findsOneWidget);
       expect(find.byType(GameWidget<AirplaneSkyGame>), findsOneWidget);
-      expect(find.byType(HomeHoldButton), findsOneWidget);
+      expect(find.byType(HomeButton), findsOneWidget);
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
       expect(find.bySemanticsLabel('Fly Up'), findsNothing);
       expect(find.bySemanticsLabel('Fly Down'), findsNothing);
@@ -169,8 +166,9 @@ void main() {
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
 
-      final airplane =
-          game.world.children.whereType<AirplaneToyComponent>().single;
+      final airplane = game.world.children
+          .whereType<AirplaneToyComponent>()
+          .single;
       expect(airplane.hasSprite, isTrue);
       expect(airplane.spriteAssetFile, equals(WorldAssets.airplaneSprite));
       expect(game.hasAllSpritesLoaded, isTrue);
@@ -186,11 +184,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
 
       Future<void> pumpFrames(int frames) async {
         for (var i = 0; i < frames; i++) {
@@ -243,11 +237,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       // Line up vertically with the first approaching cloud.
@@ -266,10 +256,7 @@ void main() {
         );
       }
 
-      expect(
-        audio.played.any((e) => e.cue == SoundCue.cloudPuff),
-        isTrue,
-      );
+      expect(audio.played.any((e) => e.cue == SoundCue.cloudPuff), isTrue);
       expect(
         game.world.children.whereType<ParticleSystemComponent>(),
         isNotEmpty,
@@ -279,14 +266,16 @@ void main() {
       var iterations = 0;
       while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final approaching = game.controller.targets
-            .where(
-              (t) =>
-                  t.isCollectible &&
-                  t.position.dx >= AirplaneSkyController.fixedAirplaneX - 80,
-            )
-            .toList()
-          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        final approaching =
+            game.controller.targets
+                .where(
+                  (t) =>
+                      t.isCollectible &&
+                      t.position.dx >=
+                          AirplaneSkyController.fixedAirplaneX - 80,
+                )
+                .toList()
+              ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
         if (approaching.isNotEmpty) {
           await _dragSkyToAltitude(tester, game, approaching.first.position.dy);
         } else {
@@ -377,22 +366,25 @@ void main() {
         audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
         isTrue,
       );
-      final airplane =
-          game.world.children.whereType<AirplaneToyComponent>().single;
+      final airplane = game.world.children
+          .whereType<AirplaneToyComponent>()
+          .single;
       expect(airplane.children.whereType<ScaleEffect>(), isNotEmpty);
 
       // Collect 5 collectibles by dragging the sky: celebration runs without loudAlert fanfare.
       var iterations = 0;
       while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final approaching = game.controller.targets
-            .where(
-              (t) =>
-                  t.isCollectible &&
-                  t.position.dx >= AirplaneSkyController.fixedAirplaneX - 80,
-            )
-            .toList()
-          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        final approaching =
+            game.controller.targets
+                .where(
+                  (t) =>
+                      t.isCollectible &&
+                      t.position.dx >=
+                          AirplaneSkyController.fixedAirplaneX - 80,
+                )
+                .toList()
+              ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
         if (approaching.isNotEmpty) {
           await _dragSkyToAltitude(tester, game, approaching.first.position.dy);
         } else {
@@ -408,150 +400,131 @@ void main() {
     },
   );
 
-  testWidgets(
-    'resting palm never freezes or fights a dragging finger',
-    (tester) async {
-      final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
-      audio.played.clear();
-
-      Future<void> pumpFrames(int frames) async {
-        for (var i = 0; i < frames; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          expect(
-            game.controller.airplanePosition.dx,
-            equals(AirplaneSkyController.fixedAirplaneX),
-          );
-        }
-      }
-
-      const palmStartY = 820.0;
-      const palmMoveDy = 4.0;
-      const palmRestY = palmStartY + palmMoveDy;
-      final palm = await tester.startGesture(const Offset(200, palmStartY));
-      await tester.pump(const Duration(milliseconds: 20));
-      await palm.moveBy(const Offset(6, palmMoveDy));
-      await pumpFrames(30);
-      expect(game.controller.airplanePosition.dy, closeTo(palmRestY, 2));
-
-      final finger = await tester.startGesture(const Offset(960, 500));
-      await pumpFrames(4);
-      expect(game.controller.airplanePosition.dy, closeTo(palmRestY, 2));
-      await finger.moveTo(const Offset(960, 300));
-      await pumpFrames(30);
-      expect(game.controller.airplanePosition.dy, closeTo(300, 2));
-
-      await palm.moveBy(const Offset(0, -200));
-      await pumpFrames(10);
-      expect(game.controller.airplanePosition.dy, closeTo(300, 2));
-
-      await finger.up();
-      await pumpFrames(20);
-      expect(game.controller.airplanePosition.dy, closeTo(300, 14));
-
-      final heightBeforeTap = game.controller.airplanePosition.dy;
-      final tapAirplane = await tester.startGesture(
-        _virtualToScreen(tester, game, game.controller.airplanePosition),
-      );
-      await tester.pump(const Duration(milliseconds: 30));
-      await tapAirplane.up();
-      await tester.pump(const Duration(milliseconds: 30));
-      expect(game.controller.isBarrelRolling, isTrue);
-      expect(
-        audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
-        isTrue,
-      );
-      expect(
-        (game.controller.airplanePosition.dy - heightBeforeTap).abs(),
-        lessThan(20),
-      );
-      await palm.up();
-      await pumpFrames(2);
-
-      final steeringFinger = await tester.startGesture(const Offset(960, 650));
-      final secondPalm = await tester.startGesture(const Offset(720, 820));
-      await secondPalm.moveBy(const Offset(5, 3));
-      await pumpFrames(30);
-      expect(game.controller.airplanePosition.dy, closeTo(650, 2));
-      await steeringFinger.up();
-      await pumpFrames(20);
-      expect(game.controller.airplanePosition.dy, closeTo(650, 14));
-      await secondPalm.up();
-      await tester.pump(const Duration(milliseconds: 30));
-
-      // 0.8s Home hold returns cleanly to Home Hub.
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
-      await pumpStorybookFade(tester);
-      expect(find.byType(AirplaneSkyStage), findsNothing);
-      expect(find.bySemanticsLabel('Airplane Sky'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'a cancelled pointer never rolls the plane and frees steering',
-    (tester) async {
-      final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
-      audio.played.clear();
-
-      final planeScreen = _virtualToScreen(
-        tester,
-        game,
-        game.controller.airplanePosition,
-      );
-      final planeGesture = await tester.startGesture(planeScreen);
-      await tester.pump(const Duration(milliseconds: 30));
-      await planeGesture.cancel();
-      await tester.pump(const Duration(milliseconds: 30));
-      expect(game.controller.isBarrelRolling, isFalse);
-      expect(
-        audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
-        isFalse,
-      );
-
-      final steerer = await tester.startGesture(const Offset(960, 500));
-      await steerer.moveTo(const Offset(960, 300));
-      await tester.pump(const Duration(milliseconds: 50));
-      await steerer.cancel();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      final newFinger = await tester.startGesture(const Offset(960, 750));
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(game.controller.airplanePosition.dy, closeTo(750, 2));
-      await newFinger.up();
-      await tester.pump(const Duration(milliseconds: 30));
-    },
-  );
-
-  testWidgets('holding Home does not steer the plane', (tester) async {
+  testWidgets('resting palm never freezes or fights a dragging finger', (
+    tester,
+  ) async {
     final audio = _FakeAudioPort();
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-    final game = await _enterAirplaneSky(
-      tester,
-      audio: audio,
-      clock: clock,
+    final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
+    audio.played.clear();
+
+    Future<void> pumpFrames(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          game.controller.airplanePosition.dx,
+          equals(AirplaneSkyController.fixedAirplaneX),
+        );
+      }
+    }
+
+    const palmStartY = 820.0;
+    const palmMoveDy = 4.0;
+    const palmRestY = palmStartY + palmMoveDy;
+    final palm = await tester.startGesture(const Offset(200, palmStartY));
+    await tester.pump(const Duration(milliseconds: 20));
+    await palm.moveBy(const Offset(6, palmMoveDy));
+    await pumpFrames(30);
+    expect(game.controller.airplanePosition.dy, closeTo(palmRestY, 2));
+
+    final finger = await tester.startGesture(const Offset(960, 500));
+    await pumpFrames(4);
+    expect(game.controller.airplanePosition.dy, closeTo(palmRestY, 2));
+    await finger.moveTo(const Offset(960, 300));
+    await pumpFrames(30);
+    expect(game.controller.airplanePosition.dy, closeTo(300, 2));
+
+    await palm.moveBy(const Offset(0, -200));
+    await pumpFrames(10);
+    expect(game.controller.airplanePosition.dy, closeTo(300, 2));
+
+    await finger.up();
+    await pumpFrames(20);
+    expect(game.controller.airplanePosition.dy, closeTo(300, 14));
+
+    final heightBeforeTap = game.controller.airplanePosition.dy;
+    final tapAirplane = await tester.startGesture(
+      _virtualToScreen(tester, game, game.controller.airplanePosition),
     );
+    await tester.pump(const Duration(milliseconds: 30));
+    await tapAirplane.up();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(game.controller.isBarrelRolling, isTrue);
+    expect(
+      audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
+      isTrue,
+    );
+    expect(
+      (game.controller.airplanePosition.dy - heightBeforeTap).abs(),
+      lessThan(20),
+    );
+    await palm.up();
+    await pumpFrames(2);
+
+    final steeringFinger = await tester.startGesture(const Offset(960, 650));
+    final secondPalm = await tester.startGesture(const Offset(720, 820));
+    await secondPalm.moveBy(const Offset(5, 3));
+    await pumpFrames(30);
+    expect(game.controller.airplanePosition.dy, closeTo(650, 2));
+    await steeringFinger.up();
+    await pumpFrames(20);
+    expect(game.controller.airplanePosition.dy, closeTo(650, 14));
+    await secondPalm.up();
+    await tester.pump(const Duration(milliseconds: 30));
+
+    // Two-tap Home returns cleanly to Home Hub.
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    expect(find.byType(AirplaneSkyStage), findsNothing);
+    expect(find.bySemanticsLabel('Airplane Sky'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled pointer never rolls the plane and frees steering', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
+    audio.played.clear();
+
+    final planeScreen = _virtualToScreen(
+      tester,
+      game,
+      game.controller.airplanePosition,
+    );
+    final planeGesture = await tester.startGesture(planeScreen);
+    await tester.pump(const Duration(milliseconds: 30));
+    await planeGesture.cancel();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(game.controller.isBarrelRolling, isFalse);
+    expect(
+      audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
+      isFalse,
+    );
+
+    final steerer = await tester.startGesture(const Offset(960, 500));
+    await steerer.moveTo(const Offset(960, 300));
+    await tester.pump(const Duration(milliseconds: 50));
+    await steerer.cancel();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final newFinger = await tester.startGesture(const Offset(960, 750));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(game.controller.airplanePosition.dy, closeTo(750, 2));
+    await newFinger.up();
+    await tester.pump(const Duration(milliseconds: 30));
+  });
+
+  testWidgets('touching Home does not steer the plane', (tester) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
     final startY = game.controller.airplanePosition.dy;
 
     final hold = await tester.startGesture(
-      tester.getCenter(find.byType(HomeHoldButton)),
+      tester.getCenter(find.byType(HomeButton)),
     );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -570,11 +543,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
-      final game = await _enterAirplaneSky(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);

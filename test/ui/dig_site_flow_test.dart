@@ -10,9 +10,10 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -121,7 +122,7 @@ void main() {
         equals(ConstructionVehicle.excavator),
       );
 
-      final homeRect = tester.getRect(find.byType(HomeHoldButton));
+      final homeRect = tester.getRect(find.byType(HomeButton));
       final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
       final switcherRect = tester.getRect(find.byType(VehicleSwitcherBar));
       expect(switcherRect.left, greaterThan(homeRect.right + 16));
@@ -154,7 +155,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(Text), findsNothing);
 
-      final homeRect = tester.getRect(find.byType(HomeHoldButton));
+      final homeRect = tester.getRect(find.byType(HomeButton));
       final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
       final switcherRect = tester.getRect(find.byType(VehicleSwitcherBar));
       expect(switcherRect.left, greaterThan(homeRect.right + 8));
@@ -352,8 +353,9 @@ void main() {
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(game.controller.isReacting, isTrue);
-      final firstScale =
-          game.vehicleComponent.children.whereType<ScaleEffect>().single;
+      final firstScale = game.vehicleComponent.children
+          .whereType<ScaleEffect>()
+          .single;
       expect(
         game.vehicleComponent.children.whereType<RotateEffect>(),
         hasLength(1),
@@ -362,8 +364,9 @@ void main() {
       clock.advance(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
-      final replacedScale =
-          game.vehicleComponent.children.whereType<ScaleEffect>().single;
+      final replacedScale = game.vehicleComponent.children
+          .whereType<ScaleEffect>()
+          .single;
       expect(replacedScale, isNot(same(firstScale)));
       expect(
         game.vehicleComponent.children.whereType<RotateEffect>(),
@@ -375,14 +378,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(game.controller.isReacting, isTrue);
-      expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
-        isEmpty,
-      );
-      expect(
-        game.vehicleComponent.children.whereType<RotateEffect>(),
-        isEmpty,
-      );
+      expect(game.vehicleComponent.children.whereType<ScaleEffect>(), isEmpty);
+      expect(game.vehicleComponent.children.whereType<RotateEffect>(), isEmpty);
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(
@@ -402,10 +399,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(game.controller.isReacting, isTrue);
-      expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
-        isEmpty,
-      );
+      expect(game.vehicleComponent.children.whereType<ScaleEffect>(), isEmpty);
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(game.controller.isDumpTruckLoaded, isFalse);
@@ -521,12 +515,7 @@ void main() {
       expect(find.byType(DriveControlPad), findsOneWidget);
       expect(find.byType(VehicleActionButton), findsOneWidget);
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
       expect(find.byType(DigSiteStage), findsNothing);
       expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);

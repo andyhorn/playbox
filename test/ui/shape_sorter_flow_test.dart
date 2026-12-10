@@ -9,10 +9,11 @@ import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -96,67 +97,58 @@ Offset _toScreen(ShapeSorterGame game, Offset virtualPoint) {
 }
 
 void main() {
-  test(
-    'buildSorterShapePath produces valid non-empty toddler silhouettes for all 12 shapes including crescent moon and wide oval',
-    () {
-      const boxSize = Size(184, 184);
-      final boundsByShape = <SorterShapeKind, Rect>{};
+  test('buildSorterShapePath produces valid non-empty toddler silhouettes for all 12 shapes including crescent moon and wide oval', () {
+    const boxSize = Size(184, 184);
+    final boundsByShape = <SorterShapeKind, Rect>{};
 
-      for (final shape in SorterShapeKind.values) {
-        final path = buildSorterShapePath(shape, boxSize);
-        final bounds = path.getBounds();
-        boundsByShape[shape] = bounds;
+    for (final shape in SorterShapeKind.values) {
+      final path = buildSorterShapePath(shape, boxSize);
+      final bounds = path.getBounds();
+      boundsByShape[shape] = bounds;
 
-        expect(
-          bounds.isEmpty,
-          isFalse,
-          reason: '$shape path should have non-empty bounds',
-        );
-        expect(
-          bounds.width,
-          greaterThan(boxSize.width * 0.45),
-          reason: '$shape should fill a chunky toddler-friendly width',
-        );
-        expect(
-          bounds.height,
-          greaterThan(boxSize.height * 0.45),
-          reason: '$shape should fill a chunky toddler-friendly height',
-        );
-        expect(
-          bounds.width,
-          lessThanOrEqualTo(boxSize.width * 1.15),
-          reason: '$shape should stay reasonably sized inside the shape slot',
-        );
-        expect(
-          bounds.height,
-          lessThanOrEqualTo(boxSize.height * 1.15),
-          reason: '$shape should stay reasonably sized inside the shape slot',
-        );
-        expect(
-          (bounds.center - const Offset(92, 92)).distance,
-          lessThan(24),
-          reason: '$shape should stay visually centered in the shape slot',
-        );
-      }
-
-      // Oval must be unmistakably wide horizontally compared to circle.
-      final circleBounds = boundsByShape[SorterShapeKind.circle]!;
-      final ovalBounds = boundsByShape[SorterShapeKind.oval]!;
       expect(
-        circleBounds.width / circleBounds.height,
-        closeTo(1.0, 0.05),
+        bounds.isEmpty,
+        isFalse,
+        reason: '$shape path should have non-empty bounds',
       );
       expect(
-        ovalBounds.width / ovalBounds.height,
-        greaterThan(1.55),
+        bounds.width,
+        greaterThan(boxSize.width * 0.45),
+        reason: '$shape should fill a chunky toddler-friendly width',
       );
+      expect(
+        bounds.height,
+        greaterThan(boxSize.height * 0.45),
+        reason: '$shape should fill a chunky toddler-friendly height',
+      );
+      expect(
+        bounds.width,
+        lessThanOrEqualTo(boxSize.width * 1.15),
+        reason: '$shape should stay reasonably sized inside the shape slot',
+      );
+      expect(
+        bounds.height,
+        lessThanOrEqualTo(boxSize.height * 1.15),
+        reason: '$shape should stay reasonably sized inside the shape slot',
+      );
+      expect(
+        (bounds.center - const Offset(92, 92)).distance,
+        lessThan(24),
+        reason: '$shape should stay visually centered in the shape slot',
+      );
+    }
 
-      // Crescent moon should contain its curved left body and carve out its inner right cavity.
-      final moonPath = buildSorterShapePath(SorterShapeKind.moon, boxSize);
-      expect(moonPath.contains(const Offset(44, 92)), isTrue);
-      expect(moonPath.contains(const Offset(122, 82)), isFalse);
-    },
-  );
+    // Oval must be unmistakably wide horizontally compared to circle.
+    final circleBounds = boundsByShape[SorterShapeKind.circle]!;
+    final ovalBounds = boundsByShape[SorterShapeKind.oval]!;
+    expect(circleBounds.width / circleBounds.height, closeTo(1.0, 0.05));
+    expect(ovalBounds.width / ovalBounds.height, greaterThan(1.55));
+
+    // Crescent moon should contain its curved left body and carve out its inner right cavity.
+    final moonPath = buildSorterShapePath(SorterShapeKind.moon, boxSize);
+    expect(moonPath.contains(const Offset(44, 92)), isTrue);
+    expect(moonPath.contains(const Offset(122, 82)), isFalse);
+  });
 
   testWidgets(
     'entering Shape Sorter from Home Hub shows wooden board with 3 cutouts, 3 tray shapes, Home hold button, and zero Text',
@@ -164,15 +156,11 @@ void main() {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
 
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
 
       expect(find.byType(ShapeSorterStage), findsOneWidget);
       expect(find.byType(GameWidget<ShapeSorterGame>), findsOneWidget);
-      expect(find.byType(HomeHoldButton), findsOneWidget);
+      expect(find.byType(HomeButton), findsOneWidget);
       expect(find.byType(Text), findsNothing);
 
       expect(
@@ -204,11 +192,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       // Drop first shape over a DIFFERENT cutout -> smooth bounce-back with zero buzzers.
@@ -270,11 +254,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       final piece = game.controller.pieces.first;
@@ -303,20 +283,18 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       final overlay = game.world.children
           .whereType<ShapeCelebrationOverlayComponent>()
           .single;
-      final nightSky =
-          game.world.children.whereType<stage.NightSkyComponent>().single;
-      final pieces =
-          game.world.children.whereType<ShapePieceComponent>().toList();
+      final nightSky = game.world.children
+          .whereType<stage.NightSkyComponent>()
+          .single;
+      final pieces = game.world.children
+          .whereType<ShapePieceComponent>()
+          .toList();
 
       expect(overlay.isCelebrationVisible, isFalse);
       expect(overlay.activeConfettiCount, equals(0));
@@ -419,11 +397,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
 
       final piece = game.controller.pieces.first;
       final cutout = game.controller.cutoutFor(piece.shape);
@@ -448,12 +422,7 @@ void main() {
 
       expect(game.controller.pieceFor(piece.shape).isMatched, isTrue);
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
       expect(find.byType(ShapeSorterStage), findsNothing);
       expect(find.bySemanticsLabel('Shape Sorter'), findsOneWidget);
@@ -465,11 +434,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
-      final game = await _enterShapeSorter(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterShapeSorter(tester, audio: audio, clock: clock);
 
       // Start a 10-minute Wind-Down timer from Parent Corner.
       await _holdAndAdvance(
@@ -508,12 +473,15 @@ void main() {
       expect(game.controller.isSleeping, isTrue);
       expect(game.backgroundColor(), equals(ShapeSorterGame.nightSkyColor));
 
-      final nightSky =
-          game.world.children.whereType<stage.NightSkyComponent>().single;
-      final board =
-          game.world.children.whereType<ShapeSorterBoardComponent>().single;
-      final pieces =
-          game.world.children.whereType<ShapePieceComponent>().toList();
+      final nightSky = game.world.children
+          .whereType<stage.NightSkyComponent>()
+          .single;
+      final board = game.world.children
+          .whereType<ShapeSorterBoardComponent>()
+          .single;
+      final pieces = game.world.children
+          .whereType<ShapePieceComponent>()
+          .toList();
       expect(nightSky.priority, greaterThan(board.priority));
       for (final shapePiece in pieces) {
         expect(nightSky.priority, greaterThan(shapePiece.priority));

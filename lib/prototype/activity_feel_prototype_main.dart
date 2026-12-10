@@ -5,7 +5,7 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/prototype/count_play_prototype_game.dart';
 import 'package:playbox/prototype/find_activity_prototype_game.dart';
 import 'package:playbox/prototype/prototype_state.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 
 /// THROWAWAY PROTOTYPE ENTRYPOINT (Ticket 11: Activity feel-test prototype).
 ///
@@ -89,10 +89,14 @@ class _ActivityFeelPrototypeScreenState
   FlameGame _createGame(PrototypeStage stage) {
     return switch (stage) {
       PrototypeStage.countPlay => CountPlayPrototypeGame(state: _state),
-      PrototypeStage.letterFind =>
-        FindActivityPrototypeGame(state: _state, isNumberMode: false),
-      PrototypeStage.numberFind =>
-        FindActivityPrototypeGame(state: _state, isNumberMode: true),
+      PrototypeStage.letterFind => FindActivityPrototypeGame(
+        state: _state,
+        isNumberMode: false,
+      ),
+      PrototypeStage.numberFind => FindActivityPrototypeGame(
+        state: _state,
+        isNumberMode: true,
+      ),
     };
   }
 
@@ -102,7 +106,7 @@ class _ActivityFeelPrototypeScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Home hold completed (0.8s) — cycled to ${_state.stage.label}',
+          'Home button confirmed (two-tap) — cycled to ${_state.stage.label}',
         ),
         duration: const Duration(milliseconds: 1400),
       ),
@@ -122,12 +126,12 @@ class _ActivityFeelPrototypeScreenState
               game: _game,
             ),
           ),
-          // Top-left HomeHoldButton (real v1 0.8s hold widget).
+          // Top-left HomeButton (toddler-friendly two-tap Home widget).
           Positioned(
             top: 16,
             left: 16,
             child: SafeArea(
-              child: HomeHoldButton(
+              child: HomeButton(
                 clock: _clock,
                 onReturnHome: _handleHomeCompleted,
               ),
@@ -182,9 +186,7 @@ class _ActivityFeelPrototypeScreenState
               top: 84,
               right: 16,
               bottom: 92,
-              child: SafeArea(
-                child: _TuningDrawer(state: _state),
-              ),
+              child: SafeArea(child: _TuningDrawer(state: _state)),
             ),
           // Collapsible bottom Prototype Switcher & live telemetry readout.
           Positioned(
@@ -281,7 +283,8 @@ class _PulsingSpeakerButtonState extends State<_PulsingSpeakerButton>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: opacity),
+                        color: const Color(0xFFF59E0B)
+                            .withValues(alpha: opacity),
                         width: 4,
                       ),
                     ),

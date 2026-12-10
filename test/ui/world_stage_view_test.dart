@@ -16,7 +16,7 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
@@ -78,7 +78,7 @@ class _TestStageShell extends StatelessWidget {
 
 void main() {
   testWidgets(
-    'WorldStageView routes Fire Station directly to FireStationStage with top-left HomeHoldButton',
+    'WorldStageView routes Fire Station directly to FireStationStage with top-left HomeButton',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -121,17 +121,18 @@ void main() {
       expect(truckSlots.single.fallback, isA<FireTruckComponent>());
       expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
 
-      final homeButton = find.byType(HomeHoldButton);
+      final homeButton = find.byType(HomeButton);
       expect(homeButton, findsOneWidget);
       final topLeft = tester.getTopLeft(homeButton);
       expect(topLeft.dx, equals(16.0));
       expect(topLeft.dy, equals(16.0));
 
-      final gesture = await tester.startGesture(tester.getCenter(homeButton));
+      // First tap arms without exiting; second tap confirms return home.
+      await tester.tap(homeButton);
       await tester.pump();
-      clock.advance(const Duration(milliseconds: 800));
-      await tester.pump(const Duration(milliseconds: 16));
-      await gesture.up();
+      expect(returnedHome, isFalse);
+
+      await tester.tap(homeButton);
       await tester.pump();
 
       expect(returnedHome, isTrue);
@@ -187,7 +188,7 @@ void main() {
       expect(game.controller.viewportSize, equals(const Size(1366, 1024)));
       expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);
 
-      final homeButton = find.byType(HomeHoldButton);
+      final homeButton = find.byType(HomeButton);
       expect(homeButton, findsOneWidget);
       final topLeft = tester.getTopLeft(homeButton);
       expect(topLeft.dx, equals(16.0));
@@ -196,7 +197,7 @@ void main() {
   );
 
   testWidgets(
-    'WorldStageView routes Phase 2 destinations directly to full Flame stages with HomeHoldButton and Wind-Down support',
+    'WorldStageView routes Phase 2 destinations directly to full Flame stages with HomeButton and Wind-Down support',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -308,7 +309,7 @@ void main() {
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
         }
 
-        final homeButton = find.byType(HomeHoldButton);
+        final homeButton = find.byType(HomeButton);
         expect(homeButton, findsOneWidget);
         expect(tester.getTopLeft(homeButton), equals(const Offset(16.0, 16.0)));
 
@@ -327,11 +328,11 @@ void main() {
           equals([SoundCue.windDownYawn, SoundCue.windDownChime]),
         );
 
-        final gesture = await tester.startGesture(tester.getCenter(homeButton));
+        await tester.tap(homeButton);
         await tester.pump();
-        clock.advance(const Duration(milliseconds: 800));
-        await tester.pump(const Duration(milliseconds: 16));
-        await gesture.up();
+        expect(returnedHome, isFalse);
+
+        await tester.tap(homeButton);
         await tester.pump();
 
         expect(returnedHome, isTrue);

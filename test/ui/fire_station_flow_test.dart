@@ -12,9 +12,10 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
-import 'package:playbox/ui/home_hold_button.dart';
+import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -143,15 +144,11 @@ void main() {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
 
-      final game = await _enterFireStation(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
 
       expect(find.byType(FireStationStage), findsOneWidget);
       expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
-      expect(find.byType(HomeHoldButton), findsOneWidget);
+      expect(find.byType(HomeButton), findsOneWidget);
 
       expect(
         game.world.children.whereType<FireStationBackdrop>(),
@@ -161,10 +158,7 @@ void main() {
         game.world.children.whereType<RiveActorSlot<FireTruckComponent>>(),
         hasLength(1),
       );
-      expect(
-        game.world.children.whereType<FireSlotComponent>(),
-        hasLength(6),
-      );
+      expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
       expect(game.controller.activeFires.length, inInclusiveRange(2, 3));
 
       await tester.runAsync(() => game.preloadSprites());
@@ -183,11 +177,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterFireStation(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       final fire = game.controller.activeFires.first;
@@ -293,11 +283,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterFireStation(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       final initialFires = game.controller.activeFires.toList();
@@ -350,11 +336,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterFireStation(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
 
       final palm = await tester.startGesture(const Offset(900, 180));
       await tester.pump(const Duration(milliseconds: 20));
@@ -373,12 +355,7 @@ void main() {
       expect(game.controller.isSlotActive(fires[0].slotIndex), isFalse);
       expect(game.controller.isSlotActive(fires[1].slotIndex), isFalse);
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
       expect(find.byType(FireStationStage), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
@@ -390,11 +367,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
-      final game = await _enterFireStation(
-        tester,
-        audio: audio,
-        clock: clock,
-      );
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
       audio.played.clear();
 
       await _holdAndAdvance(
@@ -585,12 +558,7 @@ void main() {
       expect(rive.bindings, hasLength(1));
       expect(rive.bindings.first.disposeCount, equals(0));
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.byType(HomeHoldButton),
-        const Duration(milliseconds: 800),
-      );
+      await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
       expect(find.byType(FireStationStage), findsNothing);
       expect(rive.bindings.first.disposeCount, equals(1));
