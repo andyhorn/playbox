@@ -127,11 +127,8 @@ class AirplaneSkyController extends ChangeNotifier {
   /// Fixed virtual landscape viewport size for the Airplane Sky canvas.
   static const Size defaultViewportSize = Size(1366, 1024);
 
-  /// Anchored horizontal coordinate for the Airplane Toy in virtual World space.
-  static const double fixedAirplaneX = 340.0;
-
   /// Initial cruising center coordinate for the Airplane Toy.
-  static const Offset defaultAirplanePosition = Offset(fixedAirplaneX, 480);
+  static const Offset defaultAirplanePosition = Offset(340, 480);
 
   /// Display dimensions for the Airplane Toy matching `airplane.png` aspect ratio.
   static const Size defaultAirplaneSize = Size(216, 128);
@@ -142,7 +139,7 @@ class AirplaneSkyController extends ChangeNotifier {
   /// Maximum upward or downward nose-pitch angle in radians during vertical flight.
   static const double maxNosePitchRadians = 0.42;
 
-  /// Top vertical glide speed toward the finger height in virtual units per second.
+  /// Top 2D glide speed toward the finger in virtual units per second.
   static const double maxFollowSpeed = 680.0;
 
   /// Longest press-to-lift time that still counts as a barrel-roll tap.
@@ -204,16 +201,16 @@ class AirplaneSkyController extends ChangeNotifier {
       StreamController<AirplaneSkyEffectEvent>.broadcast(sync: true);
 
   Offset _airplanePosition = defaultAirplanePosition;
-  double _verticalVelocity = 0.0;
+  Offset _velocity = Offset.zero;
   double _airplanePitchRadians = 0.0;
-  double _cruiseAltitude = defaultAirplanePosition.dy;
+  Offset _cruisePosition = defaultAirplanePosition;
   double _flightTime = 0.0;
   double _skyScrollOffset = 0.0;
   double _spawnCooldown = targetSpawnIntervalSeconds;
 
   final Map<int, _TrackedPointer> _pointers = {};
   int? _steeringPointer;
-  double? _targetAltitude;
+  Offset? _targetPosition;
   bool _disposed = false;
   int _nextTargetId = 1;
   int _collectedCount = 0;
@@ -235,6 +232,9 @@ class AirplaneSkyController extends ChangeNotifier {
 
   /// Current nose-pitch tilt angle in radians (negative climbs up, positive dives down).
   double get airplanePitchRadians => _airplanePitchRadians;
+
+  /// Current horizontal flight velocity in virtual units per second.
+  double get airplaneHorizontalVelocity => _velocity.dx;
 
   /// Cumulative horizontal sky scroll offset for parallax clouds and backdrop.
   double get skyScrollOffset => _skyScrollOffset;
@@ -282,15 +282,18 @@ class AirplaneSkyController extends ChangeNotifier {
         .toDouble();
   }
 
-  /// Clamps [position] to [fixedAirplaneX] and vertical [safeFlightBounds].
+  /// Clamps [position] cleanly inside [safeFlightBounds].
   Offset clampFlightPosition(Offset position) {
-    return Offset(fixedAirplaneX, clampFlightAltitude(position.dy));
+    return Offset(
+      position.dx.clamp(safeFlightBounds.left, safeFlightBounds.right).toDouble(),
+      clampFlightAltitude(position.dy),
+    );
   }
 
   /// Handles a raw canvas pointer down at [position] in virtual World space.
   ///
   /// During daytime flight, a pointer landing in empty sky steers the plane to
-  /// that height when nothing else is steering. A pointer landing on the
+  /// that 2D point when nothing else is steering. A pointer landing on the
   /// Airplane Toy is a barrel-roll candidate until it moves past [touchSlop].
   /// During Wind-Down, tapping anywhere plays sleepy yawns/chimes with Zzzs.
   void handlePointerDown(int pointer, Offset position) {
@@ -309,15 +312,15 @@ class AirplaneSkyController extends ChangeNotifier {
     );
     if (!onAirplane && _steeringPointer == null) {
       _steeringPointer = pointer;
-      _targetAltitude = clampFlightAltitude(position.dy);
+      _targetPosition = clampFlightPosition(position);
     }
   }
 
   /// Handles a raw canvas pointer move at [position] in virtual World space.
   ///
-  /// The steering pointer keeps setting the target height. Any other pointer
-  /// that moves past [touchSlop] from its touch-down point takes steering,
-  /// unless it has already lost steering once.
+  /// The steering pointer keeps setting the 2D target position. Any other
+  /// pointer that moves past [touchSlop] from its touch-down point takes
+  /// steering, unless it has already lost steering once.
   void handlePointerMove(int pointer, Offset position) {
     if (_disposed) return;
     final tracked = _pointers[pointer];
@@ -329,14 +332,14 @@ class AirplaneSkyController extends ChangeNotifier {
     }
 
     if (_steeringPointer == pointer) {
-      _targetAltitude = clampFlightAltitude(position.dy);
+      _targetPosition = clampFlightPosition(position);
     } else if (pastSlop && !tracked.lostSteering) {
       final previousSteerer = _steeringPointer;
       if (previousSteerer != null) {
         _pointers[previousSteerer]?.lostSteering = true;
       }
       _steeringPointer = pointer;
-      _targetAltitude = clampFlightAltitude(position.dy);
+      _targetPosition = clampFlightPosition(position);
     }
   }
 
@@ -344,7 +347,7 @@ class AirplaneSkyController extends ChangeNotifier {
   ///
   /// A quick, nearly stationary lift of a pointer that landed on the Airplane
   /// Toy triggers a barrel roll. A lifting steerer leaves the target active so
-  /// the plane finishes gliding to the last finger height.
+  /// the plane finishes gliding to the last finger position.
   void handlePointerUp(int pointer, Offset position) {
     if (_disposed) return;
     final tracked = _removePointer(pointer);
@@ -622,36 +625,43 @@ class AirplaneSkyController extends ChangeNotifier {
   }
 
   void _updateAirplaneMotion(double dt) {
-    final targetAltitude = _targetAltitude;
-    if (targetAltitude != null && !isSleeping) {
-      final followVelocity =
-          (targetAltitude - _airplanePosition.dy) * _followGain;
-      _verticalVelocity =
-          followVelocity.clamp(-maxFollowSpeed, maxFollowSpeed).toDouble();
-      final nextY = clampFlightAltitude(
-        _airplanePosition.dy + _verticalVelocity * dt,
+    final targetPosition = _targetPosition;
+    if (targetPosition != null && !isSleeping) {
+      final delta = targetPosition - _airplanePosition;
+      final distance = delta.distance;
+      if (distance > 0) {
+        final speed = math.min(distance * _followGain, maxFollowSpeed);
+        _velocity = delta * (speed / distance);
+      } else {
+        _velocity = Offset.zero;
+      }
+      final nextPosition = clampFlightPosition(
+        _airplanePosition + _velocity * dt,
       );
-      _airplanePosition = Offset(fixedAirplaneX, nextY);
-      final arrived = (targetAltitude - nextY).abs() <= _followArrivalDistance;
+      _airplanePosition = nextPosition;
+      final arrived =
+          (targetPosition - nextPosition).distance <= _followArrivalDistance;
       if (_steeringPointer == null && arrived) {
-        _cruiseAltitude = targetAltitude;
-        _targetAltitude = null;
+        _cruisePosition = targetPosition;
+        _targetPosition = null;
       }
     } else {
       final decay = math.exp(-_glideDamping * dt);
-      _verticalVelocity *= decay;
+      _velocity = _velocity * decay;
       final bobFrequency = isSleeping ? 1.1 : 2.2;
       final bobAmplitude = isSleeping ? 12.0 : 10.0;
       final gentleBobOffset = math.sin(_flightTime * bobFrequency) * bobAmplitude;
-      final desiredY = clampFlightAltitude(_cruiseAltitude + gentleBobOffset);
-      final nextY = _airplanePosition.dy +
-          (desiredY - _airplanePosition.dy) * math.min(1.0, dt * 3.5);
-      _airplanePosition = Offset(fixedAirplaneX, clampFlightAltitude(nextY));
+      final desiredY = clampFlightAltitude(_cruisePosition.dy + gentleBobOffset);
+      final blend = math.min(1.0, dt * 3.5);
+      final desiredPosition = Offset(_cruisePosition.dx, desiredY);
+      _airplanePosition = clampFlightPosition(
+        Offset.lerp(_airplanePosition, desiredPosition, blend)!,
+      );
     }
 
     final targetPitch = isSleeping
         ? math.cos(_flightTime * 1.1) * 0.04
-        : ((_verticalVelocity / maxFollowSpeed).clamp(-1.0, 1.0)) *
+        : ((_velocity.dy / maxFollowSpeed).clamp(-1.0, 1.0)) *
             maxNosePitchRadians;
     final pitchBlend = math.min(1.0, dt * _pitchLerpRate);
     _airplanePitchRadians +=
@@ -690,13 +700,13 @@ class AirplaneSkyController extends ChangeNotifier {
       _targets.clear();
       _pointers.clear();
       _steeringPointer = null;
-      _targetAltitude = null;
-      _verticalVelocity = 0.0;
+      _targetPosition = null;
+      _velocity = Offset.zero;
       _isCelebrating = false;
       _celebrationEndsAt = null;
       _isBarrelRolling = false;
       _barrelRollElapsedSeconds = 0.0;
-      _cruiseAltitude = _airplanePosition.dy;
+      _cruisePosition = _airplanePosition;
     } else {
       _collectedCount = 0;
       _spawnCooldown = targetSpawnIntervalSeconds;

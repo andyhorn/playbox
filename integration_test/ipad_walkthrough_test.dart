@@ -222,8 +222,8 @@ void main() {
 
       final initialPlanePos = airplaneGame.controller.airplanePosition;
       expect(
-        initialPlanePos.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
+        initialPlanePos,
+        equals(AirplaneSkyController.defaultAirplanePosition),
       );
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
 
@@ -246,7 +246,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         airplaneGame.controller.airplanePosition.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
+        greaterThan(initialPlanePos.dx),
       );
       expect(
         airplaneGame.controller.airplanePosition.dy,

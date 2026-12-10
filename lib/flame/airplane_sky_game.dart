@@ -600,8 +600,24 @@ class AirplaneToyComponent extends PositionComponent
   void _renderContrailWisps(Canvas canvas) {
     final puffPaint = Paint()..color = const Color(0x99FFFFFF);
     final bob = math.sin(_elapsed * 12) * 3.0;
-    canvas.drawCircle(Offset(-18, size.y * 0.54 + bob), 11, puffPaint);
-    canvas.drawCircle(Offset(-44, size.y * 0.56 - bob), 8, puffPaint);
-    canvas.drawCircle(Offset(-66, size.y * 0.54 + bob * 0.6), 5.5, puffPaint);
+    final speedFactor = (controller.airplaneHorizontalVelocity /
+            AirplaneSkyController.maxFollowSpeed)
+        .clamp(-1.0, 1.0);
+    final trailStretch = 1.0 + speedFactor * 0.35;
+    canvas.drawCircle(
+      Offset(-18 * trailStretch, size.y * 0.54 + bob),
+      11,
+      puffPaint,
+    );
+    canvas.drawCircle(
+      Offset(-44 * trailStretch, size.y * 0.56 - bob),
+      8,
+      puffPaint,
+    );
+    canvas.drawCircle(
+      Offset(-66 * trailStretch, size.y * 0.54 + bob * 0.6),
+      5.5,
+      puffPaint,
+    );
   }
 }
