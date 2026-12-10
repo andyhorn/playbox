@@ -7,6 +7,7 @@ import 'package:playbox/controllers/shape_sorter_controller.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the Shape Sorter Activity Flame canvas with raw multi-touch pointer input.
@@ -94,7 +95,13 @@ class _ShapeSorterStageState extends State<ShapeSorterStage> {
       onPointerUp: (event) =>
           _game.handlePointerUp(event.pointer, event.localPosition),
       onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
-      child: GameWidget<ShapeSorterGame>(game: _game),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GameWidget<ShapeSorterGame>(game: _game),
+          const Positioned.fill(child: PaperGrainOverlay()),
+        ],
+      ),
     );
   }
 }

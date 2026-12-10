@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -16,6 +18,7 @@ import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
+import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
 class _TestClock implements Clock {
@@ -49,6 +52,8 @@ void main() {
       'assets/images/dirt_mound.png',
       'assets/images/block_pad.png',
       'assets/images/airplane.png',
+      'assets/images/shape_sorter_playmat.png',
+      'assets/images/move_forest_backdrop.png',
     ];
 
     expect(
@@ -74,6 +79,26 @@ void main() {
 
   test('Fire Station backdrop matches the 1366x1024 virtual stage', () async {
     final data = await rootBundle.load(WorldAssets.fireStationBackdropAsset);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    addTearDown(frame.image.dispose);
+
+    expect(frame.image.width, 1366);
+    expect(frame.image.height, 1024);
+  });
+
+  test('Shape Sorter playmat matches the 1366x1024 virtual stage', () async {
+    final data = await rootBundle.load(WorldAssets.shapeSorterPlaymatAsset);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    addTearDown(frame.image.dispose);
+
+    expect(frame.image.width, 1366);
+    expect(frame.image.height, 1024);
+  });
+
+  test('Move & Go forest backdrop matches the 1366x1024 virtual stage', () async {
+    final data = await rootBundle.load(WorldAssets.moveForestBackdropAsset);
     final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     addTearDown(frame.image.dispose);
@@ -119,7 +144,7 @@ void main() {
   });
 
   testWidgets(
-    'Fire Station, Dig Site, and Airplane Sky preload bundled 2D sprites cleanly',
+    'Fire Station, Dig Site, Airplane Sky, and Shape Sorter preload bundled 2D sprites cleanly',
     (tester) async {
     await tester.binding.setSurfaceSize(const Size(1366, 1024));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -251,8 +276,53 @@ void main() {
       unorderedEquals(WorldAssets.airplaneSkySpriteFiles),
     );
 
+    await tester.pumpWidget(
+      PlayboxApp(
+        key: const ValueKey('Shape Sorter'),
+        audio: const SilentAudioPort(),
+        clock: _TestClock(),
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Shape Sorter'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final shapeSorterGame = tester
+        .widget<GameWidget<ShapeSorterGame>>(
+          find.byType(GameWidget<ShapeSorterGame>),
+        )
+        .game!;
+    await tester.runAsync(() => shapeSorterGame.preloadSprites());
+    await tester.pump();
+
+    expect(shapeSorterGame.hasPlaymatSpriteLoaded, isTrue);
+
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    await tester.tap(find.bySemanticsLabel('Move & Go'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final moveAndGoGame = tester
+        .widget<GameWidget<MoveAndGoGame>>(
+          find.byType(GameWidget<MoveAndGoGame>),
+        )
+        .game!;
+    await tester.runAsync(() => moveAndGoGame.preloadSprites());
+    await tester.pump();
+
+    expect(moveAndGoGame.hasForestBackdropLoaded, isTrue);
+
     final loadedStageAssetPaths = {
       WorldAssets.fireStationBackdropAsset,
+      WorldAssets.shapeSorterPlaymatAsset,
+      WorldAssets.moveForestBackdropAsset,
       for (final file in {
         ...fireSpriteFiles,
         ...swayLayerFiles,

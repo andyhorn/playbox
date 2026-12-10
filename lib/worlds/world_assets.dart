@@ -69,6 +69,19 @@ abstract final class WorldAssets {
     fireStationCloud4,
   ];
 
+  /// Filename relative to [imagePrefix] for the painted Shape Sorter playmat.
+  static const String shapeSorterPlaymat = 'shape_sorter_playmat.png';
+
+  /// Flutter asset path for the painted Shape Sorter playmat.
+  static const String shapeSorterPlaymatAsset = '$imagePrefix$shapeSorterPlaymat';
+
+  /// Filename relative to [imagePrefix] for the painted Move & Go forest backdrop.
+  static const String moveForestBackdrop = 'move_forest_backdrop.png';
+
+  /// Flutter asset path for the painted Move & Go forest backdrop.
+  static const String moveForestBackdropAsset =
+      '$imagePrefix$moveForestBackdrop';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -127,12 +140,24 @@ abstract final class WorldAssets {
         for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Shape Sorter image asset paths.
+  static List<String> get shapeSorterImageAssetPaths => [
+        shapeSorterPlaymatAsset,
+      ];
+
+  /// Bundled Move & Go image asset paths.
+  static List<String> get moveAndGoImageAssetPaths => [
+        moveForestBackdropAsset,
+      ];
+
   /// Every active bundled PNG image used by the Home Hub and active Worlds.
   static List<String> get activeImageAssetPaths => [
         ...homeHubImageAssetPaths,
         ...fireStationImageAssetPaths,
         ...digSiteImageAssetPaths,
         ...airplaneSkyImageAssetPaths,
+        ...shapeSorterImageAssetPaths,
+        ...moveAndGoImageAssetPaths,
       ];
 
   /// Returns a [Paint] that dims a 2D sprite by [nightness] into Wind-Down.

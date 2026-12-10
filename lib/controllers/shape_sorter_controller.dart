@@ -192,16 +192,16 @@ class ShapeSorterController extends ChangeNotifier {
 
   /// Three upper-row cutout centers clear of the top-left Home and top-right Parent Gate.
   static const List<Offset> defaultCutoutCenters = [
-    Offset(323, 355),
-    Offset(683, 355),
-    Offset(1043, 355),
+    Offset(363, 338),
+    Offset(683, 338),
+    Offset(1003, 338),
   ];
 
   /// Three lower-tray resting centers aligned beneath the wooden board cutouts.
   static const List<Offset> defaultTrayCenters = [
-    Offset(323, 745),
-    Offset(683, 745),
-    Offset(1043, 745),
+    Offset(363, 681),
+    Offset(683, 681),
+    Offset(1003, 681),
   ];
 
   /// Radial magnetic snap distance around each matching cutout center.

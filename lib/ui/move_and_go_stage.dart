@@ -8,6 +8,8 @@ import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -22,6 +24,7 @@ class MoveAndGoStage extends StatefulWidget {
     required this.audio,
     this.initialEnvironment = MoveAndGoEnvironment.forestTrail,
     this.random,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Move & Go metadata supplying virtual canvas dimensions and daytime colors.
@@ -41,6 +44,9 @@ class MoveAndGoStage extends StatefulWidget {
 
   /// Optional seeded random generator for deterministic Prompt sequences.
   final math.Random? random;
+
+  /// Supplies Rive files for Actors; defaults to showing the Flame fallback.
+  final RiveActorPort riveActors;
 
   @override
   State<MoveAndGoStage> createState() => _MoveAndGoStageState();
@@ -64,7 +70,8 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
         oldWidget.initialEnvironment != widget.initialEnvironment ||
-        oldWidget.random != widget.random) {
+        oldWidget.random != widget.random ||
+        oldWidget.riveActors != widget.riveActors) {
       _controller.dispose();
       _initStage();
     }
@@ -83,6 +90,7 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
       controller: _controller,
       skyColor: widget.world.skyColor,
       groundColor: widget.world.groundColor,
+      riveActors: widget.riveActors,
     );
   }
 
@@ -114,6 +122,7 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
                     child: GameWidget<MoveAndGoGame>(game: _game),
                   ),
                 ),
+                const Positioned.fill(child: PaperGrainOverlay()),
                 if (!_controller.isSleeping)
                   Positioned.fill(
                     child: _RunnerArrows(

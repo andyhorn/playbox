@@ -17,4 +17,19 @@ abstract final class RiveActorContracts {
       RivePropertySpec('bounce', RivePropertyType.trigger),
     ],
   );
+
+  /// Move & Go rear-facing runner Actor.
+  static const moveRunner = RiveActorContract(
+    assetPath: 'assets/rive/move_runner.riv',
+    artboard: 'MoveRunner',
+    artboardSize: Size(220, 260),
+    stateMachine: 'MoveRunnerMachine',
+    viewModel: 'MoveRunner Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('pose', RivePropertyType.string),
+      RivePropertySpec('reactionProgress', RivePropertyType.number),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+    ],
+  );
 }

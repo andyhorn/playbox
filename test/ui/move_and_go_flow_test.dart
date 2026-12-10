@@ -8,12 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -239,7 +243,7 @@ void main() {
         isNotEmpty,
       );
       expect(
-        game.world.children.whereType<TrailRunnerComponent>(),
+        game.world.children.whereType<RiveActorSlot<TrailRunnerComponent>>(),
         hasLength(1),
       );
       expect(
@@ -1364,6 +1368,82 @@ void main() {
           MoveAndGoObstacleKind.cityAwning,
           MoveAndGoObstacleKind.cityTrafficLight,
         ]),
+      );
+    },
+  );
+
+  testWidgets(
+    'Move & Go mounts RiveActorSlot with moveRunner contract and WindDownFade',
+    (tester) async {
+      expect(
+        RiveActorContracts.moveRunner.assetPath,
+        equals('assets/rive/move_runner.riv'),
+      );
+      expect(RiveActorContracts.moveRunner.artboard, equals('MoveRunner'));
+      expect(
+        RiveActorContracts.moveRunner.artboardSize,
+        equals(const Size(220, 260)),
+      );
+      expect(
+        RiveActorContracts.moveRunner.stateMachine,
+        equals('MoveRunnerMachine'),
+      );
+      expect(
+        RiveActorContracts.moveRunner.viewModel,
+        equals('MoveRunner Data'),
+      );
+      expect(
+        RiveActorContracts.moveRunner.properties.map((p) => (p.name, p.type)),
+        containsAll([
+          ('isSleeping', RivePropertyType.boolean),
+          ('pose', RivePropertyType.string),
+          ('reactionProgress', RivePropertyType.number),
+          ('bounce', RivePropertyType.trigger),
+        ]),
+      );
+
+      final clock = _FakeClock(DateTime(2026, 4, 15, 10, 0));
+      final audio = _FakeAudioPort();
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      expect(game.runnerSlot, isA<RiveActorSlot<TrailRunnerComponent>>());
+      expect(game.runnerSlot.contract, equals(RiveActorContracts.moveRunner));
+      expect(game.fade.nightness, equals(0.0));
+      expect(
+        game.world.children.whereType<SleepAtmosphereComponent>(),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets(
+    'Move & Go celebration uses calm FloatingStarParticles and stage layers PaperGrainOverlay',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 4, 15, 10, 0));
+      final audio = _FakeAudioPort();
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      expect(find.byType(PaperGrainOverlay), findsOneWidget);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+
+      for (var i = 0; i < MoveAndGoController.promptsPerCelebration; i++) {
+        await _tapArrow(tester, game.controller.currentDirection);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+
+      expect(game.controller.phase, equals(MoveAndGoPhase.celebrating));
+      expect(
+        game.world.children.whereType<FloatingStarParticles>(),
+        isNotEmpty,
       );
     },
   );

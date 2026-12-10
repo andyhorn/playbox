@@ -57,5 +57,5 @@ The timed end-of-session state in which the Home Hub dims to a calm evening pale
 _Avoid_: Lockout, timeout, screen block.
 
 **Nightness**:
-The 0-1 eased value by which a World's visuals have dimmed into Wind-Down; 0 is day, 1 is full night. Components such as `NightSkyComponent` may take it through a general-purpose parameter, for example `opacity`.
+The 0-1 eased value by which a World's or Activity's visuals have dimmed into Wind-Down; 0 is day, 1 is full night. Components such as `NightSkyComponent` may take it through a general-purpose parameter, for example `opacity`.
 _Avoid_: dim level, fade value.

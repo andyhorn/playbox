@@ -5,8 +5,20 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/shape_sorter_controller.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/worlds/world_assets.dart';
+
+const Color _deepWalnut = Color(0xFF5A4032);
+const Color _nightOutline = Color(0xFF2B3544);
+
+Color _dimColorByNightness(Color dayColor, double nightness) {
+  if (nightness <= 0) return dayColor;
+  final dimmed = stage.dimGroundForWindDown(dayColor);
+  return Color.lerp(dayColor, dimmed, nightness.clamp(0.0, 1.0))!;
+}
 
 /// Builds a chunky, toddler-friendly vector [Path] for [shape] centered in [size].
 Path buildSorterShapePath(SorterShapeKind shape, Size size) {
@@ -269,7 +281,8 @@ class ShapeSorterGame extends FlameGame {
     required this.controller,
     this.skyColor = const Color(0xFFFFE0B2),
     this.boardColor = const Color(0xFFD7A86E),
-  }) : super(
+  })  : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+        super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
           ),
@@ -287,40 +300,62 @@ class ShapeSorterGame extends FlameGame {
   /// Daytime wooden board frame color.
   final Color boardColor;
 
+  final WindDownFade _fade;
+  ShapeSorterPlaymatComponent? _playmat;
   StreamSubscription<ShapeSorterEffectEvent>? _effectsSubscription;
   final List<ShapeCutoutComponent> _cutoutComponents = [];
   final List<ShapePieceComponent> _pieceComponents = [];
   ShapeCelebrationOverlayComponent? _celebrationOverlay;
+
+  /// The Wind-Down fade driving this Activity's dimming, for tests.
+  @visibleForTesting
+  WindDownFade get fade => _fade;
 
   /// Normalized progress (`0.0..1.0`) through the active 3-of-3 celebration.
   double get celebrationProgress =>
       _celebrationOverlay?.celebrationProgress ?? controller.celebrationProgress;
 
   @override
-  Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
+  Color backgroundColor() =>
+      Color.lerp(skyColor, nightSkyColor, _fade.nightness) ?? skyColor;
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
     final size = controller.viewportSize;
 
+    final playmat = ShapeSorterPlaymatComponent(
+      size: size,
+      fallbackColor: skyColor,
+      nightness: () => _fade.nightness,
+    )..priority = 0;
+    _playmat = playmat;
+    world.add(playmat);
+
     world.add(
       ShapeSorterBoardComponent(
         controller: controller,
         boardColor: boardColor,
+        nightness: () => _fade.nightness,
       )..priority = 1,
     );
 
     for (var i = 0; i < ShapeSorterController.shapesPerBoard; i++) {
-      final cutout = ShapeCutoutComponent(slotIndex: i, controller: controller)
-        ..priority = 5;
+      final cutout = ShapeCutoutComponent(
+        slotIndex: i,
+        controller: controller,
+        nightness: () => _fade.nightness,
+      )..priority = 5;
       _cutoutComponents.add(cutout);
       world.add(cutout);
     }
 
     for (var i = 0; i < ShapeSorterController.shapesPerBoard; i++) {
-      final piece = ShapePieceComponent(slotIndex: i, controller: controller)
-        ..priority = 10;
+      final piece = ShapePieceComponent(
+        slotIndex: i,
+        controller: controller,
+        nightness: () => _fade.nightness,
+      )..priority = 10;
       _pieceComponents.add(piece);
       world.add(piece);
     }
@@ -333,9 +368,16 @@ class ShapeSorterGame extends FlameGame {
     world.add(celebrationOverlay);
 
     world.add(
+      stage.SleepAtmosphereComponent(
+        viewportSize: size,
+        nightness: () => _fade.nightness,
+      )..priority = 24,
+    );
+
+    world.add(
       stage.NightSkyComponent(
         viewportSize: size,
-        isVisible: () => controller.isSleeping,
+        opacity: () => _fade.nightness,
         veilColor: nightSkyColor.withValues(alpha: 0.28),
       )..priority = 25,
     );
@@ -390,26 +432,14 @@ class ShapeSorterGame extends FlameGame {
           pieceComponent.cancelBounceBack();
           stage.playBounceEffect(
             pieceComponent,
-            targetScale: Vector2(1.16, 0.90),
+            targetScale: Vector2(1.14, 0.92),
           );
         }
-        final shapeColor = event.shape != null
-            ? ShapeSorterController.colorForShape(event.shape!)
-            : const Color(0xFFFFD54F);
         world.add(
-          stage.createBurstParticles(
+          stage.createFloatingStarParticles(
             origin: event.position,
-            color: const Color(0xFFFFD54F),
-            count: event.subdued ? 6 : 16,
-            lifespan: 0.7,
-          )..priority = 30,
-        );
-        world.add(
-          stage.createBurstParticles(
-            origin: event.position,
-            color: shapeColor,
-            count: event.subdued ? 5 : 12,
-            lifespan: 0.65,
+            count: event.subdued ? 4 : 8,
+            lifespan: 0.9,
           )..priority = 30,
         );
       case ShapeSorterEffectType.shapeHintBounce:
@@ -445,32 +475,23 @@ class ShapeSorterGame extends FlameGame {
           )..priority = 30,
         );
       case ShapeSorterEffectType.boardCelebration:
-        final burstCount = event.subdued ? 7 : 16;
+        final starCount = event.subdued ? 5 : 10;
         for (var i = 0; i < controller.cutouts.length; i++) {
           final cutout = controller.cutouts[i];
           world.add(
-            stage.createBurstParticles(
-              origin: cutout.position,
-              color: ShapeSorterController.colorForShape(cutout.shape),
-              count: burstCount,
-              lifespan: 0.95,
-            )..priority = 30,
-          );
-          world.add(
-            stage.createBurstParticles(
-              origin: cutout.position.translate(0, -24),
-              color: const Color(0xFFFFD54F),
-              count: event.subdued ? 5 : 12,
-              lifespan: 1.0,
+            stage.createFloatingStarParticles(
+              origin: cutout.position.translate(0, -18),
+              count: starCount,
+              lifespan: 1.35,
             )..priority = 30,
           );
         }
         for (final component in _pieceComponents) {
           stage.playBounceEffect(
             component,
-            targetScale: Vector2(1.14, 0.90),
-            duration: 0.18,
-            reverseDuration: 0.18,
+            targetScale: Vector2(1.12, 0.92),
+            duration: 0.22,
+            reverseDuration: 0.22,
           );
         }
       case ShapeSorterEffectType.sleepyZzz:
@@ -480,9 +501,18 @@ class ShapeSorterGame extends FlameGame {
     }
   }
 
+  /// Preloads the bundled playmat sprite used by Shape Sorter.
+  Future<void> preloadSprites() async {
+    await _playmat?.ensureSpriteLoaded();
+  }
+
+  /// Whether the playmat sprite has finished decoding and is ready to render.
+  bool get hasPlaymatSpriteLoaded => _playmat?.hasSprite ?? false;
+
   @override
   void update(double dt) {
     controller.tick();
+    _fade.advance(dt);
     super.update(dt);
   }
 
@@ -493,12 +523,76 @@ class ShapeSorterGame extends FlameGame {
   }
 }
 
+/// Soft woven linen playmat backdrop beneath the wooden puzzle board.
+class ShapeSorterPlaymatComponent extends PositionComponent
+    with HasGameReference<FlameGame> {
+  /// Creates the full-stage playmat dimmed smoothly by [nightness].
+  ShapeSorterPlaymatComponent({
+    required Size size,
+    required this.fallbackColor,
+    required this.nightness,
+  }) : super(size: Vector2(size.width, size.height));
+
+  /// Fallback daytime fill if the bundled playmat PNG is unavailable.
+  final Color fallbackColor;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  Sprite? _sprite;
+  Future<void>? _spriteLoadFuture;
+
+  /// Whether the playmat sprite has finished loading.
+  bool get hasSprite => _sprite != null;
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    unawaited(ensureSpriteLoaded());
+  }
+
+  /// Ensures the playmat backdrop image is decoded and cached on this component.
+  Future<void> ensureSpriteLoaded() {
+    return _spriteLoadFuture ??= _loadSprite();
+  }
+
+  Future<void> _loadSprite() async {
+    try {
+      final image = await game.images.load(WorldAssets.shapeSorterPlaymat);
+      if (!isRemoved) {
+        _sprite = Sprite(image);
+      }
+    } catch (_) {
+      // Headless or mock-bundle tests fall back cleanly to [fallbackColor].
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final dim = nightness();
+    final sprite = _sprite;
+    if (sprite != null) {
+      sprite.render(
+        canvas,
+        size: size,
+        overridePaint: nightTintPaint(dim, const Color(0xFF4A5A7A)),
+      );
+      return;
+    }
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
+      Paint()..color = Color.lerp(fallbackColor, stage.nightSkyColor, dim)!,
+    );
+  }
+}
+
 /// Chunky wooden play board with upper cutout deck and recessed lower shape tray.
 class ShapeSorterBoardComponent extends Component {
   /// Creates the wooden board backdrop synchronized with [controller].
   ShapeSorterBoardComponent({
     required this.controller,
     required this.boardColor,
+    required this.nightness,
   });
 
   /// Shape Sorter controller supplying Wind-Down sleep state.
@@ -507,38 +601,38 @@ class ShapeSorterBoardComponent extends Component {
   /// Base daytime wood frame color.
   final Color boardColor;
 
-  static const Rect _outerBoardRect = Rect.fromLTWH(108, 168, 1150, 770);
-  static const Rect _innerFaceRect = Rect.fromLTWH(132, 192, 1102, 722);
-  static const Rect _trayRect = Rect.fromLTWH(160, 594, 1046, 286);
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  static const Rect _outerBoardRect = Rect.fromLTWH(173, 168, 1020, 704);
+  static const Rect _innerFaceRect = Rect.fromLTWH(197, 192, 972, 656);
+  static const Rect _trayRect = Rect.fromLTWH(225, 548, 916, 266);
 
   @override
   void render(Canvas canvas) {
-    final sleeping = controller.isSleeping;
+    final dim = nightness();
+    final birchFrame = Color.lerp(boardColor, const Color(0xFFD8B07E), 0.55)!;
 
-    final frameColor =
-        sleeping ? stage.dimGroundForWindDown(boardColor) : boardColor;
-    final faceColor = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFFF7E1BE))
-        : const Color(0xFFF7E1BE);
-    final trayColor = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFFE5BF8F))
-        : const Color(0xFFE5BF8F);
-    final outlineColor =
-        sleeping ? const Color(0xFF1A222E) : const Color(0xFF4E342E);
-    final grainColor =
-        (sleeping ? const Color(0xFF90A4AE) : const Color(0xFFD9B282))
-            .withValues(alpha: sleeping ? 0.12 : 0.32);
+    final frameColor = _dimColorByNightness(birchFrame, dim);
+    final faceColor = _dimColorByNightness(const Color(0xFFF6E7CC), dim);
+    final trayColor = _dimColorByNightness(const Color(0xFFE7C79B), dim);
+    final outlineColor = Color.lerp(_deepWalnut, _nightOutline, dim)!;
+    final grainColor = Color.lerp(
+      const Color(0xFFD4AD7A),
+      const Color(0xFF90A4AE),
+      dim,
+    )!.withValues(alpha: 0.30 - dim * 0.18);
 
-    // Soft grounded shadow under the wooden board.
+    // Soft grounded shadow under the wooden board resting on the linen playmat.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        _outerBoardRect.translate(0, 14),
+        _outerBoardRect.translate(0, 12),
         const Radius.circular(46),
       ),
-      Paint()..color = const Color(0xFF3E2723).withValues(alpha: 0.22),
+      Paint()..color = _deepWalnut.withValues(alpha: 0.18),
     );
 
-    // Outer wooden rim.
+    // Outer birch wooden rim.
     final outerRRect = RRect.fromRectAndRadius(
       _outerBoardRect,
       const Radius.circular(44),
@@ -549,10 +643,10 @@ class ShapeSorterBoardComponent extends Component {
       Paint()
         ..color = outlineColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 7,
+        ..strokeWidth = 6.5,
     );
 
-    // Warm maple play surface.
+    // Warm cream-birch play surface.
     final innerRRect = RRect.fromRectAndRadius(
       _innerFaceRect,
       const Radius.circular(32),
@@ -562,10 +656,10 @@ class ShapeSorterBoardComponent extends Component {
     // Subtle wooden grain lines across the board face.
     final grainPaint = Paint()
       ..color = grainColor
-      ..strokeWidth = 5
+      ..strokeWidth = 4.5
       ..strokeCap = StrokeCap.round;
-    for (final y in const [240.0, 310.0, 440.0, 520.0]) {
-      canvas.drawLine(Offset(175, y), Offset(1190, y), grainPaint);
+    for (final y in const [234.0, 298.0, 412.0, 488.0]) {
+      canvas.drawLine(Offset(240, y), Offset(1126, y), grainPaint);
     }
 
     // Recessed lower tray for the 3 draggable shapes.
@@ -577,33 +671,32 @@ class ShapeSorterBoardComponent extends Component {
     canvas.drawRRect(
       trayRRect,
       Paint()
-        ..color = outlineColor.withValues(alpha: 0.55)
+        ..color = outlineColor.withValues(alpha: 0.50)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
+        ..strokeWidth = 4.5,
     );
 
     // Decorative wooden corner pegs.
     final pegPaint = Paint()
-      ..color = sleeping
-          ? stage.dimGroundForWindDown(const Color(0xFFB57B45))
-          : const Color(0xFFB57B45);
+      ..color = _dimColorByNightness(const Color(0xFFC08A52), dim);
     for (final peg in const [
-      Offset(156, 216),
-      Offset(1210, 216),
-      Offset(156, 892),
-      Offset(1210, 892),
+      Offset(221, 216),
+      Offset(1145, 216),
+      Offset(221, 824),
+      Offset(1145, 824),
     ]) {
       canvas.drawCircle(peg, 10, pegPaint);
     }
   }
 }
 
-/// Dark-outlined recessed silhouette cutout rendered along the upper board row.
+/// Warm-outlined recessed silhouette cutout rendered along the upper board row.
 class ShapeCutoutComponent extends PositionComponent {
   /// Creates a silhouette cutout component for board [slotIndex].
   ShapeCutoutComponent({
     required this.slotIndex,
     required this.controller,
+    required this.nightness,
   }) : super(anchor: Anchor.center) {
     final cutout = controller.cutouts[slotIndex];
     position = Vector2(cutout.position.dx, cutout.position.dy);
@@ -615,6 +708,9 @@ class ShapeCutoutComponent extends PositionComponent {
 
   /// Shape Sorter controller supplying cutout shape, hint pulse, and sleep state.
   final ShapeSorterController controller;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
 
   double _elapsed = 0;
 
@@ -639,35 +735,38 @@ class ShapeCutoutComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     final cutout = controller.cutouts[slotIndex];
+    final dim = nightness();
     final sleeping = controller.isSleeping;
     final isHinted =
         !sleeping && !cutout.isFilled && controller.hintedCutoutShape == cutout.shape;
     final path = buildSorterShapePath(cutout.shape, Size(size.x, size.y));
 
     if (isHinted) {
-      final glowPulse = 0.55 + 0.35 * math.sin(_elapsed * 11).abs();
+      final glowPulse = 0.50 + 0.30 * math.sin(_elapsed * 7).abs();
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFD54F).withValues(alpha: 0.45 * glowPulse)
+          ..color = const Color(0xFFE9B44C).withValues(alpha: 0.42 * glowPulse)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 30
+          ..strokeWidth = 28
           ..strokeJoin = StrokeJoin.round,
       );
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFF176).withValues(alpha: 0.85 * glowPulse)
+          ..color = const Color(0xFFFAF4E6).withValues(alpha: 0.78 * glowPulse)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 14
+          ..strokeWidth = 12
           ..strokeJoin = StrokeJoin.round,
       );
     }
 
-    // Recessed silhouette interior.
-    final fillColor = sleeping
-        ? const Color(0xFF1F2B38).withValues(alpha: 0.72)
-        : const Color(0xFF8D633A).withValues(alpha: 0.44);
+    // Recessed silhouette interior (smoothly dimmed with Wind-Down).
+    final fillColor = Color.lerp(
+      const Color(0xFF7D583B).withValues(alpha: 0.40),
+      const Color(0xFF1F2B38).withValues(alpha: 0.72),
+      dim,
+    )!;
     canvas.drawPath(path, Paint()..color = fillColor);
 
     // Subtle inner top bevel shadow for carved-wood cutout look.
@@ -677,35 +776,33 @@ class ShapeCutoutComponent extends PositionComponent {
     canvas.drawPath(
       path,
       Paint()
-        ..color = const Color(0xFF3E2723).withValues(alpha: sleeping ? 0.25 : 0.16)
+        ..color = _deepWalnut.withValues(alpha: 0.16 + dim * 0.08)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 12,
     );
     canvas.restore();
 
-    // Bold dark outline framing the silhouette.
-    final strokeColor = sleeping
-        ? const Color(0xFF37474F)
-        : isHinted
-            ? const Color(0xFFFF8F00)
-            : const Color(0xFF3E2723);
+    // Warm Deep Walnut outline framing the silhouette.
+    final baseStroke = Color.lerp(_deepWalnut, _nightOutline, dim)!;
+    final strokeColor = isHinted ? const Color(0xFFD48B28) : baseStroke;
     canvas.drawPath(
       path,
       Paint()
         ..color = strokeColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
+        ..strokeWidth = 7.5
         ..strokeJoin = StrokeJoin.round,
     );
   }
 }
 
-/// Chunky draggable colorful shape piece rendered in the tray, under a finger, or snapped above.
+/// Chunky tactile wooden shape block rendered in the tray, under a finger, or snapped above.
 class ShapePieceComponent extends PositionComponent {
-  /// Creates a colorful shape piece component for board [slotIndex].
+  /// Creates a wooden shape piece component for board [slotIndex].
   ShapePieceComponent({
     required this.slotIndex,
     required this.controller,
+    required this.nightness,
   }) : super(anchor: Anchor.center) {
     final piece = controller.pieces[slotIndex];
     position = Vector2(piece.position.dx, piece.position.dy);
@@ -717,6 +814,9 @@ class ShapePieceComponent extends PositionComponent {
 
   /// Shape Sorter controller supplying piece position, drag, hint, and sleep state.
   final ShapeSorterController controller;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
 
   static const double _draggedScale = 1.16;
   static const double _bounceBackDuration = 0.26;
@@ -814,95 +914,103 @@ class ShapePieceComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     final piece = currentPiece;
+    final dim = nightness();
     final sleeping = controller.isSleeping;
     final path = buildSorterShapePath(piece.shape, Size(size.x, size.y));
 
     final isHinted =
         !sleeping && !piece.isMatched && controller.hintedTrayShape == piece.shape;
     if (isHinted) {
-      final glowPulse = 0.55 + 0.35 * math.sin(_elapsed * 11).abs();
+      final glowPulse = 0.50 + 0.30 * math.sin(_elapsed * 7).abs();
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFD54F).withValues(alpha: 0.5 * glowPulse)
+          ..color = const Color(0xFFE9B44C).withValues(alpha: 0.45 * glowPulse)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 28
+          ..strokeWidth = 26
           ..strokeJoin = StrokeJoin.round,
       );
     }
 
-    // Warm pulsing golden celebration halo behind each matched shape.
+    // Calm warm-gold celebration halo behind each matched shape.
     final isCelebratingMatch =
         controller.isCelebrating && !sleeping && piece.isMatched;
     if (isCelebratingMatch) {
       final haloPulse =
-          0.65 + 0.35 * math.sin(_celebrationElapsed * 10 + slotIndex).abs();
+          0.60 + 0.30 * math.sin(_celebrationElapsed * 6 + slotIndex).abs();
       final quietScale = controller.isQuietMode ? 0.55 : 1.0;
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFD54F)
-              .withValues(alpha: 0.48 * haloPulse * quietScale)
+          ..color = const Color(0xFFE9B44C)
+              .withValues(alpha: 0.40 * haloPulse * quietScale)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 34
+          ..strokeWidth = 28
           ..strokeJoin = StrokeJoin.round,
       );
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFF176)
-              .withValues(alpha: 0.85 * haloPulse * quietScale)
+          ..color = const Color(0xFFFAF4E6)
+              .withValues(alpha: 0.72 * haloPulse * quietScale)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 16
+          ..strokeWidth = 12
           ..strokeJoin = StrokeJoin.round,
       );
     }
 
-    // Elevated drop shadow while dragged, subtle shadow when resting in tray.
+    // Elevated warm drop shadow while dragged, subtle shadow when resting in tray.
     if (!piece.isMatched) {
-      final shadowOffset = piece.isDragged ? const Offset(0, 16) : const Offset(0, 7);
-      final shadowAlpha = piece.isDragged ? 0.28 : 0.18;
+      final shadowOffset = piece.isDragged ? const Offset(0, 15) : const Offset(0, 6);
+      final shadowAlpha = piece.isDragged ? 0.24 : 0.16;
       canvas.save();
       canvas.translate(shadowOffset.dx, shadowOffset.dy);
       canvas.drawPath(
         path,
-        Paint()..color = const Color(0xFF263238).withValues(alpha: shadowAlpha),
+        Paint()..color = _deepWalnut.withValues(alpha: shadowAlpha),
       );
       canvas.restore();
     }
 
-    // High-contrast shape fill (softly dimmed during Wind-Down sleep).
-    final fillColor = sleeping
-        ? stage.dimGroundForWindDown(piece.color)
-        : piece.color;
+    // Hand-painted wooden block fill (smoothly dimmed during Wind-Down).
+    final fillColor = _dimColorByNightness(piece.color, dim);
     canvas.drawPath(path, Paint()..color = fillColor);
 
-    // Subtle chunky-block highlight along upper-left edge when awake.
-    if (!sleeping) {
+    // Soft wooden block bevels: upper-left sunlit highlight & lower-right warm shade.
+    if (dim < 0.85) {
+      final bevelFade = 1.0 - dim;
       canvas.save();
       canvas.clipPath(path);
-      canvas.translate(-8, -10);
+      canvas.translate(-7, -9);
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.24)
+          ..color = const Color(0xFFFFFDF7).withValues(alpha: 0.28 * bevelFade)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 16,
+          ..strokeWidth = 14,
+      );
+      canvas.translate(14, 18);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = _deepWalnut.withValues(alpha: 0.12 * bevelFade)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10,
       );
       canvas.restore();
     }
 
-    // Crisp thick dark charcoal outline.
+    // Warm Deep Walnut edge outline.
     canvas.drawPath(
       path,
       Paint()
-        ..color = sleeping ? const Color(0xFF1A222E) : const Color(0xFF263238)
+        ..color = Color.lerp(_deepWalnut, _nightOutline, dim)!
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
+        ..strokeWidth = 7.5
         ..strokeJoin = StrokeJoin.round,
     );
 
-    if (sleeping) {
+    if (sleeping || dim >= 0.5) {
       stage.renderClosedSleepEyes(
         canvas,
         leftCenter: Offset(size.x * 0.40, size.y * 0.50),
@@ -930,108 +1038,95 @@ class _HeroCelebrationStar {
   final double spinRate;
 }
 
-class _ConfettiPiece {
-  const _ConfettiPiece({
+class _PaperStarPiece {
+  const _PaperStarPiece({
     required this.startX,
     required this.startY,
-    required this.fallDistance,
+    required this.riseDistance,
     required this.swayAmplitude,
     required this.swayFrequency,
     required this.phase,
     required this.spinSpeed,
     required this.size,
     required this.color,
-    required this.isStar,
   });
 
   final double startX;
   final double startY;
-  final double fallDistance;
+  final double riseDistance;
   final double swayAmplitude;
   final double swayFrequency;
   final double phase;
   final double spinSpeed;
   final double size;
   final Color color;
-  final bool isStar;
 }
 
-/// Full-board joyful celebration overlay rendered during 3-of-3 board completion.
+/// Calm Warm Picture-Book celebration overlay rendered during 3-of-3 board completion.
 class ShapeCelebrationOverlayComponent extends Component {
   /// Creates a celebration overlay covering [viewportSize] driven by [controller].
   ShapeCelebrationOverlayComponent({
     required this.controller,
     required this.viewportSize,
-  }) : _confetti = _buildConfettiPieces(viewportSize);
+  }) : _paperStars = _buildPaperStars(viewportSize);
 
-  /// Number of confetti ribbons and mini-stars rendered in normal mode.
-  static const int fullConfettiCount = 44;
+  /// Number of gentle floating paper stars rendered in normal mode.
+  static const int fullPaperStarCount = 24;
 
-  /// Reduced confetti count rendered when Quiet Mode is enabled.
-  static const int quietConfettiCount = 22;
+  /// Reduced floating paper star count rendered when Quiet Mode is enabled.
+  static const int quietPaperStarCount = 12;
 
-  static const List<Color> _rainbowColors = [
-    Color(0xFFEF5350),
-    Color(0xFFFFA726),
-    Color(0xFFFFEE58),
-    Color(0xFF66BB6A),
-    Color(0xFF42A5F5),
-    Color(0xFFAB47BC),
-  ];
-
-  static const List<Color> _confettiPalette = [
-    Color(0xFFE53935),
-    Color(0xFF1E88E5),
-    Color(0xFFFFCA28),
-    Color(0xFF8E24AA),
-    Color(0xFFEC407A),
-    Color(0xFF43A047),
-    Color(0xFFFB8C00),
-    Color(0xFF29B6F6),
+  static const List<Color> _paperStarPalette = [
+    Color(0xFFE9B44C),
+    Color(0xFFFAF4E6),
+    Color(0xFFD9533F),
+    Color(0xFF9BC8DE),
+    Color(0xFF7BA674),
+    Color(0xFFF2E6CE),
   ];
 
   static const List<_HeroCelebrationStar> _heroStars = [
     _HeroCelebrationStar(
       target: Offset(195, 225),
-      outerRadius: 34,
+      outerRadius: 32,
       delay: 0.04,
-      spinRate: -2.2,
+      spinRate: -1.1,
     ),
     _HeroCelebrationStar(
       target: Offset(355, 136),
-      outerRadius: 40,
+      outerRadius: 38,
       delay: 0.02,
-      spinRate: 2.5,
+      spinRate: 1.25,
     ),
     _HeroCelebrationStar(
       target: Offset(520, 104),
-      outerRadius: 36,
+      outerRadius: 34,
       delay: 0.06,
-      spinRate: -2.8,
+      spinRate: -1.3,
     ),
     _HeroCelebrationStar(
       target: Offset(683, 92),
-      outerRadius: 46,
+      outerRadius: 42,
       delay: 0.0,
-      spinRate: 2.1,
+      spinRate: 1.0,
     ),
     _HeroCelebrationStar(
       target: Offset(846, 104),
-      outerRadius: 36,
+      outerRadius: 34,
       delay: 0.06,
-      spinRate: 2.8,
+      spinRate: 1.3,
     ),
     _HeroCelebrationStar(
       target: Offset(1011, 136),
-      outerRadius: 40,
+      outerRadius: 38,
       delay: 0.02,
-      spinRate: -2.5,
+      spinRate: -1.25,
     ),
     _HeroCelebrationStar(
       target: Offset(1171, 225),
-      outerRadius: 34,
+      outerRadius: 32,
       delay: 0.04,
-      spinRate: 2.2,
+      spinRate: 1.1,
     ),
   ];
 
@@ -1041,7 +1136,7 @@ class ShapeCelebrationOverlayComponent extends Component {
   /// Virtual viewport size (`1366x1024`) covered by the celebration visuals.
   final Size viewportSize;
 
-  final List<_ConfettiPiece> _confetti;
+  final List<_PaperStarPiece> _paperStars;
   double _elapsed = 0;
 
   /// Whether the celebration overlay is currently visible on screen.
@@ -1059,28 +1154,27 @@ class ShapeCelebrationOverlayComponent extends Component {
     return math.max(controller.celebrationProgress, dtProgress);
   }
 
-  /// Number of active falling confetti pieces rendered on the current frame.
-  int get activeConfettiCount {
+  /// Number of active floating paper stars rendered on the current frame.
+  int get activePaperStarCount {
     if (!isCelebrationVisible) return 0;
-    return controller.isQuietMode ? quietConfettiCount : fullConfettiCount;
+    return controller.isQuietMode ? quietPaperStarCount : fullPaperStarCount;
   }
 
-  static List<_ConfettiPiece> _buildConfettiPieces(Size viewportSize) {
+  static List<_PaperStarPiece> _buildPaperStars(Size viewportSize) {
     final rng = math.Random(2026);
-    return List.generate(fullConfettiCount, (index) {
-      final laneX = (index + 0.5) / fullConfettiCount * viewportSize.width;
-      final jitterX = (rng.nextDouble() - 0.5) * 44;
-      return _ConfettiPiece(
-        startX: (laneX + jitterX).clamp(36.0, viewportSize.width - 36.0),
-        startY: -70.0 - rng.nextDouble() * 190.0,
-        fallDistance: viewportSize.height * (0.85 + rng.nextDouble() * 0.45),
-        swayAmplitude: 18.0 + rng.nextDouble() * 34.0,
-        swayFrequency: 2.0 + rng.nextDouble() * 2.5,
+    return List.generate(fullPaperStarCount, (index) {
+      final laneX = (index + 0.5) / fullPaperStarCount * viewportSize.width;
+      final jitterX = (rng.nextDouble() - 0.5) * 48;
+      return _PaperStarPiece(
+        startX: (laneX + jitterX).clamp(48.0, viewportSize.width - 48.0),
+        startY: viewportSize.height * (0.48 + rng.nextDouble() * 0.34),
+        riseDistance: 220.0 + rng.nextDouble() * 190.0,
+        swayAmplitude: 14.0 + rng.nextDouble() * 22.0,
+        swayFrequency: 1.4 + rng.nextDouble() * 1.3,
         phase: rng.nextDouble() * math.pi * 2,
-        spinSpeed: (rng.nextBool() ? 1 : -1) * (4.0 + rng.nextDouble() * 5.0),
-        size: 13.0 + rng.nextDouble() * 10.0,
-        color: _confettiPalette[index % _confettiPalette.length],
-        isStar: index % 3 == 0,
+        spinSpeed: (rng.nextBool() ? 1 : -1) * (1.1 + rng.nextDouble() * 1.4),
+        size: 14.0 + rng.nextDouble() * 10.0,
+        color: _paperStarPalette[index % _paperStarPalette.length],
       );
     });
   }
@@ -1100,10 +1194,10 @@ class ShapeCelebrationOverlayComponent extends Component {
     if (!isCelebrationVisible) return;
 
     final progress = celebrationProgress;
-    final bloomT = (progress / 0.20).clamp(0.0, 1.0);
+    final bloomT = (progress / 0.24).clamp(0.0, 1.0);
     final bloom = 1.0 - math.pow(1.0 - bloomT, 3).toDouble();
-    final fadeOut = progress > 0.78
-        ? (1.0 - (progress - 0.78) / 0.22).clamp(0.0, 1.0)
+    final fadeOut = progress > 0.74
+        ? (1.0 - (progress - 0.74) / 0.26).clamp(0.0, 1.0)
         : 1.0;
     final envelope = bloom * fadeOut;
     final quietFactor = controller.isQuietMode ? 0.55 : 1.0;
@@ -1114,18 +1208,13 @@ class ShapeCelebrationOverlayComponent extends Component {
       bloom: bloom,
       alphaScale: envelope * quietFactor,
     );
-    _renderRainbowArch(
-      canvas,
-      bloom: bloom,
-      alphaScale: envelope * quietFactor,
-    );
     _renderHeroStars(
       canvas,
       progress: progress,
       fadeOut: fadeOut,
       quietFactor: quietFactor,
     );
-    _renderConfetti(
+    _renderFloatingPaperStars(
       canvas,
       progress: progress,
       fadeOut: fadeOut,
@@ -1143,22 +1232,22 @@ class ShapeCelebrationOverlayComponent extends Component {
       ShapeSorterController.defaultCutoutCenters.first.dy,
     );
 
-    // Warm translucent golden radial bloom.
-    final haloRadius = 430.0 * (0.65 + 0.35 * bloom);
+    // Warm translucent cream-ochre radial bloom.
+    final haloRadius = 420.0 * (0.65 + 0.35 * bloom);
     canvas.drawCircle(
       center,
       haloRadius,
       Paint()
-        ..color = const Color(0xFFFFE082).withValues(alpha: 0.16 * alphaScale),
+        ..color = const Color(0xFFFAF4E6).withValues(alpha: 0.18 * alphaScale),
     );
 
-    // 12 gently rotating radiant golden sunbeam wedges.
+    // 12 calmly rotating warm sunburst rays.
     const rayCount = 12;
-    final rayLength = 540.0 * bloom;
+    final rayLength = 520.0 * bloom;
     const halfSpread = 0.105;
-    final baseRotation = progress * 0.48;
+    final baseRotation = progress * 0.22;
     final rayPaint = Paint()
-      ..color = const Color(0xFFFFD54F).withValues(alpha: 0.15 * alphaScale);
+      ..color = const Color(0xFFE9B44C).withValues(alpha: 0.14 * alphaScale);
 
     for (var i = 0; i < rayCount; i++) {
       final angle = baseRotation + i * (math.pi * 2 / rayCount);
@@ -1179,34 +1268,6 @@ class ShapeCelebrationOverlayComponent extends Component {
     }
   }
 
-  void _renderRainbowArch(
-    Canvas canvas, {
-    required double bloom,
-    required double alphaScale,
-  }) {
-    final archCenter = Offset(viewportSize.width / 2, 540);
-    const startAngle = math.pi * 1.12;
-    const fullSweep = math.pi * 0.76;
-    final sweep = fullSweep * bloom;
-    if (sweep <= 0.01) return;
-
-    for (var i = 0; i < _rainbowColors.length; i++) {
-      final radius = 466.0 - i * 19.0;
-      final rect = Rect.fromCircle(center: archCenter, radius: radius);
-      canvas.drawArc(
-        rect,
-        startAngle,
-        sweep,
-        false,
-        Paint()
-          ..color = _rainbowColors[i].withValues(alpha: 0.38 * alphaScale)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 17
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
   void _renderHeroStars(
     Canvas canvas, {
     required double progress,
@@ -1219,16 +1280,16 @@ class ShapeCelebrationOverlayComponent extends Component {
     );
 
     for (final star in _heroStars) {
-      final localT = ((progress - star.delay) / 0.28).clamp(0.0, 1.0);
+      final localT = ((progress - star.delay) / 0.32).clamp(0.0, 1.0);
       if (localT <= 0.0) continue;
 
       final eased = 1.0 - math.pow(1.0 - localT, 3).toDouble();
       final pos = Offset.lerp(origin, star.target, eased)!;
       final overshoot =
-          localT < 0.75 ? 1.0 + math.sin(localT / 0.75 * math.pi) * 0.22 : 1.0;
+          localT < 0.75 ? 1.0 + math.sin(localT / 0.75 * math.pi) * 0.16 : 1.0;
       final starScale = (eased * overshoot * (0.85 + 0.15 * fadeOut)).clamp(
         0.0,
-        1.35,
+        1.25,
       );
       final alpha = (eased * fadeOut * quietFactor).clamp(0.0, 1.0);
       final rotation = progress * star.spinRate;
@@ -1238,12 +1299,12 @@ class ShapeCelebrationOverlayComponent extends Component {
       canvas.rotate(rotation);
       canvas.scale(starScale, starScale);
 
-      // Soft warm golden glow halo behind each celebration star.
+      // Soft warm cream-gold glow behind each paper star.
       canvas.drawCircle(
         Offset.zero,
-        star.outerRadius * 1.18,
+        star.outerRadius * 1.15,
         Paint()
-          ..color = const Color(0xFFFFE082).withValues(alpha: 0.32 * alpha),
+          ..color = const Color(0xFFFAF4E6).withValues(alpha: 0.32 * alpha),
       );
 
       final outerPath = stage.buildStarPath(
@@ -1253,18 +1314,18 @@ class ShapeCelebrationOverlayComponent extends Component {
       );
       canvas.drawPath(
         outerPath,
-        Paint()..color = const Color(0xFFFFCA28).withValues(alpha: alpha),
+        Paint()..color = const Color(0xFFE9B44C).withValues(alpha: alpha),
       );
       canvas.drawPath(
         outerPath,
         Paint()
-          ..color = const Color(0xFF4E342E).withValues(alpha: alpha)
+          ..color = _deepWalnut.withValues(alpha: alpha)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.5
+          ..strokeWidth = 4.0
           ..strokeJoin = StrokeJoin.round,
       );
 
-      // Bright white gleaming center star.
+      // Warm cream paper highlight inside each star.
       final innerPath = stage.buildStarPath(
         Offset.zero,
         outerRadius: star.outerRadius * 0.44,
@@ -1273,70 +1334,53 @@ class ShapeCelebrationOverlayComponent extends Component {
       canvas.drawPath(
         innerPath,
         Paint()
-          ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.88 * alpha),
+          ..color = const Color(0xFFFAF4E6).withValues(alpha: 0.85 * alpha),
       );
 
       canvas.restore();
     }
   }
 
-  void _renderConfetti(
+  void _renderFloatingPaperStars(
     Canvas canvas, {
     required double progress,
     required double fadeOut,
   }) {
-    final count = activeConfettiCount;
-    final baseAlpha = (controller.isQuietMode ? 0.52 : 0.94) * fadeOut;
+    final count = activePaperStarCount;
+    final baseAlpha = (controller.isQuietMode ? 0.50 : 0.88) * fadeOut;
     if (count == 0 || baseAlpha <= 0.01) return;
 
     for (var i = 0; i < count; i++) {
-      final piece = _confetti[i];
-      final x = piece.startX +
-          math.sin(progress * math.pi * piece.swayFrequency + piece.phase) *
-              piece.swayAmplitude;
-      final y = piece.startY + progress * piece.fallDistance;
+      final star = _paperStars[i];
+      final x = star.startX +
+          math.sin(progress * math.pi * star.swayFrequency + star.phase) *
+              star.swayAmplitude;
+      final y = star.startY - progress * star.riseDistance;
       if (y < -40 || y > viewportSize.height + 40) continue;
 
-      final spin = progress * piece.spinSpeed + piece.phase;
-      final flipY = 0.38 + 0.62 * math.cos(spin * 1.4).abs();
+      final spin = progress * star.spinSpeed + star.phase;
 
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate(spin);
 
-      if (piece.isStar) {
-        final starPath = stage.buildStarPath(
-          Offset.zero,
-          outerRadius: piece.size * 0.65,
-          innerRadius: piece.size * 0.31,
-        );
-        canvas.drawPath(
-          starPath,
-          Paint()..color = piece.color.withValues(alpha: baseAlpha),
-        );
-        canvas.drawPath(
-          starPath,
-          Paint()
-            ..color = const Color(0xFF3E2723).withValues(alpha: baseAlpha * 0.65)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.0
-            ..strokeJoin = StrokeJoin.round,
-        );
-      } else {
-        canvas.scale(1.0, flipY);
-        final ribbonRect = RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: piece.size * 1.35,
-            height: piece.size * 0.58,
-          ),
-          const Radius.circular(4),
-        );
-        canvas.drawRRect(
-          ribbonRect,
-          Paint()..color = piece.color.withValues(alpha: baseAlpha),
-        );
-      }
+      final starPath = stage.buildStarPath(
+        Offset.zero,
+        outerRadius: star.size * 0.72,
+        innerRadius: star.size * 0.34,
+      );
+      canvas.drawPath(
+        starPath,
+        Paint()..color = star.color.withValues(alpha: baseAlpha),
+      );
+      canvas.drawPath(
+        starPath,
+        Paint()
+          ..color = _deepWalnut.withValues(alpha: baseAlpha * 0.70)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeJoin = StrokeJoin.round,
+      );
 
       canvas.restore();
     }

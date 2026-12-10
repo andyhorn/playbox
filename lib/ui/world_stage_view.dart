@@ -134,6 +134,7 @@ class WorldStageRouter extends StatelessWidget {
         clock: clock,
         parentSettings: parentSettings,
         audio: audio,
+        riveActors: riveActors,
       ),
     };
   }

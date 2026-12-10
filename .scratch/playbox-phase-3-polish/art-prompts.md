@@ -304,3 +304,63 @@ A single chunky, friendly five-pointed star for a children's picture book, with 
 ```text
 A single tall oval hoop made of a soft, wide, gently twisting satin ribbon for a children's picture book, upright, about two thirds as wide as it is tall, with a large empty hole in the middle. The ribbon shades smoothly through pastel rainbow colours: soft pink, peach, butter yellow, mint and powder blue, with a warm brown outline on both its inner and outer edges. Centre it on a plain, flat, pure white background with a wide empty white margin on every side; the hole in the middle is the same plain white. No bow, no loose ends, no sparkles, no shadow, no other objects. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
 ```
+
+---
+
+## 05a: Shape Sorter
+
+### `shape_sorter_playmat.png` (full-screen playmat backdrop)
+
+- **What it is:** the full-screen `1366×1024` Warm Picture-Book tabletop / soft woven linen playmat behind the procedural wooden puzzle board (`ShapeSorterBoardComponent` sits centered in `108..1258, 168..938`). Keep the center area calm, light, and uncluttered so the wooden board, cutouts, and blocks read clearly.
+- **Aspect ratio:** 4:3.
+- **Processing:** `python3 tool/process_storybook_assets.py backdrop .scratch/playbox-phase-3-polish/pilot/shape_sorter_playmat.png .scratch/playbox-phase-3-polish/pilot/processed/shape_sorter_playmat.png --width 1366 --height 1024`
+
+```text
+A top-down overhead view of a cozy nursery playroom wooden tabletop with a large, soft, warm cream woven linen playmat centred on it, leaving a subtle border of sunlit warm honey-oak wood floorboards or table edge around the outer margins. The linen playmat has a gentle, calm, uncluttered woven cream-and-oatmeal fabric texture with soft rounded corners and a subtle stitched warm-tan border, with gentle sunlit warmth from the top left. No toys, no puzzle pieces, no blocks, no clutter, no people, and no harsh shadows—just the calm empty linen playmat on the warm wood surface so wooden puzzle pieces can rest on top of it. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+---
+
+## 05b: Move & Go
+
+### `move_forest_backdrop.png` (Forest Trail horizon & meadow backdrop)
+
+- **Aspect ratio:** 4:3.
+- **Processing:** `python3 tool/process_storybook_assets.py backdrop .scratch/playbox-phase-3-polish/pilot/move_forest_backdrop.png .scratch/playbox-phase-3-polish/pilot/processed/move_forest_backdrop.png --width 1366 --height 1024`
+
+```text
+A wide landscape children's picture-book woodland scene with a soft morning sky in the top third, gentle rolling sage-green hills and distant painted pine silhouettes along the horizon line about one third down from the top, and an open, calm sunlit sage-green meadow stretching across the lower two thirds with a soft open clearing down the middle. No characters, no close-up trees blocking the center, no animals, no text. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### `move_city_backdrop.png` (Storybook City Street horizon & sidewalk backdrop)
+
+- **Aspect ratio:** 4:3.
+- **Processing:** `python3 tool/process_storybook_assets.py backdrop .scratch/playbox-phase-3-polish/pilot/move_city_backdrop.png .scratch/playbox-phase-3-polish/pilot/processed/move_city_backdrop.png --width 1366 --height 1024`
+
+```text
+A wide landscape children's picture-book storybook city street scene with a soft pastel blue sky and fluffy cream clouds in the top third, a distant row of colorful multi-story city buildings, painted brick townhouses, corner shopfronts with striped awnings, and apartment rooftops forming a lively city skyline along the horizon line about one third down from the top, and open warm cream-and-oatmeal cobblestone avenue and sidewalks stretching cleanly across the lower two thirds with a wide open street down the center. No cars, no people, no close-up buildings blocking the center, no signs, no text. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### `move_forest_pine.png` (roadside pine tree prop)
+
+- **Aspect ratio:** 3:4.
+- **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/move_forest_pine.png .scratch/playbox-phase-3-polish/pilot/processed/move_forest_pine.png --width 260 --height 360`
+
+```text
+A single rounded, friendly layered pine tree for a children's picture book, with three soft scalloped tiers of sage-green foliage and a short sturdy warm-brown trunk, closed warm-brown outline all the way round. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No ground line, no shadow, no other objects. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### `move_city_shop.png` (roadside storybook cottage shop prop)
+
+- **Aspect ratio:** 3:4.
+- **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/move_city_shop.png .scratch/playbox-phase-3-polish/pilot/processed/move_city_shop.png --width 280 --height 340`
+
+```text
+A single cozy painted storybook town cottage shopfront facing forward, with a warm cream plaster wall, a brick-red pitched roof, a rounded wooden door, and a small flower-box window, closed warm-brown outline all the way round. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No ground line, no shadow, no text, no sign lettering. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### `move_obstacle_boulder.png`, `move_obstacle_log.png`, `move_obstacle_branch.png`, `move_obstacle_log_arch.png`, `move_obstacle_car.png`, `move_obstacle_person.png`, `move_obstacle_pet.png`, `move_obstacle_awning.png`, `move_obstacle_traffic_light.png`
+
+- **Aspect ratios:** `1:1` (boulder, car, person, pet, traffic_light) and `4:3` (log, branch, log_arch, awning).
+- **Processing:** `python3 tool/process_storybook_assets.py sprite` to `260×220` / `320×220` matching each obstacle's draw box.
+

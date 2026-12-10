@@ -5,17 +5,15 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/ports/rive_actor_contracts.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
-const Color _outlineColor = Color(0xFF263238);
-
-const List<Color> _rainbowPalette = [
-  Color(0xFFFF5252),
-  Color(0xFFFFB300),
-  Color(0xFF66BB6A),
-  Color(0xFF29B6F6),
-  Color(0xFFAB47BC),
-];
+const Color _outlineColor = Color(0xFF5A4032);
 
 /// Returns the bright high-contrast accent color for [direction].
 Color moveDirectionAccentColor(MoveDirection direction) => switch (direction) {
@@ -26,17 +24,19 @@ Color moveDirectionAccentColor(MoveDirection direction) => switch (direction) {
     };
 
 /// Flame 2D canvas rendering the Move & Go adventure path, approaching obstacles, and rear-facing runner.
-class MoveAndGoGame extends FlameGame {
+class MoveAndGoGame extends FlameGame with RiveSlotOwner {
   /// Creates a Move & Go Flame canvas driven by [controller].
   MoveAndGoGame({
     required this.controller,
     this.skyColor = defaultSkyColor,
     this.groundColor = defaultGroundColor,
-  }) : super(
-          camera: stage.createWorldStageCamera(
-            viewportSize: controller.viewportSize,
-          ),
-        );
+    this.riveActors = const NoRiveActorPort(),
+  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+       super(
+         camera: stage.createWorldStageCamera(
+           viewportSize: controller.viewportSize,
+         ),
+       );
 
   /// Default daytime sky color for the Forest Trail course.
   static const Color defaultSkyColor = Color(0xFF81D4FA);
@@ -59,20 +59,48 @@ class MoveAndGoGame extends FlameGame {
   /// Daytime meadow ground color for Forest Trail.
   final Color groundColor;
 
+  /// Supplies Rive files for Actors; defaults to showing the Flame fallback.
+  final RiveActorPort riveActors;
+
   StreamSubscription<MoveAndGoEffectEvent>? _effectsSubscription;
+  final WindDownFade _fade;
   late stage.NightSkyComponent _nightSky;
+  late stage.SleepAtmosphereComponent _sleepAtmosphere;
   late AdventurePathBackdrop _backdrop;
   late MoveAndGoObstacleComponent _obstacleComponent;
   late TrailRunnerComponent _runnerComponent;
+  late RiveActorSlot<TrailRunnerComponent> _runnerSlot;
+
+  /// Smooth Wind-Down twilight progress for this Activity stage.
+  WindDownFade get fade => _fade;
 
   /// Scrolling scenic path backdrop component.
   AdventurePathBackdrop get backdrop => _backdrop;
 
-  /// Animated rear-facing trail runner component rendered on the path.
+  /// Animated rear-facing trail runner fallback component rendered on the path.
   TrailRunnerComponent get runnerComponent => _runnerComponent;
+
+  /// Rive Actor slot hosting the Move & Go runner and its Flame fallback.
+  RiveActorSlot<TrailRunnerComponent> get runnerSlot => _runnerSlot;
 
   /// Animated perspective-approaching obstacle component.
   MoveAndGoObstacleComponent get obstacleComponent => _obstacleComponent;
+
+  /// Whether the painted Forest Trail backdrop sprite has decoded.
+  bool get hasForestBackdropLoaded => _backdrop.hasForestSpriteLoaded;
+
+  /// Preloads the bundled Move & Go sprites and binds them once decoded.
+  Future<void> preloadSprites() async {
+    try {
+      await images.load(WorldAssets.moveForestBackdrop);
+      if (!isMounted) return;
+      _backdrop.bindForestBackdrop(
+        Sprite(images.fromCache(WorldAssets.moveForestBackdrop)),
+      );
+    } on Object {
+      // Headless or asset-free test environments fall back to procedural art.
+    }
+  }
 
   @override
   Color backgroundColor() {
@@ -89,22 +117,44 @@ class MoveAndGoGame extends FlameGame {
 
     _nightSky = stage.NightSkyComponent(
       viewportSize: size,
-      isVisible: () => controller.isSleeping,
+      isVisible: () => _fade.nightness > 0.001,
+      opacity: () => _fade.nightness,
     )..priority = 0;
     _backdrop = AdventurePathBackdrop(
       controller: controller,
       groundColor: groundColor,
+      nightness: () => _fade.nightness,
     )..priority = 5;
     _obstacleComponent = MoveAndGoObstacleComponent(controller: controller)
       ..priority = 10;
-    _runnerComponent = TrailRunnerComponent(controller: controller)
-      ..priority = 20;
+    _runnerComponent = TrailRunnerComponent(controller: controller);
+    _runnerSlot = RiveActorSlot<TrailRunnerComponent>(
+      port: riveActors,
+      contract: RiveActorContracts.moveRunner,
+      fallback: _runnerComponent,
+      position: Vector2(
+        controller.runnerPosition.dx,
+        controller.runnerPosition.dy,
+      ),
+      size: Vector2(220, 260),
+      syncs: [
+        RiveBoolSync('isSleeping', () => controller.isSleeping),
+        RiveEnumSync<RunnerPose>('pose', () => controller.runnerPose),
+        RiveNumberSync('reactionProgress', () => controller.reactionProgress),
+      ],
+    )..priority = 20;
+    _sleepAtmosphere = stage.SleepAtmosphereComponent(
+      viewportSize: size,
+      nightness: () => _fade.nightness,
+    )..priority = 40;
 
     world.add(_nightSky);
     world.add(_backdrop);
     world.add(_obstacleComponent);
-    world.add(_runnerComponent);
+    world.add(_runnerSlot);
+    world.add(_sleepAtmosphere);
 
+    unawaited(preloadSprites());
     _effectsSubscription = controller.effects.listen(_handleEffect);
   }
 
@@ -120,13 +170,20 @@ class MoveAndGoGame extends FlameGame {
     }
   }
 
+  void _triggerRunnerBounce({Vector2? targetScale}) {
+    _runnerSlot.fireTrigger(
+      'bounce',
+      orElse: (runner) => runner.playBounce(targetScale: targetScale),
+    );
+  }
+
   void _handleEffect(MoveAndGoEffectEvent event) {
     switch (event.type) {
       case MoveAndGoEffectType.promptCue:
       case MoveAndGoEffectType.promptNudge:
         break;
       case MoveAndGoEffectType.stepReward:
-        _runnerComponent.playBounce();
+        _triggerRunnerBounce();
         final accent = moveDirectionAccentColor(
           event.direction ?? controller.currentDirection,
         );
@@ -147,9 +204,9 @@ class MoveAndGoGame extends FlameGame {
           ),
         );
       case MoveAndGoEffectType.gentleWiggle:
-        _runnerComponent.playBounce(targetScale: Vector2(1.08, 0.94));
+        _triggerRunnerBounce(targetScale: Vector2(1.08, 0.94));
       case MoveAndGoEffectType.runnerBounce:
-        _runnerComponent.playBounce();
+        _triggerRunnerBounce();
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
@@ -159,7 +216,7 @@ class MoveAndGoGame extends FlameGame {
           ),
         );
       case MoveAndGoEffectType.stumbleBonk:
-        _runnerComponent.playBounce(targetScale: Vector2(1.18, 0.82));
+        _triggerRunnerBounce(targetScale: Vector2(1.18, 0.82));
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(0, -55),
@@ -177,7 +234,7 @@ class MoveAndGoGame extends FlameGame {
           ),
         );
       case MoveAndGoEffectType.jumpBackUp:
-        _runnerComponent.playBounce(targetScale: Vector2(0.88, 1.16));
+        _triggerRunnerBounce(targetScale: Vector2(0.88, 1.16));
         world.add(
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
@@ -195,19 +252,14 @@ class MoveAndGoGame extends FlameGame {
           ),
         );
       case MoveAndGoEffectType.rainbowCelebration:
-        _runnerComponent.playBounce(targetScale: Vector2(1.18, 0.86));
-        final countPerColor = event.subdued ? 3 : 9;
-        for (var i = 0; i < _rainbowPalette.length; i++) {
-          final spreadX = (i - 2) * 110.0;
-          world.add(
-            stage.createBurstParticles(
-              origin: event.position.translate(spreadX, -120),
-              color: _rainbowPalette[i],
-              count: countPerColor,
-              lifespan: 0.95,
-            ),
-          );
-        }
+        _triggerRunnerBounce(targetScale: Vector2(1.18, 0.86));
+        world.add(
+          stage.createFloatingStarParticles(
+            origin: event.position.translate(0, -100),
+            count: event.subdued ? 6 : 12,
+            lifespan: 1.8,
+          ),
+        );
       case MoveAndGoEffectType.sleepyZzz:
         world.add(stage.createSleepyZzzParticles(origin: event.position));
     }
@@ -217,6 +269,7 @@ class MoveAndGoGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     controller.update(dt);
+    _fade.advance(dt);
     // Once a dodged obstacle passes the runner, sort it in front toward the camera.
     _obstacleComponent.priority = controller.obstacleProgress > 1.02 ? 30 : 10;
   }
@@ -228,12 +281,15 @@ class MoveAndGoGame extends FlameGame {
   }
 }
 
+double _zeroNightness() => 0;
+
 /// Scrolling Forest Trail and City Street perspective backdrop that pauses on stumble and sleep.
 class AdventurePathBackdrop extends Component {
   /// Creates the Move & Go scrolling backdrop bound to [controller].
   AdventurePathBackdrop({
     required this.controller,
     required this.groundColor,
+    this.nightness = _zeroNightness,
   });
 
   /// Move & Go controller providing viewport size, environment, movement, and sleep state.
@@ -242,7 +298,19 @@ class AdventurePathBackdrop extends Component {
   /// Daytime meadow grass color for Forest Trail.
   final Color groundColor;
 
+  /// Current Wind-Down twilight amount in `[0, 1]`.
+  final double Function() nightness;
+
+  Sprite? _forestBackdropSprite;
   double _scrollDistance = 0;
+
+  /// Whether the painted Forest Trail backdrop sprite is bound.
+  bool get hasForestSpriteLoaded => _forestBackdropSprite != null;
+
+  /// Binds the decoded painted Forest Trail backdrop [sprite].
+  void bindForestBackdrop(Sprite sprite) {
+    _forestBackdropSprite = sprite;
+  }
   double _cloudOffset = 0;
 
   /// Continuous monotonic forward scroll distance along the adventure path.
@@ -278,6 +346,21 @@ class AdventurePathBackdrop extends Component {
     final size = controller.viewportSize;
     final sleeping = controller.isSleeping;
     final horizonY = size.height * 0.36;
+
+    final useForestSprite =
+        controller.environment == MoveAndGoEnvironment.forestTrail &&
+        _forestBackdropSprite != null;
+
+    if (useForestSprite) {
+      _forestBackdropSprite!.render(
+        canvas,
+        size: Vector2(size.width, size.height),
+        overridePaint: WorldAssets.spritePaint(nightness: nightness()),
+      );
+      _renderForestPath(canvas, size, horizonY, sleeping);
+      _renderScrollingTrees(canvas, size, horizonY, sleeping);
+      return;
+    }
 
     if (!sleeping) {
       _renderSun(canvas, size);
@@ -374,11 +457,11 @@ class AdventurePathBackdrop extends Component {
   ) {
     final cx = size.width / 2;
     final pathFill = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFFFFD180))
-        : const Color(0xFFFFD180);
+        ? stage.dimGroundForWindDown(const Color(0xFFE6CFA8))
+        : const Color(0xFFE6CFA8);
     final pathBorder = sleeping
-        ? stage.dimGroundForWindDown(const Color(0xFFD7A86E))
-        : const Color(0xFFE6A250);
+        ? stage.dimGroundForWindDown(const Color(0xFFC49A6C))
+        : const Color(0xFFC49A6C);
 
     final trail = Path()
       ..moveTo(cx - 105, horizonY)
@@ -811,7 +894,8 @@ class MoveAndGoObstacleComponent extends PositionComponent {
           Paint()..color = Color.fromRGBO(255, 255, 255, obstacleAlpha),
         );
       }
-      canvas.translate(cx + nudgeAside, obstacleY);
+      final swayY = controller.isStumbled ? 0.0 : math.sin(_elapsed * 2.4) * 1.8;
+      canvas.translate(cx + nudgeAside, obstacleY + swayY);
       canvas.scale(obstacleScale, obstacleScale);
 
       switch (kind) {
@@ -1973,16 +2057,16 @@ class TrailRunnerComponent extends PositionComponent {
   }
 
   void _renderRainbowHalo(Canvas canvas) {
-    for (var i = 0; i < _rainbowPalette.length; i++) {
-      canvas.drawCircle(
-        const Offset(0, -18),
-        104 - i * 8.0,
-        Paint()
-          ..color = _rainbowPalette[i].withValues(alpha: 0.35)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6,
-      );
-    }
+    canvas.drawCircle(
+      const Offset(0, -18),
+      106,
+      Paint()..color = const Color(0x22FFF3C4),
+    );
+    canvas.drawCircle(
+      const Offset(0, -18),
+      84,
+      Paint()..color = const Color(0x33FFE08A),
+    );
   }
 
   void _renderRearFacingRunner(Canvas canvas, RunnerPose pose) {

@@ -298,7 +298,7 @@ void main() {
               hasLength(1),
             );
             expect(
-              game.world.children.whereType<TrailRunnerComponent>(),
+              game.world.children.whereType<RiveActorSlot<TrailRunnerComponent>>(),
               hasLength(1),
             );
             expect(

@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/shape_sorter_controller.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/home_button.dart';
+import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 
@@ -297,7 +299,8 @@ void main() {
           .toList();
 
       expect(overlay.isCelebrationVisible, isFalse);
-      expect(overlay.activeConfettiCount, equals(0));
+      expect(overlay.activePaperStarCount, equals(0));
+      expect(find.byType(PaperGrainOverlay), findsOneWidget);
       expect(overlay.priority, lessThan(nightSky.priority));
       for (final pieceComponent in pieces) {
         expect(overlay.priority, greaterThan(pieceComponent.priority));
@@ -322,8 +325,8 @@ void main() {
       expect(overlay.isCelebrationVisible, isTrue);
       expect(overlay.celebrationProgress, greaterThan(0.0));
       expect(game.celebrationProgress, greaterThan(0.0));
-      final normalConfettiCount = overlay.activeConfettiCount;
-      expect(normalConfettiCount, greaterThan(0));
+      final normalStarCount = overlay.activePaperStarCount;
+      expect(normalStarCount, greaterThan(0));
       expect(
         pieces.any((component) => component.angle.abs() > 0.001),
         isTrue,
@@ -341,7 +344,7 @@ void main() {
 
       expect(game.controller.isCelebrating, isFalse);
       expect(overlay.isCelebrationVisible, isFalse);
-      expect(overlay.activeConfettiCount, equals(0));
+      expect(overlay.activePaperStarCount, equals(0));
       expect(game.celebrationProgress, equals(0.0));
       expect(game.controller.matchedCount, equals(0));
       expect(game.controller.pieces.every((p) => !p.isMatched), isTrue);
@@ -378,8 +381,8 @@ void main() {
 
       expect(game.controller.isCelebrating, isTrue);
       expect(overlay.isCelebrationVisible, isTrue);
-      expect(overlay.activeConfettiCount, greaterThan(0));
-      expect(overlay.activeConfettiCount, lessThan(normalConfettiCount));
+      expect(overlay.activePaperStarCount, greaterThan(0));
+      expect(overlay.activePaperStarCount, lessThan(normalStarCount));
       expect(find.byType(Text), findsNothing);
       expect(
         audio.played.where((e) => e.cue == SoundCue.celebrationFanfare),
@@ -471,6 +474,11 @@ void main() {
 
       expect(game.controller.pieceFor(piece.shape).isMatched, isTrue);
       expect(game.controller.isSleeping, isTrue);
+      expect(game.fade.nightness, lessThan(1.0));
+      await tester.pump(
+        Duration(milliseconds: (windDownFadeSeconds * 1000).round() + 100),
+      );
+      expect(game.fade.nightness, equals(1.0));
       expect(game.backgroundColor(), equals(ShapeSorterGame.nightSkyColor));
 
       final nightSky = game.world.children
@@ -515,6 +523,10 @@ void main() {
       await tester.pump();
 
       expect(game.controller.isSleeping, isFalse);
+      await tester.pump(
+        Duration(milliseconds: (windDownFadeSeconds * 1000).round() + 100),
+      );
+      expect(game.fade.nightness, equals(0.0));
       expect(
         game.backgroundColor(),
         isNot(equals(ShapeSorterGame.nightSkyColor)),
