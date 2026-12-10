@@ -41,6 +41,10 @@ final List<Offset> _nightStarPositions = [
 
 const Offset _nightMoonCenter = Offset(0.55, 0.11);
 
+const double _treeSwayRadians = 0.6 * math.pi / 180;
+const double _treeSwayPeriod = 7;
+const double _cloudDriftPixels = 12;
+
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Creates a Flame canvas driven by [controller] at the fixed virtual landscape resolution.
@@ -74,6 +78,27 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     size: controller.viewportSize,
     nightness: () => _fade.nightness,
   );
+  late final List<stage.AmbientSwayComponent> _swayLayers = [
+    for (final cloud in fireStationCloudLayers)
+      stage.AmbientSwayComponent(
+        imageFile: cloud.imageFile,
+        offset: cloud.offset,
+        nightness: () => _fade.nightness,
+        tint: fireStationNightTint,
+        period: cloud.period,
+        phase: cloud.phase,
+        driftPixels: _cloudDriftPixels,
+      ),
+    stage.AmbientSwayComponent(
+      imageFile: WorldAssets.fireStationTree,
+      offset: fireStationTreeOffset,
+      nightness: () => _fade.nightness,
+      tint: fireStationNightTint,
+      period: _treeSwayPeriod,
+      swayRadians: _treeSwayRadians,
+      pivot: fireStationTreePivot,
+    ),
+  ];
   late stage.NightSkyComponent _nightSky;
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
@@ -122,6 +147,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     );
 
     world.add(_backdrop);
+    world.addAll(_swayLayers);
     world.add(_nightSky);
     world.add(atmosphere);
 
@@ -151,6 +177,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
       _backdrop.ensureSpriteLoaded(),
+      for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
       for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
     ];

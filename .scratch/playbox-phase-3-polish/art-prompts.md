@@ -35,11 +35,87 @@ Every prompt below except the clean plate includes this paragraph. The clean pla
 - **How:** pass `assets/images/fire_station_backdrop.png` (1366×1024) to the image tool as the input image, with the prompt below.
 - **Generated:** 2026-12-09 with `agy` on the first try (1152×864 JPEG output, exactly 4:3, upscaled to 1366×1024). Saved as `pilot/fire_station_backdrop_plate.png`, with the raw output as `pilot/fire_station_backdrop_plate_raw.jpg`. Registration is checked in part 3.
 - **Aspect ratio:** 4:3, the same as the upload.
-- **Processing:** none. Don't crop or resize it. Part 3's registration check (`docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`, step 3b) measures whether anything moved, and records the result in this file. If the check fails, try once more, or stop: sway then moves to 04b.
+- **Processing:** the 1152×864 raw output was upscaled to 1366×1024 (exactly 4:3, so no crop). The upscale command was not recorded. Don't crop or resize it further. Part 3's registration check (`docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`, step 3b) measures whether anything moved, and records the result in this file. If the check fails, try once more, or stop: sway then moves to 04b.
 
 ```text
 Edit this exact image. Remove the big leafy tree on the right side and the four small white clouds in the sky. Paint in what was behind them so it looks as if they were never there: continue the sky's soft blue-to-cream gradient where the clouds were, and continue the green hills and the low round bushes along the hill line where the tree stood, with the sandy ground running straight across underneath. Match the existing gouache brush texture and colours exactly. Do not move, resize, recolour or redraw anything else: the red firehouse, its roof and door, the hills, the bushes on the left, the ground and the sky must stay exactly where they are, pixel for pixel. Keep the same 4:3 framing and the same size, 1366 by 1024. No new objects, no text.
 ```
+
+#### Registration and layers (part 3, 2026-12-09)
+
+Registration result: PASS (user-accepted deviation, 2026-12-09). The components check failed as the plan wrote it, and the user accepted the plate anyway. Details:
+- **Components, plan's mask** (12% gray, whole image), area ≥ 400: `9: 401x596+965+212` (the tree) and `12: 100x76+375+405` (the firehouse roof outline, outside every box). The clouds don't register at 12%.
+- **Why the deviation was accepted:** component 12 is a 1px outline difference along the roof, most likely from `agy`'s 1152×864 JPEG being upscaled. The base keeps the original outside the holes, so it never ships. Local shift probes (60 px patch searched in a ±8 px window) found 0 px at the roof, mid hill, bushes and ground, and (−3,+1) on the smooth hill near the tree, where horizontal shift is poorly constrained. The hill line at the tree hole's edge shows no step.
+- **Cloud boxes** came from a second mask: the largest per-channel difference, 6% threshold, cropped to the sky band (y < 420), so it is not a whole-image check. Components: tree `357x209+1009+211`, clouds `287x97+120+246`, `126x50+477+347`, `277x102+622+206`, `139x64+903+180`, and the roof peak strip `242x16+181+404` (the same firehouse outline).
+- **Mean difference** outside the five boxes, each grown by 24 px: 0.00678227 ÷ white fraction 0.717629 = **0.00945** (limit 0.03).
+- **Result check:** the shipped base plus the shipped layers at their offsets, against the original: mean 0.000503, max 0.0412 (from the soft layer edges). Every cloud layer's edge rows and columns have max alpha ≤ 1/255. The tree layer is 417×590, so it reaches x 1376, 10 px past the frame edge.
+
+Commands (ImageMagick 7, in a scratch folder holding `original.png` = the approved backdrop and `plate.png`):
+
+```bash
+# plan's mask and components
+magick original.png plate.png -compose difference -composite -colorspace gray -threshold 12% -morphology Close Disk:6 mask.png
+magick mask.png -define connected-components:verbose=true -define connected-components:area-threshold=400 -connected-components 8 null:
+# cloud mask: largest per-channel difference
+magick original.png plate.png -compose difference -composite -separate -evaluate-sequence max diffmax.png
+magick diffmax.png -crop 1366x420+0+0 +repage -threshold 6% -morphology Close Disk:6 m6.png
+magick m6.png -define connected-components:verbose=true -define connected-components:area-threshold=400 -connected-components 8 null:
+# mean difference outside the boxes grown by 24 px
+magick -size 1366x1024 xc:white -fill black -draw "rectangle 941,188 1389,831 rectangle 879,156 1065,267 rectangle 598,182 922,331 rectangle 96,222 430,366 rectangle 453,323 626,420" keep.png
+magick original.png plate.png -compose difference -composite -colorspace gray keep.png -compose multiply -composite -format "%[fx:mean]" info:
+magick keep.png -format "%[fx:mean]" info:
+# tree mask: plan's mask inside the tree box, dilated 3 px, cut at the ground line (y 795)
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 965,212 1365,794" treebox.png
+magick mask.png treebox.png -compose multiply -composite -morphology Dilate Disk:3 -fill black -draw "rectangle 0,795 1365,1023" treemask.png
+# base: plate inside the tree mask and the softened grown cloud boxes, original everywhere else
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 879,156 1065,267 rectangle 598,182 922,331 rectangle 96,222 430,366 rectangle 453,323 626,420" -blur 0x6 cloudholes.png
+magick treemask.png cloudholes.png -compose lighten -composite holes.png
+magick original.png plate.png holes.png -compose over -composite -alpha off PNG24:fire_station_backdrop.png
+# tree layer: original through the softened tree mask, with a 3 px margin, then 10 px of the
+# frame-edge column replicated on the right so rocking never opens a gap at the frame edge
+magick treemask.png -blur 0x1 treealpha.png
+magick original.png treealpha.png -alpha off -compose copy-opacity -composite -crop 407x590+959+206 +repage tree_core.png
+magick tree_core.png \( tree_core.png -crop 1x590+406+0 +repage -scale 10x590! \) +append fire_station_tree.png
+# cloud layers: each cloud's own 6% component (tight box CB), dilated 4 px and softened,
+# cropped to that box grown by 10 px, so no layer picks up a neighbour's rim
+magick diffmax.png -threshold 6% -morphology Close Disk:6 cloudraw.png
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 120,246 406,342" own1.png
+magick cloudraw.png own1.png -compose multiply -composite -morphology Dilate Disk:4 -blur 0x2 ca1.png
+magick original.png ca1.png -alpha off -compose copy-opacity -composite -crop 307x117+110+236 +repage fire_station_cloud_1.png
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 477,347 602,396" own2.png
+magick cloudraw.png own2.png -compose multiply -composite -morphology Dilate Disk:4 -blur 0x2 ca2.png
+magick original.png ca2.png -alpha off -compose copy-opacity -composite -crop 146x70+467+337 +repage fire_station_cloud_2.png
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 622,206 898,307" own3.png
+magick cloudraw.png own3.png -compose multiply -composite -morphology Dilate Disk:4 -blur 0x2 ca3.png
+magick original.png ca3.png -alpha off -compose copy-opacity -composite -crop 297x122+612+196 +repage fire_station_cloud_3.png
+magick -size 1366x1024 xc:black -fill white -draw "rectangle 903,180 1041,243" own4.png
+magick cloudraw.png own4.png -compose multiply -composite -morphology Dilate Disk:4 -blur 0x2 ca4.png
+magick original.png ca4.png -alpha off -compose copy-opacity -composite -crop 159x84+893+170 +repage fire_station_cloud_4.png
+# local shift probes: a 60 px patch of the original searched in a 76 px window of the plate; "@ 8,8" means 0 px shift
+for xy in 250,420 400,420 520,640 900,620 1000,720 60,740 700,880; do
+  x=${xy%%,*}; y=${xy##*,}
+  magick original.png -crop 60x60+$x+$y +repage patch.png
+  magick plate.png -crop 76x76+$((x-8))+$((y-8)) +repage win.png
+  magick compare -metric RMSE -subimage-search win.png patch.png null:
+done
+# trunk base: white columns of treemask.png on row 780 (1152-1273, centre 1212); the ground line's darkest row is y 795
+magick treemask.png -crop 401x1+965+780 +repage -depth 8 txt:-
+magick original.png -crop 200x11+700+790 +repage -colorspace gray -scale 1x11! -depth 8 txt:-
+# result check: shipped base + layers at rest against the original
+magick fire_station_backdrop.png fire_station_cloud_1.png -geometry +110+236 -composite fire_station_cloud_2.png -geometry +467+337 -composite fire_station_cloud_3.png -geometry +612+196 -composite fire_station_cloud_4.png -geometry +893+170 -composite fire_station_tree.png -geometry +959+206 -composite -crop 1366x1024+0+0 +repage rest_check.png
+magick original.png rest_check.png -compose difference -composite -colorspace gray -format "mean=%[fx:mean] max=%[fx:maxima]\n" info:
+# layer sizes and max alpha on each edge column/row (left, right, top, bottom), for each layer file F
+for F in fire_station_tree.png fire_station_cloud_1.png fire_station_cloud_2.png fire_station_cloud_3.png fire_station_cloud_4.png; do
+  w=$(magick identify -format %w $F); h=$(magick identify -format %h $F)
+  echo "$F ${w}x${h}"
+  magick $F -alpha extract -crop 1x$h+0+0 -format "L=%[fx:maxima] " info:
+  magick $F -alpha extract -crop 1x$h+$((w-1))+0 -format "R=%[fx:maxima] " info:
+  magick $F -alpha extract -crop ${w}x1+0+0 -format "T=%[fx:maxima] " info:
+  magick $F -alpha extract -crop ${w}x1+0+$((h-1)) -format "B=%[fx:maxima]\n" info:
+done
+```
+
+The user approved the base and the five layers on 2026-12-09, before they were copied into `assets/images/`. The base replaced `fire_station_backdrop.png` under the same name.
 
 ---
 

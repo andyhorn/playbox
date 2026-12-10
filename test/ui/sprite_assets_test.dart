@@ -8,6 +8,7 @@ import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -37,6 +38,11 @@ void main() {
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
       'assets/images/fire_station_backdrop.png',
+      'assets/images/fire_station_tree.png',
+      'assets/images/fire_station_cloud_1.png',
+      'assets/images/fire_station_cloud_2.png',
+      'assets/images/fire_station_cloud_3.png',
+      'assets/images/fire_station_cloud_4.png',
       'assets/images/excavator.png',
       'assets/images/dump_truck.png',
       'assets/images/crane.png',
@@ -162,6 +168,13 @@ void main() {
       for (final slot in fireSlots) slot.spriteAssetFile,
     };
     expect(fireSpriteFiles, unorderedEquals(WorldAssets.fireStationSpriteFiles));
+    final swayLayers =
+        fireGame.world.children.whereType<AmbientSwayComponent>().toList();
+    expect(swayLayers, hasLength(5));
+    for (final layer in swayLayers) {
+      expect(layer.hasSprite, isTrue, reason: '${layer.imageFile} should load');
+    }
+    final swayLayerFiles = {for (final layer in swayLayers) layer.imageFile};
 
     await tester.pumpWidget(
       PlayboxApp(
@@ -242,6 +255,7 @@ void main() {
       WorldAssets.fireStationBackdropAsset,
       for (final file in {
         ...fireSpriteFiles,
+        ...swayLayerFiles,
         ...digSiteSpriteFiles,
         ...airplaneSpriteFiles,
       })

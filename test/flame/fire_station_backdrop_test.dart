@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
 Future<ByteData> _rasterize(
   void Function(Canvas canvas) draw, {
@@ -30,6 +31,12 @@ int _litPixels(ByteData bytes) {
 }
 
 void main() {
+  test('fireStationCloudLayers draws each bundled cloud once, in order', () {
+    expect([
+      for (final cloud in fireStationCloudLayers) cloud.imageFile,
+    ], equals(WorldAssets.fireStationClouds));
+  });
+
   test('fireStationBackdropPaint leaves the backdrop untinted by day', () {
     expect(fireStationBackdropPaint(0).colorFilter, isNull);
   });

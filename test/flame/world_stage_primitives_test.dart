@@ -51,6 +51,44 @@ int _litPixels(ByteData bytes) {
   return lit;
 }
 
+Rect _litBounds(ByteData bytes, int width) {
+  var left = width, top = 1 << 30, right = -1, bottom = -1;
+  for (var i = 3; i < bytes.lengthInBytes; i += 4) {
+    if (bytes.getUint8(i) == 0) continue;
+    final x = (i ~/ 4) % width;
+    final y = (i ~/ 4) ~/ width;
+    left = math.min(left, x);
+    right = math.max(right, x);
+    top = math.min(top, y);
+    bottom = math.max(bottom, y);
+  }
+  return Rect.fromLTRB(
+    left.toDouble(),
+    top.toDouble(),
+    right + 1.0,
+    bottom + 1.0,
+  );
+}
+
+AmbientSwayComponent _swayLayer({
+  required double nightness,
+  double swayRadians = 0.01,
+  Offset pivot = const Offset(50, 90),
+  double phase = 0,
+}) {
+  return AmbientSwayComponent(
+    imageFile: 'fire_station_cloud_1.png',
+    offset: const Offset(100, 200),
+    nightness: () => nightness,
+    tint: const Color(0xFF4A5A7A),
+    period: 8,
+    phase: phase,
+    swayRadians: swayRadians,
+    pivot: pivot,
+    driftPixels: 12,
+  );
+}
+
 void main() {
   testWidgets(
     'BundledSprite loads and renders inside a plain FlameGame',
@@ -349,6 +387,148 @@ void main() {
 
     final star = composed.children.first as MovingParticle;
     expect(star.lifespan, equals(1.8));
+  });
+
+  test('AmbientSwayComponent sits at its offset', () {
+    expect(_swayLayer(nightness: 0).position, equals(Vector2(100, 200)));
+  });
+
+  test('AmbientSwayComponent sways fully by day a quarter period in', () {
+    final layer = _swayLayer(nightness: 0)..update(2);
+
+    expect(layer.swayAngle, closeTo(0.01, 1e-9));
+    expect(layer.drift, closeTo(12, 1e-9));
+  });
+
+  test('AmbientSwayComponent holds still at nightness 1', () {
+    final layer = _swayLayer(nightness: 1)..update(2);
+
+    expect(layer.swayAngle, equals(0));
+    expect(layer.drift, equals(0));
+  });
+
+  test('AmbientSwayComponent halves its sway at nightness 0.5', () {
+    final layer = _swayLayer(nightness: 0.5)..update(2);
+
+    expect(layer.drift, closeTo(6, 1e-9));
+  });
+
+  test('AmbientSwayComponent clamps nightness outside 0-1', () {
+    expect((_swayLayer(nightness: 2)..update(2)).drift, equals(0));
+    expect((_swayLayer(nightness: -1)..update(2)).drift, closeTo(12, 1e-9));
+  });
+
+  test('AmbientSwayComponent starts its cycle at phase', () {
+    final layer = _swayLayer(nightness: 0, phase: math.pi / 2);
+
+    expect(layer.drift, closeTo(12, 1e-9));
+    expect(layer.swayAngle, closeTo(0.01, 1e-9));
+  });
+
+  test('AmbientSwayComponent tints its paint by nightness', () {
+    expect(_swayLayer(nightness: 0).paint.colorFilter, isNull);
+    expect(
+      _swayLayer(nightness: 1).paint.colorFilter,
+      equals(const ColorFilter.mode(Color(0xFF4A5A7A), BlendMode.modulate)),
+    );
+  });
+
+  testWidgets('AmbientSwayComponent draws nothing until its image loads', (
+    tester,
+  ) async {
+    final layer = _swayLayer(nightness: 0);
+
+    final bytes = await tester.runAsync(
+      () => _rasterize(layer.render, width: 400, height: 200),
+    );
+
+    expect(layer.hasSprite, isFalse);
+    expect(_litPixels(bytes!), equals(0));
+  });
+
+  testWidgets('AmbientSwayComponent draws its image shifted by the drift', (
+    tester,
+  ) async {
+    final day = _swayLayer(nightness: 0, swayRadians: 0);
+    final night = _swayLayer(nightness: 1, swayRadians: 0);
+    final game = FlameGame();
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameWidget<FlameGame>(game: game)),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await game.world.addAll([day, night]);
+      await game.ready();
+      await day.ensureSpriteLoaded();
+      await night.ensureSpriteLoaded();
+    });
+    day.update(2);
+    night.update(2);
+
+    const width = 400;
+    final dayBytes = await tester.runAsync(
+      () => _rasterize(day.render, width: width, height: 200),
+    );
+    final nightBytes = await tester.runAsync(
+      () => _rasterize(night.render, width: width, height: 200),
+    );
+
+    expect(day.hasSprite, isTrue);
+    expect(_litPixels(nightBytes!), greaterThan(0));
+    expect(
+      _litBounds(dayBytes!, width).left - _litBounds(nightBytes, width).left,
+      equals(12),
+    );
+  });
+
+  testWidgets('AmbientSwayComponent rocks its image about the pivot', (
+    tester,
+  ) async {
+    const pivot = Offset(153, 58);
+    AmbientSwayComponent layer(double nightness) => _swayLayer(
+      nightness: nightness,
+      swayRadians: math.pi / 2,
+      pivot: pivot,
+    );
+    final day = layer(0);
+    final night = layer(1);
+    final game = FlameGame();
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameWidget<FlameGame>(game: game)),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await game.world.addAll([day, night]);
+      await game.ready();
+      await day.ensureSpriteLoaded();
+      await night.ensureSpriteLoaded();
+    });
+    day.update(2);
+    night.update(2);
+
+    const size = 600;
+    void Function(Canvas) centred(AmbientSwayComponent layer) => (canvas) {
+      canvas.translate(200, 200);
+      layer.render(canvas);
+    };
+    final dayBytes = await tester.runAsync(
+      () => _rasterize(centred(day), width: size, height: size),
+    );
+    final nightBytes = await tester.runAsync(
+      () => _rasterize(centred(night), width: size, height: size),
+    );
+    const origin = Offset(200, 200);
+    final upright = _litBounds(nightBytes!, size);
+    final rocked = _litBounds(dayBytes!, size);
+    final fromPivot = upright.center - origin - pivot;
+    final quarterTurn = Offset(-fromPivot.dy, fromPivot.dx);
+    final expectedCentre = origin + pivot + quarterTurn + const Offset(12, 0);
+
+    expect(rocked.width, closeTo(upright.height, 2));
+    expect(rocked.height, closeTo(upright.width, 2));
+    expect((rocked.center - expectedCentre).distance, lessThan(3));
   });
 
   group('floating star rendering', () {

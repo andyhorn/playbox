@@ -61,6 +61,8 @@ Use ImageMagick 7 at `/opt/homebrew/bin/magick` (confirmed 2026-12-09). Work in 
   Divide the result by the white fraction of `keep.png`. It must be under 0.03.
 - [ ] Record both results in `art-prompts.md` on a line starting `Registration result: PASS` or `Registration result: FAIL`, with the component list and the mean. If either check fails, stop and move sway to 04b.
 
+> **Amended 2026-12-09 (user decision).** The components check failed as written: one component, `100x76+375+405`, is a 1px outline difference along the firehouse roof from `agy`'s upscaled JPEG, and the clouds don't register at 12% gray. The user accepted the plate anyway, because the base keeps the original outside the holes, the mean was 0.00945, and the hole edges showed no step. The cloud boxes came from a 6% max-channel mask. SC11's `PASS` line records this as a user-accepted deviation; the details are in `art-prompts.md`.
+
 ### 3c. Layers (only the holes come from Gemini)
 
 - [ ] **Base.** Use the original painting everywhere except inside the dilated tree and cloud masks, where the plate is used. Every pixel outside the holes stays the approved art.

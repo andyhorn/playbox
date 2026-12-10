@@ -15,6 +15,7 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
 import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
@@ -174,6 +175,11 @@ void main() {
 
       final truck = game.truckSlot.fallback;
       expect(truck.hasSprite, isTrue);
+      final swayLayers = game.world.children.whereType<AmbientSwayComponent>();
+      expect(swayLayers, hasLength(5));
+      for (final layer in swayLayers) {
+        expect(layer.hasSprite, isTrue, reason: layer.imageFile);
+      }
       for (final slot in game.world.children.whereType<FireSlotComponent>()) {
         expect(slot.hasSprite, isTrue);
       }
@@ -181,7 +187,7 @@ void main() {
   );
 
   testWidgets(
-    'World layers stack backdrop, night sky, atmosphere, fires, truck, then water arc',
+    'World layers stack backdrop, sway layers, night sky, atmosphere, fires, truck, then water arc',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -193,6 +199,8 @@ void main() {
       final layers = game.world.children.toList();
       int indexOfType<T>() => layers.indexWhere((layer) => layer is T);
       final backdrop = indexOfType<FireStationBackdrop>();
+      final firstSway = indexOfType<AmbientSwayComponent>();
+      final lastSway = layers.lastIndexWhere((l) => l is AmbientSwayComponent);
       final nightSky = indexOfType<NightSkyComponent>();
       final atmosphere = indexOfType<SleepAtmosphereComponent>();
       final firstFire = indexOfType<FireSlotComponent>();
@@ -200,7 +208,16 @@ void main() {
       final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
 
       expect(backdrop, equals(0));
-      expect(nightSky, equals(backdrop + 1));
+      expect(firstSway, equals(backdrop + 1));
+      expect(lastSway, equals(firstSway + 4));
+      expect(
+        [
+          for (final layer in layers.whereType<AmbientSwayComponent>())
+            layer.imageFile,
+        ],
+        equals([...WorldAssets.fireStationClouds, WorldAssets.fireStationTree]),
+      );
+      expect(nightSky, equals(lastSway + 1));
       expect(atmosphere, equals(nightSky + 1));
       expect(firstFire, equals(atmosphere + 1));
       expect(
@@ -275,6 +292,10 @@ void main() {
       final backdrop =
           game.world.children.whereType<FireStationBackdrop>().single;
       expect(backdrop.nightness(), equals(game.fade.nightness));
+      for (final layer
+          in game.world.children.whereType<AmbientSwayComponent>()) {
+        expect(layer.nightness(), equals(game.fade.nightness));
+      }
 
       await _pumpSeconds(tester, 3);
       expect(game.fade.nightness, equals(1));

@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
+import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart' show HSLColor;
+import 'package:playbox/worlds/world_assets.dart';
 
 final math.Random _defaultParticleRandom = math.Random();
 
@@ -400,6 +403,117 @@ class SleepAtmosphereComponent extends Component {
       _paint.color = _fireflyColor.withValues(alpha: pulse * level);
       canvas.drawCircle(position, _fireflyCoreRadius, _paint);
     }
+  }
+}
+
+/// One bundled image that rocks or drifts gently by day and settles still as
+/// Wind-Down deepens.
+///
+/// The image is drawn with its top-left at the component's position. Both
+/// motions follow `sin(2πt / period + phase)`, scaled by `1 − nightness()`.
+class AmbientSwayComponent extends PositionComponent
+    with HasGameReference<FlameGame> {
+  /// Creates a layer drawing [imageFile] with its top-left at [offset].
+  ///
+  /// [swayRadians] rocks the image about [pivot], given relative to the
+  /// image's top-left. [driftPixels] moves it side to side. [tint] is the
+  /// colour the image is modulated toward by [nightness].
+  AmbientSwayComponent({
+    required this.imageFile,
+    required Offset offset,
+    required this.nightness,
+    required this.tint,
+    required this.period,
+    this.phase = 0,
+    this.swayRadians = 0,
+    this.pivot = Offset.zero,
+    this.driftPixels = 0,
+  }) : assert(period > 0, 'period must be positive'),
+       super(position: Vector2(offset.dx, offset.dy));
+
+  /// Filename relative to [WorldAssets.imagePrefix] of the drawn image.
+  final String imageFile;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// Colour the image is modulated toward at full Wind-Down.
+  final Color tint;
+
+  /// Seconds for one full sway cycle.
+  final double period;
+
+  /// Starting point in the cycle, in radians.
+  final double phase;
+
+  /// Peak rotation about [pivot], in radians.
+  final double swayRadians;
+
+  /// Point the image rocks about, relative to its top-left.
+  final Offset pivot;
+
+  /// Peak horizontal drift, in stage pixels.
+  final double driftPixels;
+
+  double _elapsed = 0;
+  Sprite? _sprite;
+  Future<void>? _spriteLoadFuture;
+
+  /// Whether the image has been decoded and will be drawn.
+  bool get hasSprite => _sprite != null;
+
+  double get _wave {
+    final settle = 1 - nightness().clamp(0.0, 1.0);
+    return settle * math.sin(2 * math.pi * _elapsed / period + phase);
+  }
+
+  /// Current rotation about [pivot], in radians.
+  @visibleForTesting
+  double get swayAngle => swayRadians * _wave;
+
+  /// Current horizontal drift, in stage pixels.
+  @visibleForTesting
+  double get drift => driftPixels * _wave;
+
+  /// Paint the image is drawn with at the current [nightness].
+  @visibleForTesting
+  Paint get paint => nightTintPaint(nightness(), tint);
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    unawaited(ensureSpriteLoaded());
+  }
+
+  /// Ensures the image is decoded and cached on this component.
+  Future<void> ensureSpriteLoaded() {
+    return _spriteLoadFuture ??= _loadSprite();
+  }
+
+  Future<void> _loadSprite() async {
+    final image = await game.images.load(imageFile);
+    if (!isRemoved) {
+      _sprite = Sprite(image);
+    }
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _elapsed += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final sprite = _sprite;
+    if (sprite == null) return;
+    canvas
+      ..save()
+      ..translate(drift + pivot.dx, pivot.dy)
+      ..rotate(swayAngle)
+      ..translate(-pivot.dx, -pivot.dy);
+    sprite.render(canvas, overridePaint: paint);
+    canvas.restore();
   }
 }
 
