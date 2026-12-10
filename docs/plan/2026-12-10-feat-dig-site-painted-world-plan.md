@@ -82,13 +82,13 @@ During part 1, only generate and review, inside `.scratch/playbox-phase-3-polish
 
 ### 2c. Wind-Down fade
 
-- [ ] `ConstructionGame` owns a `WindDownFade`, advanced first in `update`, as at `fire_station_game.dart:307`. Expose `fade` with `@visibleForTesting`.
+- [ ] `ConstructionGame` owns a `WindDownFade`, advanced first in `update`, as at `fire_station_game.dart:310`. Expose `fade` with `@visibleForTesting`.
 - [ ] Every visual reads `_fade.nightness`: sprites through their `nightness` argument, and the code-drawn colours through a new `nightTintColor(day, nightness)` in `lib/flame/night_tint.dart`, which dims a colour just as `nightTintPaint` dims a sprite. That replaces every day/night colour pair.
 
 ### 2d. Night sky
 
 - [ ] Add `digSiteOpenSky` in `dig_site_backdrop.dart`. Start from `Rect.fromLTRB(150, 20, 1216, 230)`: above the clouds, and clear of the Home button and Parent Gate.
-- [ ] Replace `NightSkyComponent`'s `isVisible: () => controller.isSleeping` (`construction_game.dart:105`) with `opacity: () => _fade.nightness`. Otherwise the stars pop in and out. Give it ten stars and a moon inside `digSiteOpenSky`. `SleepAtmosphereComponent` takes it as `starlightRegion`.
+- [ ] Replace `NightSkyComponent`'s `isVisible: () => controller.isSleeping` (`construction_game.dart:88`) with `opacity: () => _fade.nightness`. Otherwise the stars pop in and out. Give it ten stars and a moon inside `digSiteOpenSky`. `SleepAtmosphereComponent` takes it as `starlightRegion`.
 
 ### 2e. Sway
 
@@ -235,7 +235,7 @@ echo "04b part 2: all green"
 
 - Fire Station pattern: `lib/flame/fire_station_game.dart:53-185` and `lib/flame/fire_station_backdrop.dart`.
 - 04a part 2 plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`.
-- Placement: vehicle centres `construction_game.dart:473-477`; mounds and crane hook `lib/controllers/construction_controller.dart`.
+- Placement: vehicle centres `_centerYFor` in `construction_vehicles.dart`; mounds and crane hook `lib/controllers/construction_controller.dart`.
 
 ## What the reviews changed (2026-12-10)
 

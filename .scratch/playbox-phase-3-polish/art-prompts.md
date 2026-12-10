@@ -212,7 +212,7 @@ A single soft, puffy cartoon cloud for a children's picture book: a wide, low cl
 
 **Skipped (user decision, 2026-12-10).** The current sprite is already gouache and is the same image as the Home Hub toy, so it stays. Don't generate this one.
 
-- **Drawn at:** 220×150 (`construction_game.dart:464`). That is 3:2, so draw it about 1.5 times as wide as it is tall.
+- **Drawn at:** 220×150 (`rive_actor_contracts.dart`). That is 3:2, so draw it about 1.5 times as wide as it is tall.
 - **Aspect ratio:** 3:2.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/excavator.png .scratch/playbox-phase-3-polish/pilot/processed/excavator.png --width 660 --height 450`
 
@@ -222,7 +222,7 @@ A chunky toy excavator for a children's picture book, side view, facing right. A
 
 ### `dump_truck.png` (replaces the current sprite)
 
-- **Drawn at:** 230×146 (`construction_game.dart:465`), about 1.6 times as wide as it is tall.
+- **Drawn at:** 230×146 (`rive_actor_contracts.dart`), about 1.6 times as wide as it is tall.
 - **Aspect ratio:** 3:2.
 - **The game draws the rocks.** It paints rocks behind the left half of the truck, just above the bed's rim, so the bed must be open-topped and empty.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/dump_truck.png .scratch/playbox-phase-3-polish/pilot/processed/dump_truck.png --width 690 --height 438`
@@ -233,7 +233,7 @@ A chunky toy dump truck for a children's picture book, side view, facing right. 
 
 ### `crane.png` (replaces the current sprite)
 
-- **Drawn at:** 196×276 (`construction_game.dart:466`). That is portrait, about 0.7 times as wide as it is tall.
+- **Drawn at:** 196×276 (`rive_actor_contracts.dart`). That is portrait, about 0.7 times as wide as it is tall.
 - **Aspect ratio:** 3:4.
 - **The game draws the block.** It draws the block hanging from the hook at about 82% of the way across and just under halfway down, so the hook must end there with nothing on it.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/crane.png .scratch/playbox-phase-3-polish/pilot/processed/crane.png --width 588 --height 828`
@@ -244,7 +244,7 @@ A chunky toy tower crane for a children's picture book, side view, taller than i
 
 ### `dirt_mound.png` (replaces the current sprite)
 
-- **Drawn at:** 190×108 (`construction_game.dart:275`), about 1.75 times as wide as it is tall. The game draws a flat pit oval under it.
+- **Drawn at:** 190×108 (`DirtMoundComponent` in `construction_game.dart`), about 1.75 times as wide as it is tall. The game draws a flat pit oval under it.
 - **Aspect ratio:** 16:9.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/dirt_mound.png .scratch/playbox-phase-3-polish/pilot/processed/dirt_mound.png --width 570 --height 324`
 
@@ -254,7 +254,7 @@ A single soft, rounded heap of loose dirt for a children's picture book, side vi
 
 ### `block_pad.png` (replaces the current sprite)
 
-- **Drawn at:** a 104×120 box at the bottom of its 104×170 component (`construction_game.dart:331`, `:395-396`). The game draws the crane's stacked blocks on top of it, from just above the pad upward.
+- **Drawn at:** a 104×120 box at the bottom of its 104×170 component (`CraneBlockStackComponent` in `construction_game.dart`). The game draws the crane's stacked blocks on top of it, from just above the pad upward.
 - **Aspect ratio:** 21:9, or the widest available. The pad itself is about 3:1; processing trims away the extra margin.
 - **Generate a low, wide pad, not a tall one.** Today the code stretches this sprite to fill the 104×120 box. 04b's sprite-fit task draws it at its own proportions along the box's bottom edge. A pad drawn tall to fill the box would sit under the blocks instead of beneath them.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/block_pad.png .scratch/playbox-phase-3-polish/pilot/processed/block_pad.png --width 312 --height 120`

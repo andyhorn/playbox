@@ -1,19 +1,26 @@
-import 'package:flame/components.dart' show ParticleSystemComponent;
+import 'package:flame/components.dart' show Component, ParticleSystemComponent;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/flame/construction_vehicles.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 
+import '../helpers/fake_rive_actor_port.dart';
 import '../helpers/home_button.dart';
+import '../helpers/raster.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -48,6 +55,7 @@ Future<ConstructionGame> _enterDigSite(
   required _FakeAudioPort audio,
   required _FakeClock clock,
   SettingsStore? settings,
+  RiveActorPort riveActors = const NoRiveActorPort(),
   Size surfaceSize = const Size(1366, 1024),
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
@@ -58,6 +66,7 @@ Future<ConstructionGame> _enterDigSite(
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      riveActors: riveActors,
     ),
   );
   await tester.pump();
@@ -95,6 +104,62 @@ Future<void> _tapControl(WidgetTester tester, Finder target) async {
   await gesture.up();
   await tester.pump(const Duration(milliseconds: 50));
 }
+
+typedef _VehicleSlot = RiveActorSlot<VehicleToyComponent>;
+
+List<_VehicleSlot> _slotsOf(ConstructionGame game) =>
+    game.vehicleComponent.children.whereType<_VehicleSlot>().toList();
+
+_VehicleSlot _slotFor(ConstructionGame game, RiveActorContract contract) =>
+    _slotsOf(game).singleWhere((slot) => slot.contract == contract);
+
+FakeRiveActorBinding _bindingFor(
+  FakeRiveActorPort port,
+  RiveActorContract contract,
+) => port.bindings.singleWhere((binding) => binding.contract == contract);
+
+Future<void> _settleRiveSwap(WidgetTester tester, ConstructionGame game) async {
+  await tester.runAsync(() => game.preloadSprites());
+  await tester.pump();
+  await tester.pump();
+  await tester.pump();
+  for (final slot in _slotsOf(game)) {
+    expect(slot.isShowingRive, isTrue, reason: slot.contract.assetPath);
+  }
+}
+
+void _expectNoFlameEffects(ConstructionGame game) {
+  final slots = _slotsOf(game);
+  final components = <Component>[
+    game.vehicleComponent,
+    for (final slot in slots) ...[slot, slot.fallback],
+  ];
+  for (final component in components) {
+    expect(
+      component.children.whereType<ScaleEffect>(),
+      isEmpty,
+      reason: '$component',
+    );
+    expect(
+      component.children.whereType<RotateEffect>(),
+      isEmpty,
+      reason: '$component',
+    );
+  }
+}
+
+Rect _fittedVehicleRect(ConstructionGame game) {
+  final vehicle = game.vehicleComponent;
+  final box = Rect.fromCenter(
+    center: Offset(vehicle.position.x, vehicle.position.y),
+    width: vehicle.size.x,
+    height: vehicle.size.y,
+  );
+  return vehicle.activeToy.fittedSpriteRect(box);
+}
+
+int _countOf(FakeRiveActorBinding binding, String call) =>
+    binding.calls.where((c) => c == call).length;
 
 void main() {
   testWidgets(
@@ -232,7 +297,7 @@ void main() {
       expect(game.controller.isDumpTruckLoaded, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
       expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(),
         isNotEmpty,
       );
 
@@ -353,23 +418,23 @@ void main() {
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(game.controller.isReacting, isTrue);
-      final firstScale = game.vehicleComponent.children
+      final firstScale = game.vehicleComponent.activeToy.children
           .whereType<ScaleEffect>()
           .single;
       expect(
-        game.vehicleComponent.children.whereType<RotateEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<RotateEffect>(),
         hasLength(1),
       );
 
       clock.advance(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
-      final replacedScale = game.vehicleComponent.children
+      final replacedScale = game.vehicleComponent.activeToy.children
           .whereType<ScaleEffect>()
           .single;
       expect(replacedScale, isNot(same(firstScale)));
       expect(
-        game.vehicleComponent.children.whereType<RotateEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<RotateEffect>(),
         hasLength(1),
       );
 
@@ -378,16 +443,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(game.controller.isReacting, isTrue);
-      expect(game.vehicleComponent.children.whereType<ScaleEffect>(), isEmpty);
-      expect(game.vehicleComponent.children.whereType<RotateEffect>(), isEmpty);
+      expect(game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(), isEmpty);
+      expect(game.vehicleComponent.activeToy.children.whereType<RotateEffect>(), isEmpty);
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(),
         hasLength(1),
       );
       expect(
-        game.vehicleComponent.children.whereType<RotateEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<RotateEffect>(),
         hasLength(1),
       );
 
@@ -399,13 +464,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(game.controller.isReacting, isTrue);
-      expect(game.vehicleComponent.children.whereType<ScaleEffect>(), isEmpty);
+      expect(game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(), isEmpty);
 
       await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
       expect(game.controller.isDumpTruckLoaded, isFalse);
       expect(game.controller.isDumpTruckTipping, isTrue);
       expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(),
         hasLength(1),
       );
     },
@@ -521,4 +586,360 @@ void main() {
       expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
     },
   );
+
+  testWidgets('each Dig Site vehicle has a slot and only the active one shows', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterDigSite(tester, audio: audio, clock: clock);
+    await tester.runAsync(() => game.preloadSprites());
+    await tester.pump();
+
+    final vehicle = game.vehicleComponent;
+    final slots = _slotsOf(game);
+    expect(
+      slots.map((slot) => slot.contract),
+      unorderedEquals([
+        RiveActorContracts.excavator,
+        RiveActorContracts.dumpTruck,
+        RiveActorContracts.crane,
+      ]),
+    );
+    for (final slot in slots) {
+      expect(slot.fallback.parent, same(slot));
+      expect(slot.isShowingRive, isFalse);
+    }
+
+    final stops = [
+      ('Excavator', RiveActorContracts.excavator, isA<ExcavatorToy>()),
+      ('Dump Truck', RiveActorContracts.dumpTruck, isA<DumpTruckToy>()),
+      ('Crane', RiveActorContracts.crane, isA<CraneToy>()),
+    ];
+    for (final (label, contract, toyType) in stops) {
+      await _tapControl(tester, find.bySemanticsLabel(label));
+
+      final visible = {
+        for (final slot in _slotsOf(game)) slot.contract: slot.isVisible,
+      };
+      expect(visible, {
+        for (final (_, other, _) in stops) other: other == contract,
+      }, reason: label);
+      expect(vehicle.activeToy, toyType, reason: label);
+      expect(vehicle.activeToy.size, equals(vehicle.size), reason: label);
+      expect(
+        _slotFor(game, contract).position,
+        equals(vehicle.size / 2),
+        reason: label,
+      );
+
+      final pixels = await tester.runAsync(() => rasterize(vehicle.renderTree));
+      final drawn = litBounds(pixels!, 1366);
+      final fitted = _fittedVehicleRect(game).inflate(1);
+      expect(drawn.isEmpty, isFalse, reason: '$label draws nothing');
+      expect(
+        fitted.contains(drawn.topLeft) && fitted.contains(drawn.bottomRight),
+        isTrue,
+        reason: '$label drew $drawn outside its fitted sprite $fitted',
+      );
+    }
+  });
+
+  testWidgets('Rive vehicles receive their state and only an active Crane reacts', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterDigSite(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+
+    expect(rive.bindings, hasLength(3));
+    final excavator = _bindingFor(rive, RiveActorContracts.excavator);
+    final dumpTruck = _bindingFor(rive, RiveActorContracts.dumpTruck);
+    final crane = _bindingFor(rive, RiveActorContracts.crane);
+    final facing = 'bool:facingRight:${game.controller.facingRight}';
+    final common = ['bool:isSleeping:false', facing, 'bool:isDriving:false'];
+    expect(excavator.calls, containsAllInOrder([...common, 'apply']));
+    expect(
+      dumpTruck.calls,
+      containsAllInOrder([
+        ...common,
+        'bool:isLoaded:false',
+        'bool:isTipping:false',
+        'apply',
+      ]),
+    );
+    expect(
+      crane.calls,
+      containsAllInOrder([
+        ...common,
+        'number:stackHeight:0.0',
+        'bool:isReacting:false',
+        'apply',
+      ]),
+    );
+
+    final driveLeft = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Drive Left')),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    for (final binding in rive.bindings) {
+      expect(binding.calls, contains('bool:isDriving:true'));
+      expect(binding.calls, contains('bool:facingRight:false'));
+    }
+    await driveLeft.up();
+    await tester.pump(const Duration(milliseconds: 50));
+    for (final binding in rive.bindings) {
+      expect(binding.calls.last, equals('bool:isDriving:false'));
+    }
+
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(game.controller.isReacting, isTrue);
+    expect(crane.calls, isNot(contains('bool:isReacting:true')));
+
+    await _tapControl(tester, find.bySemanticsLabel('Dump Truck'));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(game.controller.isReacting, isTrue);
+    expect(dumpTruck.calls, contains('bool:isLoaded:true'));
+    expect(crane.calls, isNot(contains('bool:isReacting:true')));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(dumpTruck.calls, contains('bool:isTipping:true'));
+    expect(crane.calls, isNot(contains('bool:isReacting:true')));
+
+    await _tapControl(tester, find.bySemanticsLabel('Crane'));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(game.controller.craneStackHeight, equals(1));
+    expect(crane.calls, contains('bool:isReacting:true'));
+    expect(crane.calls, contains('number:stackHeight:1.0'));
+
+    await _tapControl(tester, find.bySemanticsLabel('Excavator'));
+    expect(
+      crane.calls,
+      containsAllInOrder(['bool:isReacting:true', 'bool:isReacting:false']),
+    );
+    expect(
+      crane.calls,
+      containsAllInOrder(['number:stackHeight:1.0', 'number:stackHeight:0.0']),
+    );
+  });
+
+  testWidgets(
+    'a Rive excavator bounces and scoops once per scoop without Flame effects',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = FakeRiveActorPort();
+      final game = await _enterDigSite(
+        tester,
+        audio: audio,
+        clock: clock,
+        riveActors: rive,
+      );
+      await _settleRiveSwap(tester, game);
+      final excavator = _bindingFor(rive, RiveActorContracts.excavator);
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.dirtMounds.every((m) => m.isActive), isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.excavatorScoop));
+      expect(_countOf(excavator, 'fire:bounce'), equals(1));
+      expect(_countOf(excavator, 'fire:scoop'), equals(1));
+      _expectNoFlameEffects(game);
+
+      final driveLeft = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Drive Left')),
+      );
+      for (var i = 0; i < 18; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await driveLeft.up();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+      expect(game.controller.dirtMounds[0].isActive, isFalse);
+      expect(_countOf(excavator, 'fire:bounce'), equals(2));
+      expect(_countOf(excavator, 'fire:scoop'), equals(2));
+      _expectNoFlameEffects(game);
+    },
+  );
+
+  testWidgets('only the active Rive vehicle gets bounce and scoop triggers', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterDigSite(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+
+    const vehicles = [
+      ('Crane', RiveActorContracts.crane),
+      ('Dump Truck', RiveActorContracts.dumpTruck),
+      ('Excavator', RiveActorContracts.excavator),
+    ];
+    for (final (label, contract) in vehicles) {
+      await _tapControl(tester, find.bySemanticsLabel(label));
+      for (final binding in rive.bindings) {
+        binding.calls.clear();
+      }
+
+      await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+
+      for (final binding in rive.bindings) {
+        final isActive = binding.contract == contract;
+        final isActiveExcavator =
+            isActive && contract == RiveActorContracts.excavator;
+        final reason = '$label action on ${binding.contract.artboard}';
+        expect(
+          _countOf(binding, 'fire:bounce'),
+          equals(isActive ? 1 : 0),
+          reason: reason,
+        );
+        expect(
+          _countOf(binding, 'fire:scoop'),
+          equals(isActiveExcavator ? 1 : 0),
+          reason: reason,
+        );
+      }
+    }
+  });
+
+  testWidgets('switching vehicles mid-scoop leaves both Toys upright', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterDigSite(tester, audio: audio, clock: clock);
+    final excavator = game.vehicleComponent.activeToy;
+
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    await _tapControl(tester, find.bySemanticsLabel('Dump Truck'));
+    expect(excavator.children.whereType<RotateEffect>(), isNotEmpty);
+    expect(excavator.angle, isNot(equals(0)));
+    final dumpTruck = game.vehicleComponent.activeToy;
+    expect(dumpTruck, isA<DumpTruckToy>());
+    expect(dumpTruck.angle, equals(0));
+    expect(dumpTruck.scale.x, equals(1));
+    expect(game.vehicleComponent.angle, equals(0));
+    expect(game.vehicleComponent.scale.x, equals(1));
+
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await _tapControl(tester, find.bySemanticsLabel('Excavator'));
+    expect(game.vehicleComponent.activeToy, same(excavator));
+    expect(excavator.angle, closeTo(0, 1e-6));
+    expect(excavator.scale.x, closeTo(1, 1e-6));
+  });
+
+  testWidgets('the Action button turns red when a dump or smash is next', (
+    tester,
+  ) async {
+    Future<(Color?, Color?)> colorsFor(
+      ConstructionVehicle vehicle, {
+      bool isDumpTruckLoaded = false,
+      int craneStackHeight = 0,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: VehicleActionButton(
+              vehicle: vehicle,
+              isDumpTruckLoaded: isDumpTruckLoaded,
+              craneStackHeight: craneStackHeight,
+              compact: false,
+              onTriggered: () {},
+            ),
+          ),
+        ),
+      );
+      final button = find.byType(VehicleActionButton);
+      final face = tester.widget<DecoratedBox>(
+        find.descendant(of: button, matching: find.byType(DecoratedBox)),
+      );
+      final icon = tester.widget<Icon>(
+        find.descendant(of: button, matching: find.byType(Icon)),
+      );
+      return ((face.decoration as BoxDecoration).color, icon.color);
+    }
+
+    const ochre = (StorybookPalette.marigoldOchre, StorybookPalette.deepWalnut);
+    const sky = (StorybookPalette.skyWatercolor, StorybookPalette.deepWalnut);
+    const red = (StorybookPalette.terracottaRed, StorybookPalette.paperCream);
+
+    expect(await colorsFor(ConstructionVehicle.excavator), equals(ochre));
+    expect(await colorsFor(ConstructionVehicle.dumpTruck), equals(ochre));
+    expect(
+      await colorsFor(ConstructionVehicle.dumpTruck, isDumpTruckLoaded: true),
+      equals(red),
+    );
+    expect(await colorsFor(ConstructionVehicle.crane), equals(sky));
+    expect(
+      await colorsFor(ConstructionVehicle.crane, craneStackHeight: 4),
+      equals(red),
+    );
+  });
+
+  testWidgets('switching vehicles keeps every Rive slot alive', (tester) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterDigSite(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+
+    for (final label in ['Dump Truck', 'Crane', 'Excavator', 'Crane']) {
+      await _tapControl(tester, find.bySemanticsLabel(label));
+
+      expect(_slotsOf(game), hasLength(3), reason: label);
+      for (final slot in _slotsOf(game)) {
+        expect(slot.isMounted, isTrue, reason: label);
+        expect(slot.isShowingRive, isTrue, reason: label);
+      }
+      expect(rive.bindings, hasLength(3), reason: label);
+      for (final binding in rive.bindings) {
+        expect(binding.disposeCount, equals(0), reason: label);
+      }
+    }
+  });
+
+  testWidgets('leaving Dig Site disposes every Rive slot', (tester) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterDigSite(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+    expect(rive.bindings, hasLength(3));
+    for (final binding in rive.bindings) {
+      expect(binding.disposeCount, equals(0));
+    }
+
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+
+    expect(find.byType(DigSiteStage), findsNothing);
+    expect(rive.bindings, hasLength(3));
+    for (final binding in rive.bindings) {
+      expect(binding.disposeCount, equals(1));
+    }
+  });
 }

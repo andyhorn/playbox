@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -10,6 +9,8 @@ import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart' show HSLColor;
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 final math.Random _defaultParticleRandom = math.Random();
@@ -412,7 +413,7 @@ class SleepAtmosphereComponent extends Component {
 /// The image is drawn with its top-left at the component's position. Both
 /// motions follow `sin(2πt / period + phase)`, scaled by `1 − nightness()`.
 class AmbientSwayComponent extends PositionComponent
-    with HasGameReference<FlameGame> {
+    with HasGameReference<FlameGame>, SpriteLoader {
   /// Creates a layer drawing [imageFile] with its top-left at [offset].
   ///
   /// [swayRadians] rocks the image about [pivot], given relative to the
@@ -456,11 +457,9 @@ class AmbientSwayComponent extends PositionComponent
   final double driftPixels;
 
   double _elapsed = 0;
-  Sprite? _sprite;
-  Future<void>? _spriteLoadFuture;
 
-  /// Whether the image has been decoded and will be drawn.
-  bool get hasSprite => _sprite != null;
+  @override
+  String get spriteAssetFile => imageFile;
 
   double get _wave {
     final settle = 1 - nightness().clamp(0.0, 1.0);
@@ -480,24 +479,6 @@ class AmbientSwayComponent extends PositionComponent
   Paint get paint => nightTintPaint(nightness(), tint);
 
   @override
-  Future<void> onLoad() async {
-    await super.onLoad();
-    unawaited(ensureSpriteLoaded());
-  }
-
-  /// Ensures the image is decoded and cached on this component.
-  Future<void> ensureSpriteLoaded() {
-    return _spriteLoadFuture ??= _loadSprite();
-  }
-
-  Future<void> _loadSprite() async {
-    final image = await game.images.load(imageFile);
-    if (!isRemoved) {
-      _sprite = Sprite(image);
-    }
-  }
-
-  @override
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
@@ -505,7 +486,7 @@ class AmbientSwayComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final sprite = _sprite;
+    final sprite = this.sprite;
     if (sprite == null) return;
     canvas
       ..save()

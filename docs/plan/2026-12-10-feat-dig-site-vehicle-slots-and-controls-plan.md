@@ -46,33 +46,35 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
 
 ### 1-0. Set up
 
-- [ ] Create `.scratch/playbox-phase-3-polish/verify_04b_part1.sh` with the content under Success Criteria.
+- [x] Create `.scratch/playbox-phase-3-polish/verify_04b_part1.sh` with the content under Success Criteria.
 - [x] Part 2's step 2a, generating the images, is done and approved (2026-12-10).
 
 ### 1a. One image loader, and a home for the night tint
 
-- [ ] Add the mixin `SpriteLoader` in the new `lib/flame/sprite_loader.dart`, moved out of `BundledSprite`. It is `on PositionComponent, HasGameReference<FlameGame>` and holds `spriteAssetFile`, `sprite`, `hasSprite`, `ensureSpriteLoaded()` and the `onLoad` that starts the load.
-- [ ] `BundledSprite` becomes `on ... SpriteLoader` and keeps only `renderSpriteOrFallback`. `FireStationBackdrop` and `AmbientSwayComponent` use `SpriteLoader` and drop their own copies. Add `SpriteLoader` to the `with` clause of every `BundledSprite` user, including the two test classes (`rive_actor_slot_test.dart:29`, `world_stage_primitives_test.dart:16`).
-- [ ] Move `nightTintPaint` from `lib/worlds/world_assets.dart:147` to the new `lib/flame/night_tint.dart`, with `const Color spriteNightTint = Color(0xFF7B8CA8)`. Remove `WorldAssets.spritePaint`; its only caller in `lib/` (`padded_hitbox.dart:68`) uses `nightTintPaint(nightness, spriteNightTint)`. Move `test/worlds/world_assets_test.dart` to `test/flame/night_tint_test.dart`, and rewrite its `spritePaint` test (`:29`) for `spriteNightTint`.
-- [ ] Fix the imports these moves leave behind, or the analyzer fails: `world_assets.dart` no longer needs `dart:ui`; `world_stage_primitives.dart`, `fire_station_backdrop.dart` and `padded_hitbox.dart` need `night_tint.dart`; the two test classes need `sprite_loader.dart`.
+- [x] Add the mixin `SpriteLoader` in the new `lib/flame/sprite_loader.dart`, moved out of `BundledSprite`. It is `on PositionComponent, HasGameReference<FlameGame>` and holds `spriteAssetFile`, `sprite`, `hasSprite`, `ensureSpriteLoaded()` and the `onLoad` that starts the load.
+- [x] `BundledSprite` becomes `on ... SpriteLoader` and keeps only `renderSpriteOrFallback`. `FireStationBackdrop` and `AmbientSwayComponent` use `SpriteLoader` and drop their own copies. Add `SpriteLoader` to the `with` clause of every `BundledSprite` user, including the two test classes (`rive_actor_slot_test.dart:29`, `world_stage_primitives_test.dart:16`).
+- [x] Move `nightTintPaint` from `lib/worlds/world_assets.dart:147` to the new `lib/flame/night_tint.dart`, with `const Color spriteNightTint = Color(0xFF7B8CA8)`. Remove `WorldAssets.spritePaint`; its only caller in `lib/` (`padded_hitbox.dart:68`) uses `nightTintPaint(nightness, spriteNightTint)`. Move `test/worlds/world_assets_test.dart` to `test/flame/night_tint_test.dart`, and rewrite its `spritePaint` test (`:29`) for `spriteNightTint`.
+- [x] Fix the imports these moves leave behind, or the analyzer fails: `world_assets.dart` no longer needs `dart:ui`; `world_stage_primitives.dart`, `fire_station_backdrop.dart` and `padded_hitbox.dart` need `night_tint.dart`; the two test classes need `sprite_loader.dart`.
 
 ### 1b. Ticket 03 leftovers in `lib/ports/bundled_rive_actor_port.dart`
 
-- [ ] **State machine.** Remove `_RiveBinding._stateMachine`. `apply()` uses the one in `_resources`.
-- [ ] **Validation.** Move the name and type checks from `_hasProperties` into `tryCreate`'s loop, so each property is checked once, in one place, and remove `_hasProperties`. Keep both checks and their `[rive]` messages. Don't rely on the accessors alone to reject a wrong type: it is unconfirmed that Rive returns null for one, and `docs/rive-contracts.md` ("All or nothing") promises that it is rejected.
-- [ ] **Try it on the Mac** with a throwaway test that is not committed, because unit tests use fake ports. Run `fvm dart run rive_native:setup --clean --platform macos`, then load `assets/rive/fire_truck.riv` through `BundledRiveActorPort`:
+- [x] **State machine.** Remove `_RiveBinding._stateMachine`. `apply()` uses the one in `_resources`.
+- [x] **Validation.** Move the name and type checks from `_hasProperties` into `tryCreate`'s loop, so each property is checked once, in one place, and remove `_hasProperties`. Keep both checks and their `[rive]` messages. Don't rely on the accessors alone to reject a wrong type: it is unconfirmed that Rive returns null for one, and `docs/rive-contracts.md` ("All or nothing") promises that it is rejected.
+- [x] **Try it on the Mac** with a throwaway test that is not committed, because unit tests use fake ports. Run `fvm dart run rive_native:setup --clean --platform macos`, then load `assets/rive/fire_truck.riv` through `BundledRiveActorPort`:
   1. with its own contract: an Actor loads. This must pass first, or the next two prove nothing;
   2. with a property that isn't in the file: null;
   3. with `isSleeping` declared as a number: null.
+
+  **Result, 2026-12-10:** the setup worked, and all three cases passed before and after the change. Cases 2 and 3 printed `property "nope" missing.` and `property "isSleeping" has type DataType.boolean, expected number.` So M1 doesn't block merging.
 
   If the setup doesn't work on the first try, don't chase it: check M1 on the iPad before merging. M1 proves only that a good file still loads, which is enough here because the checks themselves are moved, not rewritten.
 
 ### 1c. Vehicle slots
 
-- [ ] Add `excavator`, `dumpTruck` and `crane` to `RiveActorContracts` (`lib/ports/rive_actor_contracts.dart`), copied from `docs/rive-contracts.md`.
-- [ ] `RiveActorSlot` mixes in Flame's `HasVisibility`.
-- [ ] Create `lib/flame/construction_vehicles.dart`. Move `ConstructionVehicleComponent`, `constructionVehicleSpriteFile` and the crane block colours there. `construction_game.dart` is already 635 lines.
-- [ ] Add the base class `VehicleToyComponent` (a `PositionComponent` with `SpriteLoader` and `BundledSprite`) and three subclasses, `ExcavatorToy`, `DumpTruckToy` and `CraneToy`. They replace `VehicleSpriteLayer`.
+- [x] Add `excavator`, `dumpTruck` and `crane` to `RiveActorContracts` (`lib/ports/rive_actor_contracts.dart`), copied from `docs/rive-contracts.md`.
+- [x] `RiveActorSlot` mixes in Flame's `HasVisibility`.
+- [x] Create `lib/flame/construction_vehicles.dart`. Move `ConstructionVehicleComponent`, `constructionVehicleSpriteFile` and the crane block colours there. `construction_game.dart` is already 635 lines.
+- [x] Add the base class `VehicleToyComponent` (a `PositionComponent` with `SpriteLoader` and `BundledSprite`) and three subclasses, `ExcavatorToy`, `DumpTruckToy` and `CraneToy`. They replace `VehicleSpriteLayer`.
 
   | Class | Draws | Reactions |
   |---|---|---|
@@ -82,7 +84,7 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
   | `CraneToy` | sprite, hook block | – |
 
   Each sets its own `size` in its constructor, from `_sizeFor(vehicle)`. `RiveActorSlot` doesn't size its fallback (`:72-74`), so a Toy without a size would be invisible. Each also takes the controller and `double Function() nightness`. Part 1 passes `() => controller.isSleeping ? 1 : 0`; part 2 swaps in the fade.
-- [ ] `ConstructionVehicleComponent` builds one `RiveActorSlot` per vehicle, as its children:
+- [x] `ConstructionVehicleComponent` builds one `RiveActorSlot` per vehicle, as its children:
   - the Excavator's slot in its own field, typed `RiveActorSlot<ExcavatorToy>`, so `playScoop()` compiles;
   - sized by `_sizeFor(vehicle)` and placed at half that size, so the active slot fills the component;
   - `prepareFallback: toy.ensureSpriteLoaded`;
@@ -96,7 +98,7 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
   | Dump Truck | also `isLoaded`, `isTipping` |
   | Crane | also `stackHeight` (number), and `isReacting`, true only while the Crane is active |
 
-- [ ] `playActionFeedback()` acts on the active slot only. The effects now sit on the Toy, so they never touch a Rive file:
+- [x] `playActionFeedback()` acts on the active slot only. The effects now sit on the Toy, so they never touch a Rive file:
 
   ```dart
   // lib/flame/construction_vehicles.dart (sketch)
@@ -108,15 +110,15 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
   }
   ```
 
-- [ ] Add `@visibleForTesting VehicleToyComponent get activeToy`. `spriteLayers` returns the three Toys, so `spriteComponents` still has six entries (`sprite_assets_test.dart`).
+- [x] Add `@visibleForTesting VehicleToyComponent get activeToy`. `spriteLayers` returns the three Toys, so `spriteComponents` still has six entries (`sprite_assets_test.dart`).
 
 ### 1d. Wiring and tests
 
-- [ ] `ConstructionGame` takes `riveActors` (default `NoRiveActorPort`) and mixes in `RiveSlotOwner`. `DigSiteStage` takes `riveActors`, passes it on, and compares it in `didUpdateWidget`. `WorldStageRouter` passes it (`world_stage_view.dart:110`).
-- [ ] Move `_FakeRiveActorPort` and `_FakeRiveActorBinding` from `fire_station_flow_test.dart:50-82` to `test/helpers/fake_rive_actor_port.dart`. Have the port record which contract each binding is for. `_enterDigSite` gains a `riveActors` parameter, as `_enterFireStation` has.
-- [ ] Follow the move to `construction_vehicles.dart`: import it in `construction_game.dart`, `dig_site_stage.dart` (for `constructionVehicleSpriteFile`) and `dig_site_flow_test.dart`. Make the crane block colours public, because `CraneBlockStackComponent` stays behind and uses them. Remove any import the move leaves unused, such as `flame/effects.dart`.
-- [ ] Point the existing effect assertions at `game.vehicleComponent.activeToy.children`: `dig_site_flow_test.dart:235, 356-408` and `playbox_app_test.dart:646`.
-- [ ] Add to `dig_site_flow_test.dart`:
+- [x] `ConstructionGame` takes `riveActors` (default `NoRiveActorPort`) and mixes in `RiveSlotOwner`. `DigSiteStage` takes `riveActors`, passes it on, and compares it in `didUpdateWidget`. `WorldStageRouter` passes it (`world_stage_view.dart:110`).
+- [x] Move `_FakeRiveActorPort` and `_FakeRiveActorBinding` from `fire_station_flow_test.dart:50-82` to `test/helpers/fake_rive_actor_port.dart`. Have the port record which contract each binding is for. `_enterDigSite` gains a `riveActors` parameter, as `_enterFireStation` has.
+- [x] Follow the move to `construction_vehicles.dart`: import it in `construction_game.dart`, `dig_site_stage.dart` (for `constructionVehicleSpriteFile`) and `dig_site_flow_test.dart`. Make the crane block colours public, because `CraneBlockStackComponent` stays behind and uses them. Remove any import the move leaves unused, such as `flame/effects.dart`.
+- [x] Point the existing effect assertions at `game.vehicleComponent.activeToy.children`: `dig_site_flow_test.dart:235, 356-408` and `playbox_app_test.dart:646`.
+- [x] Add to `dig_site_flow_test.dart`:
   - `'each Dig Site vehicle has a slot and only the active one shows'`, which also checks that `activeToy.size` equals `vehicleComponent.size`;
   - `'Rive vehicles receive their state and only an active Crane reacts'`;
   - `'a Rive excavator bounces and scoops once per scoop without Flame effects'`, for a scoop on a mound and one off it;
@@ -125,14 +127,14 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
 
 ### 1e. Sprite-box fit
 
-- [ ] In `BundledSprite`, add `bool keepAspect = false` to `renderSpriteOrFallback`, and `Rect fittedSpriteRect(Rect box)`, which returns the box until the sprite loads.
-- [ ] Pass `keepAspect: true` from the three vehicles, the dirt mound, the block pad, the fire truck and the flames.
-- [ ] `FireTruckComponent._renderBeaconFlash` places its flash at 74% across and 13% down `fittedSpriteRect`, which is the painted beacon's position. The truck narrows from 260 to 219 wide. This sprite shows only if `fire_truck.riv` fails to load.
-- [ ] Test, in `world_stage_primitives_test.dart`: `'sprites keep their own proportions inside their box'`, for a wide and a tall image, and that the default still stretches.
+- [x] In `BundledSprite`, add `bool keepAspect = false` to `renderSpriteOrFallback`, and `Rect fittedSpriteRect(Rect box)`, which returns the box until the sprite loads.
+- [x] Pass `keepAspect: true` from the three vehicles, the dirt mound, the block pad, the fire truck and the flames.
+- [x] `FireTruckComponent._renderBeaconFlash` places its flash at 74% across and 13% down `fittedSpriteRect`, which is the painted beacon's position. The truck narrows from 260 to 219 wide. This sprite shows only if `fire_truck.riv` fails to load.
+- [x] Test, in `world_stage_primitives_test.dart`: `'sprites keep their own proportions inside their box'`, for a wide and a tall image, and that the default still stretches.
 
 ### 1f. Storybook controls
 
-- [ ] In `lib/ui/dig_site_stage.dart`, replace every colour with `StorybookPalette`, following `HomeButton`'s pattern (`home_button.dart:196-262`): face, walnut outline, and a hard birch ledge that shrinks when pressed. Sizes, positions, semantics labels, pointer handling and the press-to-shrink animation don't change. The selected vehicle's glow stays, in `marigoldOchre`.
+- [x] In `lib/ui/dig_site_stage.dart`, replace every colour with `StorybookPalette`, following `HomeButton`'s pattern (`home_button.dart:196-262`): face, walnut outline, and a hard birch ledge that shrinks when pressed. Sizes, positions, semantics labels, pointer handling and the press-to-shrink animation don't change. The selected vehicle's glow stays, in `marigoldOchre`.
 
   | Control | Face | Icon or border |
   |---|---|---|
@@ -143,12 +145,12 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
   | Action: dump, or smash | `terracottaRed` | `paperCream` |
   | Action: stack | `skyWatercolor` | `deepWalnut` |
 
-- [ ] Put the round face shared by the drive and Action buttons in one private widget.
+- [x] Put the round face shared by the drive and Action buttons in one private widget.
 
 ### 1g. Documents
 
-- [ ] `docs/rive-contracts.md`: mark the three vehicles **wired**, correct their line references, add `excavatorMoundBurst` to the `scoop` row, and change "ticket 04" for the files to "waits for the Dig Site redesign".
-- [ ] Ticket 04: tick the two leftovers, and mark the sprite-box fit, the controls restyle and the two cleanups as done.
+- [x] `docs/rive-contracts.md`: mark the three vehicles **wired**, correct their line references, add `excavatorMoundBurst` to the `scoop` row, and change "ticket 04" for the files to "waits for the Dig Site redesign".
+- [x] Ticket 04: tick the two leftovers, and mark the sprite-box fit, the controls restyle and the two cleanups as done.
 
 ### Conventions
 

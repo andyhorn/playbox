@@ -2,47 +2,26 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/flame/construction_vehicles.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
-/// Filename relative to [WorldAssets.imagePrefix] for [vehicle].
-String constructionVehicleSpriteFile(ConstructionVehicle vehicle) =>
-    switch (vehicle) {
-      ConstructionVehicle.excavator => WorldAssets.excavatorSprite,
-      ConstructionVehicle.dumpTruck => WorldAssets.dumpTruckSprite,
-      ConstructionVehicle.crane => WorldAssets.craneSprite,
-    };
-
-const List<Color> _awakeCraneBlockColors = [
-  Color(0xFFFF7043),
-  Color(0xFF29B6F6),
-  Color(0xFF66BB6A),
-  Color(0xFFAB47BC),
-];
-
-const List<Color> _sleepingCraneBlockColors = [
-  Color(0xFF9E3A24),
-  Color(0xFF1E5D8B),
-  Color(0xFF356B38),
-  Color(0xFF6A2E75),
-];
-
-List<Color> _craneBlockPalette({required bool sleeping}) =>
-    sleeping ? _sleepingCraneBlockColors : _awakeCraneBlockColors;
-
 /// Flame 2D canvas rendering the simplified single-vehicle Dig Site World.
-class ConstructionGame extends FlameGame with TapCallbacks {
+class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   /// Creates a Dig Site Flame game bound to [controller].
   ConstructionGame({
     required this.controller,
     this.skyColor = defaultSkyColor,
     this.groundColor = defaultGroundColor,
+    this.riveActors = const NoRiveActorPort(),
   }) : super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
@@ -66,6 +45,10 @@ class ConstructionGame extends FlameGame with TapCallbacks {
 
   /// Daytime ground lane color for the Dig Site canvas.
   final Color groundColor;
+
+  /// Supplies Rive files for the vehicle Actors; the default shows every
+  /// sprite fallback.
+  final RiveActorPort riveActors;
 
   StreamSubscription<ConstructionEffectEvent>? _effectsSubscription;
   late RectangleComponent _ground;
@@ -123,7 +106,10 @@ class ConstructionGame extends FlameGame with TapCallbacks {
       world.add(moundComponent);
     }
 
-    _vehicleComponent = ConstructionVehicleComponent(controller: controller);
+    _vehicleComponent = ConstructionVehicleComponent(
+      controller: controller,
+      riveActors: riveActors,
+    );
     world.add(_vehicleComponent);
 
     _blockStackComponent = CraneBlockStackComponent(controller: controller);
@@ -264,7 +250,7 @@ class ConstructionGame extends FlameGame with TapCallbacks {
 
 /// Scenic dirt mound Hotspot component that flattens when scooped and regrows.
 class DirtMoundComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates a dirt mound Hotspot renderer for [moundIndex].
   DirtMoundComponent({
     required this.moundIndex,
@@ -315,6 +301,7 @@ class DirtMoundComponent extends PositionComponent
         canvas,
         nightness: sleeping ? 1 : 0,
         fallbackRadius: 14,
+        keepAspect: true,
       );
       return;
     }
@@ -329,7 +316,7 @@ class DirtMoundComponent extends PositionComponent
 
 /// Interactive vertical stack of colorful Crane blocks that smashes on tap.
 class CraneBlockStackComponent extends PositionComponent
-    with TapCallbacks, HasGameReference<FlameGame>, BundledSprite {
+    with TapCallbacks, HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the Crane block stack component bound to [controller].
   CraneBlockStackComponent({required this.controller})
       : super(anchor: Anchor.center, size: Vector2(104, 170));
@@ -390,7 +377,7 @@ class CraneBlockStackComponent extends PositionComponent
   void render(Canvas canvas) {
     if (!_isVisible) return;
     final sleeping = controller.isSleeping;
-    final colors = _craneBlockPalette(sleeping: sleeping);
+    final colors = craneBlockPalette(sleeping: sleeping);
     final cx = size.x / 2;
 
     renderSpriteOrFallback(
@@ -399,6 +386,7 @@ class CraneBlockStackComponent extends PositionComponent
       position: Vector2(0, size.y - 120),
       renderSize: Vector2(size.x, 120),
       fallbackRadius: 12,
+      keepAspect: true,
     );
 
     final outlinePaint = Paint()
@@ -419,217 +407,5 @@ class CraneBlockStackComponent extends PositionComponent
       canvas.drawRRect(blockRect, fillPaint);
       canvas.drawRRect(blockRect, outlinePaint);
     }
-  }
-}
-
-/// Preloaded bundled sprite holder for one [ConstructionVehicle].
-class VehicleSpriteLayer extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
-  /// Creates a bundled sprite holder for [vehicle].
-  VehicleSpriteLayer({required this.vehicle});
-
-  /// Construction vehicle represented by this preloaded sprite layer.
-  final ConstructionVehicle vehicle;
-
-  @override
-  String get spriteAssetFile => constructionVehicleSpriteFile(vehicle);
-
-  @override
-  void render(Canvas canvas) {}
-}
-
-/// Single active construction vehicle Toy rendered on the Dig Site lane.
-class ConstructionVehicleComponent extends PositionComponent
-    with TapCallbacks, PaddedHitbox, HasGameReference<FlameGame> {
-  /// Creates the active vehicle component bound to [controller].
-  ConstructionVehicleComponent({required this.controller})
-      : _layers = {
-          for (final vehicle in ConstructionVehicle.values)
-            vehicle: VehicleSpriteLayer(vehicle: vehicle),
-        },
-        super(anchor: Anchor.center) {
-    _syncGeometry();
-  }
-
-  /// Dig Site controller supplying active vehicle state, facing, and sleep mode.
-  final ConstructionController controller;
-  final Map<ConstructionVehicle, VehicleSpriteLayer> _layers;
-
-  /// Bundled sprite layers for all three construction vehicles.
-  Iterable<BundledSprite> get spriteLayers => _layers.values;
-
-  @override
-  Future<void> onLoad() async {
-    await super.onLoad();
-    await addAll(_layers.values);
-  }
-
-  Vector2 _sizeFor(ConstructionVehicle vehicle) => switch (vehicle) {
-        ConstructionVehicle.excavator => Vector2(220, 150),
-        ConstructionVehicle.dumpTruck => Vector2(230, 146),
-        ConstructionVehicle.crane => Vector2(196, 276),
-      };
-
-  double _centerYFor(ConstructionVehicle vehicle) => switch (vehicle) {
-        ConstructionVehicle.excavator => 770.0,
-        ConstructionVehicle.dumpTruck => 772.0,
-        ConstructionVehicle.crane => 707.0,
-      };
-
-  void _syncGeometry() {
-    final vehicle = controller.activeVehicle;
-    size = _sizeFor(vehicle);
-    position.setValues(controller.vehicleX, _centerYFor(vehicle));
-  }
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _syncGeometry();
-  }
-
-  /// Plays squash-and-stretch and vehicle-specific action tweens immediately.
-  void playActionFeedback() {
-    stage.playBounceEffect(this);
-
-    if (controller.activeVehicle == ConstructionVehicle.excavator) {
-      for (final effect in children.whereType<RotateEffect>().toList()) {
-        effect.removeFromParent();
-      }
-      angle = 0;
-      final scoopAngle = controller.facingRight ? 0.12 : -0.12;
-      add(
-        RotateEffect.to(
-          scoopAngle,
-          EffectController(duration: 0.14, reverseDuration: 0.18),
-        ),
-      );
-    }
-  }
-
-  @override
-  void onTapUp(TapUpEvent event) {
-    controller.tapVehicle();
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final vehicle = controller.activeVehicle;
-    final sleeping = controller.isSleeping;
-    final layer = _layers[vehicle]!;
-
-    canvas.save();
-    if (controller.facingLeft) {
-      canvas.translate(size.x / 2, 0);
-      canvas.scale(-1, 1);
-      canvas.translate(-size.x / 2, 0);
-    }
-
-    switch (vehicle) {
-      case ConstructionVehicle.excavator:
-        layer.renderSpriteOrFallback(
-          canvas,
-          nightness: sleeping ? 1 : 0,
-          renderSize: size,
-          fallbackRadius: 18,
-        );
-      case ConstructionVehicle.dumpTruck:
-        _renderDumpTruck(canvas, layer, sleeping);
-      case ConstructionVehicle.crane:
-        layer.renderSpriteOrFallback(
-          canvas,
-          nightness: sleeping ? 1 : 0,
-          renderSize: size,
-          fallbackRadius: 18,
-        );
-        _renderCraneHookBlock(canvas, sleeping);
-    }
-    canvas.restore();
-
-    if (sleeping) {
-      stage.renderSleepCue(canvas, centerX: size.x / 2);
-    }
-  }
-
-  void _renderDumpTruck(
-    Canvas canvas,
-    VehicleSpriteLayer layer,
-    bool sleeping,
-  ) {
-    final shouldTilt = controller.isDumpTruckTipping;
-    if (shouldTilt) {
-      canvas.save();
-      canvas.translate(size.x * 0.35, size.y * 0.72);
-      canvas.rotate(-0.22);
-      canvas.translate(-size.x * 0.35, -size.y * 0.72);
-    }
-
-    if (controller.isDumpTruckLoaded) {
-      _renderChunkyBedRocks(canvas, sleeping);
-    }
-
-    layer.renderSpriteOrFallback(
-      canvas,
-      nightness: sleeping ? 1 : 0,
-      renderSize: size,
-      fallbackRadius: 18,
-    );
-
-    if (shouldTilt) {
-      canvas.restore();
-    }
-  }
-
-  void _renderChunkyBedRocks(Canvas canvas, bool sleeping) {
-    final rockColors = sleeping
-        ? const [Color(0xFF455A64), Color(0xFF546E7A), Color(0xFF5D4037)]
-        : const [Color(0xFF78909C), Color(0xFF90A4AE), Color(0xFF8D6E63)];
-    final outlinePaint = Paint()
-      ..color = const Color(0xFF263238)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-
-    final rockCenters = [
-      Offset(size.x * 0.20, size.y * 0.21),
-      Offset(size.x * 0.34, size.y * 0.15),
-      Offset(size.x * 0.48, size.y * 0.21),
-      Offset(size.x * 0.27, size.y * 0.25),
-      Offset(size.x * 0.41, size.y * 0.25),
-    ];
-
-    for (var i = 0; i < rockCenters.length; i++) {
-      final center = rockCenters[i];
-      final radius = i == 1 ? 18.0 : 15.0;
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = rockColors[i % rockColors.length],
-      );
-      canvas.drawCircle(center, radius, outlinePaint);
-    }
-  }
-
-  void _renderCraneHookBlock(Canvas canvas, bool sleeping) {
-    if (controller.craneStackHeight >= ConstructionController.maxCraneStackHeight) {
-      return;
-    }
-    final palette = _craneBlockPalette(sleeping: sleeping);
-    final hookX = size.x * 0.82;
-    final blockY = controller.isReacting ? size.y * 0.56 : size.y * 0.49;
-    final blockRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(hookX, blockY), width: 38, height: 24),
-      const Radius.circular(6),
-    );
-    canvas.drawRRect(
-      blockRect,
-      Paint()..color = palette[controller.craneStackHeight % palette.length],
-    );
-    canvas.drawRRect(
-      blockRect,
-      Paint()
-        ..color = const Color(0xFF263238)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
   }
 }

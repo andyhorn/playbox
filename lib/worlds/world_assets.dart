@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Canonical bundled 2D sprite asset paths for the Home Hub and active Worlds.
@@ -134,19 +132,4 @@ abstract final class WorldAssets {
         ...digSiteImageAssetPaths,
         ...airplaneSkyImageAssetPaths,
       ];
-
-  /// Returns a [Paint] that dims a 2D sprite by [nightness] into Wind-Down.
-  static Paint spritePaint({required double nightness}) {
-    return nightTintPaint(nightness, const Color(0xFF7B8CA8));
-  }
-}
-
-/// Returns a [Paint] that modulates a drawn image toward [tint] by [nightness].
-///
-/// At a [nightness] of 0 or less this is a plain [Paint] with no colour filter.
-Paint nightTintPaint(double nightness, Color tint) {
-  if (nightness <= 0) return Paint();
-  final amount = nightness.clamp(0.0, 1.0);
-  final modulate = Color.lerp(const Color(0xFFFFFFFF), tint, amount)!;
-  return Paint()..colorFilter = ColorFilter.mode(modulate, BlendMode.modulate);
 }
