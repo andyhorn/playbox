@@ -224,7 +224,10 @@ void main() {
       expect(airplaneGame.controller.targets, isNotEmpty);
 
       final initialPlanePos = airplaneGame.controller.airplanePosition;
-      expect(initialPlanePos.dx, equals(AirplaneSkyController.fixedAirplaneX));
+      expect(
+        initialPlanePos,
+        equals(AirplaneSkyController.defaultAirplanePosition),
+      );
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
 
       final skyCenter = tester.getCenter(
@@ -246,7 +249,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         airplaneGame.controller.airplanePosition.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
+        greaterThan(initialPlanePos.dx),
       );
       expect(
         airplaneGame.controller.airplanePosition.dy,

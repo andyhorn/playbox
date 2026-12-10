@@ -104,21 +104,17 @@ Offset _virtualToScreen(
   return origin + Offset(local.x, local.y);
 }
 
-Future<void> _dragSkyToAltitude(
+Future<void> _dragSkyToPosition(
   WidgetTester tester,
   AirplaneSkyGame game,
-  double targetY,
+  Offset targetWorld,
 ) async {
-  final skyX = tester.getCenter(find.bySemanticsLabel('Fly the Plane')).dx;
-  final planeY = game.controller.airplanePosition.dy;
-  final from = Offset(
-    skyX,
-    _virtualToScreen(tester, game, Offset(0, planeY)).dy,
+  final from = _virtualToScreen(
+    tester,
+    game,
+    Offset(targetWorld.dx, game.controller.airplanePosition.dy),
   );
-  final to = Offset(
-    skyX,
-    _virtualToScreen(tester, game, Offset(0, targetY)).dy,
-  );
+  final to = _virtualToScreen(tester, game, targetWorld);
 
   final gesture = await tester.startGesture(from);
   await gesture.moveTo(to);
@@ -160,7 +156,7 @@ void main() {
       expect(game.controller.targets, isNotEmpty);
       expect(
         game.controller.airplanePosition.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
+        equals(AirplaneSkyController.defaultAirplanePosition.dx),
       );
 
       await tester.runAsync(() => game.preloadSprites());
@@ -180,53 +176,69 @@ void main() {
   );
 
   testWidgets(
-    'dragging in the sky flies the plane to the finger height with nose-pitch tilt, keeps fixed X, cruises level after lift, and a tap in empty sky flies there too',
+    'dragging in the sky flies the plane to the finger in 2D with vertical nose-pitch tilt, always faces right, cruises level after lift, and a tap in empty sky flies there too',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
       final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
+      final airplane =
+          game.world.children.whereType<AirplaneToyComponent>().single;
 
       Future<void> pumpFrames(int frames) async {
         for (var i = 0; i < frames; i++) {
           await tester.pump(const Duration(milliseconds: 50));
           expect(
-            game.controller.airplanePosition.dx,
-            equals(AirplaneSkyController.fixedAirplaneX),
+            AirplaneSkyController.safeFlightBounds.contains(
+              game.controller.airplanePosition,
+            ),
+            isTrue,
           );
+          expect(airplane.scale.x, greaterThan(0));
         }
       }
 
       await tester.tapAt(const Offset(960, 260));
       await pumpFrames(30);
+      expect(game.controller.airplanePosition.dx, closeTo(960, 2));
       expect(game.controller.airplanePosition.dy, closeTo(260, 14));
       expect(game.controller.airplanePitchRadians.abs(), lessThan(0.08));
       expect(game.controller.isBarrelRolling, isFalse);
 
       final finger = await tester.startGesture(const Offset(960, 300));
-      await finger.moveTo(const Offset(960, 800));
+      await finger.moveTo(const Offset(400, 800));
       await pumpFrames(2);
+      expect(game.controller.airplanePosition.dx, lessThan(960 - 40));
       expect(game.controller.airplanePosition.dy, greaterThan(260 + 40));
-      expect(game.controller.airplanePitchRadians, greaterThan(0.15));
-      await pumpFrames(30);
+      expect(game.controller.airplanePitchRadians, greaterThan(0.1));
+      await pumpFrames(35);
+      expect(game.controller.airplanePosition.dx, closeTo(400, 2));
       expect(game.controller.airplanePosition.dy, closeTo(800, 2));
       expect(game.controller.airplanePitchRadians.abs(), lessThan(0.08));
 
-      await finger.moveTo(const Offset(960, 20));
+      await finger.moveTo(const Offset(20, 20));
       await pumpFrames(2);
       expect(game.controller.airplanePitchRadians, lessThan(-0.15));
       await pumpFrames(40);
+      expect(
+        game.controller.airplanePosition.dx,
+        closeTo(AirplaneSkyController.safeFlightBounds.left, 2),
+      );
       expect(
         game.controller.airplanePosition.dy,
         closeTo(AirplaneSkyController.safeFlightBounds.top, 2),
       );
 
       await finger.up();
-      final releaseAltitude = game.controller.airplanePosition.dy;
+      final releasePosition = game.controller.airplanePosition;
       final scrollOnRelease = game.controller.skyScrollOffset;
       await pumpFrames(10);
       expect(game.controller.skyScrollOffset, greaterThan(scrollOnRelease));
       expect(
-        (game.controller.airplanePosition.dy - releaseAltitude).abs(),
+        game.controller.airplanePosition.dx,
+        closeTo(releasePosition.dx, 2),
+      );
+      expect(
+        (game.controller.airplanePosition.dy - releasePosition.dy).abs(),
         lessThan(30),
       );
     },
@@ -249,10 +261,12 @@ void main() {
         final current = game.controller.targets.firstWhere(
           (t) => t.id == cloud.id,
         );
-        await _dragSkyToAltitude(tester, game, current.position.dy);
+        await _dragSkyToPosition(tester, game, current.position);
         expect(
-          game.controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
+          AirplaneSkyController.safeFlightBounds.contains(
+            game.controller.airplanePosition,
+          ),
+          isTrue,
         );
       }
 
@@ -266,24 +280,24 @@ void main() {
       var iterations = 0;
       while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final approaching =
-            game.controller.targets
-                .where(
-                  (t) =>
-                      t.isCollectible &&
-                      t.position.dx >=
-                          AirplaneSkyController.fixedAirplaneX - 80,
-                )
-                .toList()
-              ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        final approaching = game.controller.targets
+            .where(
+              (t) =>
+                  t.isCollectible &&
+                  t.position.dx >= game.controller.airplanePosition.dx - 80,
+            )
+            .toList()
+          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
         if (approaching.isNotEmpty) {
-          await _dragSkyToAltitude(tester, game, approaching.first.position.dy);
+          await _dragSkyToPosition(tester, game, approaching.first.position);
         } else {
           await tester.pump(const Duration(milliseconds: 50));
         }
         expect(
-          game.controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
+          AirplaneSkyController.safeFlightBounds.contains(
+            game.controller.airplanePosition,
+          ),
+          isTrue,
         );
       }
 
@@ -375,18 +389,16 @@ void main() {
       var iterations = 0;
       while (!game.controller.isCelebrating && iterations < 500) {
         iterations += 1;
-        final approaching =
-            game.controller.targets
-                .where(
-                  (t) =>
-                      t.isCollectible &&
-                      t.position.dx >=
-                          AirplaneSkyController.fixedAirplaneX - 80,
-                )
-                .toList()
-              ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+        final approaching = game.controller.targets
+            .where(
+              (t) =>
+                  t.isCollectible &&
+                  t.position.dx >= game.controller.airplanePosition.dx - 80,
+            )
+            .toList()
+          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
         if (approaching.isNotEmpty) {
-          await _dragSkyToAltitude(tester, game, approaching.first.position.dy);
+          await _dragSkyToPosition(tester, game, approaching.first.position);
         } else {
           await tester.pump(const Duration(milliseconds: 50));
         }
@@ -412,8 +424,10 @@ void main() {
       for (var i = 0; i < frames; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         expect(
-          game.controller.airplanePosition.dx,
-          equals(AirplaneSkyController.fixedAirplaneX),
+          AirplaneSkyController.safeFlightBounds.contains(
+            game.controller.airplanePosition,
+          ),
+          isTrue,
         );
       }
     }
@@ -431,7 +445,7 @@ void main() {
     await pumpFrames(4);
     expect(game.controller.airplanePosition.dy, closeTo(palmRestY, 2));
     await finger.moveTo(const Offset(960, 300));
-    await pumpFrames(30);
+    await pumpFrames(40);
     expect(game.controller.airplanePosition.dy, closeTo(300, 2));
 
     await palm.moveBy(const Offset(0, -200));
@@ -613,7 +627,11 @@ void main() {
       );
 
       final beforeClimbY = game.controller.airplanePosition.dy;
-      await _dragSkyToAltitude(tester, game, 250);
+      await _dragSkyToPosition(
+        tester,
+        game,
+        Offset(game.controller.airplanePosition.dx, 250),
+      );
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -671,17 +689,14 @@ void main() {
       expect(find.bySemanticsLabel('Fly Down'), findsNothing);
       expect(game.controller.touchSlop, closeTo(18.0 / (375 / 1024), 0.01));
 
-      // Dragging the sky flies the plane up while keeping fixed X.
-      final startY = game.controller.airplanePosition.dy;
-      await _dragSkyToAltitude(tester, game, 250);
-      for (var i = 0; i < 10; i++) {
+      // Dragging the sky flies the plane in 2D toward the finger.
+      final startPos = game.controller.airplanePosition;
+      await _dragSkyToPosition(tester, game, const Offset(600, 250));
+      for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(game.controller.airplanePosition.dy, lessThan(startY - 40));
-      expect(
-        game.controller.airplanePosition.dx,
-        equals(AirplaneSkyController.fixedAirplaneX),
-      );
+      expect(game.controller.airplanePosition.dx, greaterThan(startPos.dx + 40));
+      expect(game.controller.airplanePosition.dy, lessThan(startPos.dy - 40));
 
       // Verify direct Airplane tap still triggers barrel roll on compact viewport.
       audio.played.clear();
