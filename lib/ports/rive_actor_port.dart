@@ -58,20 +58,6 @@ class RiveActorContract {
 
   /// Every property the view model must expose, with its type.
   final List<RivePropertySpec> properties;
-
-  /// The Fire Truck Actor.
-  static const fireTruck = RiveActorContract(
-    assetPath: 'assets/rive/fire_truck.riv',
-    artboard: 'FireTruck',
-    artboardSize: Size(260, 154),
-    stateMachine: 'FireTruckMachine',
-    viewModel: 'FireTruck Data',
-    properties: [
-      RivePropertySpec('isSleeping', RivePropertyType.boolean),
-      RivePropertySpec('isReacting', RivePropertyType.boolean),
-      RivePropertySpec('bounce', RivePropertyType.trigger),
-    ],
-  );
 }
 
 /// Writes values into a loaded Rive file's bound view model.

@@ -56,6 +56,7 @@ class _FakeRiveActorBinding implements RiveActorBinding {
   final List<String> log;
   bool throwOnWrite = false;
   bool throwOnFire = false;
+  bool throwOnDispose = false;
   int disposeCount = 0;
   bool? componentMountedAtDispose;
   PositionComponent? component;
@@ -92,6 +93,9 @@ class _FakeRiveActorBinding implements RiveActorBinding {
     disposeCount++;
     componentMountedAtDispose = component?.isMounted;
     log.add('dispose');
+    if (throwOnDispose) {
+      throw StateError('dispose failed');
+    }
   }
 }
 
@@ -102,6 +106,9 @@ class _FakeRiveActorPort implements RiveActorPort {
   final LoadedRiveActor? result;
   final Object? error;
   bool immediate = true;
+  Future<void> _delivered = Future<void>.value();
+
+  Future<void> get delivered => _delivered;
 
   @override
   Future<LoadedRiveActor?> load(RiveActorContract contract) {
@@ -114,7 +121,10 @@ class _FakeRiveActorPort implements RiveActorPort {
     return _completer.future;
   }
 
-  void complete() => _completer.complete(result);
+  void complete() {
+    _completer.complete(result);
+    _delivered = _completer.future.then((_) {});
+  }
 }
 
 class _Rig {
@@ -186,11 +196,18 @@ Future<void> _mount(WidgetTester tester, _Rig rig) async {
   await _settle(tester, rig);
 }
 
+Future<void> _awaitLoad(WidgetTester tester, _Rig rig) async {
+  await tester.runAsync(() async {
+    await rig.port.delivered;
+    await rig.fallback.ensureSpriteLoaded();
+    await pumpEventQueue();
+  });
+}
+
 Future<void> _settle(WidgetTester tester, _Rig rig) async {
+  await _awaitLoad(tester, rig);
+  await tester.pump();
   for (var i = 0; i < 3; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
     rig.game.update(0.016);
   }
 }
@@ -488,5 +505,69 @@ void main() {
     rig.game.update(0.016);
     expect(rig.log, isEmpty);
     expect(rig.slot.isShowingRive, isFalse);
+  });
+
+  testWidgets(
+    'shows the fallback when fire throws in the same frame as the swap',
+    (tester) async {
+      final rig = _buildRig(deferLoad: true);
+      await _mount(tester, rig);
+      rig.port.complete();
+      await _awaitLoad(tester, rig);
+      expect(rig.slot.isShowingRive, isTrue);
+      expect(rig.fallback.isMounted, isTrue);
+      expect(rig.fallback.isRemoving, isTrue);
+
+      rig.binding.throwOnFire = true;
+      _TestFallback? received;
+      rig.slot.fireTrigger('bounce', orElse: (f) => received = f);
+      rig.game.update(0.016);
+      rig.game.update(0.016);
+
+      expect(received, same(rig.fallback));
+      expect(rig.slot.isShowingRive, isFalse);
+      expect(rig.fallback.isMounted, isTrue);
+      expect(rig.fallback.isRemoving, isFalse);
+      expect(rig.component.isMounted, isFalse);
+      expect(rig.binding.disposeCount, equals(1));
+    },
+  );
+
+  testWidgets('dispose survives a binding whose dispose throws', (
+    tester,
+  ) async {
+    final rig = _buildRig();
+    await _mount(tester, rig);
+    rig.binding.throwOnDispose = true;
+
+    expect(rig.slot.dispose, returnsNormally);
+    rig.game.update(0.016);
+
+    expect(rig.binding.disposeCount, equals(1));
+    expect(rig.slot.isShowingRive, isFalse);
+    expect(rig.component.isMounted, isFalse);
+
+    rig.slot.dispose();
+    expect(rig.binding.disposeCount, equals(1));
+  });
+
+  testWidgets('reverts to the fallback when the binding cannot dispose', (
+    tester,
+  ) async {
+    final rig = _buildRig(
+      syncs: () => [RiveBoolSync('isSleeping', () => true)],
+    );
+    rig.binding
+      ..throwOnWrite = true
+      ..throwOnDispose = true;
+    await _mount(tester, rig);
+
+    expect(rig.slot.isShowingRive, isFalse);
+    expect(rig.fallback.isMounted, isTrue);
+    expect(rig.binding.disposeCount, equals(1));
+  });
+
+  test('NoRiveActorPort never loads a file', () async {
+    expect(await const NoRiveActorPort().load(_testContract), isNull);
   });
 }

@@ -10,7 +10,9 @@ import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
@@ -21,7 +23,7 @@ const List<Offset> _celebrationFountainTargets = [
 ];
 
 /// Flame 2D canvas rendering the simplified Fire Station World.
-class FireStationGame extends FlameGame {
+class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Creates a Flame canvas driven by [controller] at the fixed virtual landscape resolution.
   FireStationGame({
     required this.controller,
@@ -79,7 +81,7 @@ class FireStationGame extends FlameGame {
     final truck = FireTruckComponent(controller: controller);
     final truckSlot = RiveActorSlot<FireTruckComponent>(
       port: riveActors,
-      contract: RiveActorContract.fireTruck,
+      contract: RiveActorContracts.fireTruck,
       fallback: truck,
       syncs: [
         RiveBoolSync('isSleeping', () => controller.isSleeping),
@@ -263,7 +265,6 @@ class FireStationGame extends FlameGame {
   @override
   void onRemove() {
     _effectsSubscription?.cancel();
-    _truckSlot?.dispose();
     controller.removeListener(_syncSleepState);
     super.onRemove();
   }

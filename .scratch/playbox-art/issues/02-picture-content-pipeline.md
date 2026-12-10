@@ -1,7 +1,7 @@
 # 02 — Picture Content Pipeline: Art, Path Data & Dot Data
 
 Status: needs-triage
-Blocked by: the art-generation tool decision. Phase 3 spec §2 names Gemini `image-generator`, which was reported unavailable on 2026-12-07, leaving only paid Figma credits. The same decision blocks Phase 3 tickets 04 and 05.
+Blocked by: nothing on art tooling. Gemini was reported unavailable on 2026-12-07, but the user confirmed on 2026-12-09 that it works again: the user generates each image in Gemini, and Claude processes it with `tool/process_storybook_assets.py`, as in Phase 3 ticket 04 (`.scratch/playbox-phase-3-polish/art-prompts.md`).
 
 ## Goal
 Produce the starter content and a repeatable way to add more. The content is about 8 tracing items (4 path scenes and 4 shapes) and about 8 dot pictures of everyday things. Each comes with art plus the data that drives it.

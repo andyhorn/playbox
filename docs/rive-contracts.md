@@ -5,7 +5,9 @@ An **Actor** is any animated figure that can have a Rive slot: the World Toys pl
 - When `assets/rive/<actor>.riv` loads and matches its contract, the slot shows the Rive file.
 - Otherwise the slot shows the Actor's existing Flame component: a PNG sprite for the vehicles, and procedural drawing for the runner.
 
-This document is the authoring contract for those files. The code mirrors it in `RiveActorContract` (`lib/ports/rive_actor_port.dart`).
+This document is the authoring contract for those files. The code mirrors it in the `RiveActorContract` type (`lib/ports/rive_actor_port.dart`) and the `RiveActorContracts` catalog (`lib/ports/rive_actor_contracts.dart`).
+
+Every game that hosts a `RiveActorSlot` must mix in `RiveSlotOwner` (`lib/flame/rive_slot_owner.dart`). Flame does not call `onRemove` on a game's descendants when its `GameWidget` is disposed, so without the mixin a slot's native Rive objects are never released.
 
 ## Rules for every Actor
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flame/components.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 
 /// A state value pushed to the bound view model every update.
@@ -122,6 +123,10 @@ class RiveActorSlot<T extends PositionComponent> extends PositionComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    final game = findGame();
+    if (game is RiveSlotOwner) {
+      game.registerSlot(this);
+    }
     unawaited(_load());
   }
 
@@ -282,7 +287,7 @@ class RiveActorSlot<T extends PositionComponent> extends PositionComponent {
     }
     _reverted = true;
     _riveComponent?.removeFromParent();
-    if (!fallback.isMounted) {
+    if (!fallback.isMounted || fallback.isRemoving) {
       add(fallback);
     }
   }
@@ -316,9 +321,9 @@ class RiveActorSlot<T extends PositionComponent> extends PositionComponent {
   /// afterwards is disposed on arrival.
   ///
   /// The native objects are freed at once, so call this only when the slot can
-  /// no longer render, such as from a game's onRemove. Games must call it from
-  /// their own onRemove, because Flame does not call onRemove on a game's
-  /// descendants when its GameWidget is disposed.
+  /// no longer render. Games get this for free by mixing in [RiveSlotOwner],
+  /// because Flame does not call onRemove on a game's descendants when its
+  /// GameWidget is disposed.
   void dispose() {
     if (_disposed) {
       return;
@@ -335,6 +340,10 @@ class RiveActorSlot<T extends PositionComponent> extends PositionComponent {
 
   @override
   void onRemove() {
+    final game = findGame();
+    if (game is RiveSlotOwner) {
+      game.unregisterSlot(this);
+    }
     dispose();
     super.onRemove();
   }

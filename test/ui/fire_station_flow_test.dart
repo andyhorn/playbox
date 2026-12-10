@@ -458,7 +458,7 @@ void main() {
     },
   );
 
-  testWidgets('Rive fire truck receives isSleeping and isReacting', (
+  testWidgets('Rive fire truck receives initial state and isReacting', (
     tester,
   ) async {
     final audio = _FakeAudioPort();
@@ -484,6 +484,27 @@ void main() {
       ]),
     );
 
+    await tester.tapAt(game.controller.truckPosition);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(game.controller.isTruckReacting, isTrue);
+    expect(calls, contains('bool:isReacting:true'));
+  });
+
+  testWidgets('Rive fire truck receives isSleeping and clears isReacting', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = _FakeRiveActorPort();
+    final game = await _enterFireStation(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleRiveSwap(tester, game);
+    final calls = rive.bindings.single.calls;
+
     final gateHold = await tester.startGesture(
       tester.getCenter(find.bySemanticsLabel('Parent Gate')),
     );
@@ -494,7 +515,6 @@ void main() {
     await tester.tapAt(game.controller.truckPosition);
     await tester.pump(const Duration(milliseconds: 50));
     expect(game.controller.isTruckReacting, isTrue);
-    expect(calls, contains('bool:isReacting:true'));
 
     clock.advance(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 16));

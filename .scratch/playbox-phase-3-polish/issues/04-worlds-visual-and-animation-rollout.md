@@ -13,24 +13,46 @@ Roll out Warm Picture-Book backdrops, illustrated gouache hero sprites, subtle p
 - Smooth Wind-Down twilight dimming and firefly/starlight sleep atmosphere across all 3 Worlds.
 - Wire this ticket's Actors through `RiveActorSlot` (`lib/flame/rive_actor_slot.dart`), following `docs/rive-contracts.md`. Ship a `.riv` only where it beats the sprite.
 
+## Stages
+
+The ticket ships in stages, each with its own plan, build and merge. Brainstorm: `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md`. Master plan for 04a: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-plan.md`.
+
+- **04a part 1:** Rive slot leftovers from ticket 03, plus the Gemini art prompts (`.scratch/playbox-phase-3-polish/art-prompts.md`). Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-1-plan.md`.
+- **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`.
+- **04a part 3:** Fire Station cloud and tree sway. It is gated on the user's clean plate passing a registration check; if it fails, sway moves to 04b. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`.
+- **04b: Dig Site.** Not planned yet.
+- **04c: Airplane Sky.** Not planned yet.
+
+### Moved to 04b
+
+- The Dig Site chrome restyle (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:261`).
+- The sprite-box fit (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:260`): the Fire Station truck and flames, which the user deferred from 04a on 2026-12-09, plus the Dig Site's new sprites.
+- The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
+- Ticket 03 leftovers "`_RiveBinding` state machine" and "Port validation" (below).
+
+### Moved to 04c
+
+- The airplane sprite fit.
+- Airplane Sky's Wind-Down fade wiring and sleep atmosphere.
+
 ## Carried over from ticket 03 review
 
 These are deferred review items from the ticket 03 build. They touch `lib/flame/rive_actor_slot.dart`, `lib/ports/` and the slot tests, which this ticket extends.
 
-- [ ] **Same-frame revert edge case.** If the binding throws in the same frame as the swap, `_revertToFallback` sees `fallback.isMounted` still true while its removal is pending. The removal then goes ahead and neither child shows. Handle `fallback.isRemoving`, or cancel the pending removal, and add a test. The real port validates its accessors first, so this is unlikely today.
-- [ ] **Slot disposal ownership.** Each game must call `slot.dispose()` from its own `onRemove`, because Flame skips descendant `onRemove` on `GameWidget` disposal. With five more slots, add a game mixin that tracks and disposes its slots, or a re-entry dispose test for each wired Actor.
-- [ ] **Contract catalog.** Move `RiveActorContract.fireTruck` and the new contracts out of `lib/ports/rive_actor_port.dart` into their own catalog file, so the port file keeps only the types.
-- [ ] **`_RiveBinding` state machine.** It keeps a `_stateMachine` field beside `_resources.stateMachine`. Keep a single source of truth.
-- [ ] **Slot simplifications** (optional):
+- [x] **Same-frame revert edge case.** If the binding throws in the same frame as the swap, `_revertToFallback` sees `fallback.isMounted` still true while its removal is pending. The removal then goes ahead and neither child shows. Handle `fallback.isRemoving`, or cancel the pending removal, and add a test. The real port validates its accessors first, so this is unlikely today.
+- [x] **Slot disposal ownership.** Each game must call `slot.dispose()` from its own `onRemove`, because Flame skips descendant `onRemove` on `GameWidget` disposal. With five more slots, add a game mixin that tracks and disposes its slots, or a re-entry dispose test for each wired Actor.
+- [x] **Contract catalog.** Move `RiveActorContract.fireTruck` and the new contracts out of `lib/ports/rive_actor_port.dart` into their own catalog file, so the port file keeps only the types.
+- [ ] **`_RiveBinding` state machine.** → 04b. It keeps a `_stateMachine` field beside `_resources.stateMachine`. Keep a single source of truth.
+- [ ] **Slot simplifications** (optional): skipped.
   - fold `RiveEnumSync` into a string sync;
   - drop `prepareFallback` if the revert path doesn't need a pre-warmed sprite;
   - replace the `Future.wait` result cast in `_load`;
   - use one try/catch around binding dispose;
   - replace the `throw AssertionError` in `_syncsMatchContract` with per-sync `assert`s;
   - default `NoRiveActorPort` only at the ends of the widget chain.
-- [ ] **Port validation.** `_hasProperties` and `_RiveBinding.tryCreate` both check properties. Keep one pass.
-- [ ] **Slot test polish:**
+- [ ] **Port validation.** → 04b. `_hasProperties` and `_RiveBinding.tryCreate` both check properties. Keep one pass.
+- [x] **Slot test polish:**
   - replace the real-time delays in `_settle` with awaited futures;
   - cover a throwing `binding.dispose` and add a direct `NoRiveActorPort` test;
   - split the `isSleeping`/`isReacting` flow test into reacting and sleeping tests;
-  - give the fake ports in `fire_station_flow_test.dart` a distinct asset path, so their `showing Rive` log lines can't be mistaken for real-runtime evidence.
+  - give the fake ports in `fire_station_flow_test.dart` a distinct asset path, so their `showing Rive` log lines can't be mistaken for real-runtime evidence. **Dropped:** the log line uses `contract.assetPath` and `FireStationGame` hard-codes the contract, so this would need a test-only seam in production code; real-runtime evidence comes from the device route (`docs/rive-contracts.md` step 4), never from test logs.
