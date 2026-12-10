@@ -19,9 +19,15 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 
 - **04a part 1:** Rive slot leftovers from ticket 03, plus the Gemini art prompts (`.scratch/playbox-phase-3-polish/art-prompts.md`). Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-1-plan.md`. **Done:** merged to `main` as `74c7cbf`; the user confirmed the manual checks M10 and M12 on 2026-12-09.
 - **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`. **Done:** merged to `main` as `3200f4b`; the user confirmed the manual checks M1-M7 on 2026-12-09.
-- **04a part 3:** Fire Station cloud and tree sway. It is gated on the user's clean plate passing a registration check; if it fails, sway moves to 04b. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`.
-- **04b: Dig Site.** Not planned yet.
+- **04a part 3:** Fire Station cloud and tree sway. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`. **Done:** merged to `main` as `7409006`; the user marked it resolved on 2026-12-10. No result was reported for the manual sway check M9.
+- **04b: Dig Site.** Next. Not planned yet; see "Before planning 04b".
 - **04c: Airplane Sky.** Not planned yet.
+
+### Before planning 04b
+
+- **No new `.riv` files (user decision, 2026-12-10).** 04b wires the Excavator, Dump Truck and Crane slots, and each slot shows its sprite. The files wait for the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which changes the vehicle actions they bind to. The two ticket 03 leftovers below were deferred to 04b because it would test three new files; the plan checks them against `assets/rive/fire_truck.riv`, or moves them.
+- **Plan from:** `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md` and `docs/rive-contracts.md`.
+- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". None has been generated yet.
 
 ### Moved to 04b
 
@@ -29,6 +35,7 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 - The sprite-box fit (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:260`): the Fire Station truck and flames, which the user deferred from 04a on 2026-12-09, plus the Dig Site's new sprites.
 - The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
 - Ticket 03 leftovers "`_RiveBinding` state machine" and "Port validation" (below).
+- Two cleanups from the 04a part 3 review: a shared sprite-loader mixin, and a better home for `nightTintPaint` (`lib/worlds/world_assets.dart:147`).
 
 ### Moved to 04c
 

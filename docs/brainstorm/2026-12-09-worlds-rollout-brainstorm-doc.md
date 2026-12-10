@@ -63,6 +63,7 @@ Three splits were considered:
   - **Gate:** the ticket says to ship a `.riv` "only where it beats the sprite". In 04b and 04c, each file ships only after a side-by-side check against its gouache sprite on the iPad, and the user picks the winner.
     - If the file loses, it is not bundled, and the slot keeps showing the sprite.
     - Either way, the slot and contract are wired.
+- **Amended 2026-12-10 (user decision):** the three Dig Site `.riv` files are deferred to the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), because it changes the vehicle actions they bind to. 04b still wires the slots, which show the sprites. This settles the "Backlog redesigns versus the `.riv` work" question below for the Dig Site. The Airplane decision is unchanged.
 - **Each `.riv` follows the existing contract.** Names, sizes and properties come from `docs/rive-contracts.md`, following the contract rules recorded there, some of which come from OpenRive limits:
   - the view model is named `<Artboard> Data`;
   - there are no enum properties;
