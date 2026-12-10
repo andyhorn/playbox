@@ -18,7 +18,7 @@ Roll out Warm Picture-Book backdrops, illustrated gouache hero sprites, subtle p
 The ticket ships in stages, each with its own plan, build and merge. Brainstorm: `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md`. Master plan for 04a: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-plan.md`.
 
 - **04a part 1:** Rive slot leftovers from ticket 03, plus the Gemini art prompts (`.scratch/playbox-phase-3-polish/art-prompts.md`). Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-1-plan.md`. **Done:** merged to `main` as `74c7cbf`; the user confirmed the manual checks M10 and M12 on 2026-12-09.
-- **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`.
+- **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`. **Done:** merged to `main` as `3200f4b`; the user confirmed the manual checks M1-M7 on 2026-12-09.
 - **04a part 3:** Fire Station cloud and tree sway. It is gated on the user's clean plate passing a registration check; if it fails, sway moves to 04b. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`.
 - **04b: Dig Site.** Not planned yet.
 - **04c: Airplane Sky.** Not planned yet.
