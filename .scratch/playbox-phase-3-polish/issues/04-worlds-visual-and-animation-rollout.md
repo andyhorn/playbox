@@ -20,14 +20,16 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 - **04a part 1:** Rive slot leftovers from ticket 03, plus the Gemini art prompts (`.scratch/playbox-phase-3-polish/art-prompts.md`). Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-1-plan.md`. **Done:** merged to `main` as `74c7cbf`; the user confirmed the manual checks M10 and M12 on 2026-12-09.
 - **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`. **Done:** merged to `main` as `3200f4b`; the user confirmed the manual checks M1-M7 on 2026-12-09.
 - **04a part 3:** Fire Station cloud and tree sway. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`. **Done:** merged to `main` as `7409006`; the user marked it resolved on 2026-12-10. No result was reported for the manual sway check M9.
-- **04b: Dig Site.** Next. Not planned yet; see "Before planning 04b".
+- **04b: Dig Site.** Planned in two parts (user decision, 2026-12-10). Not built yet.
+  - **Part 1:** vehicle slots, storybook controls, the sprite-box fit and the cleanups. Plan: `docs/plan/2026-12-10-feat-dig-site-vehicle-slots-and-controls-plan.md`.
+  - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`.
 - **04c: Airplane Sky.** Not planned yet.
 
 ### Before planning 04b
 
 - **No new `.riv` files (user decision, 2026-12-10).** 04b wires the Excavator, Dump Truck and Crane slots, and each slot shows its sprite. The files wait for the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which changes the vehicle actions they bind to. The two ticket 03 leftovers below were deferred to 04b because it would test three new files; the plan checks them against `assets/rive/fire_truck.riv`, or moves them.
 - **Plan from:** `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md` and `docs/rive-contracts.md`.
-- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". None has been generated yet.
+- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". Seven were generated and approved on 2026-12-10, and wait in `pilot/processed/` for part 2. The user kept the current `excavator.png` on 2026-12-10, because it is already gouache and matches the Home Hub toy.
 
 ### Moved to 04b
 

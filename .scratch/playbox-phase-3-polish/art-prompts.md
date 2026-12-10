@@ -123,6 +123,59 @@ The user approved the base and the five layers on 2026-12-09, before they were c
 
 Stage layout (1366×1024): the ground band starts at y ≈ 717, 30% of the height up from the bottom (`worldStageGroundHeightRatio`). The vehicles, dirt mounds and block stack are drawn by the game in the yard at y ≈ 700-850. So the backdrop's yard must stay empty.
 
+### Generated 2026-12-10 (04b)
+
+All seven images were made with `agy`, which returned JPEGs in about 35 s each. The raw files are `pilot/<name>_raw.jpg` and the finished ones are in `pilot/processed/`. **Approved by the user on 2026-12-10**, all seven. Not yet copied into `assets/images/`; part 2 does that. Review sheets: `pilot/dig_site_review_day.png` (the assembled scene) and `pilot/dig_site_review_images.png`.
+
+- **First try:** backdrop, tree, cloud, dump truck.
+- **Second try, with a changed prompt:** the crane (its hook hung too low), the dirt mound (too flat, with coloured specks) and the block pad (coloured pegs). The prompts used are below; they replace the ones in the entries that follow. The first attempts were not kept.
+- **Not supported:** `agy` has no 21:9. The pad used 16:9, the mound 3:2 and the crane 2:3.
+- **Extra processing:** the backdrop's white paper corners are cropped off. The crane's cable is lengthened by 60 px so that the hook meets the block the game draws. The white inside the crane's lattice and between the tree's branches is removed.
+
+`crane`, 2:3:
+
+```text
+A chunky toy tower crane for a children's picture book, side view, much taller than it is wide: a tall, narrow picture, 7 wide by 10 tall, with a tall tower and a short jib. A mustard-yellow lattice tower stands in the left third of the picture on a small, low, warm-brown base. At the top, a small rounded cab with a pale-blue window, and a short, sturdy mustard-yellow jib reaching right, with a short counter-jib and a small brick-red counterweight on the left. From partway along the jib, about three quarters of the way out, a very short dark cable hangs down to a small rounded hook close under the jib; the hook is high up, in the top third of the picture, well above the middle. Nothing hangs on the hook. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No blocks, no ground, no shadow, no other objects, no face. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+`dirt_mound`, 3:2:
+
+```text
+A single soft, rounded heap of loose dirt for a children's picture book, side view: one tall, plump, steep-sided dome-shaped mound, like a scoop of ice cream of warm brown and ochre earth with a flat bottom edge, a few small rounded pebbles and lumps on its surface, and gentle brush texture. The mound is tall and rounded: only one and a half times as wide as it is tall. It is all earth brown, with no coloured specks. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No ground line, no shadow, no tools, no other objects. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+`block_pad`, 16:9:
+
+```text
+A small, sturdy wooden stacking pallet for a children's picture book, side view: a low, flat platform of three warm tan wooden planks resting on three short chunky cream wooden feet, seen exactly from the side at eye level so that the top surface is a straight line, with a flat top surface for toy blocks to be stacked on. It is about three times as wide as it is tall. Plain wood only: no pegs, no bolts, no coloured dots. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No blocks on it, no ground, no shadow, no other objects. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+Commands, from `pilot/`:
+
+```bash
+sprite() { python3 ../../../tool/process_storybook_assets.py sprite "$1" "$2" --width 1400 --height 1400; }
+# keys out every near-white pixel, not just the connected background
+keyed() { magick "$1" -alpha set -fuzz "$3" -transparent white -channel A -morphology Erode Disk:1 -blur 0x0.6 -level 15%,95% +channel -trim +repage -strip PNG32:"$2"; }
+
+magick dig_site_backdrop_raw.jpg -crop 1112x834+20+15 +repage /tmp/bd.png
+python3 ../../../tool/process_storybook_assets.py backdrop /tmp/bd.png processed/dig_site_backdrop.png --width 1366 --height 1024
+
+# crane: lengthen the cable, repaint the window highlights, paint out the faint base shadow, then key
+magick crane_raw.jpg \( crane_raw.jpg -crop 55x150+577+360 +repage \) -geometry +577+420 -composite \( crane_raw.jpg -crop 55x1+577+355 +repage -scale '55x62!' \) -geometry +577+359 -composite /tmp/c1.png
+magick /tmp/c1.png \( /tmp/c1.png -crop 128x95+232+222 +repage -fuzz 20% -fill '#d5e8ee' -opaque white \) -geometry +232+222 -composite -fill white -draw "polygon 100,1120 166,1120 166,1158 313,1170 393,1138 393,1100 520,1100 520,1247 100,1247" /tmp/c2.png
+keyed /tmp/c2.png /tmp/crane.png 18%
+magick /tmp/crane.png -resize 588x828 -background none -gravity southeast -extent 588x828 PNG32:processed/crane.png
+
+keyed dig_site_tree_raw.jpg /tmp/tree.png 12%
+magick /tmp/tree.png -resize 600x PNG32:processed/dig_site_tree.png
+
+sprite dump_truck_raw.jpg /tmp/dt.png; magick /tmp/dt.png -trim +repage -resize 690x438 -background none -gravity south -extent 690x438 PNG32:processed/dump_truck.png
+sprite dirt_mound_raw.jpg /tmp/dm.png; magick /tmp/dm.png -trim +repage -resize 570x324 -background none -gravity south -extent 570x324 PNG32:processed/dirt_mound.png
+sprite block_pad_raw.jpg /tmp/bp.png; magick /tmp/bp.png -trim +repage -resize 312x PNG32:processed/block_pad.png
+
+magick dig_site_cloud_1_raw.jpg -alpha set -fuzz 15% -fill none -draw "color 0,0 floodfill" -trim +repage -resize 520x PNG32:processed/dig_site_cloud_1.png
+```
+
 ### `dig_site_backdrop.png` (clean plate)
 
 - **Size:** 1366×1024, opaque. **Aspect ratio:** 4:3.
@@ -156,6 +209,8 @@ A single soft, puffy cartoon cloud for a children's picture book: a wide, low cl
 ```
 
 ### `excavator.png` (replaces the current sprite)
+
+**Skipped (user decision, 2026-12-10).** The current sprite is already gouache and is the same image as the Home Hub toy, so it stays. Don't generate this one.
 
 - **Drawn at:** 220×150 (`construction_game.dart:464`). That is 3:2, so draw it about 1.5 times as wide as it is tall.
 - **Aspect ratio:** 3:2.
