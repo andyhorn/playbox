@@ -5,17 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/flame/count_play_game.dart';
+import 'package:playbox/flame/find_activity_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/main.dart' as app;
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
+import 'package:playbox/ui/speaker_button.dart';
 import 'package:playbox/ui/storybook_fade.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +30,9 @@ const List<String> _allDestinationLabels = [
   'Airplane Sky',
   'Shape Sorter',
   'Move & Go',
+  'Letter Find',
+  'Number Find',
+  'Count Play',
 ];
 
 Offset _toScreen(
@@ -48,7 +56,7 @@ String _semanticsLabelForDirection(MoveDirection direction) =>
       MoveDirection.down => 'Duck Down',
     };
 
-void _expectFiveTileHomeHub() {
+void _expectEightCardHomeHub() {
   expect(find.byType(Text), findsNothing);
   for (final label in _allDestinationLabels) {
     expect(find.bySemanticsLabel(label), findsOneWidget);
@@ -67,7 +75,17 @@ Future<void> _tapHomeTwiceToReturn(WidgetTester tester) async {
   await tester.tap(homeButton);
   await tester.pump();
   await _pumpFade(tester);
-  _expectFiveTileHomeHub();
+  _expectEightCardHomeHub();
+}
+
+Future<void> _openParentCorner(WidgetTester tester) async {
+  final gateHold = await tester.startGesture(
+    tester.getCenter(find.byType(ParentGateButton)),
+  );
+  await tester.pump(const Duration(milliseconds: 3200));
+  await gateHold.up();
+  await tester.pump(const Duration(milliseconds: 200));
+  expect(find.text('Parent Corner'), findsOneWidget);
 }
 
 Future<void> _ensureSettingsChannelReady() async {
@@ -84,7 +102,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Playbox runs cleanly in landscape across all 5 destinations, two-tap Home return, Parent Gate, Parent Corner, Quiet Mode, and Wind-Down',
+    'Playbox runs cleanly in landscape across all 8 destinations, two-tap Home return, Parent Gate, Parent Corner, Quiet Mode, and Wind-Down',
     (tester) async {
       await _ensureSettingsChannelReady();
       await app.main();
@@ -94,7 +112,7 @@ void main() {
       final mediaQuery = tester.element(find.bySemanticsLabel('Fire Station'));
       final viewport = MediaQuery.sizeOf(mediaQuery);
       expect(viewport.width, greaterThan(viewport.height));
-      _expectFiveTileHomeHub();
+      _expectEightCardHomeHub();
 
       // 1. Fire Station World
       await tester.tap(find.bySemanticsLabel('Fire Station'));
@@ -147,7 +165,7 @@ void main() {
       await tester.tap(find.byType(HomeButton));
       await tester.pump();
       await _pumpFade(tester);
-      _expectFiveTileHomeHub();
+      _expectEightCardHomeHub();
 
       // 2. Dig Site World
       await tester.tap(find.bySemanticsLabel('Dig Site'));
@@ -371,6 +389,156 @@ void main() {
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Parent Corner'), findsNothing);
+
+      await _tapHomeTwiceToReturn(tester);
+
+      // 6. Letter Find Activity + Parent Corner Activity controls
+      await tester.tap(find.bySemanticsLabel('Letter Find'));
+      await tester.pump();
+      await _pumpFade(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final letterGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
+      final letterGame = tester
+          .widget<GameWidget<PlayboxActivityGame>>(letterGameFinder)
+          .game! as FindActivityGame;
+      expect(find.byType(Text), findsNothing);
+      expect(find.byType(SpeakerButton), findsOneWidget);
+      expect(letterGame.controller.mode, equals(FindActivityMode.letters));
+      expect(letterGame.choiceTiles, hasLength(3));
+
+      await tester.tap(find.bySemanticsLabel('Replay prompt'));
+      await tester.pump(const Duration(milliseconds: 80));
+
+      // Verify Parent Corner Activity controls live-apply on close.
+      await _openParentCorner(tester);
+      await tester.ensureVisible(find.text('Aa'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Aa'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(find.byTooltip('Close Parent Corner'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        letterGame.controller.letterCase,
+        equals(LetterCase.upperAndLower),
+      );
+
+      final letterTarget = letterGame.choiceTiles.firstWhere((t) => t.isTarget);
+      await tester.tapAt(
+        _toScreen(
+          tester,
+          letterGame,
+          letterGameFinder,
+          Offset(letterTarget.position.x, letterTarget.position.y),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        letterGame.controller.phase,
+        equals(FindActivityPhase.celebrating),
+      );
+
+      await _tapHomeTwiceToReturn(tester);
+
+      // 7. Number Find Activity
+      await tester.tap(find.bySemanticsLabel('Number Find'));
+      await tester.pump();
+      await _pumpFade(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final numberGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
+      final numberGame = tester
+          .widget<GameWidget<PlayboxActivityGame>>(numberGameFinder)
+          .game! as FindActivityGame;
+      expect(find.byType(Text), findsNothing);
+      expect(numberGame.controller.mode, equals(FindActivityMode.numbers));
+      expect(numberGame.choiceTiles, hasLength(3));
+
+      final numberTarget = numberGame.choiceTiles.firstWhere((t) => t.isTarget);
+      await tester.tapAt(
+        _toScreen(
+          tester,
+          numberGame,
+          numberGameFinder,
+          Offset(numberTarget.position.x, numberTarget.position.y),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        numberGame.controller.phase,
+        equals(FindActivityPhase.celebrating),
+      );
+
+      await _tapHomeTwiceToReturn(tester);
+
+      // 8. Count Play Activity
+      await tester.tap(find.bySemanticsLabel('Count Play'));
+      await tester.pump();
+      await _pumpFade(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final countGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
+      final countGame = tester
+          .widget<GameWidget<PlayboxActivityGame>>(countGameFinder)
+          .game! as CountPlayGame;
+      expect(find.byType(Text), findsNothing);
+      expect(countGame.propComponents, isNotEmpty);
+
+      final firstProp = countGame.propComponents.first;
+      final propScreen = _toScreen(
+        tester,
+        countGame,
+        countGameFinder,
+        Offset(firstProp.position.x, firstProp.position.y),
+      );
+      final dropZoneScreen = _toScreen(
+        tester,
+        countGame,
+        countGameFinder,
+        CountPlayGame.dropZoneCenter,
+      );
+      final dragProp = await tester.startGesture(propScreen);
+      await tester.pump(const Duration(milliseconds: 30));
+      await dragProp.moveTo(dropZoneScreen);
+      await tester.pump(const Duration(milliseconds: 60));
+      await dragProp.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(countGame.controller.countedCount, equals(1));
+
+      await _tapHomeTwiceToReturn(tester);
+
+      // 9. Starry twilight Wind-Down on Home Hub -> sleeping Activity stage -> Wake Up
+      await _openParentCorner(tester);
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(
+        find.byKey(const ValueKey('homeHubTwilightStars')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Letter Find'));
+      await tester.pump();
+      await _pumpFade(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final sleepingActivityGame = tester
+          .widget<GameWidget<PlayboxActivityGame>>(
+            find.byType(GameWidget<PlayboxActivityGame>),
+          )
+          .game!;
+      expect(sleepingActivityGame.isSleeping, isTrue);
+
+      await _openParentCorner(tester);
+      await tester.tap(find.text('Wake Up'));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(sleepingActivityGame.isSleeping, isFalse);
 
       await _tapHomeTwiceToReturn(tester);
     },

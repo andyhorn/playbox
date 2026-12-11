@@ -1,87 +1,37 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
-import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-class _Placement {
-  const _Placement({
-    required this.id,
-    required this.label,
-    required this.left,
-    required this.bottom,
-    required this.width,
-    required this.pixelWidth,
-    required this.pixelHeight,
-  });
-
-  final WorldId id;
-  final String label;
-  final double left;
-  final double bottom;
-  final double width;
-  final int pixelWidth;
-  final int pixelHeight;
-}
-
-const _placements = [
-  _Placement(
-    id: WorldId.airplaneSky,
-    label: 'Airplane Sky',
-    left: 32.1,
-    bottom: 47.5,
-    width: 20.1,
-    pixelWidth: 640,
-    pixelHeight: 325,
-  ),
-  _Placement(
-    id: WorldId.shapeSorter,
-    label: 'Shape Sorter',
-    left: 55.0,
-    bottom: 47.6,
-    width: 15.4,
-    pixelWidth: 519,
-    pixelHeight: 479,
-  ),
-  _Placement(
-    id: WorldId.moveAndGo,
-    label: 'Move & Go',
-    left: 78.2,
-    bottom: 47.6,
-    width: 9.7,
-    pixelWidth: 320,
-    pixelHeight: 560,
-  ),
-  _Placement(
-    id: WorldId.fireStation,
-    label: 'Fire Station',
-    left: 21.2,
-    bottom: 10.2,
-    width: 25.3,
-    pixelWidth: 640,
-    pixelHeight: 450,
-  ),
-  _Placement(
-    id: WorldId.digSite,
-    label: 'Dig Site',
-    left: 53.8,
-    bottom: 10.4,
-    width: 24.5,
-    pixelWidth: 640,
-    pixelHeight: 481,
-  ),
+const List<String> _topRowWorldLabels = [
+  'Fire Station',
+  'Dig Site',
+  'Airplane Sky',
 ];
 
-Finder _artFinder(WorldId id) =>
-    find.byKey(ValueKey('playroomToyArt-${id.name}'));
+const List<String> _bottomRowActivityLabels = [
+  'Shape Sorter',
+  'Move & Go',
+  'Letter Find',
+  'Number Find',
+  'Count Play',
+];
 
-Finder _hitFinder(WorldId id) => find.byKey(ValueKey('playroomHit-${id.name}'));
+const List<String> _allCardLabels = [
+  ..._topRowWorldLabels,
+  ..._bottomRowActivityLabels,
+];
+
+Finder _cardArtFinder(String keySuffix) =>
+    find.byKey(ValueKey('homeCardArt-$keySuffix'));
+
+Finder _cardHitFinder(String keySuffix) =>
+    find.byKey(ValueKey('homeCardHit-$keySuffix'));
 
 Finder get _tintFinder => find.byKey(const ValueKey('playroomWindDownTint'));
 
@@ -93,7 +43,8 @@ double _renderedTintOpacity(WidgetTester tester) {
 Future<void> _pumpHub(
   WidgetTester tester, {
   required Size viewport,
-  required ValueChanged<WorldId> onSelectWorld,
+  ValueChanged<WorldId>? onSelectWorld,
+  ValueChanged<ActivityId>? onSelectActivity,
   bool reduceMotion = false,
   bool windDownActive = false,
 }) async {
@@ -103,7 +54,9 @@ Future<void> _pumpHub(
     MaterialApp(
       home: HomeHubView(
         worlds: WorldRegistry.allWorlds,
-        onSelectWorld: onSelectWorld,
+        activities: ActivityRegistry.allActivities,
+        onSelectWorld: onSelectWorld ?? (_) {},
+        onSelectActivity: onSelectActivity ?? (_) {},
         reduceMotion: reduceMotion,
         windDownActive: windDownActive,
       ),
@@ -119,7 +72,6 @@ void main() {
     await _pumpHub(
       tester,
       viewport: const Size(1366, 1024),
-      onSelectWorld: (_) {},
       reduceMotion: true,
     );
 
@@ -129,178 +81,227 @@ void main() {
     expect(overlay.opacity, 0.4);
   });
 
-  testWidgets('places toys on shelf and rug', (tester) async {
-    await _pumpHub(
-      tester,
-      viewport: const Size(1366, 1024),
-      onSelectWorld: (_) {},
-      reduceMotion: true,
-    );
-
-    for (final placement in _placements) {
-      final rect = tester.getRect(_artFinder(placement.id));
-      final expectedWidth = 1366 * placement.width / 100;
-      final expectedLeft = 1366 * placement.left / 100;
-      final expectedBottom = 1024 - 1024 * placement.bottom / 100;
-      expect(rect.left, closeTo(expectedLeft, 1), reason: placement.label);
-      expect(rect.bottom, closeTo(expectedBottom, 1), reason: placement.label);
-      expect(rect.width, closeTo(expectedWidth, 1), reason: placement.label);
-      final expectedHeight =
-          expectedWidth * placement.pixelHeight / placement.pixelWidth;
-      expect(rect.height, closeTo(expectedHeight, 1), reason: placement.label);
-    }
-  });
-
-  testWidgets('playroom hit targets', (tester) async {
-    const viewports = [
-      Size(667, 375),
-      Size(1024, 768),
-      Size(1180, 820),
-      Size(1366, 1024),
-    ];
-
-    for (final viewport in viewports) {
-      final selected = <WorldId>[];
+  testWidgets(
+    'lays out 3 wider World cards on top row and 5 Activity cards on bottom row with zero scrolling and zero Text widgets',
+    (tester) async {
       await _pumpHub(
         tester,
-        viewport: viewport,
-        onSelectWorld: selected.add,
+        viewport: const Size(1366, 1024),
         reduceMotion: true,
       );
 
-      final scale = math.min(viewport.width / 1366, viewport.height / 1024);
-      final minTarget = scale >= 0.7 ? 64.0 : 44.0;
-      final gateOuter = viewport.height < 500 ? 56.0 : 100.0;
-      final gateRect = Rect.fromLTWH(
-        viewport.width - 16 - gateOuter,
-        16,
-        gateOuter,
-        gateOuter,
-      );
-      final screen = Offset.zero & viewport;
+      expect(find.byType(Text), findsNothing);
+      expect(find.byType(Scrollable), findsNothing);
 
-      expect(find.byType(Text), findsNothing, reason: '$viewport');
-      final hitRects = <WorldId, Rect>{};
-      for (final placement in _placements) {
-        expect(
-          find.bySemanticsLabel(placement.label),
-          findsOneWidget,
-          reason: '$viewport ${placement.label}',
-        );
-        hitRects[placement.id] = tester.getRect(_hitFinder(placement.id));
-      }
+      final topRects = [
+        for (final label in _topRowWorldLabels)
+          tester.getRect(find.bySemanticsLabel(label)),
+      ];
+      final bottomRects = [
+        for (final label in _bottomRowActivityLabels)
+          tester.getRect(find.bySemanticsLabel(label)),
+      ];
 
-      for (final entry in hitRects.entries) {
-        final rect = entry.value;
-        final reason = '$viewport ${entry.key.name} $rect';
-        expect(screen.contains(rect.topLeft), isTrue, reason: reason);
-        expect(screen.contains(rect.bottomRight), isTrue, reason: reason);
-        expect(rect.overlaps(gateRect), isFalse, reason: reason);
-        expect(
-          rect.shortestSide,
-          greaterThanOrEqualTo(minTarget - 0.01),
-          reason: reason,
-        );
-        for (final other in hitRects.entries) {
-          if (other.key == entry.key) continue;
-          expect(
-            rect.overlaps(other.value),
-            isFalse,
-            reason: '$reason overlaps ${other.key.name}',
-          );
+      // Top row cards share a horizontal band and sit left-to-right.
+      for (var i = 0; i < topRects.length; i++) {
+        expect(topRects[i].top, closeTo(topRects.first.top, 1));
+        if (i > 0) {
+          expect(topRects[i].left, greaterThan(topRects[i - 1].right));
         }
       }
 
-      for (final placement in _placements) {
-        final hit = hitRects[placement.id]!;
-        final art = tester.getRect(_artFinder(placement.id));
-        selected.clear();
-        final marginX = (art.left - hit.left).clamp(0.0, double.infinity);
-        final marginY = (art.top - hit.top).clamp(0.0, double.infinity);
-        final inflatedPoint = marginX >= marginY
-            ? Offset(hit.left + 2, hit.center.dy)
-            : Offset(hit.center.dx, hit.top + 2);
-        expect(art.contains(inflatedPoint), isFalse);
-        await tester.tapAt(inflatedPoint);
-        await tester.pump();
-        expect(selected, [placement.id], reason: '$viewport inflated edge');
+      // Bottom row cards share a horizontal band below the top row and sit left-to-right.
+      for (var i = 0; i < bottomRects.length; i++) {
+        expect(bottomRects[i].top, closeTo(bottomRects.first.top, 1));
+        expect(bottomRects[i].top, greaterThan(topRects.first.bottom));
+        if (i > 0) {
+          expect(bottomRects[i].left, greaterThan(bottomRects[i - 1].right));
+        }
       }
-    }
-  });
 
-  testWidgets('asset aspect ratios match placement table', (tester) async {
-    for (final placement in _placements) {
-      final path = WorldAssets.homeCardImageAsset(placement.id);
-      final size = await tester.runAsync(() async {
-        final data = await rootBundle.load(path);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-        final frame = await codec.getNextFrame();
-        final image = frame.image;
-        final decoded = (image.width, image.height);
-        image.dispose();
-        codec.dispose();
-        return decoded;
-      });
-      expect(size, (placement.pixelWidth, placement.pixelHeight), reason: path);
-    }
-  });
+      // World cards on the top row are wider than Activity cards on the bottom row.
+      expect(topRects.first.width, greaterThan(bottomRects.first.width));
+
+      // Letter Find and Number Find render mini Choice Tiles via CustomPaint.
+      expect(
+        find.byKey(const ValueKey('miniChoiceTiles-letterFind')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('miniChoiceTiles-numberFind')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'keeps all 8 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
+    (tester) async {
+      const viewports = [
+        Size(667, 375),
+        Size(1024, 768),
+        Size(1180, 820),
+        Size(1366, 1024),
+      ];
+
+      for (final viewport in viewports) {
+        final selectedWorlds = <WorldId>[];
+        final selectedActivities = <ActivityId>[];
+        await _pumpHub(
+          tester,
+          viewport: viewport,
+          onSelectWorld: selectedWorlds.add,
+          onSelectActivity: selectedActivities.add,
+          reduceMotion: true,
+        );
+
+        final scale = math.min(viewport.width / 1366, viewport.height / 1024);
+        final minTarget = scale >= 0.7 ? 96.0 : 44.0;
+        final gateOuter = viewport.height < 500 ? 56.0 : 100.0;
+        final gateRect = Rect.fromLTWH(
+          viewport.width - 16 - gateOuter,
+          16,
+          gateOuter,
+          gateOuter,
+        );
+        final screen = Offset.zero & viewport;
+
+        expect(find.byType(Text), findsNothing, reason: '$viewport');
+        final hitRects = <String, Rect>{};
+        for (final label in _allCardLabels) {
+          final finder = find.bySemanticsLabel(label);
+          expect(finder, findsOneWidget, reason: '$viewport $label');
+          hitRects[label] = tester.getRect(finder);
+        }
+
+        for (final entry in hitRects.entries) {
+          final rect = entry.value;
+          final reason = '$viewport ${entry.key} $rect';
+          expect(screen.contains(rect.topLeft), isTrue, reason: reason);
+          expect(screen.contains(rect.bottomRight), isTrue, reason: reason);
+          expect(rect.overlaps(gateRect), isFalse, reason: reason);
+          expect(
+            rect.shortestSide,
+            greaterThanOrEqualTo(minTarget - 0.01),
+            reason: reason,
+          );
+          for (final other in hitRects.entries) {
+            if (other.key == entry.key) continue;
+            expect(
+              rect.overlaps(other.value),
+              isFalse,
+              reason: '$reason overlaps ${other.key}',
+            );
+          }
+        }
+
+        // Verify tapping all 5 Worlds and 3 Activities fires the right callback.
+        for (final world in WorldRegistry.allWorlds) {
+          selectedWorlds.clear();
+          await tester.tap(find.bySemanticsLabel(world.accessibilityLabel));
+          await tester.pump();
+          expect(selectedWorlds, [world.id], reason: '$viewport ${world.id}');
+        }
+        for (final activity in ActivityRegistry.allActivities) {
+          selectedActivities.clear();
+          await tester.tap(find.bySemanticsLabel(activity.accessibilityLabel));
+          await tester.pump();
+          expect(
+            selectedActivities,
+            [activity.id],
+            reason: '$viewport ${activity.id}',
+          );
+        }
+      }
+    },
+  );
 
   testWidgets('reduce motion stops idle sway', (tester) async {
     await _pumpHub(
       tester,
       viewport: const Size(1366, 1024),
-      onSelectWorld: (_) {},
       reduceMotion: true,
     );
 
     await tester.pumpAndSettle();
 
-    for (final placement in _placements) {
-      final art = tester.widget<Transform>(_artFinder(placement.id));
+    for (final world in WorldRegistry.allWorlds) {
+      final art = tester.widget<Transform>(_cardArtFinder(world.id.name));
+      expect(art.transform, equals(Matrix4.identity()));
+    }
+    for (final activity in ActivityRegistry.allActivities) {
+      final art = tester.widget<Transform>(_cardArtFinder(activity.id.name));
       expect(art.transform, equals(Matrix4.identity()));
     }
   });
 
-  testWidgets('idle sway tilts toys while motion is allowed', (tester) async {
+  testWidgets('idle sway gently animates cards while motion is allowed', (
+    tester,
+  ) async {
     await _pumpHub(
       tester,
       viewport: const Size(1366, 1024),
-      onSelectWorld: (_) {},
     );
 
     await tester.pump(const Duration(milliseconds: 500));
 
-    final art = tester.widget<Transform>(_artFinder(WorldId.airplaneSky));
+    final art = tester.widget<Transform>(
+      _cardArtFinder(WorldId.airplaneSky.name),
+    );
     expect(art.transform, isNot(equals(Matrix4.identity())));
   });
 
-  testWidgets('wind-down stills and dims playroom', (tester) async {
-    final selected = <WorldId>[];
-    await _pumpHub(
-      tester,
-      viewport: const Size(1366, 1024),
-      onSelectWorld: selected.add,
-      windDownActive: true,
-    );
+  testWidgets(
+    'wind-down dims Home Hub into starry twilight, stills sway, and keeps all 8 cards tappable',
+    (tester) async {
+      final selectedWorlds = <WorldId>[];
+      final selectedActivities = <ActivityId>[];
+      await _pumpHub(
+        tester,
+        viewport: const Size(1366, 1024),
+        onSelectWorld: selectedWorlds.add,
+        onSelectActivity: selectedActivities.add,
+        windDownActive: true,
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(_renderedTintOpacity(tester), 1);
-    for (final placement in _placements) {
-      final art = tester.widget<Transform>(_artFinder(placement.id));
-      expect(art.transform, equals(Matrix4.identity()));
-    }
+      expect(_renderedTintOpacity(tester), 1);
+      expect(
+        find.byKey(const ValueKey('homeHubTwilightStars')),
+        findsOneWidget,
+      );
+      for (final world in WorldRegistry.allWorlds) {
+        final art = tester.widget<Transform>(_cardArtFinder(world.id.name));
+        expect(art.transform, equals(Matrix4.identity()));
+      }
+      for (final activity in ActivityRegistry.allActivities) {
+        final art = tester.widget<Transform>(_cardArtFinder(activity.id.name));
+        expect(art.transform, equals(Matrix4.identity()));
+      }
 
-    await tester.tap(find.bySemanticsLabel('Dig Site'));
-    await tester.pump();
-    expect(selected, [WorldId.digSite]);
-  });
+      await tester.tap(find.bySemanticsLabel('Dig Site'));
+      await tester.pump();
+      expect(selectedWorlds, [WorldId.digSite]);
+
+      await tester.tap(find.bySemanticsLabel('Letter Find'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Number Find'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Count Play'));
+      await tester.pump();
+      expect(selectedActivities, [
+        ActivityId.letterFind,
+        ActivityId.numberFind,
+        ActivityId.countPlay,
+      ]);
+    },
+  );
 
   testWidgets('wind-down tint is invisible when not active', (tester) async {
     await _pumpHub(
       tester,
       viewport: const Size(1366, 1024),
-      onSelectWorld: (_) {},
       reduceMotion: true,
     );
     await tester.pumpAndSettle();
@@ -316,7 +317,9 @@ void main() {
         MaterialApp(
           home: HomeHubView(
             worlds: WorldRegistry.allWorlds,
+            activities: ActivityRegistry.allActivities,
             onSelectWorld: (_) {},
+            onSelectActivity: (_) {},
             windDownActive: windDownActive,
           ),
         ),
@@ -328,10 +331,10 @@ void main() {
 
     await pumpWith(windDownActive: false);
     await tester.pump(const Duration(milliseconds: 500));
-    for (final placement in _placements) {
-      final art = tester.widget<Transform>(_artFinder(placement.id));
-      expect(art.transform, isNot(equals(Matrix4.identity())));
-    }
+    final movingArt = tester.widget<Transform>(
+      _cardArtFinder(WorldId.airplaneSky.name),
+    );
+    expect(movingArt.transform, isNot(equals(Matrix4.identity())));
     expect(_renderedTintOpacity(tester), 0);
 
     await pumpWith(windDownActive: true);
@@ -340,18 +343,20 @@ void main() {
     final midway = _renderedTintOpacity(tester);
     expect(midway, greaterThan(0));
     expect(midway, lessThan(1));
-    for (final placement in _placements) {
-      final art = tester.widget<Transform>(_artFinder(placement.id));
-      expect(art.transform, equals(Matrix4.identity()));
-    }
+    final stilledArt = tester.widget<Transform>(
+      _cardArtFinder(WorldId.airplaneSky.name),
+    );
+    expect(stilledArt.transform, equals(Matrix4.identity()));
 
     await tester.pump(const Duration(milliseconds: 600));
     expect(_renderedTintOpacity(tester), 1);
 
     await pumpWith(windDownActive: false);
     await tester.pump(const Duration(milliseconds: 500));
-    final airplane = tester.widget<Transform>(_artFinder(WorldId.airplaneSky));
-    expect(airplane.transform, isNot(equals(Matrix4.identity())));
+    final resumedArt = tester.widget<Transform>(
+      _cardArtFinder(WorldId.airplaneSky.name),
+    );
+    expect(resumedArt.transform, isNot(equals(Matrix4.identity())));
   });
 
   testWidgets('press-lift drops on cancel', (tester) async {
@@ -363,10 +368,10 @@ void main() {
       reduceMotion: true,
     );
 
-    final hit = tester.getRect(_hitFinder(WorldId.digSite));
+    final hit = tester.getRect(_cardHitFinder(WorldId.digSite.name));
     final gesture = await tester.startGesture(hit.center);
     await tester.pump();
-    final lifted = tester.widget<Transform>(_artFinder(WorldId.digSite));
+    final lifted = tester.widget<Transform>(_cardArtFinder(WorldId.digSite.name));
     expect(lifted.transform, isNot(equals(Matrix4.identity())));
 
     await gesture.moveBy(Offset(0, hit.height));
@@ -374,7 +379,9 @@ void main() {
     await gesture.up();
     await tester.pump();
 
-    final dropped = tester.widget<Transform>(_artFinder(WorldId.digSite));
+    final dropped = tester.widget<Transform>(
+      _cardArtFinder(WorldId.digSite.name),
+    );
     expect(dropped.transform, equals(Matrix4.identity()));
     expect(selected, isEmpty);
   });

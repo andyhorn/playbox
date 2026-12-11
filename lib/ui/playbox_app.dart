@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:playbox/activities/activity_assets.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
@@ -136,7 +137,10 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (_precached) return;
     _precached = true;
-    for (final path in WorldAssets.homeHubImageAssetPaths) {
+    for (final path in [
+      ...WorldAssets.homeHubImageAssetPaths,
+      ActivityAssets.homeCountPlayAsset,
+    ]) {
       unawaited(precacheImage(AssetImage(path), context));
     }
   }
@@ -201,7 +205,9 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                       listenable: _parentSettings,
                       builder: (context, _) => HomeHubView(
                         worlds: _controller.worlds,
+                        activities: _controller.activities,
                         onSelectWorld: _controller.enterWorld,
+                        onSelectActivity: _controller.enterActivity,
                         windDownActive: _parentSettings.windDownActive,
                         reduceMotion: _reduceMotion,
                       ),
