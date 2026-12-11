@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
-import 'package:playbox/controllers/count_play_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/count_play_game.dart';
 import 'package:playbox/flame/find_activity_game.dart';
@@ -412,7 +411,7 @@ void main() {
       await tester.pump();
 
       expect(controller.isPaused, isFalse);
-      expect(controller.numberRange, equals(CountPlayRange.oneToTen));
+      expect(controller.numberRange, equals(NumberRange.oneToTen));
       expect(controller.targetCount, equals(initialTarget));
       expect(controller.promptGeneration, equals(initialGen));
 
@@ -422,6 +421,8 @@ void main() {
         for (var i = 0; i < controller.targetCount; i++) {
           controller.dropPropInZone(i);
         }
+        voice.completeCurrent();
+        await tester.pump();
         voice.completeCurrent();
         await tester.pump();
         clock.advance(const Duration(seconds: 1));
@@ -445,7 +446,7 @@ void main() {
       await tester.tap(find.byTooltip('Close Parent Corner'));
       await tester.pump();
 
-      expect(controller.numberRange, equals(CountPlayRange.oneToFive));
+      expect(controller.numberRange, equals(NumberRange.oneToFive));
       expect(controller.promptGeneration, greaterThan(genBeforeNarrow));
       expect(controller.targetCount, inInclusiveRange(1, 5));
       expect(
@@ -512,6 +513,65 @@ void main() {
       clock.advance(const Duration(minutes: 10));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Wind-Down is active'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Letter Find waking up from Wind-Down in Parent Corner speaks fresh prompt upon closing Parent Corner',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final store = InMemorySettingsStore();
+      final clock = _FakeClock(DateTime(2026, 12, 11, 20, 0));
+      final parentSettings = ParentSettingsController(
+        settings: store,
+        clock: clock,
+      );
+      final activitySettings = ActivitySettingsController(settings: store);
+      addTearDown(parentSettings.dispose);
+      addTearDown(activitySettings.dispose);
+
+      parentSettings.triggerWindDownNow();
+
+      final audio = _RecordingAudioPort();
+      final voice = _ManualVoicePort();
+
+      await tester.pumpWidget(
+        _ActivityParentCornerHarness(
+          activity: ActivityRegistry.byId(ActivityId.letterFind),
+          clock: clock,
+          parentSettings: parentSettings,
+          activitySettings: activitySettings,
+          audio: audio,
+          voice: voice,
+        ),
+      );
+      await tester.pump();
+
+      final game = tester
+          .widget<GameWidget<PlayboxActivityGame>>(
+            find.byType(GameWidget<PlayboxActivityGame>),
+          )
+          .game! as FindActivityGame;
+      final controller = game.controller;
+      expect(controller.isSleeping, isTrue);
+
+      await tester.tap(find.text('Open Parent Corner'));
+      await tester.pump();
+      voice.spoken.clear();
+
+      await tester.tap(find.text('Wake Up'));
+      await tester.pump();
+      expect(controller.isSleeping, isFalse);
+      expect(voice.spoken, isEmpty);
+
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+      expect(
+        voice.spoken,
+        equals([LetterNamePromptCue(controller.targetKey)]),
+      );
     },
   );
 }

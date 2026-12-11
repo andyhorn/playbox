@@ -181,23 +181,23 @@ class CountPlayGame extends PlayboxActivityGame {
     return dropZoneSnapRect.contains(Offset(point.x, point.y));
   }
 
-  /// Handles a Flutter pointer-down event in widget-local coordinates.
-  void handleCountPlayPointerDown(int pointerId, Offset widgetPosition) {
+  @override
+  void handleStagePointerDown(int pointerId, Offset widgetPosition) {
     beginPointer(pointerId, toWorldStageOffset(camera, widgetPosition));
   }
 
-  /// Handles a Flutter pointer-move event in widget-local coordinates.
-  void handleCountPlayPointerMove(int pointerId, Offset widgetPosition) {
+  @override
+  void handleStagePointerMove(int pointerId, Offset widgetPosition) {
     movePointer(pointerId, toWorldStageOffset(camera, widgetPosition));
   }
 
-  /// Handles a Flutter pointer-up event in widget-local coordinates.
-  void handleCountPlayPointerUp(int pointerId, Offset widgetPosition) {
+  @override
+  void handleStagePointerUp(int pointerId, Offset widgetPosition) {
     endPointer(pointerId, toWorldStageOffset(camera, widgetPosition));
   }
 
-  /// Handles a Flutter pointer-cancel event.
-  void handleCountPlayPointerCancel(int pointerId) {
+  @override
+  void handleStagePointerCancel(int pointerId) {
     cancelPointer(pointerId);
   }
 

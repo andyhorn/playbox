@@ -53,7 +53,7 @@ class PlayboxActivityGame extends FlameGame {
   bool get isSleeping =>
       _isSleepingOverride?.call() ?? parentSettings.windDownActive;
 
-  /// Eased Wind-Down dimming level (`0.0` = bright day, `1.0` = full night).
+  /// Eased Wind-Down Nightness (`0.0` = bright day, `1.0` = full night).
   double get nightness => _windDownFade.nightness;
 
   @override
@@ -109,6 +109,20 @@ class PlayboxActivityGame extends FlameGame {
     _windDownFade.advance(dt);
     super.update(dt);
   }
+
+  /// Handles a Flutter pointer-down event in widget-local coordinates.
+  void handleStagePointerDown(int pointerId, Offset widgetPosition) {
+    handlePointerDown(widgetPosition);
+  }
+
+  /// Handles a Flutter pointer-move event in widget-local coordinates.
+  void handleStagePointerMove(int pointerId, Offset widgetPosition) {}
+
+  /// Handles a Flutter pointer-up event in widget-local coordinates.
+  void handleStagePointerUp(int pointerId, Offset widgetPosition) {}
+
+  /// Handles a Flutter pointer-cancel event.
+  void handleStagePointerCancel(int pointerId) {}
 
   /// Handles a Flutter pointer-down event in widget-local coordinates.
   void handlePointerDown(Offset widgetPosition) {

@@ -3,24 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:playbox/activities/activity_assets.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/voice_port.dart';
 
-/// Parent-configurable target range for Count Play Prompts (`1–5` or `1–10`).
-enum CountPlayRange {
-  /// Default toddler range covering `1–5` (excluding `0`).
-  oneToFive(5),
-
-  /// Expanded range covering `1–10` (excluding `0`).
-  oneToTen(10);
-
-  const CountPlayRange(this.maxNumber);
-
-  /// Inclusive upper bound for generated target counts.
-  final int maxNumber;
-}
+export 'package:playbox/controllers/activity_settings_controller.dart'
+    show NumberRange;
 
 /// High-level lifecycle phase of the Count Play Activity.
 enum CountPlayPhase {
@@ -133,8 +123,9 @@ class CountPlayController extends ChangeNotifier {
     required this._voice,
     required this._clock,
     required this._parentSettings,
-    CountPlayRange initialRange = CountPlayRange.oneToFive,
+    NumberRange initialRange = NumberRange.oneToFive,
     math.Random? random,
+    bool playEntryChime = true,
   })  : _numberRange = initialRange,
         _random = random ?? math.Random() {
     _parentSettings.addListener(_handleParentSettingsChanged);
@@ -144,12 +135,16 @@ class CountPlayController extends ChangeNotifier {
       _targetCount = _nextTarget();
       _resetPropsForTarget(_targetCount);
       _phase = CountPlayPhase.sleeping;
-      _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      if (playEntryChime) {
+        _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      }
     } else {
-      _audio.play(
-        SoundCue.activityEntryChime,
-        intensity: SoundIntensity.standard,
-      );
+      if (playEntryChime) {
+        _audio.play(
+          SoundCue.activityEntryChime,
+          intensity: SoundIntensity.standard,
+        );
+      }
       _startFreshPrompt(notify: false);
     }
   }
@@ -181,7 +176,7 @@ class CountPlayController extends ChangeNotifier {
   final List<int> _targetBag = <int>[];
   final List<CountPlayPropItem> _props = <CountPlayPropItem>[];
 
-  CountPlayRange _numberRange;
+  NumberRange _numberRange;
   CountPlayPhase _phase = CountPlayPhase.prompting;
   CountPlayDropZone _currentDropZone = CountPlayDropZone.dumpTruckBed;
   CountPlayProp _currentProp = CountPlayProp.trafficCone;
@@ -210,12 +205,12 @@ class CountPlayController extends ChangeNotifier {
   Duration? _pausedWindDownGraceRemaining;
 
   /// Current configured counting range (`1–5` or `1–10`).
-  CountPlayRange get numberRange => _numberRange;
+  NumberRange get numberRange => _numberRange;
 
   /// Current lifecycle phase of Count Play.
   CountPlayPhase get phase => _phase;
 
-  /// Target number of props to count on the active Prompt (`1..maxNumber`).
+  /// Target number of props to count on the active Prompt (`1..maxValue`).
   int get targetCount => _targetCount;
 
   /// Number of props already counted into the Drop Zone (`0..targetCount`).
@@ -266,7 +261,7 @@ class CountPlayController extends ChangeNotifier {
   /// within the new range preserves the current Prompt and rebuilds the bag.
   /// Narrowing `1–10 → 1–5` while an active `6–10` Prompt is on screen swaps
   /// to a fresh `1–5` Prompt cleanly.
-  void setNumberRange(CountPlayRange next) {
+  void setNumberRange(NumberRange next) {
     if (next == _numberRange) return;
     _numberRange = next;
     _targetBag.clear();
@@ -276,7 +271,7 @@ class CountPlayController extends ChangeNotifier {
       return;
     }
 
-    if (_targetCount > _numberRange.maxNumber) {
+    if (_targetCount > _numberRange.maxValue) {
       if (_isPaused) {
         _startFreshPrompt(notify: true, speakPrompt: false);
         _needsSpeakOnResume = true;
@@ -572,21 +567,34 @@ class CountPlayController extends ChangeNotifier {
       ),
     );
 
+    final finalCount = _countedCount;
     final affirmation = CountingAffirmation
         .values[_affirmationIndex % CountingAffirmation.values.length];
     _affirmationIndex += 1;
 
     _speak(
-      CountAffirmationCue(affirmation),
-      onCompleted: () {
+      CountNumberCue(finalCount),
+      onFinished: (result) {
+        if (result == VoicePlayResult.interrupted) return;
         if (_disposed || isSleeping || _isPaused) return;
         if (_phase != CountPlayPhase.celebrating) return;
-        _advanceAt = _clock.now().add(postVoiceAdvanceDelay);
+        _speak(
+          CountAffirmationCue(affirmation),
+          onFinished: (affirmResult) {
+            if (affirmResult == VoicePlayResult.interrupted) return;
+            if (_disposed || isSleeping || _isPaused) return;
+            if (_phase != CountPlayPhase.celebrating) return;
+            _advanceAt = _clock.now().add(postVoiceAdvanceDelay);
+          },
+        );
       },
     );
   }
 
-  void _speak(VoiceCue cue, {VoidCallback? onCompleted}) {
+  void _speak(
+    VoiceCue cue, {
+    void Function(VoicePlayResult result)? onFinished,
+  }) {
     final serial = ++_voiceSerial;
     _isSpeaking = true;
     notifyListeners();
@@ -595,9 +603,7 @@ class CountPlayController extends ChangeNotifier {
       _voice.speak(cue).then((result) {
         if (_disposed || serial != _voiceSerial) return;
         _isSpeaking = false;
-        if (result == VoicePlayResult.completed) {
-          onCompleted?.call();
-        }
+        onFinished?.call(result);
         notifyListeners();
       }),
     );
@@ -681,7 +687,7 @@ class CountPlayController extends ChangeNotifier {
 
   int _nextTarget() {
     if (_targetBag.isEmpty) {
-      for (var n = 1; n <= _numberRange.maxNumber; n++) {
+      for (var n = 1; n <= _numberRange.maxValue; n++) {
         _targetBag.add(n);
       }
       _targetBag.shuffle(_random);

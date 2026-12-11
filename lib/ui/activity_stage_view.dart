@@ -32,6 +32,7 @@ class ActivityStageView extends StatefulWidget {
     required this.onReturnHome,
     this.activitySettings,
     this.isPaused = false,
+    this.playEntryChime = true,
     this.game,
     this.onReplayPrompt,
     this.isSpeaking,
@@ -60,6 +61,9 @@ class ActivityStageView extends StatefulWidget {
 
   /// Whether the active Activity is paused (for example while Parent Corner is open).
   final bool isPaused;
+
+  /// Whether the owned Activity controller should play its entry or Wind-Down chime on mount.
+  final bool playEntryChime;
 
   /// Optional custom [PlayboxActivityGame] instance (defaults to the smoke-test shell).
   final PlayboxActivityGame? game;
@@ -117,6 +121,7 @@ class _ActivityStageViewState extends State<ActivityStageView> {
           activitySettings?.letterPromptMode ?? LetterPromptMode.letterName,
       initialNumberRange:
           activitySettings?.numberRange ?? NumberRange.oneToFive,
+      playEntryChime: widget.playEntryChime,
     );
     controller.addListener(_onControllerChanged);
     _findController = controller;
@@ -129,15 +134,13 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   }
 
   CountPlayGame _createCountPlayGame() {
-    final range = _toCountPlayRange(
-      widget.activitySettings?.numberRange ?? NumberRange.oneToFive,
-    );
     final controller = CountPlayController(
       audio: widget.audio,
       voice: widget.voice,
       clock: widget.clock,
       parentSettings: widget.parentSettings,
-      initialRange: range,
+      initialRange: widget.activitySettings?.numberRange ?? NumberRange.oneToFive,
+      playEntryChime: widget.playEntryChime,
     );
     controller.addListener(_onControllerChanged);
     _countPlayController = controller;
@@ -148,11 +151,6 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       audio: widget.audio,
     );
   }
-
-  static CountPlayRange _toCountPlayRange(NumberRange range) => switch (range) {
-        NumberRange.oneToFive => CountPlayRange.oneToFive,
-        NumberRange.oneToTen => CountPlayRange.oneToTen,
-      };
 
   void _disposeOwnedControllers() {
     final find = _findController;
@@ -221,9 +219,7 @@ class _ActivityStageViewState extends State<ActivityStageView> {
     _findController?.setLetterCase(settings.letterCase);
     _findController?.setLetterPromptMode(settings.letterPromptMode);
     _findController?.setNumberRange(settings.numberRange);
-    _countPlayController?.setNumberRange(
-      _toCountPlayRange(settings.numberRange),
-    );
+    _countPlayController?.setNumberRange(settings.numberRange);
   }
 
   void _pauseActiveController() {
@@ -320,41 +316,20 @@ class _ActivityStageViewState extends State<ActivityStageView> {
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (event) {
-                final game = _game;
-                if (game is CountPlayGame) {
-                  game.handleCountPlayPointerDown(
-                    event.pointer,
-                    event.localPosition,
-                  );
-                } else {
-                  game.handlePointerDown(event.localPosition);
-                }
-              },
-              onPointerMove: (event) {
-                final game = _game;
-                if (game is CountPlayGame) {
-                  game.handleCountPlayPointerMove(
-                    event.pointer,
-                    event.localPosition,
-                  );
-                }
-              },
-              onPointerUp: (event) {
-                final game = _game;
-                if (game is CountPlayGame) {
-                  game.handleCountPlayPointerUp(
-                    event.pointer,
-                    event.localPosition,
-                  );
-                }
-              },
-              onPointerCancel: (event) {
-                final game = _game;
-                if (game is CountPlayGame) {
-                  game.handleCountPlayPointerCancel(event.pointer);
-                }
-              },
+              onPointerDown: (event) => _game.handleStagePointerDown(
+                event.pointer,
+                event.localPosition,
+              ),
+              onPointerMove: (event) => _game.handleStagePointerMove(
+                event.pointer,
+                event.localPosition,
+              ),
+              onPointerUp: (event) => _game.handleStagePointerUp(
+                event.pointer,
+                event.localPosition,
+              ),
+              onPointerCancel: (event) =>
+                  _game.handleStagePointerCancel(event.pointer),
               child: GameWidget<PlayboxActivityGame>(game: _game),
             ),
           ),

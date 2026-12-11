@@ -365,9 +365,9 @@ void main() {
         await pumpStorybookFade(tester);
 
         expect(
-          audio.played.any((e) => e.cue == SoundCue.activityEntryChime),
-          isTrue,
-          reason: '$label should play activityEntryChime',
+          audio.played.map((e) => e.cue).toList(),
+          equals([SoundCue.activityEntryChime]),
+          reason: '$label should play activityEntryChime exactly once',
         );
         final stage = tester.widget<ActivityStageView>(
           find.byType(ActivityStageView),
@@ -421,9 +421,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(
-          audio.played.map((e) => e.cue),
-          contains(SoundCue.windDownChime),
-          reason: '$label during Wind-Down should play windDownChime',
+          audio.played.map((e) => e.cue).toList(),
+          equals([SoundCue.windDownChime]),
+          reason: '$label during Wind-Down should play windDownChime exactly once',
         );
         final game = tester
             .widget<GameWidget<PlayboxActivityGame>>(
