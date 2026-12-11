@@ -1,9 +1,7 @@
 import 'dart:ui';
 
-import 'package:flame/components.dart';
-import 'package:flame/game.dart';
 import 'package:playbox/flame/night_tint.dart';
-import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 /// Region of the Fire Station backdrop that is open sky, in stage pixels.
@@ -61,26 +59,13 @@ Paint fireStationBackdropPaint(double nightness) =>
     nightTintPaint(nightness, fireStationNightTint);
 
 /// Painted Fire Station scene that fills the stage behind every other layer.
-class FireStationBackdrop extends PositionComponent
-    with HasGameReference<FlameGame>, SpriteLoader {
+class FireStationBackdrop extends PaintedBackdrop {
   /// Creates a backdrop covering [size], dimmed by [nightness] (0 day, 1 night).
-  FireStationBackdrop({required Size size, required this.nightness})
-    : super(size: Vector2(size.width, size.height));
-
-  /// Returns the current 0-1 Wind-Down dimming.
-  final double Function() nightness;
+  FireStationBackdrop({required super.size, required super.nightness});
 
   @override
   String get spriteAssetFile => WorldAssets.fireStationBackdrop;
 
   @override
-  void render(Canvas canvas) {
-    final backdrop = sprite;
-    if (backdrop == null) return;
-    backdrop.render(
-      canvas,
-      size: size,
-      overridePaint: fireStationBackdropPaint(nightness()),
-    );
-  }
+  Paint paintFor(double nightness) => fireStationBackdropPaint(nightness);
 }

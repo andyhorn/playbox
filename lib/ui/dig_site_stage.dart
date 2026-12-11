@@ -76,7 +76,6 @@ class _DigSiteStageState extends State<DigSiteStage> {
     _game = ConstructionGame(
       controller: _controller,
       skyColor: widget.world.skyColor,
-      groundColor: widget.world.groundColor,
       riveActors: widget.riveActors,
     );
   }

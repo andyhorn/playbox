@@ -67,6 +67,19 @@ abstract final class WorldAssets {
     fireStationCloud4,
   ];
 
+  /// Filename relative to [imagePrefix] for the painted Dig Site backdrop.
+  static const String digSiteBackdrop = 'dig_site_backdrop.png';
+
+  /// Flutter asset path for the painted Dig Site backdrop.
+  static const String digSiteBackdropAsset = '$imagePrefix$digSiteBackdrop';
+
+  /// Filename relative to [imagePrefix] for the swaying Dig Site tree layer.
+  static const String digSiteTree = 'dig_site_tree.png';
+
+  /// Filename relative to [imagePrefix] for the Dig Site cloud, drawn three
+  /// times at different sizes.
+  static const String digSiteCloud = 'dig_site_cloud_1.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -115,8 +128,12 @@ abstract final class WorldAssets {
         for (final file in fireStationSpriteFiles) imageAssetPath(file),
       ];
 
-  /// Bundled Dig Site sprite image asset paths.
+  /// Bundled Dig Site image asset paths: sprites, the painted backdrop and its
+  /// sway layers.
   static List<String> get digSiteImageAssetPaths => [
+        digSiteBackdropAsset,
+        imageAssetPath(digSiteTree),
+        imageAssetPath(digSiteCloud),
         for (final file in digSiteSpriteFiles) imageAssetPath(file),
       ];
 

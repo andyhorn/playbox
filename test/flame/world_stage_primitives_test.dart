@@ -62,6 +62,7 @@ AmbientSwayComponent _swayLayer({
   double swayRadians = 0.01,
   Offset pivot = const Offset(50, 90),
   double phase = 0,
+  double? drawWidth,
 }) {
   return AmbientSwayComponent(
     imageFile: 'fire_station_cloud_1.png',
@@ -73,6 +74,7 @@ AmbientSwayComponent _swayLayer({
     swayRadians: swayRadians,
     pivot: pivot,
     driftPixels: 12,
+    drawWidth: drawWidth,
   );
 }
 
@@ -438,6 +440,58 @@ void main() {
     }
   });
 
+  test('ambient dust draws by day and not at night', () async {
+    const region = Rect.fromLTRB(0, 600, 1366, 900);
+    var night = 0.0;
+    final dust = AmbientDustComponent(
+      region: region,
+      nightness: () => night,
+      random: math.Random(7),
+    );
+
+    final day = await rasterize(dust.render);
+    expect(_litPixels(day), greaterThan(100));
+    var brightest = 0;
+    for (var i = 3; i < day.lengthInBytes; i += 4) {
+      brightest = math.max(brightest, day.getUint8(i));
+    }
+    const glintAlphaCap = 0.6 * 255;
+    expect(brightest, lessThanOrEqualTo(glintAlphaCap.ceil()));
+
+    night = 1;
+    expect(_litPixels(await rasterize(dust.render)), equals(0));
+  });
+
+  test('ambient dust drifts inside its region by day and holds still at night', () {
+    const region = Rect.fromLTRB(0, 600, 1366, 900);
+    var night = 0.0;
+    final dust = AmbientDustComponent(
+      region: region,
+      nightness: () => night,
+      random: math.Random(7),
+    );
+    final start = dust.motePositions;
+    expect(start, hasLength(10));
+    expect(dust.glintBounds, hasLength(4));
+    for (final glint in dust.glintBounds) {
+      expect(region.contains(glint.topLeft), isTrue);
+      expect(region.contains(glint.bottomRight), isTrue);
+    }
+
+    for (var i = 0; i < 60; i++) {
+      dust.update(0.5);
+      for (final mote in dust.motePositions) {
+        expect(region.contains(mote), isTrue, reason: '$mote left the yard');
+      }
+    }
+    final drifted = dust.motePositions;
+    expect(drifted, isNot(equals(start)));
+
+    night = 1;
+    dust.update(2);
+    expect(dust.motePositions, equals(drifted));
+  });
+
   test('createFloatingStarParticles builds count stars that rise over time', () {
     final system = createFloatingStarParticles(
       origin: const Offset(300, 400),
@@ -547,11 +601,13 @@ void main() {
     );
   });
 
-  testWidgets('AmbientSwayComponent rocks its image about the pivot', (
-    tester,
-  ) async {
-    const pivot = Offset(153, 58);
+  Future<void> expectRocksAboutPivot(
+    WidgetTester tester, {
+    required Offset pivot,
+    double? drawWidth,
+  }) async {
     AmbientSwayComponent layer(double nightness) => _swayLayer(
+      drawWidth: drawWidth,
       nightness: nightness,
       swayRadians: math.pi / 2,
       pivot: pivot,
@@ -594,6 +650,46 @@ void main() {
     expect(rocked.width, closeTo(upright.height, 2));
     expect(rocked.height, closeTo(upright.width, 2));
     expect((rocked.center - expectedCentre).distance, lessThan(3));
+  }
+
+  testWidgets('AmbientSwayComponent rocks its image about the pivot', (
+    tester,
+  ) async {
+    await expectRocksAboutPivot(tester, pivot: const Offset(153, 58));
+  });
+
+  testWidgets('AmbientSwayComponent rocks a scaled image about the pivot', (
+    tester,
+  ) async {
+    await expectRocksAboutPivot(
+      tester,
+      pivot: const Offset(60, 46),
+      drawWidth: 120,
+    );
+  });
+
+  testWidgets('AmbientSwayComponent draws at drawWidth', (tester) async {
+    final layer = _swayLayer(nightness: 1, drawWidth: 100);
+    final game = FlameGame();
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameWidget<FlameGame>(game: game)),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await game.world.add(layer);
+      await game.ready();
+      await layer.ensureSpriteLoaded();
+    });
+
+    final bytes = await tester.runAsync(
+      () => rasterize(layer.render, width: 400, height: 200),
+    );
+    final drawn = litBounds(bytes!, 400);
+    final image = layer.sprite!.srcSize;
+
+    expect(drawn.width, closeTo(100, 2));
+    expect(drawn.height, closeTo(100 * image.y / image.x, 2));
   });
 
   group('floating star rendering', () {

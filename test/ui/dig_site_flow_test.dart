@@ -1,13 +1,17 @@
-import 'package:flame/components.dart' show Component, ParticleSystemComponent;
+import 'package:flame/components.dart'
+    show Component, ParticleSystemComponent, PositionComponent;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
+import 'package:flame/particles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/construction_vehicles.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_contracts.dart';
@@ -17,6 +21,7 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/storybook_palette.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
 import '../helpers/fake_rive_actor_port.dart';
 import '../helpers/home_button.dart';
@@ -70,7 +75,10 @@ Future<ConstructionGame> _enterDigSite(
     ),
   );
   await tester.pump();
+  return _openDigSite(tester);
+}
 
+Future<ConstructionGame> _openDigSite(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel('Dig Site'));
   await tester.pump();
   await tester.pump();
@@ -96,6 +104,30 @@ Future<void> _holdAndAdvance(
   await tester.pump(const Duration(milliseconds: 16));
   await gesture.up();
   await tester.pump();
+}
+
+Future<void> _setWindDown(
+  WidgetTester tester,
+  _FakeClock clock, {
+  required bool asleep,
+}) async {
+  await _holdAndAdvance(
+    tester,
+    clock,
+    find.bySemanticsLabel('Parent Gate'),
+    const Duration(seconds: 3),
+  );
+  await tester.tap(find.text(asleep ? 'Sleep Now' : 'Wake Up'));
+  await tester.pump();
+  await tester.tap(find.byTooltip('Close Parent Corner'));
+  await tester.pump();
+}
+
+Future<void> _pumpSeconds(WidgetTester tester, double seconds) async {
+  final steps = (seconds * 10).round();
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 Future<void> _tapControl(WidgetTester tester, Finder target) async {
@@ -940,6 +972,328 @@ void main() {
     expect(rive.bindings, hasLength(3));
     for (final binding in rive.bindings) {
       expect(binding.disposeCount, equals(1));
+    }
+  });
+
+  testWidgets(
+    'Dig Site layers stack backdrop, sway, dust, night sky, atmosphere, then Toys',
+    (tester) async {
+      final game = await _enterDigSite(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+      );
+      await tester.runAsync(() => game.preloadSprites());
+      await tester.pump();
+
+      final layers = game.world.children.toList();
+      expect(layers, [
+        isA<DigSiteBackdrop>(),
+        for (var i = 0; i < digSiteCloudLayers.length + 1; i++)
+          isA<AmbientSwayComponent>(),
+        isA<AmbientDustComponent>(),
+        isA<NightSkyComponent>(),
+        isA<SleepAtmosphereComponent>(),
+        isA<DirtMoundComponent>(),
+        isA<DirtMoundComponent>(),
+        isA<ConstructionVehicleComponent>(),
+        isA<CraneBlockStackComponent>(),
+      ]);
+      expect(
+        [
+          for (final layer in layers.whereType<AmbientSwayComponent>())
+            layer.imageFile,
+        ],
+        equals([
+          for (final _ in digSiteCloudLayers) WorldAssets.digSiteCloud,
+          WorldAssets.digSiteTree,
+        ]),
+      );
+    },
+  );
+
+  testWidgets('Dig Site clouds drift and its tree rocks from the trunk', (
+    tester,
+  ) async {
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    final layers =
+        game.world.children.whereType<AmbientSwayComponent>().toList();
+    final clouds = layers.take(3).toList();
+    final tree = layers.last;
+
+    expect(clouds.map((cloud) => cloud.drawWidth), equals([260, 200, 150]));
+    for (final cloud in clouds) {
+      expect(cloud.driftPixels, equals(12));
+      expect(cloud.swayRadians, equals(0));
+      expect(cloud.period, inInclusiveRange(10, 14));
+      expect(cloud.position.y, inInclusiveRange(240, 420));
+      expect(cloud.tint, equals(digSiteNightTint));
+    }
+
+    const trunkBase = Offset(940, 699);
+    expect(tree.drawWidth, equals(300));
+    expect(tree.driftPixels, equals(0));
+    expect(tree.swayRadians, closeTo(0.0105, 0.0001));
+    expect(tree.period, equals(7));
+    expect(tree.tint, equals(digSiteNightTint));
+    expect(tree.position.x + tree.pivot.dx, equals(trunkBase.dx));
+    expect(tree.position.y + tree.pivot.dy, equals(trunkBase.dy));
+  });
+
+  testWidgets('smashing the Crane blocks bursts in the block colours', (
+    tester,
+  ) async {
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    await _tapControl(tester, find.bySemanticsLabel('Crane'));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    await tester.tapAt(game.controller.craneStackPosition!);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(game.controller.craneStackHeight, equals(0));
+
+    final bursts = game.world.children.whereType<ParticleSystemComponent>();
+    final colors = <Color>{};
+    for (final burst in bursts) {
+      final dots = (burst.particle! as ComposedParticle).children;
+      for (final dot in dots.cast<AcceleratedParticle>()) {
+        colors.add((dot.child as CircleParticle).paint.color);
+      }
+    }
+    for (final expected in const [
+      Color(0xFFD9533F),
+      Color(0xFF9BC8DE),
+      Color(0xFF7BA674),
+      Color(0xFFE9B44C),
+    ]) {
+      expect(colors, contains(isSameColorAs(expected)));
+    }
+  });
+
+  testWidgets('Dig Site eases into Wind-Down and back out', (tester) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: clock,
+    );
+
+    void expectEveryLayerReadsTheFade() {
+      final night = game.fade.nightness;
+      final layers = game.world.children;
+      final nightSky = layers.whereType<NightSkyComponent>().single;
+      final atmosphere = layers.whereType<SleepAtmosphereComponent>().single;
+      final dust = layers.whereType<AmbientDustComponent>().single;
+      final backdrop = layers.whereType<DigSiteBackdrop>().single;
+      final toys = game.vehicleComponent.spriteLayers
+          .whereType<VehicleToyComponent>()
+          .toList();
+      expect(nightSky.opacity!(), equals(night));
+      expect(nightSky.isVisible(), isTrue);
+      expect(atmosphere.level(), equals(night));
+      expect(dust.level(), equals(1 - night));
+      expect(backdrop.nightness(), equals(night));
+      for (final layer in layers.whereType<AmbientSwayComponent>()) {
+        expect(layer.nightness(), equals(night), reason: layer.imageFile);
+      }
+      expect(toys, hasLength(3));
+      for (final toy in toys) {
+        expect(toy.nightness(), equals(night), reason: toy.vehicle.name);
+      }
+      for (final mound in layers.whereType<DirtMoundComponent>()) {
+        expect(mound.nightness(), equals(night));
+      }
+      expect(game.blockStackComponent.nightness(), equals(night));
+    }
+
+    expect(game.fade.nightness, equals(0));
+    expectEveryLayerReadsTheFade();
+
+    await _setWindDown(tester, clock, asleep: true);
+    await _pumpSeconds(tester, 1.25);
+    expect(game.fade.nightness, inExclusiveRange(0, 1));
+    expectEveryLayerReadsTheFade();
+
+    await _pumpSeconds(tester, 3);
+    expect(game.fade.nightness, equals(1));
+    expectEveryLayerReadsTheFade();
+
+    await _setWindDown(tester, clock, asleep: false);
+    await _pumpSeconds(tester, 1.25);
+    expect(game.fade.nightness, inExclusiveRange(0, 1));
+    expectEveryLayerReadsTheFade();
+
+    await _pumpSeconds(tester, 3);
+    expect(game.fade.nightness, equals(0));
+  });
+
+  testWidgets('a Dig Site opened during Wind-Down is fully night', (
+    tester,
+  ) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      PlayboxApp(
+        audio: _FakeAudioPort(),
+        clock: clock,
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await _setWindDown(tester, clock, asleep: true);
+
+    final game = await _openDigSite(tester);
+
+    expect(game.controller.isSleeping, isTrue);
+    expect(game.fade.nightness, equals(1));
+  });
+
+  testWidgets('Dig Site stars and moon sit inside the open sky', (
+    tester,
+  ) async {
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    final layers = game.world.children;
+    final nightSky = layers.whereType<NightSkyComponent>().single;
+    final atmosphere = layers.whereType<SleepAtmosphereComponent>().single;
+
+    void expectInOpenSky(Rect bounds, String name) {
+      expect(
+        digSiteOpenSky.contains(bounds.topLeft) &&
+            digSiteOpenSky.contains(bounds.bottomRight),
+        isTrue,
+        reason: '$name at $bounds leaves the open sky',
+      );
+    }
+
+    expect(nightSky.starCenters, hasLength(10));
+    for (var i = 0; i < nightSky.starCenters.length; i++) {
+      final star = Rect.fromCircle(
+        center: nightSky.starCenters[i],
+        radius: nightSky.starRadii[i],
+      );
+      expectInOpenSky(star, 'star $i');
+    }
+    final moon = Rect.fromCircle(
+      center: nightSky.moonCenterPixels,
+      radius: nightSky.moonRadius,
+    );
+    expectInOpenSky(moon, 'moon');
+    expect(atmosphere.starlightBounds, hasLength(6));
+    for (final glint in atmosphere.starlightBounds) {
+      expectInOpenSky(glint, 'starlight');
+    }
+  });
+
+  testWidgets('the Crane block pad meets the underside of the lowest block', (
+    tester,
+  ) async {
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    await tester.runAsync(() => game.preloadSprites());
+    await _tapControl(tester, find.bySemanticsLabel('Crane'));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    final stack = game.blockStackComponent;
+    expect(stack.hasSprite, isTrue);
+    const blockLeftEdge = 9.0;
+    const blockUnderside = 143.0;
+
+    final pixels = await tester.runAsync(
+      () => rasterize(
+        (canvas) {
+          canvas.clipRect(Rect.fromLTWH(0, 0, blockLeftEdge, stack.size.y));
+          stack.render(canvas);
+        },
+        width: stack.size.x.toInt(),
+        height: stack.size.y.toInt(),
+      ),
+    );
+    final padBesideTheBlock = litBounds(pixels!, stack.size.x.toInt());
+
+    expect(padBesideTheBlock.top, closeTo(blockUnderside, 1));
+    expect(padBesideTheBlock.bottom, lessThanOrEqualTo(stack.size.y));
+  });
+
+  testWidgets('a scooped mound and the stacked blocks dim with the fade', (
+    tester,
+  ) async {
+    final game = await _enterDigSite(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    final controller = game.controller;
+    var night = 0.0;
+    final mound = DirtMoundComponent(
+      moundIndex: 0,
+      controller: controller,
+      nightness: () => night,
+    );
+    final stack = CraneBlockStackComponent(
+      controller: controller,
+      nightness: () => night,
+    );
+    final driveLeft = await tester.startGesture(
+      tester.getCenter(find.bySemanticsLabel('Drive Left')),
+    );
+    await _pumpSeconds(tester, 0.9);
+    await driveLeft.up();
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(controller.dirtMounds[0].isActive, isFalse);
+    await _tapControl(tester, find.bySemanticsLabel('Crane'));
+    await _tapControl(tester, find.bySemanticsLabel('Vehicle Action'));
+    expect(controller.craneStackHeight, equals(1));
+
+    Future<Color> drawnAt(PositionComponent component, Offset point) async {
+      final width = component.size.x.toInt();
+      final pixels = await tester.runAsync(
+        () => rasterize(
+          component.render,
+          width: width,
+          height: component.size.y.toInt(),
+        ),
+      );
+      return pixelAt(pixels!, width, point);
+    }
+
+    const pit = Offset(95, 104);
+    const pebble = Offset(61, 92);
+    const lowestBlock = Offset(52, 128);
+    const lowestBlockOutline = Offset(52, 113);
+    for (night in [0.0, 0.5, 1.0]) {
+      expect(
+        await drawnAt(mound, pit),
+        isSameColorAs(nightTintColor(const Color(0xFF9C7656), night)),
+        reason: 'pit at $night',
+      );
+      expect(
+        await drawnAt(mound, pebble),
+        isSameColorAs(nightTintColor(const Color(0xFF8F6F55), night)),
+        reason: 'pebble at $night',
+      );
+      expect(
+        await drawnAt(stack, lowestBlockOutline),
+        isSameColorAs(nightTintColor(const Color(0xFF5A4032), night)),
+        reason: 'block outline at $night',
+      );
+      expect(
+        await drawnAt(stack, lowestBlock),
+        isSameColorAs(nightTintColor(const Color(0xFFD9533F), night)),
+        reason: 'block at $night',
+      );
     }
   });
 }

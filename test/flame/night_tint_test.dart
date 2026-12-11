@@ -33,4 +33,42 @@ void main() {
       equals(const ColorFilter.mode(Color(0xFF7B8CA8), BlendMode.modulate)),
     );
   });
+
+  test('nightTintPaint smooths a scaled image by day and at night', () {
+    for (final nightness in [0.0, 0.5, 1.0]) {
+      expect(
+        nightTintPaint(nightness, spriteNightTint).filterQuality,
+        equals(FilterQuality.medium),
+      );
+    }
+  });
+
+  test('nightTintColor leaves a colour unchanged by day', () {
+    const day = Color(0xFF9C7656);
+
+    expect(nightTintColor(day, 0), equals(day));
+    expect(nightTintColor(day, -1), equals(day));
+  });
+
+  test('nightTintColor dims halfway at a nightness of 0.5', () {
+    expect(
+      nightTintColor(const Color(0xFF9C7656), 0.5),
+      isSameColorAs(const Color(0xFF745B47)),
+    );
+  });
+
+  test('nightTintColor dims a colour as nightTintPaint dims a sprite', () {
+    expect(
+      nightTintColor(const Color(0xFFFFFFFF), 1),
+      isSameColorAs(spriteNightTint),
+    );
+    expect(
+      nightTintColor(const Color(0x80FFFFFF), 2),
+      isSameColorAs(spriteNightTint.withAlpha(0x80)),
+    );
+    expect(
+      nightTintColor(const Color(0xFF000000), 1),
+      isSameColorAs(const Color(0xFF000000)),
+    );
+  });
 }

@@ -135,7 +135,7 @@ As in part 1.
 
 ## Technical Considerations
 
-- **Memory.** One more 1366×1024 image, about 5.6 MB decoded, held only while the World is open.
+- **Memory.** One more 1366×1024 image, about 5.6 MB decoded. It stays in Flame's global image cache after the World closes, as the Fire Station's does, because nothing clears that cache.
 - **First frame.** Until the backdrop decodes, the sky colour shows, as in the Fire Station. The cream entry fade covers it.
 - **Switcher buttons.** They show the same PNGs as the World, so the new dump truck and crane appear there too.
 

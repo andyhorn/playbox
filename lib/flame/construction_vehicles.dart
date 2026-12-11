@@ -7,6 +7,7 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/sprite_loader.dart';
@@ -23,23 +24,22 @@ String constructionVehicleSpriteFile(ConstructionVehicle vehicle) =>
       ConstructionVehicle.crane => WorldAssets.craneSprite,
     };
 
-const List<Color> _awakeCraneBlockColors = [
-  Color(0xFFFF7043),
-  Color(0xFF29B6F6),
-  Color(0xFF66BB6A),
-  Color(0xFFAB47BC),
+/// Daytime colours of the Crane's hook block and stack, in stacking order.
+const List<Color> craneBlockColors = [
+  Color(0xFFD9533F),
+  Color(0xFF9BC8DE),
+  Color(0xFF7BA674),
+  Color(0xFFE9B44C),
 ];
 
-const List<Color> _sleepingCraneBlockColors = [
-  Color(0xFF9E3A24),
-  Color(0xFF1E5D8B),
-  Color(0xFF356B38),
-  Color(0xFF6A2E75),
-];
+/// Daytime outline of the code-drawn Crane blocks and Dump Truck rocks.
+const Color digSiteOutlineColor = Color(0xFF5A4032);
 
-/// Block colours for the Crane's hook block and stack, dimmed when [sleeping].
-List<Color> craneBlockPalette({required bool sleeping}) =>
-    sleeping ? _sleepingCraneBlockColors : _awakeCraneBlockColors;
+const List<Color> _rockColors = [
+  Color(0xFFA89A8C),
+  Color(0xFFC2B5A3),
+  Color(0xFF8F6F55),
+];
 
 RiveActorContract _contractFor(ConstructionVehicle vehicle) =>
     switch (vehicle) {
@@ -74,7 +74,7 @@ abstract class VehicleToyComponent extends PositionComponent
   /// Dig Site controller supplying facing, load and sleep state.
   final ConstructionController controller;
 
-  /// Returns the current 0-1 Wind-Down dimming applied to the sprite.
+  /// Returns the current 0-1 Wind-Down dimming applied to the Toy.
   final double Function() nightness;
 
   @override
@@ -170,29 +170,28 @@ class DumpTruckToy extends VehicleToyComponent {
   }
 
   void _renderChunkyBedRocks(Canvas canvas) {
-    final rockColors = controller.isSleeping
-        ? const [Color(0xFF455A64), Color(0xFF546E7A), Color(0xFF5D4037)]
-        : const [Color(0xFF78909C), Color(0xFF90A4AE), Color(0xFF8D6E63)];
+    final night = nightness();
     final outlinePaint = Paint()
-      ..color = const Color(0xFF263238)
+      ..color = nightTintColor(digSiteOutlineColor, night)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
 
     final rockCenters = [
-      Offset(size.x * 0.20, size.y * 0.21),
-      Offset(size.x * 0.34, size.y * 0.15),
-      Offset(size.x * 0.48, size.y * 0.21),
-      Offset(size.x * 0.27, size.y * 0.25),
-      Offset(size.x * 0.41, size.y * 0.25),
+      Offset(size.x * 0.20, size.y * 0.12),
+      Offset(size.x * 0.34, size.y * 0.06),
+      Offset(size.x * 0.48, size.y * 0.12),
+      Offset(size.x * 0.27, size.y * 0.16),
+      Offset(size.x * 0.41, size.y * 0.16),
     ];
 
     for (var i = 0; i < rockCenters.length; i++) {
       final center = rockCenters[i];
       final radius = i == 1 ? 18.0 : 15.0;
+      final rockColor = _rockColors[i % _rockColors.length];
       canvas.drawCircle(
         center,
         radius,
-        Paint()..color = rockColors[i % rockColors.length],
+        Paint()..color = nightTintColor(rockColor, night),
       );
       canvas.drawCircle(center, radius, outlinePaint);
     }
@@ -216,7 +215,9 @@ class CraneToy extends VehicleToyComponent {
         ConstructionController.maxCraneStackHeight) {
       return;
     }
-    final palette = craneBlockPalette(sleeping: controller.isSleeping);
+    final night = nightness();
+    final blockColor =
+        craneBlockColors[controller.craneStackHeight % craneBlockColors.length];
     final hookX = size.x * 0.82;
     final blockY = controller.isReacting ? size.y * 0.56 : size.y * 0.49;
     final blockRect = RRect.fromRectAndRadius(
@@ -225,12 +226,12 @@ class CraneToy extends VehicleToyComponent {
     );
     canvas.drawRRect(
       blockRect,
-      Paint()..color = palette[controller.craneStackHeight % palette.length],
+      Paint()..color = nightTintColor(blockColor, night),
     );
     canvas.drawRRect(
       blockRect,
       Paint()
-        ..color = const Color(0xFF263238)
+        ..color = nightTintColor(digSiteOutlineColor, night)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5,
     );
@@ -242,10 +243,11 @@ class CraneToy extends VehicleToyComponent {
 class ConstructionVehicleComponent extends PositionComponent
     with TapCallbacks, PaddedHitbox, HasGameReference<FlameGame> {
   /// Creates the active vehicle component bound to [controller], loading Rive
-  /// files from [riveActors].
+  /// files from [riveActors] and dimming its Toys by [nightness].
   ConstructionVehicleComponent({
     required this.controller,
     required this.riveActors,
+    required this.nightness,
   }) : super(anchor: Anchor.center) {
     _syncGeometry();
   }
@@ -256,12 +258,15 @@ class ConstructionVehicleComponent extends PositionComponent
   /// Supplies Rive files for the three vehicle Actors.
   final RiveActorPort riveActors;
 
+  /// Returns the current 0-1 Wind-Down dimming applied to the Toys.
+  final double Function() nightness;
+
   late final RiveActorSlot<ExcavatorToy> _excavatorSlot = _buildSlot(
-    toy: ExcavatorToy(controller: controller, nightness: _nightness),
+    toy: ExcavatorToy(controller: controller, nightness: nightness),
     syncs: _commonSyncs,
   );
   late final RiveActorSlot<DumpTruckToy> _dumpTruckSlot = _buildSlot(
-    toy: DumpTruckToy(controller: controller, nightness: _nightness),
+    toy: DumpTruckToy(controller: controller, nightness: nightness),
     syncs: [
       ..._commonSyncs,
       RiveBoolSync('isLoaded', () => controller.isDumpTruckLoaded),
@@ -269,7 +274,7 @@ class ConstructionVehicleComponent extends PositionComponent
     ],
   );
   late final RiveActorSlot<CraneToy> _craneSlot = _buildSlot(
-    toy: CraneToy(controller: controller, nightness: _nightness),
+    toy: CraneToy(controller: controller, nightness: nightness),
     syncs: [
       ..._commonSyncs,
       RiveNumberSync(
@@ -291,8 +296,6 @@ class ConstructionVehicleComponent extends PositionComponent
     ConstructionVehicle.dumpTruck: _dumpTruckSlot,
     ConstructionVehicle.crane: _craneSlot,
   };
-
-  double _nightness() => controller.isSleeping ? 1.0 : 0.0;
 
   List<RiveSync> get _commonSyncs => [
     RiveBoolSync('isSleeping', () => controller.isSleeping),

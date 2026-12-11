@@ -21,21 +21,21 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 - **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`. **Done:** merged to `main` as `3200f4b`; the user confirmed the manual checks M1-M7 on 2026-12-09.
 - **04a part 3:** Fire Station cloud and tree sway. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`. **Done:** merged to `main` as `7409006`; the user marked it resolved on 2026-12-10. No result was reported for the manual sway check M9.
 - **04b: Dig Site.** Planned in two parts (user decision, 2026-12-10).
-  - **Part 1:** vehicle slots, storybook controls, the sprite-box fit and the cleanups. Plan: `docs/plan/2026-12-10-feat-dig-site-vehicle-slots-and-controls-plan.md`. **Built** on `feat/dig-site-slots` on 2026-12-10, not merged. The Mac check in 1b passed, so M1 doesn't block merging; M1 and M2 run in part 2's iPad session.
-  - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`. Not built yet.
+  - **Part 1:** vehicle slots, storybook controls, the sprite-box fit and the cleanups. Plan: `docs/plan/2026-12-10-feat-dig-site-vehicle-slots-and-controls-plan.md`. **Merged** to `main` as `af190d4` on 2026-12-10, with M1 and M2 pending. The Mac check in 1b passed, so M1 doesn't block merging; M1 and M2 run in part 2's iPad session.
+  - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`. **Built** on `andyhorn/feat-dig-site-painted` on 2026-12-10, not merged. `verify_04b_part2.sh` passes (SC1-SC7) and the art is approved (M3). One iPad session remains for both parts: part 2's M4, M5 and M6, and part 1's M1 and M2. 04b is done when that passes and part 2 is merged. Part 2 also smooths every scaled sprite and backdrop in the three Worlds (user decision, 2026-12-10), so glance at the Fire Station and Airplane Sky in the same session.
 - **04c: Airplane Sky.** Not planned yet.
 
 ### Before planning 04b
 
 - **No new `.riv` files (user decision, 2026-12-10).** 04b wires the Excavator, Dump Truck and Crane slots, and each slot shows its sprite. The files wait for the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which changes the vehicle actions they bind to. The two ticket 03 leftovers below were deferred to 04b because it would test three new files; the plan checks them against `assets/rive/fire_truck.riv`, or moves them.
 - **Plan from:** `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md` and `docs/rive-contracts.md`.
-- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". Seven were generated and approved on 2026-12-10, and wait in `pilot/processed/` for part 2. The user kept the current `excavator.png` on 2026-12-10, because it is already gouache and matches the Home Hub toy.
+- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". Seven were generated and approved on 2026-12-10, and part 2 copied them into `assets/images/`. The user kept the current `excavator.png` on 2026-12-10, because it is already gouache and matches the Home Hub toy.
 
 ### Moved to 04b
 
 - **Done in part 1.** The Dig Site chrome restyle (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:261`).
 - **Done in part 1.** The sprite-box fit (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:260`): the Fire Station truck and flames, which the user deferred from 04a on 2026-12-09, plus the Dig Site's new sprites.
-- The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
+- **Done in part 2.** The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
 - **Done in part 1.** Ticket 03 leftovers "`_RiveBinding` state machine" and "Port validation" (below).
 - **Done in part 1.** Two cleanups from the 04a part 3 review: a shared sprite-loader mixin (`lib/flame/sprite_loader.dart`), and a better home for `nightTintPaint` (`lib/flame/night_tint.dart`).
 
@@ -43,6 +43,7 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 
 - The airplane sprite fit.
 - Airplane Sky's Wind-Down fade wiring and sleep atmosphere.
+- The sway constants and the star-position helper, which the Fire Station and Dig Site games each copy. Share them before Airplane Sky makes a third copy.
 
 ## Carried over from ticket 03 review
 

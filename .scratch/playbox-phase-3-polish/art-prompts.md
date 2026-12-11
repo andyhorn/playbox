@@ -121,11 +121,11 @@ The user approved the base and the five layers on 2026-12-09, before they were c
 
 ## 04b: Dig Site
 
-Stage layout (1366×1024): the ground band starts at y ≈ 717, 30% of the height up from the bottom (`worldStageGroundHeightRatio`). The vehicles, dirt mounds and block stack are drawn by the game in the yard at y ≈ 700-850. So the backdrop's yard must stay empty.
+Stage layout (1366×1024): the painted ground line is at y ≈ 690. The vehicles, dirt mounds and block stack are drawn by the game in the yard at y ≈ 700-850. So the backdrop's yard must stay empty.
 
 ### Generated 2026-12-10 (04b)
 
-All seven images were made with `agy`, which returned JPEGs in about 35 s each. The raw files are `pilot/<name>_raw.jpg` and the finished ones are in `pilot/processed/`. **Approved by the user on 2026-12-10**, all seven. Not yet copied into `assets/images/`; part 2 does that. Review sheets: `pilot/dig_site_review_day.png` (the assembled scene) and `pilot/dig_site_review_images.png`.
+All seven images were made with `agy`, which returned JPEGs in about 35 s each. The raw files are `pilot/<name>_raw.jpg` and the finished ones are in `pilot/processed/`. **Approved by the user on 2026-12-10**, all seven. Part 2 copied them into `assets/images/` unchanged on the same day. Review sheets: `pilot/dig_site_review_day.png` (the assembled scene) and `pilot/dig_site_review_images.png`.
 
 - **First try:** backdrop, tree, cloud, dump truck.
 - **Second try, with a changed prompt:** the crane (its hook hung too low), the dirt mound (too flat, with coloured specks) and the block pad (coloured pegs). The prompts used are below; they replace the ones in the entries that follow. The first attempts were not kept.
@@ -175,6 +175,8 @@ sprite block_pad_raw.jpg /tmp/bp.png; magick /tmp/bp.png -trim +repage -resize 3
 
 magick dig_site_cloud_1_raw.jpg -alpha set -fuzz 15% -fill none -draw "color 0,0 floodfill" -trim +repage -resize 520x PNG32:processed/dig_site_cloud_1.png
 ```
+
+The entries below are the original briefs. Where one disagrees with this section on a prompt, aspect ratio, size or command, this section is what shipped.
 
 ### `dig_site_backdrop.png` (clean plate)
 

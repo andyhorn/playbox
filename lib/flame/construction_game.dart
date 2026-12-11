@@ -1,18 +1,50 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_vehicles.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_assets.dart';
+
+final List<Offset> _nightStarPositions = [
+  for (final (x, y) in const [
+    (190.0, 80.0),
+    (290.0, 165.0),
+    (400.0, 60.0),
+    (500.0, 200.0),
+    (610.0, 95.0),
+    (720.0, 175.0),
+    (830.0, 60.0),
+    (930.0, 150.0),
+    (1030.0, 205.0),
+    (1180.0, 195.0),
+  ])
+    Offset(x / stage.worldStageVirtualWidth, y / stage.worldStageVirtualHeight),
+];
+
+const Offset _nightMoonCenter = Offset(
+  1120 / stage.worldStageVirtualWidth,
+  105 / stage.worldStageVirtualHeight,
+);
+
+const double _treeSwayRadians = 0.6 * math.pi / 180;
+const double _treeSwayPeriod = 7;
+const double _cloudDriftPixels = 12;
+
+const Color _dirtColor = Color(0xFF9C7656);
+const Color _pebbleColor = Color(0xFF8F6F55);
 
 /// Flame 2D canvas rendering the simplified single-vehicle Dig Site World.
 class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
@@ -20,9 +52,9 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   ConstructionGame({
     required this.controller,
     this.skyColor = defaultSkyColor,
-    this.groundColor = defaultGroundColor,
     this.riveActors = const NoRiveActorPort(),
-  }) : super(
+  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+       super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
           ),
@@ -31,28 +63,49 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   /// Default Dig Site daytime sky color.
   static const Color defaultSkyColor = Color(0xFFB3E5FC);
 
-  /// Default Dig Site daytime dirt ground color.
-  static const Color defaultGroundColor = Color(0xFFD7A86E);
-
   /// Night sky background color rendered during Wind-Down.
   static const Color nightSkyColor = stage.nightSkyColor;
 
   /// Pure-Dart Dig Site state controller.
   final ConstructionController controller;
 
-  /// Daytime sky color for the Dig Site canvas.
+  /// Daytime colour behind the painted backdrop: the letterbox fill, and the
+  /// stage fill until the backdrop decodes.
   final Color skyColor;
-
-  /// Daytime ground lane color for the Dig Site canvas.
-  final Color groundColor;
 
   /// Supplies Rive files for the vehicle Actors; the default shows every
   /// sprite fallback.
   final RiveActorPort riveActors;
 
   StreamSubscription<ConstructionEffectEvent>? _effectsSubscription;
-  late RectangleComponent _ground;
-  late stage.NightSkyComponent _nightSky;
+  final WindDownFade _fade;
+  late final DigSiteBackdrop _backdrop = DigSiteBackdrop(
+    size: controller.viewportSize,
+    nightness: () => _fade.nightness,
+  );
+  late final List<stage.AmbientSwayComponent> _swayLayers = [
+    for (final cloud in digSiteCloudLayers)
+      stage.AmbientSwayComponent(
+        imageFile: WorldAssets.digSiteCloud,
+        offset: cloud.offset,
+        drawWidth: cloud.width,
+        nightness: () => _fade.nightness,
+        tint: digSiteNightTint,
+        period: cloud.period,
+        phase: cloud.phase,
+        driftPixels: _cloudDriftPixels,
+      ),
+    stage.AmbientSwayComponent(
+      imageFile: WorldAssets.digSiteTree,
+      offset: digSiteTreeOffset,
+      drawWidth: digSiteTreeWidth,
+      nightness: () => _fade.nightness,
+      tint: digSiteNightTint,
+      period: _treeSwayPeriod,
+      swayRadians: _treeSwayRadians,
+      pivot: digSiteTreePivot,
+    ),
+  ];
   late ConstructionVehicleComponent _vehicleComponent;
   late CraneBlockStackComponent _blockStackComponent;
   final List<DirtMoundComponent> _moundComponents = [];
@@ -63,14 +116,18 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   /// Crane block stack Flame component on the Dig Site stage.
   CraneBlockStackComponent get blockStackComponent => _blockStackComponent;
 
-  /// All bundled sprite components loaded by this Dig Site scene.
+  /// The Wind-Down fade driving this World's dimming, for tests.
+  @visibleForTesting
+  WindDownFade get fade => _fade;
+
+  /// The bundled sprites of this scene's Toys and Hotspots, without its scenery.
   Iterable<BundledSprite> get spriteComponents => [
         ..._moundComponents,
         _blockStackComponent,
         ..._vehicleComponent.spriteLayers,
       ];
 
-  /// Whether every bundled Dig Site sprite has finished decoding.
+  /// Whether every sprite in [spriteComponents] has finished decoding.
   bool get hasAllSpritesLoaded =>
       spriteComponents.every((sprite) => sprite.hasSprite);
 
@@ -81,26 +138,34 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   Future<void> onLoad() async {
     await super.onLoad();
     final size = controller.viewportSize;
-    final groundHeight = size.height * stage.worldStageGroundHeightRatio;
 
-    _nightSky = stage.NightSkyComponent(
+    final dust = stage.AmbientDustComponent(
+      region: digSiteDustRegion,
+      nightness: () => _fade.nightness,
+    );
+    final nightSky = stage.NightSkyComponent(
       viewportSize: size,
-      isVisible: () => controller.isSleeping,
+      opacity: () => _fade.nightness,
+      starPositions: _nightStarPositions,
+      moonCenter: _nightMoonCenter,
     );
-    _ground = RectangleComponent(
-      position: Vector2(0, size.height - groundHeight),
-      size: Vector2(size.width, groundHeight),
-      paint: Paint()..color = _currentGroundColor(),
+    final atmosphere = stage.SleepAtmosphereComponent(
+      viewportSize: size,
+      nightness: () => _fade.nightness,
+      starlightRegion: digSiteOpenSky,
     );
 
-    world.add(_nightSky);
-    world.add(_ground);
-    world.add(DigSiteBackdrop(isSleeping: () => controller.isSleeping));
+    world.add(_backdrop);
+    world.addAll(_swayLayers);
+    world.add(dust);
+    world.add(nightSky);
+    world.add(atmosphere);
 
     for (var i = 0; i < controller.dirtMounds.length; i++) {
       final moundComponent = DirtMoundComponent(
         moundIndex: i,
         controller: controller,
+        nightness: () => _fade.nightness,
       );
       _moundComponents.add(moundComponent);
       world.add(moundComponent);
@@ -109,32 +174,28 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
     _vehicleComponent = ConstructionVehicleComponent(
       controller: controller,
       riveActors: riveActors,
+      nightness: () => _fade.nightness,
     );
     world.add(_vehicleComponent);
 
-    _blockStackComponent = CraneBlockStackComponent(controller: controller);
+    _blockStackComponent = CraneBlockStackComponent(
+      controller: controller,
+      nightness: () => _fade.nightness,
+    );
     world.add(_blockStackComponent);
 
     _effectsSubscription = controller.effects.listen(_spawnEffect);
-    controller.addListener(_syncVisualState);
   }
 
   /// Preloads every bundled 2D sprite used by the simplified Dig Site World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
+      _backdrop.ensureSpriteLoaded(),
+      for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
       for (final sprite in spriteComponents)
         if (sprite.isMounted) sprite.ensureSpriteLoaded(),
     ];
     await Future.wait(futures);
-  }
-
-  Color _currentGroundColor() {
-    if (!controller.isSleeping) return groundColor;
-    return stage.dimGroundForWindDown(groundColor);
-  }
-
-  void _syncVisualState() {
-    _ground.paint.color = _currentGroundColor();
   }
 
   void _spawnEffect(ConstructionEffectEvent event) {
@@ -205,13 +266,7 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
           ),
         );
       case ConstructionEffectType.craneSmash:
-        const smashColors = [
-          Color(0xFFFF7043),
-          Color(0xFF29B6F6),
-          Color(0xFF66BB6A),
-          Color(0xFFFFD54F),
-        ];
-        for (final color in smashColors) {
+        for (final color in craneBlockColors) {
           world.add(
             stage.createBurstParticles(
               origin: event.position,
@@ -227,6 +282,7 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
 
   @override
   void update(double dt) {
+    _fade.advance(dt);
     super.update(dt);
     controller.update(dt);
   }
@@ -243,7 +299,6 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
   @override
   void onRemove() {
     _effectsSubscription?.cancel();
-    controller.removeListener(_syncVisualState);
     super.onRemove();
   }
 }
@@ -255,6 +310,7 @@ class DirtMoundComponent extends PositionComponent
   DirtMoundComponent({
     required this.moundIndex,
     required this.controller,
+    required this.nightness,
   }) : super(anchor: Anchor.center) {
     final mound = controller.dirtMounds[moundIndex];
     position = Vector2(mound.position.dx, mound.position.dy);
@@ -265,8 +321,12 @@ class DirtMoundComponent extends PositionComponent
   /// Index into [ConstructionController.dirtMounds].
   final int moundIndex;
 
-  /// Dig Site controller supplying mound state and Wind-Down sleep mode.
+  /// Dig Site controller supplying mound state.
   final ConstructionController controller;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
   late bool _wasActive;
 
   @override
@@ -285,12 +345,11 @@ class DirtMoundComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     final mound = controller.dirtMounds[moundIndex];
-    final sleeping = controller.isSleeping;
+    final night = nightness();
     final cx = size.x / 2;
     final bottom = size.y - 12;
 
-    final pitPaint = Paint()
-      ..color = sleeping ? const Color(0xFF3E2723) : const Color(0xFFA1887F);
+    final pitPaint = Paint()..color = nightTintColor(_dirtColor, night);
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, bottom), width: 170, height: 26),
       pitPaint,
@@ -299,15 +358,14 @@ class DirtMoundComponent extends PositionComponent
     if (mound.isActive) {
       renderSpriteOrFallback(
         canvas,
-        nightness: sleeping ? 1 : 0,
+        nightness: night,
         fallbackRadius: 14,
         keepAspect: true,
       );
       return;
     }
 
-    final pebblePaint = Paint()
-      ..color = sleeping ? const Color(0xFF546E7A) : const Color(0xFF8D6E63);
+    final pebblePaint = Paint()..color = nightTintColor(_pebbleColor, night);
     canvas.drawCircle(Offset(cx - 34, bottom - 4), 8, pebblePaint);
     canvas.drawCircle(Offset(cx + 12, bottom - 2), 6, pebblePaint);
     canvas.drawCircle(Offset(cx + 42, bottom - 6), 7, pebblePaint);
@@ -318,14 +376,19 @@ class DirtMoundComponent extends PositionComponent
 class CraneBlockStackComponent extends PositionComponent
     with TapCallbacks, HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the Crane block stack component bound to [controller].
-  CraneBlockStackComponent({required this.controller})
+  CraneBlockStackComponent({required this.controller, required this.nightness})
       : super(anchor: Anchor.center, size: Vector2(104, 170));
 
-  /// Dig Site controller supplying Crane stack height, position, and sleep state.
+  /// Dig Site controller supplying Crane stack height and position.
   final ConstructionController controller;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
   int _lastHeight = 0;
 
   static const double _hitHalfWidth = 47.0;
+  static const double _blockHeight = 30.0;
 
   @override
   String get spriteAssetFile => WorldAssets.blockPadSprite;
@@ -376,34 +439,38 @@ class CraneBlockStackComponent extends PositionComponent
   @override
   void render(Canvas canvas) {
     if (!_isVisible) return;
-    final sleeping = controller.isSleeping;
-    final colors = craneBlockPalette(sleeping: sleeping);
+    final night = nightness();
     final cx = size.x / 2;
+    final lowestBlockY = size.y - 42;
+    final padTop = lowestBlockY + _blockHeight / 2;
+    final padBox = Rect.fromLTRB(0, padTop, size.x, size.y);
+    final padHeight = fittedSpriteRect(padBox).height;
 
     renderSpriteOrFallback(
       canvas,
-      nightness: sleeping ? 1 : 0,
-      position: Vector2(0, size.y - 120),
-      renderSize: Vector2(size.x, 120),
+      nightness: night,
+      position: Vector2(0, padTop),
+      renderSize: Vector2(size.x, padHeight),
       fallbackRadius: 12,
       keepAspect: true,
     );
 
     final outlinePaint = Paint()
-      ..color = const Color(0xFF263238)
+      ..color = nightTintColor(digSiteOutlineColor, night)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
 
     for (var i = 0; i < controller.craneStackHeight; i++) {
       final blockRect = RRect.fromRectAndRadius(
         Rect.fromCenter(
-          center: Offset(cx, size.y - 42 - i * 32.0),
+          center: Offset(cx, lowestBlockY - i * 32.0),
           width: 82 - i * 5.0,
-          height: 30,
+          height: _blockHeight,
         ),
         const Radius.circular(7),
       );
-      final fillPaint = Paint()..color = colors[i % colors.length];
+      final blockColor = craneBlockColors[i % craneBlockColors.length];
+      final fillPaint = Paint()..color = nightTintColor(blockColor, night);
       canvas.drawRRect(blockRect, fillPaint);
       canvas.drawRRect(blockRect, outlinePaint);
     }
