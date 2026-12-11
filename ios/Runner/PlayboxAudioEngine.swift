@@ -128,14 +128,27 @@ final class PlayboxAudioEngine {
 
   func playAmbient(asset: String, volume: Float) {
     let target = max(0, min(1, volume))
-    if let active = activeAmbient, ambientSlots[active].asset == asset {
-      fade(slot: active, to: target, seconds: PlayboxAudioEngine.volumeRampSeconds, stopWhenDone: false)
+    let fadeSeconds = PlayboxAudioEngine.ambientFadeSeconds
+
+    if let existing = ambientSlots.firstIndex(where: { $0.isPlaying && $0.asset == asset }) {
+      let alreadyAudible = activeAmbient == existing
+        && ambientSlots[existing].fade?.stopWhenDone != true
+      if let active = activeAmbient, active != existing {
+        fade(slot: active, to: 0, seconds: fadeSeconds, stopWhenDone: true)
+      }
+      activeAmbient = existing
+      fade(
+        slot: existing,
+        to: target,
+        seconds: alreadyAudible ? PlayboxAudioEngine.volumeRampSeconds : fadeSeconds,
+        stopWhenDone: false
+      )
       return
     }
     guard let buffer = buffer(for: asset), startEngine() else { return }
 
     if let active = activeAmbient {
-      fade(slot: active, to: 0, seconds: PlayboxAudioEngine.ambientFadeSeconds, stopWhenDone: true)
+      fade(slot: active, to: 0, seconds: fadeSeconds, stopWhenDone: true)
     }
     let next = ambientSlots.firstIndex(where: { !$0.isPlaying })
       ?? (activeAmbient == 0 ? 1 : 0)
@@ -148,7 +161,7 @@ final class PlayboxAudioEngine {
     slot.asset = asset
     slot.isPlaying = true
     activeAmbient = next
-    fade(slot: next, to: target, seconds: PlayboxAudioEngine.ambientFadeSeconds, stopWhenDone: false)
+    fade(slot: next, to: target, seconds: fadeSeconds, stopWhenDone: false)
   }
 
   func setAmbientVolume(_ volume: Float) {

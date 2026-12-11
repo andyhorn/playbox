@@ -12,27 +12,31 @@ class BundledAmbientPort implements AmbientPort {
 
   /// Returns the bundled asset path for [bed].
   static String assetForBed(AmbientBed bed) => switch (bed) {
-        AmbientBed.fireStation => 'assets/audio/ambient_fire_station.wav',
-        AmbientBed.digSite => 'assets/audio/ambient_dig_site.wav',
-        AmbientBed.airplaneSky => 'assets/audio/ambient_airplane_sky.wav',
-        AmbientBed.shapeSorter => 'assets/audio/ambient_shape_sorter.wav',
-        AmbientBed.moveAndGo => 'assets/audio/ambient_move_and_go.wav',
-        AmbientBed.windDown => 'assets/audio/ambient_wind_down.wav',
-      };
+    AmbientBed.fireStation => 'assets/audio/ambient_fire_station.wav',
+    AmbientBed.digSite => 'assets/audio/ambient_dig_site.wav',
+    AmbientBed.airplaneSky => 'assets/audio/ambient_airplane_sky.wav',
+    AmbientBed.shapeSorter => 'assets/audio/ambient_shape_sorter.wav',
+    AmbientBed.moveAndGo => 'assets/audio/ambient_move_and_go.wav',
+    AmbientBed.windDown => 'assets/audio/ambient_wind_down.wav',
+  };
 
   @override
   void playAmbient(AmbientBed bed, {required double volume}) {
-    unawaited(_invoke('playAmbient', {
-      'asset': assetForBed(bed),
-      'volume': volume.clamp(0.0, 1.0).toDouble(),
-    }));
+    unawaited(
+      _invoke('playAmbient', {
+        'asset': assetForBed(bed),
+        'volume': volume.clamp(0.0, 1.0).toDouble(),
+      }),
+    );
   }
 
   @override
   void setAmbientVolume(double volume) {
-    unawaited(_invoke('setAmbientVolume', {
-      'volume': volume.clamp(0.0, 1.0).toDouble(),
-    }));
+    unawaited(
+      _invoke('setAmbientVolume', {
+        'volume': volume.clamp(0.0, 1.0).toDouble(),
+      }),
+    );
   }
 
   @override

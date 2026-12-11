@@ -273,7 +273,6 @@ class ShapeSorterController extends ChangeNotifier {
   }
 
   final AudioPort _audio;
-  int _completedBoards = 0;
   final Clock _clock;
   final ParentSettingsController _parentSettings;
   final math.Random _random;
@@ -291,6 +290,7 @@ class ShapeSorterController extends ChangeNotifier {
   SorterShapeKind? _hintedTrayShape;
   DateTime? _hintEndsAt;
   bool _isCelebrating = false;
+  int _completedBoards = 0;
   DateTime? _celebrationStartedAt;
   DateTime? _celebrationEndsAt;
   bool _isSleeping;
