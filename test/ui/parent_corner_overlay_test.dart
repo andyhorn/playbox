@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -15,15 +16,22 @@ void main() {
   testWidgets('parent corner icons and dividers use storybook colors', (
     tester,
   ) async {
+    final store = InMemorySettingsStore();
     final settings = ParentSettingsController(
-      settings: InMemorySettingsStore(),
+      settings: store,
       clock: _FixedClock(),
     );
+    final activitySettings = ActivitySettingsController(settings: store);
     addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ParentCornerOverlay(settings: settings, onClose: () {}),
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          onClose: () {},
+        ),
       ),
     );
 
@@ -43,4 +51,97 @@ void main() {
       StorybookPalette.deepWalnut.withValues(alpha: 0.2),
     );
   });
+
+  testWidgets(
+    'displays Audio & Wind-Down with updated Quiet Mode subtitle and Activities segmented controls',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final store = InMemorySettingsStore();
+      final settings = ParentSettingsController(
+        settings: store,
+        clock: _FixedClock(),
+      );
+      final activitySettings = ActivitySettingsController(settings: store);
+      addTearDown(settings.dispose);
+      addTearDown(activitySettings.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ParentCornerOverlay(
+            settings: settings,
+            activitySettings: activitySettings,
+            onClose: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('Audio & Wind-Down'), findsOneWidget);
+      expect(
+        find.text(
+          'Silences loud alerts and softens sounds, voices, and sparkles',
+        ),
+        findsOneWidget,
+      );
+
+      expect(find.text('Activities'), findsOneWidget);
+      expect(find.text('Letter Case'), findsOneWidget);
+      expect(
+        find.text('Letters shown on Letter Find tiles'),
+        findsOneWidget,
+      );
+      expect(find.text('ABC'), findsOneWidget);
+      expect(find.text('Aa'), findsOneWidget);
+      expect(find.text('abc'), findsOneWidget);
+
+      expect(find.text('Letter Prompt Mode'), findsOneWidget);
+      expect(
+        find.text('Ask "Find B" vs. "Find /b/" (always reinforces both)'),
+        findsOneWidget,
+      );
+      expect(find.text('Letter Names'), findsOneWidget);
+      expect(find.text('Phonics Sounds'), findsOneWidget);
+
+      expect(find.text('Number Range'), findsOneWidget);
+      expect(
+        find.text('Applies to Number Find and Count Play'),
+        findsOneWidget,
+      );
+      expect(find.text('1–5'), findsOneWidget);
+      expect(find.text('1–10'), findsOneWidget);
+
+      // Tap each segmented control and verify controller & persistence update.
+      await tester.tap(find.text('Aa'));
+      await tester.pump();
+      expect(activitySettings.letterCase, equals(LetterCase.upperAndLower));
+      expect(
+        store.getString(ActivitySettingsKeys.letterCase),
+        equals('upperAndLower'),
+      );
+
+      await tester.tap(find.text('abc'));
+      await tester.pump();
+      expect(activitySettings.letterCase, equals(LetterCase.lowercase));
+
+      await tester.tap(find.text('Phonics Sounds'));
+      await tester.pump();
+      expect(
+        activitySettings.letterPromptMode,
+        equals(LetterPromptMode.phonicsSound),
+      );
+      expect(
+        store.getString(ActivitySettingsKeys.letterPromptMode),
+        equals('phonicsSound'),
+      );
+
+      await tester.tap(find.text('1–10'));
+      await tester.pump();
+      expect(activitySettings.numberRange, equals(NumberRange.oneToTen));
+      expect(
+        store.getString(ActivitySettingsKeys.numberRange),
+        equals('oneToTen'),
+      );
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -47,6 +48,7 @@ class PlayboxApp extends StatefulWidget {
 
 class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   late ParentSettingsController _parentSettings;
+  late ActivitySettingsController _activitySettings;
   late RoutedAudioPort _routedAudio;
   late RoutedVoicePort _routedVoice;
   late ScreenScopedAudioPort _screenAudio;
@@ -75,6 +77,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
       settings: widget.settings,
       clock: widget.clock,
     );
+    _activitySettings = ActivitySettingsController(settings: widget.settings);
     _routedAudio = RoutedAudioPort(
       delegate: widget.audio,
       settings: _parentSettings,
@@ -142,6 +145,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     _controller.removeListener(_onActiveDestinationChanged);
     _controller.dispose();
     _routedVoice.dispose();
+    _activitySettings.dispose();
     _parentSettings.dispose();
   }
 
@@ -214,6 +218,8 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                       activity: activity,
                       clock: widget.clock,
                       parentSettings: _parentSettings,
+                      activitySettings: _activitySettings,
+                      isPaused: _parentCornerOpen,
                       audio: _screenAudio,
                       voice: _routedVoice,
                       onReturnHome: _controller.returnToHomeHub,
@@ -261,6 +267,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
             Positioned.fill(
               child: ParentCornerOverlay(
                 settings: _parentSettings,
+                activitySettings: _activitySettings,
                 onClose: _closeParentCorner,
               ),
             ),

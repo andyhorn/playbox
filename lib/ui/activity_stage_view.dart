@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/count_play_controller.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
@@ -29,6 +30,8 @@ class ActivityStageView extends StatefulWidget {
     required this.audio,
     required this.voice,
     required this.onReturnHome,
+    this.activitySettings,
+    this.isPaused = false,
     this.game,
     this.onReplayPrompt,
     this.isSpeaking,
@@ -51,6 +54,12 @@ class ActivityStageView extends StatefulWidget {
 
   /// Called when the child confirms returning home via the two-tap Home button.
   final VoidCallback onReturnHome;
+
+  /// Optional Parent Corner Activity settings controller for live-apply controls.
+  final ActivitySettingsController? activitySettings;
+
+  /// Whether the active Activity is paused (for example while Parent Corner is open).
+  final bool isPaused;
 
   /// Optional custom [PlayboxActivityGame] instance (defaults to the smoke-test shell).
   final PlayboxActivityGame? game;
@@ -76,7 +85,11 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   void initState() {
     super.initState();
     _game = _createOrAttachGame();
+    if (widget.isPaused) {
+      _pauseActiveController();
+    }
     widget.parentSettings.addListener(_onParentSettingsChanged);
+    widget.activitySettings?.addListener(_onActivitySettingsChanged);
   }
 
   PlayboxActivityGame _createOrAttachGame() {
@@ -92,12 +105,18 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   }
 
   FindActivityGame _createFindGame(FindActivityMode mode) {
+    final activitySettings = widget.activitySettings;
     final controller = FindActivityController(
       mode: mode,
       audio: widget.audio,
       voice: widget.voice,
       clock: widget.clock,
       parentSettings: widget.parentSettings,
+      initialLetterCase: activitySettings?.letterCase ?? LetterCase.uppercase,
+      initialLetterPromptMode:
+          activitySettings?.letterPromptMode ?? LetterPromptMode.letterName,
+      initialNumberRange:
+          activitySettings?.numberRange ?? NumberRange.oneToFive,
     );
     controller.addListener(_onControllerChanged);
     _findController = controller;
@@ -110,11 +129,15 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   }
 
   CountPlayGame _createCountPlayGame() {
+    final range = _toCountPlayRange(
+      widget.activitySettings?.numberRange ?? NumberRange.oneToFive,
+    );
     final controller = CountPlayController(
       audio: widget.audio,
       voice: widget.voice,
       clock: widget.clock,
       parentSettings: widget.parentSettings,
+      initialRange: range,
     );
     controller.addListener(_onControllerChanged);
     _countPlayController = controller;
@@ -125,6 +148,11 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       audio: widget.audio,
     );
   }
+
+  static CountPlayRange _toCountPlayRange(NumberRange range) => switch (range) {
+        NumberRange.oneToFive => CountPlayRange.oneToFive,
+        NumberRange.oneToTen => CountPlayRange.oneToTen,
+      };
 
   void _disposeOwnedControllers() {
     final find = _findController;
@@ -154,6 +182,10 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       oldWidget.parentSettings.removeListener(_onParentSettingsChanged);
       widget.parentSettings.addListener(_onParentSettingsChanged);
     }
+    if (oldWidget.activitySettings != widget.activitySettings) {
+      oldWidget.activitySettings?.removeListener(_onActivitySettingsChanged);
+      widget.activitySettings?.addListener(_onActivitySettingsChanged);
+    }
     if (oldWidget.activity.id != widget.activity.id ||
         oldWidget.game != widget.game ||
         oldWidget.parentSettings != widget.parentSettings ||
@@ -161,7 +193,56 @@ class _ActivityStageViewState extends State<ActivityStageView> {
         oldWidget.voice != widget.voice ||
         oldWidget.clock != widget.clock) {
       _game = _createOrAttachGame();
+      if (widget.isPaused) {
+        _pauseActiveController();
+      }
+      return;
     }
+
+    if (!oldWidget.isPaused && widget.isPaused) {
+      _pauseActiveController();
+    } else if (oldWidget.isPaused && !widget.isPaused) {
+      _resumeActiveController();
+      _syncActivitySettings();
+    } else if (oldWidget.activitySettings != widget.activitySettings &&
+        !widget.isPaused) {
+      _syncActivitySettings();
+    }
+  }
+
+  void _onActivitySettingsChanged() {
+    if (widget.isPaused) return;
+    _syncActivitySettings();
+  }
+
+  void _syncActivitySettings() {
+    final settings = widget.activitySettings;
+    if (settings == null) return;
+    _findController?.setLetterCase(settings.letterCase);
+    _findController?.setLetterPromptMode(settings.letterPromptMode);
+    _findController?.setNumberRange(settings.numberRange);
+    _countPlayController?.setNumberRange(
+      _toCountPlayRange(settings.numberRange),
+    );
+  }
+
+  void _pauseActiveController() {
+    if (_findController != null) {
+      _findController!.pause();
+      return;
+    }
+    if (_countPlayController != null) {
+      _countPlayController!.pause();
+      return;
+    }
+    _speakSerial++;
+    _internalSpeaking = false;
+    unawaited(widget.voice.stop());
+  }
+
+  void _resumeActiveController() {
+    _findController?.resume();
+    _countPlayController?.resume();
   }
 
   void _onParentSettingsChanged() {
@@ -218,6 +299,7 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   @override
   void dispose() {
     widget.parentSettings.removeListener(_onParentSettingsChanged);
+    widget.activitySettings?.removeListener(_onActivitySettingsChanged);
     _disposeOwnedControllers();
     unawaited(widget.voice.stop());
     super.dispose();
