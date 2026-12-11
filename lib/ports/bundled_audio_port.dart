@@ -1,55 +1,96 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:playbox/ports/audio_port.dart';
 
+final Random _pitchRandom = Random();
+
+double _randomPlaybackRate() =>
+    BundledAudioPort.minRate +
+    _pitchRandom.nextDouble() *
+        (BundledAudioPort.maxRate - BundledAudioPort.minRate);
+
 /// Offline [AudioPort] that plays bundled `.wav` sound effects via platform audio.
 class BundledAudioPort implements AudioPort {
-  const BundledAudioPort();
+  /// Creates a port; [nextRate] supplies the playback rate for each sound effect.
+  const BundledAudioPort({this.nextRate = _randomPlaybackRate});
+
+  /// Slowest playback rate used for subtle pitch variation.
+  static const double minRate = 0.96;
+
+  /// Fastest playback rate used for subtle pitch variation.
+  static const double maxRate = 1.04;
+
+  /// Supplies the playback rate for non-spoken sound effects.
+  final double Function() nextRate;
 
   static const MethodChannel _channel = MethodChannel('playbox/audio');
 
   /// Returns the bundled asset path for [cue].
   static String assetForCue(SoundCue cue) => switch (cue) {
-        SoundCue.fireStationEntry => 'assets/audio/fire_station_entry.wav',
-        SoundCue.digSiteEntry => 'assets/audio/dig_site_entry.wav',
-        SoundCue.airplaneSkyEntry => 'assets/audio/airplane_sky_entry.wav',
-        SoundCue.shapeSorterEntry => 'assets/audio/shape_sorter_entry.wav',
-        SoundCue.moveAndGoEntry => 'assets/audio/move_and_go_entry.wav',
-        SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
-        SoundCue.windDownChime => 'assets/audio/wind_down_chime.wav',
-        SoundCue.fireTruckSiren => 'assets/audio/fire_truck_siren.wav',
-        SoundCue.waterSpray => 'assets/audio/water_spray.wav',
-        SoundCue.catMeow => 'assets/audio/cat_meow.wav',
-        SoundCue.hydrantSplash => 'assets/audio/hydrant_splash.wav',
-        SoundCue.excavatorScoop => 'assets/audio/excavator_scoop.wav',
-        SoundCue.dumpTruckLoad => 'assets/audio/dump_truck_load.wav',
-        SoundCue.dumpTruckRumble => 'assets/audio/dump_truck_rumble.wav',
-        SoundCue.craneStack => 'assets/audio/crane_stack.wav',
-        SoundCue.blockKnock => 'assets/audio/block_knock.wav',
-        SoundCue.trafficConeBeep => 'assets/audio/traffic_cone_beep.wav',
-        SoundCue.cloudPuff => 'assets/audio/cloud_puff.wav',
-        SoundCue.skyStarChime => 'assets/audio/sky_star_chime.wav',
-        SoundCue.rainbowRingChime => 'assets/audio/rainbow_ring_chime.wav',
-        SoundCue.airplaneBarrelRoll => 'assets/audio/airplane_barrel_roll.wav',
-        SoundCue.shapeSnapChime => 'assets/audio/shape_snap_chime.wav',
-        SoundCue.shapeHintPop => 'assets/audio/shape_hint_pop.wav',
-        SoundCue.shapeBounceBack => 'assets/audio/shape_bounce_back.wav',
-        SoundCue.celebrationFanfare => 'assets/audio/celebration_fanfare.wav',
-        SoundCue.moveGoLeft => 'assets/audio/move_go_left.wav',
-        SoundCue.moveGoRight => 'assets/audio/move_go_right.wav',
-        SoundCue.moveJumpUp => 'assets/audio/move_jump_up.wav',
-        SoundCue.moveDuckDown => 'assets/audio/move_duck_down.wav',
-        SoundCue.moveStepReward => 'assets/audio/move_step_reward.wav',
-        SoundCue.moveGentleWiggle => 'assets/audio/move_gentle_wiggle.wav',
-        SoundCue.activityEntryChime => 'assets/audio/activity_entry_chime.wav',
-        SoundCue.activityCorrectChime =>
-          'assets/audio/activity_correct_chime.wav',
-        SoundCue.activityWrongPlunk => 'assets/audio/activity_wrong_plunk.wav',
-        SoundCue.activityCountPop => 'assets/audio/activity_count_pop.wav',
-        SoundCue.activityRoundFinaleChime =>
-          'assets/audio/activity_round_finale_chime.wav',
-      };
+    SoundCue.fireStationEntry => 'assets/audio/fire_station_entry.wav',
+    SoundCue.digSiteEntry => 'assets/audio/dig_site_entry.wav',
+    SoundCue.airplaneSkyEntry => 'assets/audio/airplane_sky_entry.wav',
+    SoundCue.shapeSorterEntry => 'assets/audio/shape_sorter_entry.wav',
+    SoundCue.moveAndGoEntry => 'assets/audio/move_and_go_entry.wav',
+    SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
+    SoundCue.windDownChime => 'assets/audio/wind_down_chime.wav',
+    SoundCue.fireTruckSiren => 'assets/audio/fire_truck_siren.wav',
+    SoundCue.waterSpray => 'assets/audio/water_spray.wav',
+    SoundCue.catMeow => 'assets/audio/cat_meow.wav',
+    SoundCue.hydrantSplash => 'assets/audio/hydrant_splash.wav',
+    SoundCue.excavatorScoop => 'assets/audio/excavator_scoop.wav',
+    SoundCue.dumpTruckLoad => 'assets/audio/dump_truck_load.wav',
+    SoundCue.dumpTruckRumble => 'assets/audio/dump_truck_rumble.wav',
+    SoundCue.craneStack => 'assets/audio/crane_stack.wav',
+    SoundCue.blockKnock => 'assets/audio/block_knock.wav',
+    SoundCue.trafficConeBeep => 'assets/audio/traffic_cone_beep.wav',
+    SoundCue.cloudPuff => 'assets/audio/cloud_puff.wav',
+    SoundCue.skyStarChime => 'assets/audio/sky_star_chime.wav',
+    SoundCue.rainbowRingChime => 'assets/audio/rainbow_ring_chime.wav',
+    SoundCue.airplaneBarrelRoll => 'assets/audio/airplane_barrel_roll.wav',
+    SoundCue.shapeSnapChime => 'assets/audio/shape_snap_chime.wav',
+    SoundCue.shapeHintPop => 'assets/audio/shape_hint_pop.wav',
+    SoundCue.shapeBounceBack => 'assets/audio/shape_bounce_back.wav',
+    SoundCue.celebrationFanfare => 'assets/audio/celebration_fanfare.wav',
+    SoundCue.moveGoLeft => 'assets/audio/move_go_left.wav',
+    SoundCue.moveGoRight => 'assets/audio/move_go_right.wav',
+    SoundCue.moveJumpUp => 'assets/audio/move_jump_up.wav',
+    SoundCue.moveDuckDown => 'assets/audio/move_duck_down.wav',
+    SoundCue.moveStepReward => 'assets/audio/move_step_reward.wav',
+    SoundCue.moveGentleWiggle => 'assets/audio/move_gentle_wiggle.wav',
+    SoundCue.activityEntryChime => 'assets/audio/activity_entry_chime.wav',
+    SoundCue.activityCorrectChime => 'assets/audio/activity_correct_chime.wav',
+    SoundCue.activityWrongPlunk => 'assets/audio/activity_wrong_plunk.wav',
+    SoundCue.activityCountPop => 'assets/audio/activity_count_pop.wav',
+    SoundCue.activityRoundFinaleChime =>
+      'assets/audio/activity_round_finale_chime.wav',
+    SoundCue.voiceGreetingFireStation =>
+      'assets/audio/voice_greeting_fire_station.wav',
+    SoundCue.voiceGreetingDigSite => 'assets/audio/voice_greeting_dig_site.wav',
+    SoundCue.voiceGreetingAirplaneSky =>
+      'assets/audio/voice_greeting_airplane_sky.wav',
+    SoundCue.voiceGreetingShapeSorter =>
+      'assets/audio/voice_greeting_shape_sorter.wav',
+    SoundCue.voiceGreetingMoveAndGo =>
+      'assets/audio/voice_greeting_move_and_go.wav',
+    SoundCue.voiceShapeCircle => 'assets/audio/voice_shape_circle.wav',
+    SoundCue.voiceShapeSquare => 'assets/audio/voice_shape_square.wav',
+    SoundCue.voiceShapeTriangle => 'assets/audio/voice_shape_triangle.wav',
+    SoundCue.voiceShapeStar => 'assets/audio/voice_shape_star.wav',
+    SoundCue.voiceShapeHeart => 'assets/audio/voice_shape_heart.wav',
+    SoundCue.voiceShapeDiamond => 'assets/audio/voice_shape_diamond.wav',
+    SoundCue.voiceShapeHexagon => 'assets/audio/voice_shape_hexagon.wav',
+    SoundCue.voiceShapeMoon => 'assets/audio/voice_shape_moon.wav',
+    SoundCue.voiceShapeCloud => 'assets/audio/voice_shape_cloud.wav',
+    SoundCue.voiceShapeFlower => 'assets/audio/voice_shape_flower.wav',
+    SoundCue.voiceShapePlus => 'assets/audio/voice_shape_plus.wav',
+    SoundCue.voiceShapeOval => 'assets/audio/voice_shape_oval.wav',
+    SoundCue.voicePraiseYouDidIt => 'assets/audio/voice_praise_you_did_it.wav',
+    SoundCue.voicePraiseNiceJob => 'assets/audio/voice_praise_nice_job.wav',
+    SoundCue.voicePraiseWayToGo => 'assets/audio/voice_praise_way_to_go.wav',
+  };
 
   @override
   void play(
@@ -60,14 +101,16 @@ class BundledAudioPort implements AudioPort {
     if (volume <= 0) return;
     final clampedVolume = volume.clamp(0.0, 1.0).toDouble();
     final asset = assetForCue(cue);
-    unawaited(_invokePlay(asset, clampedVolume));
+    final rate = intensity == SoundIntensity.spokenPrompt ? 1.0 : nextRate();
+    unawaited(_invokePlay(asset, clampedVolume, rate));
   }
 
-  Future<void> _invokePlay(String asset, double volume) async {
+  Future<void> _invokePlay(String asset, double volume, double rate) async {
     try {
       await _channel.invokeMethod<void>('play', {
         'asset': asset,
         'volume': volume,
+        'rate': rate,
       });
     } on MissingPluginException {
       // Allow headless/non-iOS hosts without the native audio channel to run cleanly.

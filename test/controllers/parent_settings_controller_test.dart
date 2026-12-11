@@ -16,7 +16,38 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
+class _RecordingSettingsStore extends InMemorySettingsStore {
+  final List<String> writes = [];
+
+  @override
+  void setBool(String key, bool value) {
+    writes.add(key);
+    super.setBool(key, value);
+  }
+}
+
 void main() {
+  test('ambientSoundscapesEnabled defaults on, is never written on construction, and persists', () {
+    final store = _RecordingSettingsStore();
+    final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
+
+    final controller = ParentSettingsController(settings: store, clock: clock);
+    expect(controller.ambientSoundscapesEnabled, isTrue);
+    expect(store.writes, isNot(contains(ParentSettingsKeys.ambientSoundscapesEnabled)));
+
+    controller.setAmbientSoundscapesEnabled(true);
+    expect(store.writes, isNot(contains(ParentSettingsKeys.ambientSoundscapesEnabled)));
+
+    var notified = 0;
+    controller.addListener(() => notified++);
+    controller.setAmbientSoundscapesEnabled(false);
+    expect(controller.ambientSoundscapesEnabled, isFalse);
+    expect(notified, equals(1));
+
+    final restarted = ParentSettingsController(settings: store, clock: clock);
+    expect(restarted.ambientSoundscapesEnabled, isFalse);
+  });
+
   test('masterVolume defaults to 1.0, clamps to [0.0, 1.0], and persists across restarts', () {
     final store = InMemorySettingsStore();
     final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));

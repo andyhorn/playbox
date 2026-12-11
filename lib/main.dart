@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:playbox/ports/bundled_ambient_port.dart';
 import 'package:playbox/ports/bundled_audio_port.dart';
 import 'package:playbox/ports/bundled_rive_actor_port.dart';
 import 'package:playbox/ports/bundled_voice_port.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   runApp(
     PlayboxApp(
       audio: const BundledAudioPort(),
+      ambient: const BundledAmbientPort(),
       voice: BundledVoicePort(),
       clock: const SystemClock(),
       settings: settings,

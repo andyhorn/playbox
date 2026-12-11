@@ -79,6 +79,8 @@ class ParentCornerOverlay extends StatelessWidget {
                                   const Divider(height: 24),
                                   _QuietModeToggle(settings: settings),
                                   const Divider(height: 24),
+                                  _AmbientSoundscapesToggle(settings: settings),
+                                  const Divider(height: 24),
                                   _WindDownSection(settings: settings),
                                   const Divider(height: 28),
                                   _ActivitiesSection(
@@ -266,6 +268,39 @@ class _QuietModeToggle extends StatelessWidget {
       ),
       value: settings.quietMode,
       onChanged: settings.setQuietMode,
+    );
+  }
+}
+
+class _AmbientSoundscapesToggle extends StatelessWidget {
+  const _AmbientSoundscapesToggle({required this.settings});
+
+  final ParentSettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile.adaptive(
+      key: const ValueKey('ambientSoundscapesSwitch'),
+      contentPadding: EdgeInsets.zero,
+      activeThumbColor: StorybookPalette.paperCream,
+      activeTrackColor: StorybookPalette.terracottaRed,
+      inactiveThumbColor: StorybookPalette.softSlate,
+      inactiveTrackColor: StorybookPalette.deepWalnut.withValues(alpha: 0.12),
+      secondary: const Icon(Icons.air_rounded),
+      title: const Text(
+        'Ambient Soundscapes',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: StorybookPalette.deepWalnut,
+        ),
+      ),
+      subtitle: const Text(
+        'Gentle background sounds in each play area; silent in Quiet Mode',
+        style: TextStyle(color: StorybookPalette.deepWalnut),
+      ),
+      value: settings.ambientSoundscapesEnabled,
+      onChanged: settings.setAmbientSoundscapesEnabled,
     );
   }
 }

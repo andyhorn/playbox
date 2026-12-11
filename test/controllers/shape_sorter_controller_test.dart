@@ -225,13 +225,21 @@ void main() {
       expect(controller.cutoutFor(firstPiece.shape).isFilled, isTrue);
       expect(controller.activeDragShape, isNull);
 
-      expect(subject.audio.played, hasLength(1));
-      expect(subject.audio.played.single.cue, equals(SoundCue.shapeSnapChime));
+      expect(subject.audio.played, hasLength(2));
+      expect(subject.audio.played.first.cue, equals(SoundCue.shapeSnapChime));
       expect(
-        subject.audio.played.single.intensity,
+        subject.audio.played.first.intensity,
         equals(SoundIntensity.standard),
       );
-      expect(subject.audio.played.single.volume, closeTo(0.7, 0.001));
+      expect(subject.audio.played.first.volume, closeTo(0.7, 0.001));
+      expect(
+        subject.audio.played.last.cue,
+        equals(voiceCueForShape(firstPiece.shape)),
+      );
+      expect(
+        subject.audio.played.last.intensity,
+        equals(SoundIntensity.spokenPrompt),
+      );
       expect(
         effects.map((e) => e.type),
         equals([ShapeSorterEffectType.shapeSnapped]),
@@ -241,7 +249,7 @@ void main() {
 
       // Releasing pointer 1 after snap is a safe no-op.
       controller.handlePointerUp(1, nearCutout);
-      expect(subject.audio.played, hasLength(1));
+      expect(subject.audio.played, hasLength(2));
 
       // Resting palm already down on empty board does not block grabbing second shape.
       controller.handlePointerDown(3, const Offset(160, 880));
@@ -261,8 +269,16 @@ void main() {
         controller.pieceFor(secondPiece.shape).position,
         equals(secondCutout.position),
       );
-      expect(subject.audio.played, hasLength(2));
-      expect(subject.audio.played.last.cue, equals(SoundCue.shapeSnapChime));
+      expect(subject.audio.played, hasLength(4));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        containsAllInOrder([
+          SoundCue.shapeSnapChime,
+          voiceCueForShape(firstPiece.shape),
+          SoundCue.shapeSnapChime,
+          voiceCueForShape(secondPiece.shape),
+        ]),
+      );
     },
   );
 
@@ -431,10 +447,17 @@ void main() {
       expect(controller.celebrationProgress, equals(0.0));
       expect(
         subject.audio.played.map((e) => e.cue),
-        equals([SoundCue.shapeSnapChime, SoundCue.celebrationFanfare]),
+        equals([
+          SoundCue.shapeSnapChime,
+          voiceCueForShape(lastPiece.shape),
+          SoundCue.celebrationFanfare,
+          SoundCue.voicePraiseYouDidIt,
+        ]),
       );
       expect(
-        subject.audio.played.last.intensity,
+        subject.audio.played
+            .firstWhere((e) => e.cue == SoundCue.celebrationFanfare)
+            .intensity,
         equals(SoundIntensity.loudAlert),
       );
       expect(
@@ -506,7 +529,11 @@ void main() {
       expect(controller.isCelebrating, isTrue);
       expect(
         subject.audio.played.map((e) => e.cue),
-        equals([SoundCue.shapeSnapChime]),
+        equals([
+          SoundCue.shapeSnapChime,
+          isA<SoundCue>(),
+          SoundCue.voicePraiseYouDidIt,
+        ]),
       );
       expect(
         subject.audio.played

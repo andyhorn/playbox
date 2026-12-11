@@ -391,7 +391,11 @@ void main() {
       await tester.pump();
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(audio.played, isEmpty);
+      // The siren stays silent in Quiet Mode; only the softened greeting plays.
+      expect(audio.played, hasLength(1));
+      expect(audio.played.single.cue, equals(SoundCue.voiceGreetingFireStation));
+      expect(audio.played.single.intensity, equals(SoundIntensity.spokenPrompt));
+      expect(audio.played.single.volume, lessThanOrEqualTo(0.5));
 
       final game = tester
           .widget<GameWidget<FireStationGame>>(

@@ -11,6 +11,7 @@ import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
+import 'package:playbox/ports/ambient_port.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -69,18 +70,35 @@ Future<void> _holdAndAdvance(
   await tester.pump();
 }
 
+class _RecordingAmbientPort implements AmbientPort {
+  final List<String> calls = [];
+
+  @override
+  void playAmbient(AmbientBed bed, {required double volume}) =>
+      calls.add('play ${bed.name} ${volume.toStringAsFixed(2)}');
+
+  @override
+  void setAmbientVolume(double volume) =>
+      calls.add('volume ${volume.toStringAsFixed(2)}');
+
+  @override
+  void stopAmbient() => calls.add('stop');
+}
+
 void main() {
   Widget buildTestApp({
     Key? key,
     required AudioPort audio,
     required Clock clock,
     SettingsStore? settings,
+    AmbientPort ambient = const SilentAmbientPort(),
   }) {
     return PlayboxApp(
       key: key,
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      ambient: ambient,
     );
   }
 
@@ -149,6 +167,34 @@ void main() {
     },
   );
 
+  testWidgets('entering and leaving a World starts and stops its ambient bed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final ambient = _RecordingAmbientPort();
+    await tester.pumpWidget(
+      buildTestApp(
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 6, 9, 0)),
+        ambient: ambient,
+      ),
+    );
+    await tester.pump();
+    expect(ambient.calls, isEmpty);
+
+    await tester.tap(find.bySemanticsLabel('Dig Site'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    expect(ambient.calls, equals(['play digSite 0.20']));
+
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    expect(ambient.calls.last, equals('stop'));
+  });
+
   testWidgets('tapping a World card plays sound and opens Flame World stage', (
     tester,
   ) async {
@@ -166,7 +212,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.length, equals(1));
+    expect(audio.played.length, equals(2));
     expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(GameWidget<ConstructionGame>), findsOneWidget);
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
@@ -324,8 +370,8 @@ void main() {
         await tester.pump();
         await pumpStorybookFade(tester);
 
-        expect(audio.played.length, equals(1));
-        expect(audio.played.single.cue, equals(expectedCue));
+        expect(audio.played.length, equals(2));
+        expect(audio.played.first.cue, equals(expectedCue));
         expect(find.byType(stageType), findsOneWidget);
         expect(find.byType(Text), findsNothing);
         expect(find.bySemanticsLabel('Parent Gate'), findsOneWidget);
@@ -520,18 +566,23 @@ void main() {
       await tester.pump();
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(audio.played, isEmpty);
+      // The siren stays silent in Quiet Mode; only the softened greeting plays.
+      expect(audio.played, hasLength(1));
+      expect(audio.played.single.cue, equals(SoundCue.voiceGreetingFireStation));
+      expect(audio.played.single.intensity, equals(SoundIntensity.spokenPrompt));
+      expect(audio.played.single.volume, lessThanOrEqualTo(0.5));
 
       await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
+      audio.played.clear();
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(audio.played.length, equals(1));
+      expect(audio.played.length, equals(2));
       expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
       expect(audio.played.first.volume, lessThan(0.5));
     },
@@ -869,8 +920,8 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.length, equals(1));
-    expect(audio.played.single.cue, equals(SoundCue.fireStationEntry));
+    expect(audio.played.length, equals(2));
+    expect(audio.played.first.cue, equals(SoundCue.fireStationEntry));
     expect(find.byType(FireStationStage), findsOneWidget);
     expect(find.byType(DigSiteStage), findsNothing);
   });
@@ -960,7 +1011,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(DigSiteStage), findsOneWidget);
   });
 
@@ -1073,7 +1124,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(DigSiteStage), findsOneWidget);
   });
 

@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/ports/ambient_port.dart';
 import 'package:playbox/ports/audio_port.dart';
+import 'package:playbox/ports/bundled_ambient_port.dart';
 import 'package:playbox/ports/bundled_audio_port.dart';
 
 ({int? fmtChunkSize, int? dataChunkSize}) _inspectRiffWaveChunks(
@@ -38,7 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('every SoundCue maps to a bundled offline RIFF/WAVE asset with non-empty PCM data chunk', () async {
-    expect(SoundCue.values, hasLength(36));
+    expect(SoundCue.values, hasLength(56));
 
     final seenPaths = <String>{};
     for (final cue in SoundCue.values) {
@@ -94,7 +96,7 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    const port = BundledAudioPort();
+    final port = BundledAudioPort(nextRate: () => 1.03);
     port.play(
       SoundCue.fireTruckSiren,
       intensity: SoundIntensity.loudAlert,
@@ -109,6 +111,7 @@ void main() {
       equals({
         'asset': 'assets/audio/fire_truck_siren.wav',
         'volume': 0.75,
+        'rate': 1.03,
       }),
     );
 
@@ -118,6 +121,94 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(calls, isEmpty);
+  });
+
+  test('spoken prompts keep their natural pitch while sound effects vary', () async {
+    const channel = MethodChannel('playbox/audio');
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final port = BundledAudioPort(nextRate: () => 1.04);
+    port.play(SoundCue.moveGoLeft, intensity: SoundIntensity.spokenPrompt);
+    port.play(SoundCue.voiceShapeStar, intensity: SoundIntensity.spokenPrompt);
+    port.play(SoundCue.shapeSnapChime);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls.map((c) => (c.arguments as Map)['rate']), equals([1.0, 1.0, 1.04]));
+  });
+
+  test('default pitch variation stays within 0.96-1.04 and actually varies', () async {
+    const channel = MethodChannel('playbox/audio');
+    final rates = <double>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      rates.add((call.arguments as Map)['rate'] as double);
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    const port = BundledAudioPort();
+    for (var i = 0; i < 200; i++) {
+      port.play(SoundCue.blockKnock);
+    }
+    await Future<void>.delayed(Duration.zero);
+
+    expect(rates, hasLength(200));
+    expect(rates.every((r) => r >= 0.96 && r <= 1.04), isTrue);
+    expect(rates.toSet().length, greaterThan(20));
+  });
+
+  test('every AmbientBed maps to a bundled looping WAV with PCM data', () async {
+    expect(AmbientBed.values, hasLength(6));
+    final seen = <String>{};
+    for (final bed in AmbientBed.values) {
+      final path = BundledAmbientPort.assetForBed(bed);
+      expect(path, startsWith('assets/audio/ambient_'));
+      expect(seen.add(path), isTrue);
+      final bytes = (await rootBundle.load(path)).buffer.asUint8List();
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), equals('RIFF'));
+      final chunks = _inspectRiffWaveChunks(bytes);
+      expect(chunks.dataChunkSize, greaterThan(22050 * 2 * 8),
+          reason: '$path should loop at least 8 seconds');
+    }
+  });
+
+  test('BundledAmbientPort sends play, volume and stop over the audio channel', () async {
+    const channel = MethodChannel('playbox/audio');
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    const port = BundledAmbientPort();
+    port.playAmbient(AmbientBed.digSite, volume: 1.4);
+    port.setAmbientVolume(-1);
+    port.stopAmbient();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls.map((c) => c.method), equals(['playAmbient', 'setAmbientVolume', 'stopAmbient']));
+    expect(
+      calls[0].arguments,
+      equals({'asset': 'assets/audio/ambient_dig_site.wav', 'volume': 1.0}),
+    );
+    expect(calls[1].arguments, equals({'volume': 0.0}));
   });
 
   test('Phase 2 spoken Move & Go Prompt cues map to dedicated bundled .wav paths', () {
