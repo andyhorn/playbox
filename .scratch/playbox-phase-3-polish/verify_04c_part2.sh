@@ -29,7 +29,7 @@ git diff --quiet "$base" -- lib/controllers/ || fail "lib/controllers changed"
 
 echo "SC4 sky bundled, no new .riv"
 [[ -f assets/images/airplane_sky_backdrop.png ]] || fail "missing airplane_sky_backdrop.png"
-[[ "$(ls assets/rive)" == fire_truck.riv ]] || fail "unexpected file in assets/rive"
+[[ -z "$(git diff --name-only --diff-filter=A "$base" -- 'assets/rive/*.riv')" ]] || fail "new .riv file added by this branch"
 
 echo "SC5 nothing else switches on sleep"
 # every code line that mentions sleeping must be one of these six. A threshold

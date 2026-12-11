@@ -151,6 +151,35 @@ abstract final class WorldAssets {
   /// times at different sizes.
   static const String digSiteCloud = 'dig_site_cloud_1.png';
 
+  /// Filename relative to [imagePrefix] for the painted Airplane Sky backdrop.
+  static const String airplaneSkyBackdrop = 'airplane_sky_backdrop.png';
+
+  /// Flutter asset path for the painted Airplane Sky backdrop.
+  static const String airplaneSkyBackdropAsset =
+      '$imagePrefix$airplaneSkyBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Airplane Sky sun.
+  static const String airplaneSkySun = 'sky_sun.png';
+
+  /// Filename relative to [imagePrefix] for the far Airplane Sky hills strip.
+  static const String airplaneSkyHillsFar = 'airplane_sky_hills_far.png';
+
+  /// Filename relative to [imagePrefix] for the near Airplane Sky hills strip.
+  static const String airplaneSkyHillsNear = 'airplane_sky_hills_near.png';
+
+  /// Filename relative to [imagePrefix] for the first Airplane Sky cloud Hotspot.
+  static const String skyCloud1 = 'sky_cloud_1.png';
+
+  /// Filename relative to [imagePrefix] for the second Airplane Sky cloud
+  /// Hotspot.
+  static const String skyCloud2 = 'sky_cloud_2.png';
+
+  /// Filename relative to [imagePrefix] for the Airplane Sky star Hotspot.
+  static const String skyStar = 'sky_star.png';
+
+  /// Filename relative to [imagePrefix] for the Airplane Sky ribbon Hotspot.
+  static const String skyRibbon = 'sky_ribbon.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -170,6 +199,18 @@ abstract final class WorldAssets {
   static const List<String> airplaneSkySpriteFiles = [
     airplaneSprite,
     airplanePropellerSprite,
+    skyCloud1,
+    skyCloud2,
+    skyStar,
+    skyRibbon,
+  ];
+
+  /// Airplane Sky scenery filenames: the sky, the sun and the two hill strips.
+  static const List<String> airplaneSkySceneryFiles = [
+    airplaneSkyBackdrop,
+    airplaneSkySun,
+    airplaneSkyHillsFar,
+    airplaneSkyHillsNear,
   ];
 
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
@@ -209,8 +250,9 @@ abstract final class WorldAssets {
         for (final file in digSiteSpriteFiles) imageAssetPath(file),
       ];
 
-  /// Bundled Airplane Sky sprite image asset paths.
+  /// Bundled Airplane Sky image asset paths: sprites and scenery.
   static List<String> get airplaneSkyImageAssetPaths => [
+        for (final file in airplaneSkySceneryFiles) imageAssetPath(file),
         for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
       ];
 

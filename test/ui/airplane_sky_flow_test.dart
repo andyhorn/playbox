@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flame/components.dart'
     show Anchor, ParticleSystemComponent, PositionComponent;
@@ -8,6 +9,7 @@ import 'package:flame/particles.dart' show ComposedParticle;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
+import 'package:playbox/flame/airplane_sky_backdrop.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -169,18 +171,45 @@ Matcher _isDimmedFrom(Color day) {
       .having((c) => c.b, 'blue', closeTo(night.b, tolerance));
 }
 
-Future<void> _sleepNow(WidgetTester tester, _FakeClock clock) async {
+Future<void> _setWindDown(
+  WidgetTester tester,
+  _FakeClock clock, {
+  required bool asleep,
+}) async {
   await _holdAndAdvance(
     tester,
     clock,
     find.bySemanticsLabel('Parent Gate'),
     const Duration(seconds: 3),
   );
-  await tester.tap(find.text('Sleep Now'));
+  await tester.tap(find.text(asleep ? 'Sleep Now' : 'Wake Up'));
   await tester.pump();
   await tester.tap(find.byTooltip('Close Parent Corner'));
   await tester.pump();
 }
+
+Future<void> _pumpSeconds(WidgetTester tester, double seconds) async {
+  final steps = (seconds * 10).round();
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<ByteData> _drawnHotspots(WidgetTester tester, AirplaneSkyGame game) async {
+  final layer = game.world.children.whereType<SkyTargetsLayer>().single;
+  return (await tester.runAsync(() => rasterize(layer.render)))!;
+}
+
+int _maxAlpha(ByteData pixels) {
+  var highest = 0;
+  for (var i = 3; i < pixels.lengthInBytes; i += 4) {
+    highest = math.max(highest, pixels.getUint8(i));
+  }
+  return highest;
+}
+
+Future<void> _sleepNow(WidgetTester tester, _FakeClock clock) =>
+    _setWindDown(tester, clock, asleep: true);
 
 Offset _virtualToScreen(
   WidgetTester tester,
@@ -886,6 +915,7 @@ void main() {
 
     await _sleepNow(tester, clock);
     expect(game.controller.isSleeping, isTrue);
+    await _pumpSeconds(tester, 3);
 
     final nightSamples = <double>[];
     for (var i = 0; i < 10; i++) {
@@ -902,6 +932,228 @@ void main() {
       await _drawnColor(tester, propeller, upperBlade),
       _isDimmedFrom(dayBlade),
     );
+  });
+
+  testWidgets(
+    'Airplane Sky layers stack sky, sun, hills, night sky, atmosphere, Hotspots, then the Airplane',
+    (tester) async {
+      final game = await _enterAirplaneSky(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+      );
+      await _settleSprites(tester, game);
+
+      final layers = game.world.children.toList();
+      expect(layers, [
+        isA<AirplaneSkyBackdrop>(),
+        isA<SkySunComponent>(),
+        isA<ScrollingHillsComponent>(),
+        isA<ScrollingHillsComponent>(),
+        isA<stage.NightSkyComponent>(),
+        isA<stage.SleepAtmosphereComponent>(),
+        isA<SkyTargetsLayer>(),
+        isA<RiveActorSlot<AirplaneToyComponent>>(),
+      ]);
+      expect(
+        [
+          for (final hills in layers.whereType<ScrollingHillsComponent>())
+            hills.imageFile,
+        ],
+        equals([
+          WorldAssets.airplaneSkyHillsFar,
+          WorldAssets.airplaneSkyHillsNear,
+        ]),
+      );
+    },
+  );
+
+  testWidgets('Airplane Sky eases into Wind-Down and back out', (tester) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+    final game = await _enterAirplaneSky(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: clock,
+    );
+
+    void expectEveryLayerReadsTheFade() {
+      final night = game.fade.nightness;
+      final layers = game.world.children;
+      final nightSky = layers.whereType<stage.NightSkyComponent>().single;
+      final atmosphere =
+          layers.whereType<stage.SleepAtmosphereComponent>().single;
+      final toy = game.airplaneSlot.fallback;
+      expect(nightSky.opacity!(), equals(night));
+      expect(nightSky.isVisible(), isTrue);
+      expect(atmosphere.level(), equals(night));
+      expect(layers.whereType<AirplaneSkyBackdrop>().single.nightness(),
+          equals(night));
+      expect(layers.whereType<SkySunComponent>().single.nightness(),
+          equals(night));
+      for (final hills in layers.whereType<ScrollingHillsComponent>()) {
+        expect(hills.nightness(), equals(night), reason: hills.imageFile);
+      }
+      expect(layers.whereType<SkyTargetsLayer>().single.nightness(),
+          equals(night));
+      expect(toy.nightness(), equals(night));
+      expect(toy.propeller.nightness(), equals(night));
+    }
+
+    expect(game.fade.nightness, equals(0));
+    expectEveryLayerReadsTheFade();
+
+    await _setWindDown(tester, clock, asleep: true);
+    await _pumpSeconds(tester, 1.25);
+    expect(game.fade.nightness, inExclusiveRange(0, 1));
+    expectEveryLayerReadsTheFade();
+
+    await _pumpSeconds(tester, 3);
+    expect(game.fade.nightness, equals(1));
+    expectEveryLayerReadsTheFade();
+
+    await _setWindDown(tester, clock, asleep: false);
+    await _pumpSeconds(tester, 1.25);
+    expect(game.fade.nightness, inExclusiveRange(0, 1));
+    expectEveryLayerReadsTheFade();
+
+    await _pumpSeconds(tester, 3);
+    expect(game.fade.nightness, equals(0));
+  });
+
+  testWidgets('an Airplane Sky opened during Wind-Down is fully night', (
+    tester,
+  ) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      PlayboxApp(
+        audio: _FakeAudioPort(),
+        clock: clock,
+        settings: InMemorySettingsStore(),
+      ),
+    );
+    await tester.pump();
+    await _setWindDown(tester, clock, asleep: true);
+
+    final game = await _openAirplaneSky(tester);
+    await _settleSprites(tester, game);
+
+    expect(game.controller.isSleeping, isTrue);
+    expect(game.fade.nightness, equals(1));
+    expect(_maxAlpha(await _drawnHotspots(tester, game)), equals(0));
+  });
+
+  testWidgets('Airplane Sky stars and moon sit inside the open sky', (
+    tester,
+  ) async {
+    final game = await _enterAirplaneSky(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    final layers = game.world.children;
+    final nightSky = layers.whereType<stage.NightSkyComponent>().single;
+    final atmosphere =
+        layers.whereType<stage.SleepAtmosphereComponent>().single;
+
+    void expectInOpenSky(Rect bounds, String name) {
+      expect(
+        airplaneSkyOpenSky.contains(bounds.topLeft) &&
+            airplaneSkyOpenSky.contains(bounds.bottomRight),
+        isTrue,
+        reason: '$name at $bounds leaves the open sky',
+      );
+    }
+
+    expect(nightSky.starCenters, hasLength(10));
+    for (var i = 0; i < nightSky.starCenters.length; i++) {
+      final star = Rect.fromCircle(
+        center: nightSky.starCenters[i],
+        radius: nightSky.starRadii[i],
+      );
+      expectInOpenSky(star, 'star $i');
+    }
+    final moon = Rect.fromCircle(
+      center: nightSky.moonCenterPixels,
+      radius: nightSky.moonRadius,
+    );
+    expectInOpenSky(moon, 'moon');
+    expect(atmosphere.starlightBounds, hasLength(6));
+    for (final glint in atmosphere.starlightBounds) {
+      expectInOpenSky(glint, 'starlight');
+    }
+  });
+
+  testWidgets(
+    'sky Hotspots fade out where they are when Wind-Down starts',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterAirplaneSky(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      await _settleSprites(tester, game);
+
+      final day = await _drawnHotspots(tester, game);
+      expect(_maxAlpha(day), equals(255));
+
+      await _setWindDown(tester, clock, asleep: true);
+      expect(game.controller.targets, isEmpty);
+      final start = await _drawnHotspots(tester, game);
+      expect(_maxAlpha(start), equals(255));
+
+      await _pumpSeconds(tester, 0.5);
+      final early = await _drawnHotspots(tester, game);
+      expect(game.controller.targets, isEmpty);
+      expect(_maxAlpha(early), lessThan(255));
+
+      await _pumpSeconds(tester, 0.75);
+      final half = await _drawnHotspots(tester, game);
+      expect(game.controller.targets, isEmpty);
+      expect(game.fade.nightness, inExclusiveRange(0, 1));
+      expect(_maxAlpha(half), lessThan(_maxAlpha(early)));
+      expect(
+        _maxAlpha(half) / 255,
+        closeTo(1 - game.fade.nightness, 0.02),
+      );
+
+      final startBounds = litBounds(start, 1366);
+      final halfBounds = litBounds(half, 1366);
+      expect((halfBounds.center - startBounds.center).distance, lessThan(8));
+      expect((halfBounds.width - startBounds.width).abs(), lessThan(10));
+      expect((halfBounds.height - startBounds.height).abs(), lessThan(10));
+
+      await _pumpSeconds(tester, 3);
+      expect(game.fade.nightness, equals(1));
+      expect(game.controller.targets, isEmpty);
+      expect(_maxAlpha(await _drawnHotspots(tester, game)), equals(0));
+    },
+  );
+
+  testWidgets('waking mid-fade shows the new Hotspots at full strength', (
+    tester,
+  ) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterAirplaneSky(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: clock,
+    );
+    await _settleSprites(tester, game);
+    await _setWindDown(tester, clock, asleep: true);
+    await _pumpSeconds(tester, 1);
+    final dimming = game.fade.nightness;
+    expect(dimming, inExclusiveRange(0, 1));
+
+    await _setWindDown(tester, clock, asleep: false);
+    await _pumpSeconds(tester, 0.2);
+
+    expect(game.fade.nightness, inExclusiveRange(0, 1));
+    expect(game.controller.isSleeping, isFalse);
+    expect(game.controller.targets, isNotEmpty);
+    expect(_maxAlpha(await _drawnHotspots(tester, game)), equals(255));
   });
 
   testWidgets('a Rive Airplane receives sleep, pitch and celebration', (

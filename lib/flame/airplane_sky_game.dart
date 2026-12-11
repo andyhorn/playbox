@@ -7,20 +7,29 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/airplane_sky_controller.dart';
+import 'package:playbox/flame/airplane_sky_backdrop.dart';
 import 'package:playbox/flame/airplane_toy.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
-const List<Color> _rainbowSparkleColors = [
-  Color(0xFFFF5252),
-  Color(0xFFFFAB40),
-  Color(0xFFFFEB3B),
-  Color(0xFF69F0AE),
-  Color(0xFF40C4FF),
-  Color(0xFFE040FB),
+const Color _cloudPuffColor = Color(0xFFFFF8EA);
+const Color _cloudPuffShadeColor = Color(0xFFDCE9F0);
+const Color _starBurstColor = Color(0xFFE9B44C);
+const Color _starBurstGlowColor = Color(0xFFFFF3C4);
+
+const List<Color> _ribbonSparkleColors = [
+  Color(0xFFF4B6C2),
+  Color(0xFFF7C6A3),
+  Color(0xFFF6E3A1),
+  Color(0xFFB9DFC0),
+  Color(0xFFB5D3EA),
 ];
 
 const List<Offset> _skyCelebrationOrigins = [
@@ -37,9 +46,9 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   AirplaneSkyGame({
     required this.controller,
     this.skyColor = const Color(0xFF81D4FA),
-    this.horizonColor = const Color(0xFFE1F5FE),
     this.riveActors = const NoRiveActorPort(),
-  }) : super(
+  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+       super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
           ),
@@ -51,27 +60,63 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   /// Pure-Dart Airplane Sky simulation controller.
   final AirplaneSkyController controller;
 
-  /// Upper daytime sky color.
+  /// Daytime colour behind the painted sky: the letterbox fill, and the stage
+  /// fill until the sky decodes.
   final Color skyColor;
-
-  /// Lower daytime horizon glow color.
-  final Color horizonColor;
 
   /// Supplies Rive files for the Airplane Actor; the default shows the sprite.
   final RiveActorPort riveActors;
 
   StreamSubscription<AirplaneSkyEffectEvent>? _effectsSubscription;
+  final WindDownFade _fade;
+
+  late final AirplaneSkyBackdrop _backdrop = AirplaneSkyBackdrop(
+    size: controller.viewportSize,
+    nightness: () => _fade.nightness,
+  );
+  late final SkySunComponent _sun = SkySunComponent(
+    nightness: () => _fade.nightness,
+  );
+  late final ScrollingHillsComponent _farHills = _createHills(
+    imageFile: WorldAssets.airplaneSkyHillsFar,
+    top: airplaneSkyFarHillsTop,
+    factor: airplaneSkyFarHillsFactor,
+  );
+  late final ScrollingHillsComponent _nearHills = _createHills(
+    imageFile: WorldAssets.airplaneSkyHillsNear,
+    top: airplaneSkyNearHillsTop,
+    factor: airplaneSkyNearHillsFactor,
+  );
+  late final List<SpriteLoader> _scenery = [
+    _backdrop,
+    _sun,
+    _farHills,
+    _nearHills,
+  ];
+  late final SkyTargetsLayer _targetsLayer = SkyTargetsLayer(
+    controller: controller,
+    nightness: () => _fade.nightness,
+  );
 
   /// The slot wrapping the Airplane Toy, for tests.
   @visibleForTesting
   late final RiveActorSlot<AirplaneToyComponent> airplaneSlot =
       _createAirplaneSlot();
 
+  /// The Wind-Down fade driving this World's dimming, for tests.
+  @visibleForTesting
+  WindDownFade get fade => _fade;
+
   /// Whether every bundled 2D sprite in Airplane Sky has finished decoding.
   bool get hasAllSpritesLoaded {
     final toy = airplaneSlot.fallback;
-    return isLoaded && toy.hasSprite && toy.propeller.hasSprite;
+    return isLoaded &&
+        toy.hasSprite &&
+        toy.propeller.hasSprite &&
+        _scenery.every((layer) => layer.hasSprite) &&
+        _targetsLayer.hasAllSprites;
   }
+
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -81,30 +126,48 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
     await super.onLoad();
     final size = controller.viewportSize;
 
-    final backdrop = AirplaneSkyBackdrop(
-      controller: controller,
-      skyColor: skyColor,
-      horizonColor: horizonColor,
-    );
     final nightSky = stage.NightSkyComponent(
       viewportSize: size,
-      isVisible: () => controller.isSleeping,
+      opacity: () => _fade.nightness,
     );
-    final targetsLayer = SkyTargetsLayer(controller: controller);
+    final atmosphere = stage.SleepAtmosphereComponent(
+      viewportSize: size,
+      nightness: () => _fade.nightness,
+      starlightRegion: airplaneSkyOpenSky,
+    );
 
-    world.add(backdrop);
+    world.add(_backdrop);
+    world.add(_sun);
+    world.add(_farHills);
+    world.add(_nearHills);
     world.add(nightSky);
-    world.add(targetsLayer);
+    world.add(atmosphere);
+    world.add(_targetsLayer);
     world.add(airplaneSlot);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
     unawaited(preloadSprites());
   }
 
+  ScrollingHillsComponent _createHills({
+    required String imageFile,
+    required double top,
+    required double factor,
+  }) {
+    return ScrollingHillsComponent(
+      imageFile: imageFile,
+      size: controller.viewportSize,
+      top: top,
+      factor: factor,
+      scroll: () => controller.skyScrollOffset,
+      nightness: () => _fade.nightness,
+    );
+  }
+
   RiveActorSlot<AirplaneToyComponent> _createAirplaneSlot() {
     final toy = AirplaneToyComponent(
       controller: controller,
-      nightness: () => controller.isSleeping ? 1 : 0,
+      nightness: () => _fade.nightness,
     );
     return RiveActorSlot<AirplaneToyComponent>(
       port: riveActors,
@@ -123,7 +186,11 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
 
   /// Preloads every bundled 2D sprite used by the Airplane Sky World.
   Future<void> preloadSprites() async {
-    await airplaneSlot.fallback.ensureSpriteLoaded();
+    await Future.wait([
+      airplaneSlot.fallback.ensureSpriteLoaded(),
+      for (final layer in _scenery) layer.ensureSpriteLoaded(),
+      _targetsLayer.ensureSpritesLoaded(),
+    ]);
   }
 
   /// Handles a raw canvas pointer down in widget-local coordinates.
@@ -161,7 +228,7 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
         world.add(
           stage.createBurstParticles(
             origin: event.position,
-            color: const Color(0xFFFFFFFF),
+            color: _cloudPuffColor,
             count: 14,
             lifespan: 0.65,
           ),
@@ -169,7 +236,7 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
         world.add(
           stage.createBurstParticles(
             origin: event.position,
-            color: const Color(0xFFE1F5FE),
+            color: _cloudPuffShadeColor,
             count: 8,
             lifespan: 0.55,
           ),
@@ -179,7 +246,7 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
         world.add(
           stage.createBurstParticles(
             origin: event.position,
-            color: const Color(0xFFFFD54F),
+            color: _starBurstColor,
             count: count,
             lifespan: 0.7,
           ),
@@ -187,14 +254,14 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
         world.add(
           stage.createBurstParticles(
             origin: event.position,
-            color: const Color(0xFFFF80AB),
+            color: _starBurstGlowColor,
             count: event.subdued ? 4 : 8,
             lifespan: 0.6,
           ),
         );
       case AirplaneSkyEffectType.rainbowRingBurst:
         final perColor = event.subdued ? 3 : 6;
-        for (final color in _rainbowSparkleColors) {
+        for (final color in _ribbonSparkleColors) {
           world.add(
             stage.createBurstParticles(
               origin: event.position,
@@ -257,8 +324,10 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
 
   @override
   void update(double dt) {
+    _fade.advance(dt);
     super.update(dt);
     controller.update(dt.clamp(0.0, 0.1));
+    _targetsLayer.syncTargets();
     airplaneSlot.position.setValues(
       controller.airplanePosition.dx,
       controller.airplanePosition.dy,
@@ -268,162 +337,62 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   @override
   void onRemove() {
     _effectsSubscription?.cancel();
+    _farHills.disposeShader();
+    _nearHills.disposeShader();
     super.onRemove();
   }
 }
 
-/// Gently scrolling daytime sky gradient, glowing sun, and parallax cloud bank.
-class AirplaneSkyBackdrop extends Component {
-  /// Creates the scrolling Airplane Sky backdrop driven by [controller].
-  AirplaneSkyBackdrop({
-    required this.controller,
-    required this.skyColor,
-    required this.horizonColor,
-  });
-
-  /// Airplane Sky controller supplying scroll offset and Wind-Down sleep state.
-  final AirplaneSkyController controller;
-
-  /// Upper daytime sky color.
-  final Color skyColor;
-
-  /// Lower daytime horizon color.
-  final Color horizonColor;
-
-  @override
-  void render(Canvas canvas) {
-    final size = controller.viewportSize;
-    final sleeping = controller.isSleeping;
-
-    if (sleeping) {
-      _renderNightBackdrop(canvas, size);
-      return;
-    }
-
-    final skyRect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final skyPaint = Paint()
-      ..shader = Gradient.linear(
-        Offset.zero,
-        Offset(0, size.height),
-        [skyColor, const Color(0xFFB3E5FC), horizonColor],
-        const [0.0, 0.62, 1.0],
-      );
-    canvas.drawRect(skyRect, skyPaint);
-
-    // Warm sunlit glow well clear of top-right Parent Gate.
-    const sunCenter = Offset(1045, 185);
-    canvas.drawCircle(
-      sunCenter,
-      98,
-      Paint()..color = const Color(0x33FFF59D),
-    );
-    canvas.drawCircle(
-      sunCenter,
-      62,
-      Paint()..color = const Color(0xFFFFEE58),
-    );
-    canvas.drawCircle(
-      sunCenter,
-      46,
-      Paint()..color = const Color(0xFFFFF9C4),
-    );
-
-    _renderParallaxClouds(
-      canvas,
-      size: size,
-      scroll: controller.skyScrollOffset * 0.25,
-      baseY: 250,
-      spacing: 460,
-      scale: 0.72,
-      color: const Color(0x88FFFFFF),
-    );
-    _renderParallaxCloudBank(
-      canvas,
-      size: size,
-      scroll: controller.skyScrollOffset * 0.55,
-      baseY: size.height - 68,
-      color: const Color(0xDDFFFFFF),
-      shadowColor: const Color(0x66B3E5FC),
-    );
-  }
-
-  void _renderNightBackdrop(Canvas canvas, Size size) {
-    final nightHorizon = stage.dimGroundForWindDown(horizonColor);
-    final skyRect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final paint = Paint()
-      ..shader = Gradient.linear(
-        Offset.zero,
-        Offset(0, size.height),
-        [AirplaneSkyGame.nightSkyColor, const Color(0xFF152A42), nightHorizon],
-        const [0.0, 0.75, 1.0],
-      );
-    canvas.drawRect(skyRect, paint);
-
-    _renderParallaxCloudBank(
-      canvas,
-      size: size,
-      scroll: controller.skyScrollOffset * 0.4,
-      baseY: size.height - 62,
-      color: const Color(0x44263B59),
-      shadowColor: const Color(0x331B2A41),
-    );
-  }
-
-  void _renderParallaxClouds(
-    Canvas canvas, {
-    required Size size,
-    required double scroll,
-    required double baseY,
-    required double spacing,
-    required double scale,
-    required Color color,
-  }) {
-    final paint = Paint()..color = color;
-    final offset = scroll % spacing;
-    for (var x = -spacing; x <= size.width + spacing; x += spacing) {
-      final cx = x - offset;
-      final cy = baseY + math.sin((x / spacing) * 1.7) * 32;
-      canvas.drawCircle(Offset(cx, cy), 46 * scale, paint);
-      canvas.drawCircle(Offset(cx - 42 * scale, cy + 12 * scale), 34 * scale, paint);
-      canvas.drawCircle(Offset(cx + 44 * scale, cy + 10 * scale), 36 * scale, paint);
-    }
-  }
-
-  void _renderParallaxCloudBank(
-    Canvas canvas, {
-    required Size size,
-    required double scroll,
-    required double baseY,
-    required Color color,
-    required Color shadowColor,
-  }) {
-    const spacing = 220.0;
-    final offset = scroll % spacing;
-    final shadowPaint = Paint()..color = shadowColor;
-    final fillPaint = Paint()..color = color;
-
-    for (var x = -spacing; x <= size.width + spacing * 2; x += spacing) {
-      final cx = x - offset;
-      canvas.drawCircle(Offset(cx, baseY + 14), 108, shadowPaint);
-      canvas.drawCircle(Offset(cx + 95, baseY + 28), 92, shadowPaint);
-    }
-    for (var x = -spacing; x <= size.width + spacing * 2; x += spacing) {
-      final cx = x - offset;
-      canvas.drawCircle(Offset(cx, baseY + 26), 104, fillPaint);
-      canvas.drawCircle(Offset(cx + 100, baseY + 38), 88, fillPaint);
-    }
-  }
-}
-
-/// Renders active drifting fluffy clouds, floating golden stars, and glowing rainbow rings.
+/// Draws the painted clouds, stars and ribbons the plane flies through.
+///
+/// By night they fade out where they were last seen, because the controller
+/// removes them at once.
 class SkyTargetsLayer extends Component {
-  /// Creates a sky Hotspots renderer driven by [controller].
-  SkyTargetsLayer({required this.controller});
+  /// Creates a sky Hotspots renderer driven by [controller], dimmed by
+  /// [nightness] (0 day, 1 night).
+  SkyTargetsLayer({required this.controller, required this.nightness}) {
+    addAll(_images);
+  }
 
   /// Airplane Sky controller supplying active drifting sky Hotspots.
   final AirplaneSkyController controller;
 
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  final _TargetImage _cloud1 = _TargetImage(WorldAssets.skyCloud1);
+  final _TargetImage _cloud2 = _TargetImage(WorldAssets.skyCloud2);
+  final _TargetImage _star = _TargetImage(WorldAssets.skyStar);
+  final _TargetImage _ribbon = _TargetImage(WorldAssets.skyRibbon);
+
+  late final List<_TargetImage> _images = [
+    _cloud1,
+    _cloud2,
+    _star,
+    _ribbon,
+  ];
+
+  List<SkyTarget> _shownTargets = const [];
   double _elapsed = 0.0;
+
+  /// The Hotspot image loaders, for tests.
+  @visibleForTesting
+  List<SpriteLoader> get spriteImages => _images;
+
+  /// Whether every Hotspot image has finished decoding.
+  bool get hasAllSprites => _images.every((image) => image.hasSprite);
+
+  /// Decodes every Hotspot image.
+  Future<void> ensureSpritesLoaded() =>
+      Future.wait([for (final image in _images) image.ensureSpriteLoaded()]);
+
+  /// Remembers the Hotspots in play, for fading out when Wind-Down starts.
+  ///
+  /// The game calls it after the controller updates, so a Hotspot collected on
+  /// the last frame can't come back.
+  void syncTargets() {
+    if (!controller.isSleeping) _shownTargets = controller.targets;
+  }
 
   @override
   void update(double dt) {
@@ -433,139 +402,70 @@ class SkyTargetsLayer extends Component {
 
   @override
   void render(Canvas canvas) {
-    if (controller.isSleeping) return;
-    for (final target in controller.targets) {
+    final night = nightness();
+    final opacity = controller.isSleeping ? 1 - nightness() : 1.0;
+    final paint = nightTintPaint(night, spriteNightTint, opacity: opacity);
+    for (final target in _shownTargets) {
       switch (target.kind) {
         case AirplaneSkyTargetKind.cloud:
-          _renderCloud(canvas, target);
+          final cloud = target.id.isEven ? _cloud1 : _cloud2;
+          final box = Size(target.radius * 2.32, target.radius * 1.56);
+          cloud.renderIn(
+            canvas,
+            center: target.position,
+            box: box,
+            paint: paint,
+          );
         case AirplaneSkyTargetKind.star:
-          _renderGoldenStar(canvas, target);
+          final pulse = 1.0 + math.sin(_elapsed * 5.0 + target.bobPhase) * 0.08;
+          final box = Size.square(target.radius * 2 * pulse);
+          _star.renderIn(
+            canvas,
+            center: target.position,
+            box: box,
+            paint: paint,
+          );
         case AirplaneSkyTargetKind.rainbowRing:
-          _renderRainbowRing(canvas, target);
+          final pulse = 1.0 + math.sin(_elapsed * 4.0 + target.bobPhase) * 0.05;
+          final box = Size(
+            target.radius * 1.62 * pulse,
+            target.radius * 2.51 * pulse,
+          );
+          _ribbon.renderIn(
+            canvas,
+            center: target.position,
+            box: box,
+            paint: paint,
+          );
       }
     }
   }
+}
 
-  void _renderCloud(Canvas canvas, SkyTarget target) {
-    final c = target.position;
-    final r = target.radius;
-    final shadowPaint = Paint()..color = const Color(0xFFB3E5FC);
-    final fillPaint = Paint()..color = const Color(0xFFFFFFFF);
-    final outlinePaint = Paint()
-      ..color = const Color(0x444FC3F7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5;
+class _TargetImage extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader {
+  _TargetImage(this.spriteAssetFile);
 
-    // Soft underside shadow
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: c.translate(0, r * 0.28),
-        width: r * 2.15,
-        height: r * 0.78,
-      ),
-      shadowPaint,
+  @override
+  final String spriteAssetFile;
+
+  void renderIn(
+    Canvas canvas, {
+    required Offset center,
+    required Size box,
+    required Paint paint,
+  }) {
+    final image = sprite;
+    if (image == null) return;
+    final source = image.srcSize;
+    final scale = math.min(box.width / source.x, box.height / source.y);
+    final drawn = Vector2(source.x * scale, source.y * scale);
+    image.render(
+      canvas,
+      position: Vector2(center.dx, center.dy),
+      size: drawn,
+      anchor: Anchor.center,
+      overridePaint: paint,
     );
-
-    // Fluffy cloud puffs
-    final puffs = [
-      (Offset(-r * 0.62, r * 0.12), r * 0.56),
-      (Offset(-r * 0.18, -r * 0.22), r * 0.66),
-      (Offset(r * 0.34, -r * 0.12), r * 0.58),
-      (Offset(r * 0.68, r * 0.16), r * 0.46),
-    ];
-    for (final (offset, radius) in puffs) {
-      canvas.drawCircle(c + offset, radius, fillPaint);
-      canvas.drawCircle(c + offset, radius, outlinePaint);
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: c.translate(0, r * 0.16),
-          width: r * 1.9,
-          height: r * 0.66,
-        ),
-        Radius.circular(r * 0.33),
-      ),
-      fillPaint,
-    );
-  }
-
-  void _renderGoldenStar(Canvas canvas, SkyTarget target) {
-    final c = target.position;
-    final pulse = 1.0 + math.sin(_elapsed * 5.0 + target.bobPhase) * 0.08;
-    final outerRadius = target.radius * pulse;
-    final innerRadius = outerRadius * 0.48;
-
-    // Warm outer halo
-    canvas.drawCircle(
-      c,
-      outerRadius * 1.32,
-      Paint()..color = const Color(0x44FFE082),
-    );
-    canvas.drawCircle(
-      c,
-      outerRadius * 1.04,
-      Paint()..color = const Color(0x66FFF59D),
-    );
-
-    final starPath = stage.buildStarPath(
-      c,
-      outerRadius: outerRadius,
-      innerRadius: innerRadius,
-    );
-    canvas.drawPath(starPath, Paint()..color = const Color(0xFFFFCA28));
-    canvas.drawPath(
-      starPath,
-      Paint()
-        ..color = const Color(0xFFFF8F00)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    final innerStarPath = stage.buildStarPath(
-      c,
-      outerRadius: outerRadius * 0.55,
-      innerRadius: innerRadius * 0.55,
-    );
-    canvas.drawPath(innerStarPath, Paint()..color = const Color(0xFFFFF59D));
-  }
-
-  void _renderRainbowRing(Canvas canvas, SkyTarget target) {
-    final c = target.position;
-    final pulse = 1.0 + math.sin(_elapsed * 4.0 + target.bobPhase) * 0.05;
-    final rx = target.radius * 0.62 * pulse;
-    final ry = target.radius * 1.08 * pulse;
-
-    // Outer luminous glow
-    canvas.drawOval(
-      Rect.fromCenter(center: c, width: rx * 2 + 26, height: ry * 2 + 26),
-      Paint()
-        ..color = const Color(0x44FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 22,
-    );
-
-    const bandColors = [
-      Color(0xFFFF5252),
-      Color(0xFFFFAB40),
-      Color(0xFFFFEE58),
-      Color(0xFF69F0AE),
-      Color(0xFF40C4FF),
-      Color(0xFFE040FB),
-    ];
-
-    for (var i = 0; i < bandColors.length; i++) {
-      final inset = i * 5.0;
-      final w = math.max(12.0, (rx - inset) * 2);
-      final h = math.max(20.0, (ry - inset) * 2);
-      canvas.drawOval(
-        Rect.fromCenter(center: c, width: w, height: h),
-        Paint()
-          ..color = bandColors[i]
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6.5,
-      );
-    }
   }
 }

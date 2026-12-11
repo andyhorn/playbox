@@ -43,6 +43,17 @@ void main() {
     }
   });
 
+  test('nightTintPaint scales its alpha by opacity', () {
+    expect(nightTintPaint(0, tint).color.a, equals(1));
+    expect(nightTintPaint(0, tint, opacity: 0.25).color.a, closeTo(0.25, 0.01));
+    expect(nightTintPaint(1, tint, opacity: 0).color.a, equals(0));
+    expect(nightTintPaint(1, tint, opacity: 2).color.a, equals(1));
+    expect(
+      nightTintPaint(1, tint, opacity: 0.5).colorFilter,
+      equals(const ColorFilter.mode(tint, BlendMode.modulate)),
+    );
+  });
+
   test('nightTintColor leaves a colour unchanged by day', () {
     const day = Color(0xFF9C7656);
 

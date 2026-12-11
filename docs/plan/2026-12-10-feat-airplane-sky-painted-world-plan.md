@@ -180,7 +180,7 @@ SUCCESS CRITERIA:
 - SC1 Analyzer and the full test suite pass | verify: bash tool/verify.sh
 - SC2 The named new tests exist | verify: bash .scratch/playbox-phase-3-polish/verify_04c_part2.sh
 - SC3 No controller changed or added since main | verify: git diff --quiet "$(git merge-base main HEAD)" -- lib/controllers/ && test -z "$(git ls-files --others --exclude-standard lib/controllers)"
-- SC4 The sky is bundled and no new .riv is | verify: test -f assets/images/airplane_sky_backdrop.png && test "$(ls assets/rive)" = "fire_truck.riv"
+- SC4 The sky is bundled and this branch adds no .riv | verify: test -f assets/images/airplane_sky_backdrop.png && test -z "$(git diff --name-only --diff-filter=A "$(git merge-base main HEAD)" -- 'assets/rive/*.riv')"
 - SC5 Airplane Sky reads isSleeping only where this plan allows | verify: bash .scratch/playbox-phase-3-polish/verify_04c_part2.sh
 - SC6 New Dart files are formatted | verify: bash .scratch/playbox-phase-3-polish/verify_04c_part2.sh
 - M3 Art approval | verify: manual 1. You approved every new image on the review sheet before it was copied into assets/images/.
@@ -226,7 +226,7 @@ git diff --quiet "$base" -- lib/controllers/ || fail "lib/controllers changed"
 
 echo "SC4 sky bundled, no new .riv"
 [[ -f assets/images/airplane_sky_backdrop.png ]] || fail "missing airplane_sky_backdrop.png"
-[[ "$(ls assets/rive)" == fire_truck.riv ]] || fail "unexpected file in assets/rive"
+[[ -z "$(git diff --name-only --diff-filter=A "$base" -- 'assets/rive/*.riv')" ]] || fail "new .riv file added by this branch"
 
 echo "SC5 nothing else switches on sleep"
 # every code line that mentions sleeping must be one of these six. A threshold

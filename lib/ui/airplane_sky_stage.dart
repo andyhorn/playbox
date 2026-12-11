@@ -80,7 +80,6 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
     _game = AirplaneSkyGame(
       controller: _controller,
       skyColor: widget.world.skyColor,
-      horizonColor: widget.world.groundColor,
       riveActors: widget.riveActors,
     );
   }

@@ -12,6 +12,7 @@ import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -82,6 +83,14 @@ void main() {
       'assets/images/move_obstacle_awning.png',
       'assets/images/move_obstacle_traffic_light.png',
       'assets/images/move_obstacle_person.png',
+      'assets/images/airplane_sky_backdrop.png',
+      'assets/images/sky_sun.png',
+      'assets/images/airplane_sky_hills_far.png',
+      'assets/images/airplane_sky_hills_near.png',
+      'assets/images/sky_cloud_1.png',
+      'assets/images/sky_cloud_2.png',
+      'assets/images/sky_star.png',
+      'assets/images/sky_ribbon.png',
     ];
 
     expect(
@@ -93,6 +102,10 @@ void main() {
       equals([
         WorldAssets.airplaneSprite,
         WorldAssets.airplanePropellerSprite,
+        WorldAssets.skyCloud1,
+        WorldAssets.skyCloud2,
+        WorldAssets.skyStar,
+        WorldAssets.skyRibbon,
       ]),
     );
 
@@ -112,12 +125,26 @@ void main() {
     for (final backdrop in [
       WorldAssets.fireStationBackdropAsset,
       WorldAssets.digSiteBackdropAsset,
+      WorldAssets.airplaneSkyBackdropAsset,
     ]) {
       expect(
         await _imageSize(backdrop),
         equals(const Size(1366, 1024)),
         reason: backdrop,
       );
+    }
+  });
+
+  test('Airplane Sky hill strips are two mirrored stages wide and reach the floor',
+      () async {
+    const strips = {
+      WorldAssets.airplaneSkyHillsFar: 304.0,
+      WorldAssets.airplaneSkyHillsNear: 174.0,
+    };
+    for (final MapEntry(key: file, value: minHeight) in strips.entries) {
+      final image = await _imageSize(WorldAssets.imageAssetPath(file));
+      expect(image.width, equals(2 * 1366), reason: file);
+      expect(image.height, greaterThanOrEqualTo(minHeight), reason: file);
     }
   });
 
@@ -356,10 +383,32 @@ void main() {
     final airplaneSpriteFiles = {
       airplane.spriteAssetFile,
       airplane.propeller.spriteAssetFile,
+      for (final image in airplaneGame.world.children
+          .whereType<SkyTargetsLayer>()
+          .single
+          .spriteImages)
+        image.spriteAssetFile,
     };
     expect(
       airplaneSpriteFiles,
       unorderedEquals(WorldAssets.airplaneSkySpriteFiles),
+    );
+    final airplaneScenery =
+        airplaneGame.world.children.whereType<SpriteLoader>().toList();
+    expect(airplaneScenery, hasLength(4));
+    for (final layer in airplaneScenery) {
+      expect(
+        layer.hasSprite,
+        isTrue,
+        reason: '${layer.spriteAssetFile} should load',
+      );
+    }
+    final airplaneSceneryFiles = {
+      for (final layer in airplaneScenery) layer.spriteAssetFile,
+    };
+    expect(
+      airplaneSceneryFiles,
+      unorderedEquals(WorldAssets.airplaneSkySceneryFiles),
     );
 
     await tester.pumpWidget(
@@ -416,6 +465,7 @@ void main() {
         ...digSiteSpriteFiles,
         ...airplaneSpriteFiles,
         ...WorldAssets.moveAndGoSpriteFiles,
+        ...airplaneSceneryFiles,
       })
         WorldAssets.imageAssetPath(file),
     };

@@ -12,6 +12,7 @@ import 'package:playbox/worlds/world_assets.dart';
 const Offset _propellerHub = Offset(0.5, 0.53);
 const double _propellerTurnsPerSecond = 1.5;
 const double _propellerMinScale = 0.1;
+const double _contrailAlpha = 0.6;
 
 /// Playable Airplane Toy component with bundled sprite, spinning propeller,
 /// nose-pitch tilt, barrel roll, and Wind-Down sleep eyes.
@@ -77,10 +78,7 @@ class AirplaneToyComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final sleeping = controller.isSleeping;
-    if (!sleeping) {
-      _renderContrailWisps(canvas);
-    }
+    _renderContrailWisps(canvas);
 
     renderSpriteOrFallback(
       canvas,
@@ -89,21 +87,25 @@ class AirplaneToyComponent extends PositionComponent
       keepAspect: true,
     );
 
-    if (sleeping) {
-      stage.renderClosedSleepEyes(
-        canvas,
-        leftCenter: Offset(size.x * 0.61, size.y * 0.45),
-        rightCenter: Offset(size.x * 0.72, size.y * 0.45),
-        radius: 9.0,
-        strokeWidth: 3.5,
-        color: const Color(0xFF1A2332),
-      );
-      stage.renderSleepCue(canvas, centerX: size.x * 0.56, top: 8);
-    }
+    if (controller.isSleeping) _renderSleepFace(canvas);
+  }
+
+  void _renderSleepFace(Canvas canvas) {
+    stage.renderClosedSleepEyes(
+      canvas,
+      leftCenter: Offset(size.x * 0.61, size.y * 0.45),
+      rightCenter: Offset(size.x * 0.72, size.y * 0.45),
+      radius: 9.0,
+      strokeWidth: 3.5,
+      color: const Color(0xFF1A2332),
+    );
+    stage.renderSleepCue(canvas, centerX: size.x * 0.56, top: 8);
   }
 
   void _renderContrailWisps(Canvas canvas) {
-    final puffPaint = Paint()..color = const Color(0x99FFFFFF);
+    final wispAlpha = _contrailAlpha * (1 - nightness().clamp(0.0, 1.0));
+    final puffPaint = Paint()
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: wispAlpha);
     final bob = math.sin(_elapsed * 12) * 3.0;
     final speedFactor =
         (controller.airplaneHorizontalVelocity /
