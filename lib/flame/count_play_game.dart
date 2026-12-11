@@ -12,10 +12,11 @@ import 'package:playbox/activities/activity_assets.dart';
 import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/activities/activity_typography.dart';
 import 'package:playbox/controllers/count_play_controller.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
-import 'package:playbox/worlds/world_assets.dart';
 
 /// Flame `1366×1024` stage for the Count Play Activity.
 ///
@@ -578,7 +579,7 @@ class CountPlayDropZoneComponent extends PositionComponent
         canvas,
         position: Vector2.zero(),
         size: size,
-        overridePaint: WorldAssets.spritePaint(nightness: nightness),
+        overridePaint: nightTintPaint(nightness, spriteNightTint),
       );
       return;
     }
@@ -711,7 +712,11 @@ class CountPlayCounterBadgeComponent extends PositionComponent
 
 /// Interactive countable Playbox prop with `30px` [PaddedHitbox] and [BundledSprite].
 class CountPlayPropComponent extends PositionComponent
-    with HasGameReference<FlameGame>, PaddedHitbox, BundledSprite {
+    with
+        HasGameReference<FlameGame>,
+        PaddedHitbox,
+        SpriteLoader,
+        BundledSprite {
   /// Creates a countable prop anchored at [homePosition].
   CountPlayPropComponent({
     required this.propId,

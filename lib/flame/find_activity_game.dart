@@ -12,6 +12,7 @@ import 'package:playbox/activities/activity_typography.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 
 /// Shared `1366×1024` Flame stage for **Letter Find** and **Number Find** Activities.
@@ -478,7 +479,7 @@ class FindChoiceTileComponent extends PositionComponent with PaddedHitbox {
 
 /// Revealed US-phonics anchor card showing the bundled PNG sprite and anchor word.
 class AnchorRevealComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates an anchor reveal card centered at [position].
   AnchorRevealComponent({
     required this.letterAnchor,
