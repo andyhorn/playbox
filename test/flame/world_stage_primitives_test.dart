@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
+import 'dart:ui' as ui show Image;
 
 import 'package:flame/camera.dart';
 import 'package:flame/components.dart';
@@ -10,10 +11,13 @@ import 'package:flame/particles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 
+import '../helpers/raster.dart';
+
 class _PlainSpriteComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   _PlainSpriteComponent({required this.spriteAssetFile})
       : super(size: Vector2(120, 90));
 
@@ -21,26 +25,28 @@ class _PlainSpriteComponent extends PositionComponent
   final String spriteAssetFile;
 
   bool sleeping = false;
+  bool keepAspect = false;
 
   @override
   void render(Canvas canvas) {
-    renderSpriteOrFallback(canvas, nightness: sleeping ? 1 : 0);
+    renderSpriteOrFallback(
+      canvas,
+      nightness: sleeping ? 1 : 0,
+      keepAspect: keepAspect,
+    );
   }
 }
 
-Future<ByteData> _rasterize(
-  void Function(Canvas canvas) draw, {
-  int width = 1366,
-  int height = 1024,
-}) async {
+ui.Image _solidImage(int width, int height) {
   final recorder = PictureRecorder();
-  draw(Canvas(recorder));
+  Canvas(recorder).drawRect(
+    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+    Paint()..color = const Color(0xFFFFFFFF),
+  );
   final picture = recorder.endRecording();
   final image = picture.toImageSync(width, height);
-  final byteData = await image.toByteData(format: ImageByteFormat.rawRgba);
-  image.dispose();
   picture.dispose();
-  return byteData!;
+  return image;
 }
 
 int _litPixels(ByteData bytes) {
@@ -49,25 +55,6 @@ int _litPixels(ByteData bytes) {
     if (bytes.getUint8(i) > 0) lit++;
   }
   return lit;
-}
-
-Rect _litBounds(ByteData bytes, int width) {
-  var left = width, top = 1 << 30, right = -1, bottom = -1;
-  for (var i = 3; i < bytes.lengthInBytes; i += 4) {
-    if (bytes.getUint8(i) == 0) continue;
-    final x = (i ~/ 4) % width;
-    final y = (i ~/ 4) ~/ width;
-    left = math.min(left, x);
-    right = math.max(right, x);
-    top = math.min(top, y);
-    bottom = math.max(bottom, y);
-  }
-  return Rect.fromLTRB(
-    left.toDouble(),
-    top.toDouble(),
-    right + 1.0,
-    bottom + 1.0,
-  );
 }
 
 AmbientSwayComponent _swayLayer({
@@ -123,6 +110,84 @@ void main() {
       recorder.endRecording().dispose();
     },
   );
+
+  testWidgets('sprites keep their own proportions inside their box', (
+    tester,
+  ) async {
+    final game = FlameGame();
+    game.images
+      ..add('wide.png', _solidImage(200, 50))
+      ..add('tall.png', _solidImage(40, 180));
+    final wide = _PlainSpriteComponent(spriteAssetFile: 'wide.png')
+      ..keepAspect = true;
+    final tall = _PlainSpriteComponent(spriteAssetFile: 'tall.png')
+      ..keepAspect = true;
+    final stretched = _PlainSpriteComponent(spriteAssetFile: 'wide.png');
+    const box = Rect.fromLTWH(0, 0, 120, 90);
+
+    expect(wide.fittedSpriteRect(box), equals(box));
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameWidget<FlameGame>(game: game)),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await game.world.addAll([wide, tall, stretched]);
+      await game.ready();
+      await wide.ensureSpriteLoaded();
+      await tall.ensureSpriteLoaded();
+      await stretched.ensureSpriteLoaded();
+    });
+
+    expect(
+      wide.fittedSpriteRect(box),
+      equals(const Rect.fromLTWH(0, 60, 120, 30)),
+    );
+    expect(
+      tall.fittedSpriteRect(box),
+      equals(const Rect.fromLTWH(50, 0, 20, 90)),
+    );
+    expect(
+      wide.fittedSpriteRect(const Rect.fromLTWH(10, 20, 120, 90)),
+      equals(const Rect.fromLTWH(10, 80, 120, 30)),
+    );
+
+    Future<Rect> drawnBounds(PositionComponent component) async {
+      final bytes = await tester.runAsync(
+        () => rasterize(component.render, width: 120, height: 90),
+      );
+      return litBounds(bytes!, 120);
+    }
+
+    void expectRect(Rect actual, Rect expected) {
+      expect(actual.left, closeTo(expected.left, 1));
+      expect(actual.top, closeTo(expected.top, 1));
+      expect(actual.right, closeTo(expected.right, 1));
+      expect(actual.bottom, closeTo(expected.bottom, 1));
+    }
+
+    expectRect(await drawnBounds(wide), const Rect.fromLTWH(0, 60, 120, 30));
+    expectRect(await drawnBounds(tall), const Rect.fromLTWH(50, 0, 20, 90));
+    expectRect(await drawnBounds(stretched), box);
+
+    final offsetPixels = await tester.runAsync(
+      () => rasterize(
+        (canvas) => wide.renderSpriteOrFallback(
+          canvas,
+          nightness: 0,
+          position: Vector2(10, 20),
+          renderSize: Vector2(60, 40),
+          keepAspect: true,
+        ),
+        width: 120,
+        height: 90,
+      ),
+    );
+    expectRect(
+      litBounds(offsetPixels!, 120),
+      const Rect.fromLTWH(10, 45, 60, 15),
+    );
+  });
 
   test('exports canonical 1366x1024 virtual stage constants and night sky color', () {
     expect(worldStageVirtualWidth, equals(1366.0));
@@ -245,7 +310,7 @@ void main() {
 
   test('NightSkyComponent defaults to visible when isVisible is omitted', () async {
     final nightSky = NightSkyComponent();
-    final bytes = await _rasterize(nightSky.render);
+    final bytes = await rasterize(nightSky.render);
     expect(_litPixels(bytes), greaterThan(0));
   });
 
@@ -255,7 +320,7 @@ void main() {
     final star = nightSky.starCenters.first;
     final offset = (star.dy.round() * 1366 + star.dx.round()) * 4 + 3;
 
-    final half = await _rasterize(nightSky.render);
+    final half = await rasterize(nightSky.render);
     expect(half.getUint8(offset), inInclusiveRange(125, 131));
 
     final moon = nightSky.moonCenterPixels;
@@ -265,7 +330,7 @@ void main() {
     expect(half.getUint8(moonOffset), inInclusiveRange(124, 132));
 
     opacity = 0;
-    final none = await _rasterize(nightSky.render);
+    final none = await rasterize(nightSky.render);
     expect(_litPixels(none), equals(0));
   });
 
@@ -277,11 +342,11 @@ void main() {
     );
     const veilOnly = (1000 * 1366 + 100) * 4 + 3;
 
-    final half = await _rasterize(nightSky.render);
+    final half = await rasterize(nightSky.render);
     expect(half.getUint8(veilOnly), inInclusiveRange(60, 68));
 
     opacity = 0;
-    final none = await _rasterize(nightSky.render);
+    final none = await rasterize(nightSky.render);
     expect(_litPixels(none), equals(0));
   });
 
@@ -306,7 +371,7 @@ void main() {
       nightness: () => 0,
       random: math.Random(7),
     );
-    final bytes = await _rasterize(atmosphere.render);
+    final bytes = await rasterize(atmosphere.render);
     expect(_litPixels(bytes), equals(0));
   });
 
@@ -315,7 +380,7 @@ void main() {
       nightness: () => 1,
       random: math.Random(7),
     );
-    final bytes = await _rasterize(atmosphere.render);
+    final bytes = await rasterize(atmosphere.render);
     expect(_litPixels(bytes), greaterThan(100));
   });
 
@@ -439,7 +504,7 @@ void main() {
     final layer = _swayLayer(nightness: 0);
 
     final bytes = await tester.runAsync(
-      () => _rasterize(layer.render, width: 400, height: 200),
+      () => rasterize(layer.render, width: 400, height: 200),
     );
 
     expect(layer.hasSprite, isFalse);
@@ -468,16 +533,16 @@ void main() {
 
     const width = 400;
     final dayBytes = await tester.runAsync(
-      () => _rasterize(day.render, width: width, height: 200),
+      () => rasterize(day.render, width: width, height: 200),
     );
     final nightBytes = await tester.runAsync(
-      () => _rasterize(night.render, width: width, height: 200),
+      () => rasterize(night.render, width: width, height: 200),
     );
 
     expect(day.hasSprite, isTrue);
     expect(_litPixels(nightBytes!), greaterThan(0));
     expect(
-      _litBounds(dayBytes!, width).left - _litBounds(nightBytes, width).left,
+      litBounds(dayBytes!, width).left - litBounds(nightBytes, width).left,
       equals(12),
     );
   });
@@ -514,14 +579,14 @@ void main() {
       layer.render(canvas);
     };
     final dayBytes = await tester.runAsync(
-      () => _rasterize(centred(day), width: size, height: size),
+      () => rasterize(centred(day), width: size, height: size),
     );
     final nightBytes = await tester.runAsync(
-      () => _rasterize(centred(night), width: size, height: size),
+      () => rasterize(centred(night), width: size, height: size),
     );
     const origin = Offset(200, 200);
-    final upright = _litBounds(nightBytes!, size);
-    final rocked = _litBounds(dayBytes!, size);
+    final upright = litBounds(nightBytes!, size);
+    final rocked = litBounds(dayBytes!, size);
     final fromPivot = upright.center - origin - pivot;
     final quarterTurn = Offset(-fromPivot.dy, fromPivot.dx);
     final expectedCentre = origin + pivot + quarterTurn + const Offset(12, 0);
@@ -543,7 +608,7 @@ void main() {
         random: math.Random(4),
       );
       system.update(lifespan * share);
-      return _rasterize(
+      return rasterize(
         (canvas) {
           canvas.translate(200, 450);
           system.render(canvas);

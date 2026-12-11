@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/flame/night_tint.dart';
 
 void main() {
   const tint = Color(0xFF4A5A7A);
@@ -26,10 +26,10 @@ void main() {
     );
   });
 
-  test('spritePaint uses the sprite night tint', () {
-    expect(WorldAssets.spritePaint(nightness: 0).colorFilter, isNull);
+  test('spriteNightTint dims a sprite toward its Wind-Down colour', () {
+    expect(nightTintPaint(0, spriteNightTint).colorFilter, isNull);
     expect(
-      WorldAssets.spritePaint(nightness: 1).colorFilter,
+      nightTintPaint(1, spriteNightTint).colorFilter,
       equals(const ColorFilter.mode(Color(0xFF7B8CA8), BlendMode.modulate)),
     );
   });

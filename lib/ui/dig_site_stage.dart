@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/flame/construction_vehicles.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -18,6 +21,7 @@ class DigSiteStage extends StatefulWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Dig Site metadata supplying virtual stage size and daytime palette.
@@ -31,6 +35,9 @@ class DigSiteStage extends StatefulWidget {
 
   /// Routed audio port for Dig Site vehicle, block, and sleep cues.
   final AudioPort audio;
+
+  /// Supplies Rive files for the vehicle Actors.
+  final RiveActorPort riveActors;
 
   @override
   State<DigSiteStage> createState() => _DigSiteStageState();
@@ -52,7 +59,8 @@ class _DigSiteStageState extends State<DigSiteStage> {
     if (oldWidget.world.id != widget.world.id ||
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
-        oldWidget.audio != widget.audio) {
+        oldWidget.audio != widget.audio ||
+        oldWidget.riveActors != widget.riveActors) {
       _controller.dispose();
       _initStage();
     }
@@ -69,6 +77,7 @@ class _DigSiteStageState extends State<DigSiteStage> {
       controller: _controller,
       skyColor: widget.world.skyColor,
       groundColor: widget.world.groundColor,
+      riveActors: widget.riveActors,
     );
   }
 
@@ -168,14 +177,10 @@ class VehicleSwitcherBar extends StatelessWidget {
     final padding = compact ? 6.0 : 8.0;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xCCFFFFFF),
+        color: StorybookPalette.paperCream.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
+        boxShadow: const [
+          BoxShadow(color: StorybookPalette.birchLedge, offset: Offset(0, 3)),
         ],
       ),
       child: Padding(
@@ -262,19 +267,21 @@ class VehicleSwitcherButton extends StatelessWidget {
           padding: EdgeInsets.all(compact ? 6 : 8),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFFFFCA28)
-                : const Color(0xFFF5F5F5),
+                ? StorybookPalette.marigoldOchre
+                : StorybookPalette.warmParchment,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF5D4037)
-                  : const Color(0x33000000),
+                  ? StorybookPalette.deepWalnut
+                  : StorybookPalette.deepWalnut.withValues(alpha: 0.35),
               width: isSelected ? 4 : 2,
             ),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: const Color(0xFFF9A825).withValues(alpha: 0.45),
+                      color: StorybookPalette.marigoldOchre.withValues(
+                        alpha: 0.45,
+                      ),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -398,33 +405,16 @@ class _DriveHoldButtonState extends State<DriveHoldButton> {
         child: AnimatedScale(
           scale: pressed ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 80),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: pressed
-                  ? const Color(0xFFFFB300)
-                  : const Color(0xE6FFFFFF),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFF5D4037),
-                width: 4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: pressed ? 0.10 : 0.20),
-                  blurRadius: pressed ? 4 : 10,
-                  offset: Offset(0, pressed ? 2 : 5),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: buttonSize,
-              height: buttonSize,
-              child: Icon(
-                widget.icon,
-                size: iconSize,
-                color: const Color(0xFF3E2723),
-              ),
-            ),
+          child: _RoundControlFace(
+            size: buttonSize,
+            color: pressed
+                ? StorybookPalette.marigoldOchre
+                : StorybookPalette.paperCream.withValues(alpha: 0.92),
+            borderWidth: 4,
+            pressed: pressed,
+            icon: widget.icon,
+            iconSize: iconSize,
+            iconColor: StorybookPalette.deepWalnut,
           ),
         ),
       ),
@@ -492,18 +482,25 @@ class _VehicleActionButtonState extends State<VehicleActionButton> {
     };
   }
 
+  bool get _isAlertState => switch (widget.vehicle) {
+    ConstructionVehicle.excavator => false,
+    ConstructionVehicle.dumpTruck => widget.isDumpTruckLoaded,
+    ConstructionVehicle.crane =>
+      widget.craneStackHeight >= ConstructionController.maxCraneStackHeight,
+  };
+
   Color _fillColorForState() {
+    if (_isAlertState) return StorybookPalette.terracottaRed;
     return switch (widget.vehicle) {
-      ConstructionVehicle.excavator => const Color(0xFFFFB300),
-      ConstructionVehicle.dumpTruck => widget.isDumpTruckLoaded
-          ? const Color(0xFFFF7043)
-          : const Color(0xFFFFCA28),
-      ConstructionVehicle.crane =>
-        widget.craneStackHeight >= ConstructionController.maxCraneStackHeight
-            ? const Color(0xFFEF5350)
-            : const Color(0xFF29B6F6),
+      ConstructionVehicle.excavator ||
+      ConstructionVehicle.dumpTruck => StorybookPalette.marigoldOchre,
+      ConstructionVehicle.crane => StorybookPalette.skyWatercolor,
     };
   }
+
+  Color _iconColorForState() => _isAlertState
+      ? StorybookPalette.paperCream
+      : StorybookPalette.deepWalnut;
 
   @override
   Widget build(BuildContext context) {
@@ -522,33 +519,61 @@ class _VehicleActionButtonState extends State<VehicleActionButton> {
         child: AnimatedScale(
           scale: pressed ? 0.92 : 1.0,
           duration: const Duration(milliseconds: 80),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: _fillColorForState(),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: 5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: pressed ? 0.12 : 0.24),
-                  blurRadius: pressed ? 4 : 12,
-                  offset: Offset(0, pressed ? 2 : 6),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: buttonSize,
-              height: buttonSize,
-              child: Icon(
-                _iconForState(),
-                size: iconSize,
-                color: Colors.white,
-              ),
-            ),
+          child: _RoundControlFace(
+            size: buttonSize,
+            color: _fillColorForState(),
+            borderWidth: 5,
+            pressed: pressed,
+            icon: _iconForState(),
+            iconSize: iconSize,
+            iconColor: _iconColorForState(),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RoundControlFace extends StatelessWidget {
+  const _RoundControlFace({
+    required this.size,
+    required this.color,
+    required this.borderWidth,
+    required this.pressed,
+    required this.icon,
+    required this.iconSize,
+    required this.iconColor,
+  });
+
+  final double size;
+  final Color color;
+  final double borderWidth;
+  final bool pressed;
+  final IconData icon;
+  final double iconSize;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: StorybookPalette.deepWalnut,
+          width: borderWidth,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: StorybookPalette.birchLedge,
+            offset: Offset(0, pressed ? 1 : 3),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Icon(icon, size: iconSize, color: iconColor),
       ),
     );
   }

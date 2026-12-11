@@ -643,7 +643,7 @@ void main() {
       expect(game.controller.isDumpTruckLoaded, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
       expect(
-        game.vehicleComponent.children.whereType<ScaleEffect>(),
+        game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(),
         isNotEmpty,
       );
 

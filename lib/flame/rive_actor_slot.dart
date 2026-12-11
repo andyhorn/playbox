@@ -53,7 +53,8 @@ class RiveRisingTriggerSync extends RiveSync {
 
 /// Shows an Actor from a Rive file when the port loads one, and [fallback]
 /// otherwise.
-class RiveActorSlot<T extends PositionComponent> extends PositionComponent {
+class RiveActorSlot<T extends PositionComponent> extends PositionComponent
+    with HasVisibility {
   /// Creates a slot that shows [fallback] first and swaps to the Rive file
   /// described by [contract] once [port] loads it.
   ///

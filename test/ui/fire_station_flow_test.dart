@@ -1,5 +1,7 @@
-import 'package:flame/components.dart'
-    show ParticleSystemComponent, PositionComponent, Vector2;
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flame/components.dart' show ParticleSystemComponent, Vector2;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +19,9 @@ import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
+import '../helpers/fake_rive_actor_port.dart';
 import '../helpers/home_button.dart';
+import '../helpers/raster.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -45,40 +49,6 @@ class _FakeClock implements Clock {
 
   @override
   DateTime now() => _now;
-}
-
-class _FakeRiveActorBinding implements RiveActorBinding {
-  final List<String> calls = [];
-  int disposeCount = 0;
-
-  @override
-  void setBool(String name, bool value) => calls.add('bool:$name:$value');
-
-  @override
-  void setNumber(String name, double value) => calls.add('number:$name:$value');
-
-  @override
-  void setString(String name, String value) => calls.add('string:$name:$value');
-
-  @override
-  void fire(String trigger) => calls.add('fire:$trigger');
-
-  @override
-  void apply() => calls.add('apply');
-
-  @override
-  void dispose() => disposeCount++;
-}
-
-class _FakeRiveActorPort implements RiveActorPort {
-  final List<_FakeRiveActorBinding> bindings = [];
-
-  @override
-  Future<LoadedRiveActor?> load(RiveActorContract contract) async {
-    final binding = _FakeRiveActorBinding();
-    bindings.add(binding);
-    return LoadedRiveActor(PositionComponent(), binding);
-  }
 }
 
 Future<void> _holdAndAdvance(
@@ -643,7 +613,7 @@ void main() {
   ) async {
     final audio = _FakeAudioPort();
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-    final rive = _FakeRiveActorPort();
+    final rive = FakeRiveActorPort();
     final game = await _enterFireStation(
       tester,
       audio: audio,
@@ -675,7 +645,7 @@ void main() {
   ) async {
     final audio = _FakeAudioPort();
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-    final rive = _FakeRiveActorPort();
+    final rive = FakeRiveActorPort();
     final game = await _enterFireStation(
       tester,
       audio: audio,
@@ -720,7 +690,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final rive = _FakeRiveActorPort();
+      final rive = FakeRiveActorPort();
       final game = await _enterFireStation(
         tester,
         audio: audio,
@@ -747,7 +717,7 @@ void main() {
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final rive = _FakeRiveActorPort();
+      final rive = FakeRiveActorPort();
       final game = await _enterFireStation(
         tester,
         audio: audio,
@@ -770,4 +740,73 @@ void main() {
       expect(reentered.truckSlot.isShowingRive, isTrue);
     },
   );
+
+  testWidgets('the fallback truck, its beacon and the flames keep proportion', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(tester, audio: audio, clock: clock);
+    await _settleRiveSwap(tester, game);
+
+    final truck = game.truckSlot.fallback;
+    final truckBox = Offset.zero & game.controller.truckSize;
+    final truckRect = truck.fittedSpriteRect(truckBox);
+    Future<ByteData> truckPixels() async => (await tester.runAsync(
+      () => rasterize(
+        truck.render,
+        width: truckBox.width.toInt(),
+        height: truckBox.height.toInt(),
+      ),
+    ))!;
+    final truckWidth = truckBox.width.toInt();
+    final drawnTruck = litBounds(await truckPixels(), truckWidth);
+    expect(truckRect.width, lessThan(truckBox.width - 20));
+    expect(drawnTruck.left, greaterThanOrEqualTo(truckRect.left - 1));
+    expect(drawnTruck.right, lessThanOrEqualTo(truckRect.right + 1));
+
+    const beaconYellow = Color(0xFFFFEB3B);
+    final beacon = Offset(
+      truckRect.left + truckRect.width * 0.74,
+      truckRect.top + truckRect.height * 0.13,
+    );
+    expect(
+      pixelAt(await truckPixels(), truckWidth, beacon),
+      isNot(equals(beaconYellow)),
+    );
+    await tester.tapAt(game.controller.truckPosition);
+    final flashes = <Color>[];
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      flashes.add(pixelAt(await truckPixels(), truckWidth, beacon));
+    }
+    expect(flashes, contains(beaconYellow));
+
+    final flames = game.world.children.whereType<FireSlotComponent>().firstWhere(
+      (slot) => game.controller.isSlotActive(slot.slotIndex),
+    );
+    final flamesWidth = flames.size.x.toInt();
+    final flamesRect = flames.fittedSpriteRect(
+      Rect.fromLTWH(0, 0, flames.size.x, flames.size.y),
+    );
+    var drawnLeft = flames.size.x;
+    var drawnRight = 0.0;
+    const pulseCycleSteps = 24;
+    for (var i = 0; i < pulseCycleSteps; i++) {
+      flames.update(0.05);
+      final pixels = await tester.runAsync(
+        () => rasterize(
+          flames.render,
+          width: flamesWidth,
+          height: flames.size.y.toInt(),
+        ),
+      );
+      const ignoresTheGlow = 200;
+      final drawn = litBounds(pixels!, flamesWidth, minAlpha: ignoresTheGlow);
+      drawnLeft = math.min(drawnLeft, drawn.left);
+      drawnRight = math.max(drawnRight, drawn.right);
+    }
+    expect(drawnLeft, greaterThanOrEqualTo(flamesRect.left - 1));
+    expect(drawnRight, lessThanOrEqualTo(flamesRect.right + 1));
+  });
 }
