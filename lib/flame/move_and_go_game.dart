@@ -609,25 +609,6 @@ class AdventurePathBackdrop extends Component {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4 * scale.clamp(0.45, 1.25);
 
-      final shopSprite = _cityShopSprite;
-      if (shopSprite != null) {
-        final shopW = 190 * scale;
-        final shopH = 268 * scale;
-        final lateralOffset = roadHalfWidth + 145 * scale;
-        final spritePaint = nightTintPaint(nightness(), spriteNightTint)
-          ..color = Color.fromRGBO(255, 255, 255, alpha);
-        for (final side in const [-1.0, 1.0]) {
-          shopSprite.render(
-            canvas,
-            position: Vector2(cx + side * lateralOffset, baseY + 16 * scale),
-            size: Vector2(shopW, shopH),
-            anchor: Anchor.bottomCenter,
-            overridePaint: spritePaint,
-          );
-        }
-        continue;
-      }
-
       for (final side in const [-1.0, 1.0]) {
         final paletteIdx = ((itemIndex + (side > 0 ? 1 : 0)) % 3 + 3) % 3;
         final (rawCanopy, rawHighlight) = canopyPalette[paletteIdx];
