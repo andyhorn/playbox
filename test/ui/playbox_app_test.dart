@@ -5,13 +5,16 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ui/activity_stage_view.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
@@ -88,6 +91,9 @@ void main() {
       'Airplane Sky',
       'Shape Sorter',
       'Move & Go',
+      'Letter Find',
+      'Number Find',
+      'Count Play',
     ];
     final rects = <Rect>[];
     for (final label in labels) {
@@ -99,7 +105,7 @@ void main() {
     expect(find.byType(Text), findsNothing);
 
     final scale = math.min(viewport.width / 1366, viewport.height / 1024);
-    final minTarget = scale >= 0.7 ? 64.0 : 44.0;
+    final minTarget = scale >= 0.7 ? 96.0 : 44.0;
     final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
     for (var i = 0; i < rects.length; i++) {
       final rect = rects[i];
@@ -125,7 +131,7 @@ void main() {
   }
 
   testWidgets(
-    'launches straight into icon-only 5-tile Home Hub clear of Parent Gate',
+    'launches straight into icon-only 8-card Home Hub clear of Parent Gate',
     (tester) async {
       const viewport = Size(1366, 1024);
       await tester.binding.setSurfaceSize(viewport);
@@ -276,7 +282,7 @@ void main() {
   );
 
   testWidgets(
-    'Home Hub lays out 5 tiles without overflow or Parent Gate overlap on compact landscape size',
+    'Home Hub lays out 8 cards without overflow or Parent Gate overlap on compact landscape size',
     (tester) async {
       const viewport = Size(667, 375);
       await tester.binding.setSurfaceSize(viewport);
@@ -329,6 +335,109 @@ void main() {
 
         expect(find.byType(stageType), findsNothing);
         expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
+    'tapping Letter Find, Number Find, and Count Play opens ActivityStageView and returns home via two-tap HomeButton',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+      await tester.pumpWidget(buildTestApp(audio: audio, clock: clock));
+      await tester.pump();
+
+      final activities = [
+        ('Letter Find', ActivityId.letterFind),
+        ('Number Find', ActivityId.numberFind),
+        ('Count Play', ActivityId.countPlay),
+      ];
+
+      for (final (label, expectedId) in activities) {
+        audio.played.clear();
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pump();
+        await tester.pump();
+        await pumpStorybookFade(tester);
+
+        expect(
+          audio.played.any((e) => e.cue == SoundCue.activityEntryChime),
+          isTrue,
+          reason: '$label should play activityEntryChime',
+        );
+        final stage = tester.widget<ActivityStageView>(
+          find.byType(ActivityStageView),
+        );
+        expect(stage.activity.id, equals(expectedId));
+        expect(find.byType(Text), findsNothing);
+        expect(find.bySemanticsLabel('Parent Gate'), findsOneWidget);
+
+        await tapHomeToReturn(tester);
+        await pumpStorybookFade(tester);
+
+        expect(find.byType(ActivityStageView), findsNothing);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
+    'entering v2 Activities from starry Wind-Down Home Hub opens directly into sleeping stages',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 20, 0));
+      final store = InMemorySettingsStore();
+
+      await tester.pumpWidget(
+        buildTestApp(audio: audio, clock: clock, settings: store),
+      );
+      await tester.pump();
+
+      // Trigger Wind-Down Sleep Now from Parent Corner.
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+
+      for (final label in ['Letter Find', 'Number Find', 'Count Play']) {
+        audio.played.clear();
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pump();
+        await tester.pump();
+        await pumpStorybookFade(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(
+          audio.played.map((e) => e.cue),
+          contains(SoundCue.windDownChime),
+          reason: '$label during Wind-Down should play windDownChime',
+        );
+        final game = tester
+            .widget<GameWidget<PlayboxActivityGame>>(
+              find.byType(GameWidget<PlayboxActivityGame>),
+            )
+            .game!;
+        expect(
+          game.isSleeping,
+          isTrue,
+          reason: '$label during Wind-Down should open sleeping',
+        );
+
+        await tapHomeToReturn(tester);
+        await pumpStorybookFade(tester);
       }
     },
   );

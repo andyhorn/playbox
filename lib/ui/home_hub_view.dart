@@ -1,32 +1,49 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:playbox/activities/activity_assets.dart';
+import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/activities/activity_typography.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Sunlit Playroom launch scene with each destination as a toy on the shelf or rug.
+/// Static two-row icon-only Home Hub over the Sunlit Playroom backdrop.
+///
+/// Top row displays the 3 wider scenic Worlds (`Fire Station`, `Dig Site`,
+/// `Airplane Sky`) clear of `ParentGateButton`. Bottom row displays the 5
+/// clean-pastel Activities (`Shape Sorter`, `Move & Go`, `Letter Find`,
+/// `Number Find`, `Count Play`) with zero scrolling and zero cross-mode gating.
 class HomeHubView extends StatefulWidget {
-  /// Creates a Playroom Home Hub showing [worlds] and firing [onSelectWorld] on tap.
+  /// Creates a two-row Home Hub showing [worlds] and [activities].
   ///
   /// Idle sway stops when [reduceMotion] or [windDownActive] is set, and
-  /// [windDownActive] also fades in a dusk tint over the whole scene.
+  /// [windDownActive] fades in a starry twilight veil while keeping all 8
+  /// cards tappable straight into their sleeping stages.
   const HomeHubView({
     super.key,
     required this.worlds,
+    required this.activities,
     required this.onSelectWorld,
+    required this.onSelectActivity,
     this.windDownActive = false,
     this.reduceMotion = false,
   });
 
-  /// Playbox Worlds and Activities displayed as toys; order does not set position.
+  /// Playbox Worlds and v1 Activities (Shape Sorter, Move & Go).
   final List<WorldDefinition> worlds;
 
-  /// Callback invoked when the child taps a destination toy.
+  /// Playbox v2 Letters & Numbers Activities.
+  final List<ActivityDefinition> activities;
+
+  /// Callback invoked when the child taps a World or v1 Activity card.
   final ValueChanged<WorldId> onSelectWorld;
 
-  /// Whether Wind-Down sleep is active, stilling the toys and dimming the room.
+  /// Callback invoked when the child taps a v2 Activity card.
+  final ValueChanged<ActivityId> onSelectActivity;
+
+  /// Whether Wind-Down sleep is active, dimming the hub to starry twilight.
   final bool windDownActive;
 
   /// Whether the system Reduce Motion preference is on.
@@ -65,16 +82,104 @@ class _HomeHubViewState extends State<HomeHubView>
     super.dispose();
   }
 
+  List<_HubCardSpec> _buildTopRowCards() {
+    final byId = {for (final world in widget.worlds) world.id: world};
+    return [
+      for (final id in _topRowWorldOrder)
+        if (byId[id] case final world?)
+          _HubCardSpec(
+            keySuffix: world.id.name,
+            accessibilityLabel: world.accessibilityLabel,
+            backgroundColor: Color.lerp(
+              StorybookPalette.paperCream,
+              world.skyColor,
+              0.32,
+            )!,
+            accentColor: world.primaryColor,
+            isWorldCard: true,
+            onTap: () => widget.onSelectWorld(world.id),
+            contentBuilder: (_) => Image.asset(
+              WorldAssets.homeCardImageAsset(world.id),
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+            ),
+          ),
+    ];
+  }
+
+  List<_HubCardSpec> _buildBottomRowCards() {
+    final worldsById = {for (final world in widget.worlds) world.id: world};
+    final activitiesById = {
+      for (final activity in widget.activities) activity.id: activity,
+    };
+
+    return [
+      for (final id in _bottomRowWorldOrder)
+        if (worldsById[id] case final world?)
+          _HubCardSpec(
+            keySuffix: world.id.name,
+            accessibilityLabel: world.accessibilityLabel,
+            backgroundColor: Color.lerp(
+              StorybookPalette.paperCream,
+              world.skyColor,
+              0.42,
+            )!,
+            accentColor: world.primaryColor,
+            isWorldCard: false,
+            onTap: () => widget.onSelectWorld(world.id),
+            contentBuilder: (_) => Image.asset(
+              WorldAssets.homeCardImageAsset(world.id),
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+            ),
+          ),
+      for (final id in _bottomRowActivityOrder)
+        if (activitiesById[id] case final activity?)
+          _HubCardSpec(
+            keySuffix: activity.id.name,
+            accessibilityLabel: activity.accessibilityLabel,
+            backgroundColor: activity.backdropColor,
+            accentColor: activity.primaryColor,
+            isWorldCard: false,
+            onTap: () => widget.onSelectActivity(activity.id),
+            contentBuilder: (scale) => _buildActivityCardArt(activity, scale),
+          ),
+    ];
+  }
+
+  Widget _buildActivityCardArt(ActivityDefinition activity, double scale) {
+    return switch (activity.id) {
+      ActivityId.letterFind => CustomPaint(
+        key: const ValueKey('miniChoiceTiles-letterFind'),
+        painter: _MiniChoiceTilesPainter(
+          glyphs: const ['A', 'B', 'C'],
+          borderColor: activity.primaryColor,
+        ),
+        child: const SizedBox.expand(),
+      ),
+      ActivityId.numberFind => CustomPaint(
+        key: const ValueKey('miniChoiceTiles-numberFind'),
+        painter: _MiniChoiceTilesPainter(
+          glyphs: const ['1', '2', '3'],
+          borderColor: activity.primaryColor,
+        ),
+        child: const SizedBox.expand(),
+      ),
+      ActivityId.countPlay => Image.asset(
+        ActivityAssets.homeCountPlayAsset,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final toyWorlds = [
-      for (final world in widget.worlds)
-        if (_slots.containsKey(world.id)) world,
-    ];
-    assert(
-      toyWorlds.length == widget.worlds.length,
-      'Every Home Hub world needs a playroom placement slot.',
-    );
+    final topRow = _buildTopRowCards();
+    final bottomRow = _buildBottomRowCards();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -89,23 +194,52 @@ class _HomeHubViewState extends State<HomeHubView>
           Offset.zero & screen,
         );
 
+        final topRects = _rowRects(
+          stageRect: stageRect,
+          scale: scale,
+          count: topRow.length,
+          top: _topRowTop,
+          height: _topRowHeight,
+          gap: _topRowGap,
+          horizontalPadding: _topRowHorizontalPadding,
+        );
+        final bottomRects = _rowRects(
+          stageRect: stageRect,
+          scale: scale,
+          count: bottomRow.length,
+          top: _bottomRowTop,
+          height: _bottomRowHeight,
+          gap: _bottomRowGap,
+          horizontalPadding: _horizontalPadding,
+        );
+
         return Stack(
           fit: StackFit.expand,
           children: [
             RepaintBoundary(
-              child: _PlayroomBackdrop(stageRect: stageRect, worlds: toyWorlds),
+              child: _PlayroomBackdrop(stageRect: stageRect),
             ),
-            for (final world in toyWorlds)
-              _PlayroomToy(
-                key: ValueKey('playroomToy-${world.id.name}'),
-                world: world,
-                slot: _slots[world.id]!,
-                stageRect: stageRect,
+            for (var i = 0; i < topRow.length; i++)
+              _HomeHubCard(
+                key: ValueKey('homeCard-${topRow[i].keySuffix}'),
+                spec: topRow[i],
+                rect: topRects[i],
                 scale: scale,
+                phase: i * 0.18,
                 sway: _sway,
                 swayEnabled: _swayEnabled,
                 reduceMotion: widget.reduceMotion,
-                onSelectWorld: widget.onSelectWorld,
+              ),
+            for (var i = 0; i < bottomRow.length; i++)
+              _HomeHubCard(
+                key: ValueKey('homeCard-${bottomRow[i].keySuffix}'),
+                spec: bottomRow[i],
+                rect: bottomRects[i],
+                scale: scale,
+                phase: 0.4 + i * 0.14,
+                sway: _sway,
+                swayEnabled: _swayEnabled,
+                reduceMotion: widget.reduceMotion,
               ),
             IgnorePointer(
               child: RepaintBoundary(
@@ -120,117 +254,309 @@ class _HomeHubViewState extends State<HomeHubView>
       },
     );
   }
+
+  List<Rect> _rowRects({
+    required Rect stageRect,
+    required double scale,
+    required int count,
+    required double top,
+    required double height,
+    required double gap,
+    required double horizontalPadding,
+  }) {
+    if (count == 0) return const [];
+    final usableWidth = _stageWidth - horizontalPadding * 2;
+    final cardWidth = (usableWidth - gap * (count - 1)) / count;
+    return [
+      for (var i = 0; i < count; i++)
+        Rect.fromLTWH(
+          stageRect.left + (horizontalPadding + i * (cardWidth + gap)) * scale,
+          stageRect.top + top * scale,
+          cardWidth * scale,
+          height * scale,
+        ),
+    ];
+  }
 }
 
 const double _stageWidth = 1366;
 const double _stageHeight = 1024;
+const double _horizontalPadding = 68;
+const double _topRowHorizontalPadding = 112;
+const double _topRowTop = 176;
+const double _topRowHeight = 356;
+const double _topRowGap = 36;
+const double _bottomRowTop = 608;
+const double _bottomRowHeight = 280;
+const double _bottomRowGap = 28;
+
 const Duration _swayPeriod = Duration(seconds: 4);
-const double _swayAmplitudeRadians = 1.2 * math.pi / 180;
+const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
 const Duration _liftDuration = Duration(milliseconds: 140);
 const Duration _dimDuration = Duration(milliseconds: 1200);
 const double _liftDistance = 6;
-const double _liftScale = 0.04;
+const double _liftScale = 0.035;
 const double _wallEndStop = 0.67;
 const double _baseboardEndStop = 0.705;
 
-/// Toy placement and contact shadow, as percentages of the 1366x1024 stage.
-class _ToySlot {
-  const _ToySlot({
-    required this.left,
-    required this.bottom,
-    required this.width,
-    required this.pixelWidth,
-    required this.pixelHeight,
-    required this.phase,
-    required this.shadow,
+const List<WorldId> _topRowWorldOrder = [
+  WorldId.fireStation,
+  WorldId.digSite,
+  WorldId.airplaneSky,
+];
+
+const List<WorldId> _bottomRowWorldOrder = [
+  WorldId.shapeSorter,
+  WorldId.moveAndGo,
+];
+
+const List<ActivityId> _bottomRowActivityOrder = [
+  ActivityId.letterFind,
+  ActivityId.numberFind,
+  ActivityId.countPlay,
+];
+
+class _HubCardSpec {
+  const _HubCardSpec({
+    required this.keySuffix,
+    required this.accessibilityLabel,
+    required this.backgroundColor,
+    required this.accentColor,
+    required this.isWorldCard,
+    required this.onTap,
+    required this.contentBuilder,
   });
 
-  final double left;
-  final double bottom;
-  final double width;
-  final double pixelWidth;
-  final double pixelHeight;
-  final double phase;
-  final _PercentRect shadow;
+  final String keySuffix;
+  final String accessibilityLabel;
+  final Color backgroundColor;
+  final Color accentColor;
+  final bool isWorldCard;
+  final VoidCallback onTap;
+  final Widget Function(double scale) contentBuilder;
+}
 
-  Rect artRect(Rect stageRect) {
-    final artWidth = stageRect.width * width / 100;
-    final artHeight = artWidth * pixelHeight / pixelWidth;
-    final artLeft = stageRect.left + stageRect.width * left / 100;
-    final artBottom = stageRect.bottom - stageRect.height * bottom / 100;
-    return Rect.fromLTWH(artLeft, artBottom - artHeight, artWidth, artHeight);
+class _HomeHubCard extends StatefulWidget {
+  const _HomeHubCard({
+    super.key,
+    required this.spec,
+    required this.rect,
+    required this.scale,
+    required this.phase,
+    required this.sway,
+    required this.swayEnabled,
+    required this.reduceMotion,
+  });
+
+  final _HubCardSpec spec;
+  final Rect rect;
+  final double scale;
+  final double phase;
+  final Animation<double> sway;
+  final bool swayEnabled;
+  final bool reduceMotion;
+
+  @override
+  State<_HomeHubCard> createState() => _HomeHubCardState();
+}
+
+class _HomeHubCardState extends State<_HomeHubCard> {
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed == pressed) return;
+    setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = widget.spec;
+    final scale = widget.scale;
+    final radius = (spec.isWorldCard ? 28.0 : 24.0) * scale;
+    final ledgeHeight = (spec.isWorldCard ? 7.0 : 5.5) * scale;
+    final borderWidth = (spec.isWorldCard ? 2.5 : 2.0) * scale;
+    final innerPad = (spec.isWorldCard ? 18.0 : 14.0) * scale;
+
+    final cardFace = DecoratedBox(
+      decoration: BoxDecoration(
+        color: spec.backgroundColor,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: StorybookPalette.deepWalnut.withValues(alpha: 0.2),
+          width: borderWidth,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: StorybookPalette.birchLedge.withValues(alpha: 0.72),
+            offset: Offset(0, ledgeHeight),
+            blurRadius: 0,
+          ),
+          BoxShadow(
+            color: StorybookPalette.deepWalnut.withValues(alpha: 0.14),
+            offset: Offset(0, ledgeHeight + 6 * scale),
+            blurRadius: 14 * scale,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(math.max(0, radius - borderWidth)),
+        child: Padding(
+          padding: EdgeInsets.all(innerPad),
+          child: spec.contentBuilder(scale),
+        ),
+      ),
+    );
+
+    return Positioned.fromRect(
+      rect: widget.rect,
+      child: Semantics(
+        button: true,
+        label: spec.accessibilityLabel,
+        child: GestureDetector(
+          key: ValueKey('homeCardHit-${spec.keySuffix}'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          onTap: spec.onTap,
+          child: RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _pressed ? 1 : 0),
+              duration: widget.reduceMotion ? Duration.zero : _liftDuration,
+              curve: Curves.easeOut,
+              child: cardFace,
+              builder: (context, lift, child) {
+                return AnimatedBuilder(
+                  animation: widget.sway,
+                  child: child,
+                  builder: (context, child) {
+                    final angle = widget.swayEnabled
+                        ? _swayAmplitudeRadians *
+                            math.sin(
+                              2 * math.pi * (widget.sway.value + widget.phase),
+                            )
+                        : 0.0;
+                    final transform = Matrix4.translationValues(
+                      0,
+                      -_liftDistance * scale * lift,
+                      0,
+                    )
+                        .multiplied(
+                          Matrix4.diagonal3Values(
+                            1 + _liftScale * lift,
+                            1 + _liftScale * lift,
+                            1,
+                          ),
+                        )
+                        .multiplied(Matrix4.rotationZ(angle));
+                    return Transform(
+                      key: ValueKey('homeCardArt-${spec.keySuffix}'),
+                      alignment: Alignment.center,
+                      transform: transform,
+                      child: child,
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-class _PercentRect {
-  const _PercentRect(this.left, this.top, this.width, this.height);
+/// Paints three crisp ivory mini Choice Tiles (`A B C` or `1 2 3`) in Andika
+/// Bold 700 using [TextPainter] so Home Hub remains free of Flutter [Text]
+/// widgets.
+class _MiniChoiceTilesPainter extends CustomPainter {
+  const _MiniChoiceTilesPainter({
+    required this.glyphs,
+    required this.borderColor,
+  });
 
-  final double left;
-  final double top;
-  final double width;
-  final double height;
+  final List<String> glyphs;
+  final Color borderColor;
 
-  Rect within(Rect stageRect) => Rect.fromLTWH(
-    stageRect.left + stageRect.width * left / 100,
-    stageRect.top + stageRect.height * top / 100,
-    stageRect.width * width / 100,
-    stageRect.height * height / 100,
-  );
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (glyphs.isEmpty || size.isEmpty) return;
+
+    final count = glyphs.length;
+    final tileGap = size.width * 0.06;
+    final tileWidth = (size.width - tileGap * (count - 1)) / count;
+    final tileSize = math.min(tileWidth, size.height * 0.56);
+    final totalWidth = tileSize * count + tileGap * (count - 1);
+    final startX = (size.width - totalWidth) / 2;
+    final centerY = size.height / 2;
+    final cornerRadius = tileSize * 0.22;
+
+    final facePaint = Paint()..color = ActivityTypography.tileFaceColor;
+    final borderPaint = Paint()
+      ..color = borderColor.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.5, tileSize * 0.05);
+    final ledgePaint = Paint()..color = borderColor.withValues(alpha: 0.22);
+
+    const tilts = [-0.07, 0.0, 0.07];
+    const verticalOffsets = [0.06, -0.07, 0.06];
+
+    for (var i = 0; i < count; i++) {
+      final tileCenter = Offset(
+        startX + i * (tileSize + tileGap) + tileSize / 2,
+        centerY + verticalOffsets[i % verticalOffsets.length] * tileSize,
+      );
+      final tileRect = Rect.fromCenter(
+        center: Offset.zero,
+        width: tileSize,
+        height: tileSize,
+      );
+      final rrect = RRect.fromRectAndRadius(
+        tileRect,
+        Radius.circular(cornerRadius),
+      );
+
+      canvas.save();
+      canvas
+        ..translate(tileCenter.dx, tileCenter.dy)
+        ..rotate(tilts[i % tilts.length]);
+
+      // Subtle grounded tile ledge.
+      canvas.drawRRect(
+        rrect.shift(Offset(0, math.max(2, tileSize * 0.06))),
+        ledgePaint,
+      );
+      canvas.drawRRect(rrect, facePaint);
+      canvas.drawRRect(rrect, borderPaint);
+
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: glyphs[i],
+          style: ActivityTypography.textStyle(
+            fontSize: tileSize * 0.58,
+            color: ActivityTypography.tileInkColor,
+            height: 1.0,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      textPainter.paint(
+        canvas,
+        Offset(-textPainter.width / 2, -textPainter.height / 2),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniChoiceTilesPainter oldDelegate) =>
+      oldDelegate.borderColor != borderColor || oldDelegate.glyphs != glyphs;
 }
 
-const Map<WorldId, _ToySlot> _slots = {
-  WorldId.airplaneSky: _ToySlot(
-    left: 32.1,
-    bottom: 47.5,
-    width: 20.1,
-    pixelWidth: 640,
-    pixelHeight: 325,
-    phase: 0,
-    shadow: _PercentRect(33.5, 50.2, 17.2, 2.8),
-  ),
-  WorldId.shapeSorter: _ToySlot(
-    left: 55.0,
-    bottom: 47.6,
-    width: 15.4,
-    pixelWidth: 519,
-    pixelHeight: 479,
-    phase: 0.2,
-    shadow: _PercentRect(55.0, 50.2, 14.8, 2.8),
-  ),
-  WorldId.moveAndGo: _ToySlot(
-    left: 78.2,
-    bottom: 47.6,
-    width: 9.7,
-    pixelWidth: 320,
-    pixelHeight: 560,
-    phase: 0.4,
-    shadow: _PercentRect(77.8, 50.2, 10.6, 2.8),
-  ),
-  WorldId.fireStation: _ToySlot(
-    left: 21.2,
-    bottom: 10.2,
-    width: 25.3,
-    pixelWidth: 640,
-    pixelHeight: 450,
-    phase: 0.6,
-    shadow: _PercentRect(21.8, 87.0, 23.8, 3.4),
-  ),
-  WorldId.digSite: _ToySlot(
-    left: 53.8,
-    bottom: 10.4,
-    width: 24.5,
-    pixelWidth: 640,
-    pixelHeight: 481,
-    phase: 0.8,
-    shadow: _PercentRect(54.2, 87.0, 23.0, 3.4),
-  ),
-};
-
 class _PlayroomBackdrop extends StatelessWidget {
-  const _PlayroomBackdrop({required this.stageRect, required this.worlds});
+  const _PlayroomBackdrop({required this.stageRect});
 
   final Rect stageRect;
-  final List<WorldDefinition> worlds;
 
   @override
   Widget build(BuildContext context) {
@@ -249,13 +575,6 @@ class _PlayroomBackdrop extends StatelessWidget {
             ),
           ),
         ),
-        for (final world in worlds)
-          Positioned.fromRect(
-            rect: _slots[world.id]!.shadow.within(stageRect),
-            child: const IgnorePointer(
-              child: CustomPaint(painter: _ContactShadowPainter()),
-            ),
-          ),
       ],
     );
   }
@@ -338,41 +657,6 @@ class _SideBar extends StatelessWidget {
   }
 }
 
-class _ContactShadowPainter extends CustomPainter {
-  const _ContactShadowPainter();
-
-  static const double _opacity = 0x47 / 0xFF;
-  static const double _fadeStop = 0.72;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final color = StorybookPalette.deepWalnut.withValues(alpha: _opacity);
-    final gradient = RadialGradient(
-      colors: [color, color.withValues(alpha: 0)],
-      stops: const [0, _fadeStop],
-    );
-    final farthestCornerRadius = size.width * math.sqrt1_2;
-    final unitSquare = Rect.fromCenter(
-      center: Offset.zero,
-      width: size.width,
-      height: size.width,
-    );
-    canvas
-      ..translate(size.width / 2, size.height / 2)
-      ..scale(1, size.height / size.width)
-      ..drawRect(
-        unitSquare,
-        Paint()
-          ..shader = gradient.createShader(
-            Rect.fromCircle(center: Offset.zero, radius: farthestCornerRadius),
-          ),
-      );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ContactShadowPainter oldDelegate) => false;
-}
-
 class _PlayroomOverlay extends StatelessWidget {
   const _PlayroomOverlay({
     required this.windDownActive,
@@ -392,8 +676,26 @@ class _PlayroomOverlay extends StatelessWidget {
           key: const ValueKey('playroomWindDownTint'),
           opacity: windDownActive ? 1 : 0,
           duration: reduceMotion ? Duration.zero : _dimDuration,
-          child: ColoredBox(
-            color: StorybookPalette.duskIndigo.withValues(alpha: 0.28),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xFF151E38).withValues(alpha: 0.54),
+                      StorybookPalette.duskIndigo.withValues(alpha: 0.38),
+                    ],
+                  ),
+                ),
+              ),
+              const CustomPaint(
+                key: ValueKey('homeHubTwilightStars'),
+                painter: _TwilightStarsPainter(),
+              ),
+            ],
           ),
         ),
       ],
@@ -401,157 +703,61 @@ class _PlayroomOverlay extends StatelessWidget {
   }
 }
 
-class _PlayroomToy extends StatefulWidget {
-  const _PlayroomToy({
-    super.key,
-    required this.world,
-    required this.slot,
-    required this.stageRect,
-    required this.scale,
-    required this.sway,
-    required this.swayEnabled,
-    required this.reduceMotion,
-    required this.onSelectWorld,
-  });
+/// Paints a soft crescent moon and gentle twilight stars across the upper
+/// Home Hub band during Wind-Down.
+class _TwilightStarsPainter extends CustomPainter {
+  const _TwilightStarsPainter();
 
-  final WorldDefinition world;
-  final _ToySlot slot;
-  final Rect stageRect;
-  final double scale;
-  final Animation<double> sway;
-  final bool swayEnabled;
-  final bool reduceMotion;
-  final ValueChanged<WorldId> onSelectWorld;
+  static const List<(double x, double y, double radius)> _stars = [
+    (0.16, 0.08, 4.5),
+    (0.24, 0.12, 3.0),
+    (0.35, 0.06, 5.0),
+    (0.47, 0.11, 3.5),
+    (0.58, 0.07, 4.5),
+    (0.69, 0.12, 3.0),
+    (0.79, 0.08, 4.5),
+    (0.12, 0.56, 3.0),
+    (0.88, 0.57, 3.0),
+    (0.28, 0.94, 3.0),
+    (0.72, 0.94, 3.5),
+  ];
 
   @override
-  State<_PlayroomToy> createState() => _PlayroomToyState();
-}
+  void paint(Canvas canvas, Size size) {
+    final scale = math.min(size.width / _stageWidth, size.height / _stageHeight);
+    final moonRadius = 26 * scale;
+    final moonCenter = Offset(size.width * 0.085, size.height * 0.09);
 
-class _PlayroomToyState extends State<_PlayroomToy> {
-  bool _pressed = false;
-
-  void _setPressed(bool pressed) {
-    if (_pressed == pressed) return;
-    setState(() => _pressed = pressed);
-  }
-
-  Rect _hitRect(Rect art) {
-    final minTarget = widget.scale >= 0.7 ? 64.0 : 44.0;
-    final minInflate = 12 * widget.scale;
-    final inflateX = math.max(minInflate, (minTarget - art.width) / 2);
-    final inflateY = math.max(minInflate, (minTarget - art.height) / 2);
-    return Rect.fromLTRB(
-      art.left - inflateX,
-      art.top - inflateY,
-      art.right + inflateX,
-      art.bottom + inflateY,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final world = widget.world;
-    final art = widget.slot.artRect(widget.stageRect);
-    final hit = _hitRect(art);
-
-    return Positioned.fromRect(
-      rect: hit,
-      child: Semantics(
-        button: true,
-        label: world.accessibilityLabel,
-        child: GestureDetector(
-          key: ValueKey('playroomHit-${world.id.name}'),
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => _setPressed(true),
-          onTapUp: (_) => _setPressed(false),
-          onTapCancel: () => _setPressed(false),
-          onTap: () => widget.onSelectWorld(world.id),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fromRect(
-                rect: art.shift(-hit.topLeft),
-                child: RepaintBoundary(
-                  child: _ToyArt(
-                    worldId: world.id,
-                    phase: widget.slot.phase,
-                    scale: widget.scale,
-                    sway: widget.sway,
-                    swayEnabled: widget.swayEnabled,
-                    pressed: _pressed,
-                    reduceMotion: widget.reduceMotion,
-                  ),
-                ),
-              ),
-            ],
+    // Warm golden-ivory crescent moon using an even-odd path.
+    final moonPath = Path.combine(
+      PathOperation.difference,
+      Path()..addOval(Rect.fromCircle(center: moonCenter, radius: moonRadius)),
+      Path()
+        ..addOval(
+          Rect.fromCircle(
+            center: moonCenter + Offset(moonRadius * 0.42, -moonRadius * 0.18),
+            radius: moonRadius * 0.84,
           ),
         ),
-      ),
     );
+    canvas.drawPath(
+      moonPath,
+      Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: 0.88),
+    );
+
+    final starPaint = Paint()
+      ..color = const Color(0xFFFFF8DC).withValues(alpha: 0.78);
+    final haloPaint = Paint()
+      ..color = const Color(0xFFFFF8DC).withValues(alpha: 0.22);
+
+    for (final (nx, ny, radius) in _stars) {
+      final center = Offset(size.width * nx, size.height * ny);
+      final r = radius * scale;
+      canvas.drawCircle(center, r * 2.1, haloPaint);
+      canvas.drawCircle(center, r, starPaint);
+    }
   }
-}
-
-class _ToyArt extends StatelessWidget {
-  const _ToyArt({
-    required this.worldId,
-    required this.phase,
-    required this.scale,
-    required this.sway,
-    required this.swayEnabled,
-    required this.pressed,
-    required this.reduceMotion,
-  });
-
-  final WorldId worldId;
-  final double phase;
-  final double scale;
-  final Animation<double> sway;
-  final bool swayEnabled;
-  final bool pressed;
-  final bool reduceMotion;
 
   @override
-  Widget build(BuildContext context) {
-    final image = Image.asset(
-      WorldAssets.homeCardImageAsset(worldId),
-      fit: BoxFit.fill,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-    );
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: pressed ? 1 : 0),
-      duration: reduceMotion ? Duration.zero : _liftDuration,
-      curve: Curves.easeOut,
-      child: image,
-      builder: (context, lift, child) {
-        return AnimatedBuilder(
-          animation: sway,
-          child: child,
-          builder: (context, child) {
-            final angle = swayEnabled
-                ? _swayAmplitudeRadians *
-                      math.sin(2 * math.pi * (sway.value + phase))
-                : 0.0;
-            final transform =
-                Matrix4.translationValues(0, -_liftDistance * scale * lift, 0)
-                    .multiplied(
-                      Matrix4.diagonal3Values(
-                        1 + _liftScale * lift,
-                        1 + _liftScale * lift,
-                        1,
-                      ),
-                    )
-                    .multiplied(Matrix4.rotationZ(angle));
-            return Transform(
-              key: ValueKey('playroomToyArt-${worldId.name}'),
-              alignment: Alignment.bottomCenter,
-              transform: transform,
-              child: child,
-            );
-          },
-        );
-      },
-    );
-  }
+  bool shouldRepaint(covariant _TwilightStarsPainter oldDelegate) => false;
 }
