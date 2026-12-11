@@ -517,7 +517,7 @@ void main() {
         harness.rawAudio.played.single.cue,
         equals(MoveAndGoController.spokenCueFor(controller.currentDirection)),
       );
-      expect(harness.rawAudio.played.single.volume, closeTo(0.4, 0.001));
+      expect(harness.rawAudio.played.single.volume, closeTo(0.52, 0.001));
 
       harness.rawAudio.played.clear();
       harness.clock.advance(MoveAndGoController.idleRepeatInterval);
@@ -530,7 +530,7 @@ void main() {
         harness.rawAudio.played.single.cue,
         equals(MoveAndGoController.spokenCueFor(controller.currentDirection)),
       );
-      expect(harness.rawAudio.played.single.volume, closeTo(0.4, 0.001));
+      expect(harness.rawAudio.played.single.volume, closeTo(0.52, 0.001));
 
       for (var step = 1; step <= 4; step++) {
         controller.pressDirection(controller.currentDirection);

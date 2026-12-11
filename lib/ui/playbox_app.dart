@@ -7,8 +7,11 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/routed_audio_port.dart';
+import 'package:playbox/ports/routed_voice_port.dart';
 import 'package:playbox/ports/screen_scoped_audio_port.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/ports/voice_port.dart';
+import 'package:playbox/ui/activity_stage_view.dart';
 import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/parent_corner_overlay.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
@@ -16,7 +19,6 @@ import 'package:playbox/ui/storybook_fade.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_assets.dart';
-import 'package:playbox/worlds/world_definition.dart';
 
 /// Root Flutter shell for Playbox.
 class PlayboxApp extends StatefulWidget {
@@ -26,6 +28,7 @@ class PlayboxApp extends StatefulWidget {
     required this.clock,
     required this.settings,
     this.riveActors = const NoRiveActorPort(),
+    this.voice = const SilentVoicePort(),
   });
 
   final AudioPort audio;
@@ -35,6 +38,9 @@ class PlayboxApp extends StatefulWidget {
   /// Supplies Rive files for Actors.
   final RiveActorPort riveActors;
 
+  /// Single-channel voice port for spoken Activity Prompts.
+  final VoicePort voice;
+
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
 }
@@ -42,6 +48,7 @@ class PlayboxApp extends StatefulWidget {
 class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   late ParentSettingsController _parentSettings;
   late RoutedAudioPort _routedAudio;
+  late RoutedVoicePort _routedVoice;
   late ScreenScopedAudioPort _screenAudio;
   late PlayboxController _controller;
   Timer? _windDownTimer;
@@ -49,7 +56,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   bool _reduceMotion = false;
   bool _precached = false;
   int _screenSerial = 0;
-  WorldId? _lastActiveWorldId;
+  ActiveDestination? _lastActiveDestination;
 
   @override
   void initState() {
@@ -72,13 +79,17 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
       delegate: widget.audio,
       settings: _parentSettings,
     );
+    _routedVoice = RoutedVoicePort(
+      delegate: widget.voice,
+      settings: _parentSettings,
+    );
     _controller = PlayboxController(
       audio: _routedAudio,
       parentSettings: _parentSettings,
     );
-    _lastActiveWorldId = _controller.activeWorld?.id;
+    _lastActiveDestination = _controller.activeDestination;
     _screenAudio = _scopedAudio();
-    _controller.addListener(_onActiveWorldChanged);
+    _controller.addListener(_onActiveDestinationChanged);
   }
 
   ScreenScopedAudioPort _scopedAudio() {
@@ -94,11 +105,12 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     _screenAudio = _scopedAudio();
   }
 
-  void _onActiveWorldChanged() {
-    final activeWorldId = _controller.activeWorld?.id;
-    if (activeWorldId == _lastActiveWorldId) return;
+  void _onActiveDestinationChanged() {
+    final activeDestination = _controller.activeDestination;
+    if (activeDestination == _lastActiveDestination) return;
+    unawaited(_routedVoice.stop());
     setState(() {
-      _lastActiveWorldId = activeWorldId;
+      _lastActiveDestination = activeDestination;
       _advanceScreen();
     });
   }
@@ -127,8 +139,9 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   }
 
   void _disposeControllers() {
-    _controller.removeListener(_onActiveWorldChanged);
+    _controller.removeListener(_onActiveDestinationChanged);
     _controller.dispose();
+    _routedVoice.dispose();
     _parentSettings.dispose();
   }
 
@@ -136,12 +149,13 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   void didUpdateWidget(covariant PlayboxApp oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.audio != widget.audio ||
+        oldWidget.voice != widget.voice ||
         oldWidget.clock != widget.clock ||
         oldWidget.settings != widget.settings) {
-      final previousWorldId = _lastActiveWorldId;
+      final previousDestination = _lastActiveDestination;
       _disposeControllers();
       _initControllers();
-      if (previousWorldId != _lastActiveWorldId) _advanceScreen();
+      if (previousDestination != _lastActiveDestination) _advanceScreen();
     }
   }
 
@@ -154,6 +168,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   }
 
   void _openParentCorner() {
+    unawaited(_routedVoice.stop());
     setState(() => _parentCornerOpen = true);
   }
 
@@ -176,28 +191,34 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
             child: ListenableBuilder(
               listenable: _controller,
               builder: (context, _) {
-                final activeWorld = _controller.activeWorld;
-                final Widget screen;
-                if (activeWorld == null) {
-                  screen = ListenableBuilder(
-                    listenable: _parentSettings,
-                    builder: (context, _) => HomeHubView(
-                      worlds: _controller.worlds,
-                      onSelectWorld: _controller.enterWorld,
-                      windDownActive: _parentSettings.windDownActive,
-                      reduceMotion: _reduceMotion,
+                final activeDestination = _controller.activeDestination;
+                final Widget screen = switch (activeDestination) {
+                  null => ListenableBuilder(
+                      listenable: _parentSettings,
+                      builder: (context, _) => HomeHubView(
+                        worlds: _controller.worlds,
+                        onSelectWorld: _controller.enterWorld,
+                        windDownActive: _parentSettings.windDownActive,
+                        reduceMotion: _reduceMotion,
+                      ),
                     ),
-                  );
-                } else {
-                  screen = WorldStageView(
-                    world: activeWorld,
-                    clock: widget.clock,
-                    parentSettings: _parentSettings,
-                    audio: _screenAudio,
-                    onReturnHome: _controller.returnToHomeHub,
-                    riveActors: widget.riveActors,
-                  );
-                }
+                  ActiveWorld(:final world) => WorldStageView(
+                      world: world,
+                      clock: widget.clock,
+                      parentSettings: _parentSettings,
+                      audio: _screenAudio,
+                      onReturnHome: _controller.returnToHomeHub,
+                      riveActors: widget.riveActors,
+                    ),
+                  ActiveActivity(:final activity) => ActivityStageView(
+                      activity: activity,
+                      clock: widget.clock,
+                      parentSettings: _parentSettings,
+                      audio: _screenAudio,
+                      voice: _routedVoice,
+                      onReturnHome: _controller.returnToHomeHub,
+                    ),
+                };
                 return ColoredBox(
                   color: StorybookPalette.paperCream,
                   child: AnimatedSwitcher(
