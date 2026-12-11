@@ -48,10 +48,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     this.riveActors = const NoRiveActorPort(),
   }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
        super(
-          camera: stage.createWorldStageCamera(
-            viewportSize: controller.viewportSize,
-          ),
-        );
+         camera: stage.createWorldStageCamera(
+           viewportSize: controller.viewportSize,
+         ),
+       );
 
   /// Night sky background color used during Wind-Down.
   static const Color nightSkyColor = stage.nightSkyColor;
@@ -97,8 +97,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
   final List<FireSlotComponent> _fireSlots = [];
-  final Set<int> _activePointers = {};
-  final Set<int> _truckOriginPointers = {};
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -136,9 +134,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       prepareFallback: truck.ensureSpriteLoaded,
     );
     _truckSlot = truckSlot;
-    _waterStreamArc = _WaterStreamArcComponent(
-      nozzlePosition: controller.nozzlePosition,
-    );
+    _waterStreamArc = _WaterStreamArcComponent(controller: controller);
 
     world.add(_backdrop);
     world.addAll(_swayLayers);
@@ -167,6 +163,14 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @visibleForTesting
   WindDownFade get fade => _fade;
 
+  /// Whether the water stream arc is currently drawn, for tests.
+  @visibleForTesting
+  bool get isStreamVisible => _waterStreamArc.isVisible;
+
+  /// Where the drawn water stream arc ends, for tests.
+  @visibleForTesting
+  Offset? get streamTarget => _waterStreamArc.target;
+
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
@@ -181,34 +185,24 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Handles a raw pointer down in widget-local coordinates.
   void handlePointerDown(int pointerId, Offset widgetPosition) {
     final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
-    _activePointers.add(pointerId);
-    if (controller.isTruckHit(worldPoint)) {
-      _truckOriginPointers.add(pointerId);
-    }
-    controller.handleTapDown(worldPoint);
+    controller.handlePointerDown(pointerId, worldPoint);
   }
 
   /// Handles a raw pointer move in widget-local coordinates.
   void handlePointerMove(int pointerId, Offset widgetPosition) {
-    if (!_activePointers.contains(pointerId)) return;
     final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
-    if (_truckOriginPointers.contains(pointerId)) {
-      if (controller.isTruckHit(worldPoint)) return;
-      _truckOriginPointers.remove(pointerId);
-    }
-    controller.handleDragUpdate(worldPoint);
+    controller.handlePointerMove(pointerId, worldPoint);
   }
 
-  /// Releases pointer tracking for [pointerId].
-  void handlePointerUp(int pointerId) {
-    _activePointers.remove(pointerId);
-    _truckOriginPointers.remove(pointerId);
+  /// Handles a raw pointer lift in widget-local coordinates.
+  void handlePointerUp(int pointerId, Offset widgetPosition) {
+    final worldPoint = stage.toWorldStageOffset(camera, widgetPosition);
+    controller.handlePointerUp(pointerId, worldPoint);
   }
 
-  /// Cancels pointer tracking for [pointerId].
-  void handlePointerCancel(int pointerId) {
-    _activePointers.remove(pointerId);
-    _truckOriginPointers.remove(pointerId);
+  /// Handles an interrupted pointer in widget-local coordinates.
+  void handlePointerCancel(int pointerId, Offset widgetPosition) {
+    controller.handlePointerCancel(pointerId);
   }
 
   void _syncSleepState() {
@@ -219,18 +213,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   void _handleEffect(FireStationEffectEvent event) {
     switch (event.type) {
-      case FireStationEffectType.waterStream:
-        final target = event.targetPosition ?? event.position;
-        _waterStreamArc.showStream(target);
-        world.add(
-          stage.createStreamParticles(
-            origin: event.position,
-            target: target,
-            color: const Color(0xFF4FC3F7),
-            count: 10,
-            lifespan: 0.45,
-          ),
-        );
       case FireStationEffectType.waterSplash:
         world.add(
           stage.createBurstParticles(
@@ -377,10 +359,8 @@ class FireTruckComponent extends PositionComponent
 class FireSlotComponent extends PositionComponent
     with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates a scenic pop-up fire slot for [slotIndex].
-  FireSlotComponent({
-    required this.slotIndex,
-    required this.controller,
-  }) : super(anchor: Anchor.center) {
+  FireSlotComponent({required this.slotIndex, required this.controller})
+    : super(anchor: Anchor.center) {
     final slotPos = controller.fireSlots[slotIndex];
     position = Vector2(slotPos.dx, slotPos.dy);
     size = Vector2(136, 146);
@@ -413,10 +393,8 @@ class FireSlotComponent extends PositionComponent
     final phase = _elapsed * 7 + slotIndex * 1.1;
     final pulse = 1.0 + math.sin(phase) * 0.06;
 
-    final outerGlowPaint = Paint()
-      ..color = const Color(0x44FFAB00);
-    final innerGlowPaint = Paint()
-      ..color = const Color(0x66FFD54F);
+    final outerGlowPaint = Paint()..color = const Color(0x44FFAB00);
+    final innerGlowPaint = Paint()..color = const Color(0x66FFD54F);
     canvas.drawCircle(Offset(cx, cy), 56 * pulse, outerGlowPaint);
     canvas.drawCircle(Offset(cx, cy), 38 * pulse, innerGlowPaint);
 
@@ -435,21 +413,20 @@ class FireSlotComponent extends PositionComponent
 }
 
 class _WaterStreamArcComponent extends Component {
-  _WaterStreamArcComponent({required this.nozzlePosition});
+  _WaterStreamArcComponent({required this.controller});
 
-  final Offset nozzlePosition;
+  final FireStationController controller;
 
   Offset? _target;
   double _streamRemaining = 0;
   double _celebrationRemaining = 0;
 
-  static const double _streamLifespan = 0.26;
+  static const double _streamFadeOut = 0.26;
   static const double _celebrationLifespan = 1.2;
 
-  void showStream(Offset target) {
-    _target = target;
-    _streamRemaining = _streamLifespan;
-  }
+  bool get isVisible => _streamRemaining > 0 && _target != null;
+
+  Offset? get target => _target;
 
   void showCelebrationFountain() {
     _celebrationRemaining = _celebrationLifespan;
@@ -464,7 +441,11 @@ class _WaterStreamArcComponent extends Component {
   @override
   void update(double dt) {
     super.update(dt);
-    if (_streamRemaining > 0) {
+    final heldTarget = controller.streamTarget;
+    if (heldTarget != null) {
+      _target = heldTarget;
+      _streamRemaining = _streamFadeOut;
+    } else if (_streamRemaining > 0) {
       _streamRemaining = math.max(0, _streamRemaining - dt);
     }
     if (_celebrationRemaining > 0) {
@@ -474,15 +455,18 @@ class _WaterStreamArcComponent extends Component {
 
   @override
   void render(Canvas canvas) {
-    if (_streamRemaining > 0 && _target != null) {
-      final alpha = (_streamRemaining / _streamLifespan).clamp(0.0, 1.0);
-      _drawArc(canvas, nozzlePosition, _target!, alpha: alpha);
+    final nozzle = controller.nozzlePosition;
+    if (isVisible) {
+      final alpha = (_streamRemaining / _streamFadeOut).clamp(0.0, 1.0);
+      _drawArc(canvas, nozzle, _target!, alpha: alpha);
     }
     if (_celebrationRemaining > 0) {
-      final alpha =
-          (_celebrationRemaining / _celebrationLifespan).clamp(0.0, 1.0);
+      final alpha = (_celebrationRemaining / _celebrationLifespan).clamp(
+        0.0,
+        1.0,
+      );
       for (final target in _celebrationFountainTargets) {
-        _drawArc(canvas, nozzlePosition, target, alpha: alpha);
+        _drawArc(canvas, nozzle, target, alpha: alpha);
       }
     }
   }

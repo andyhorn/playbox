@@ -141,7 +141,7 @@ void main() {
       final fireGame = tester
           .widget<GameWidget<FireStationGame>>(fireGameFinder)
           .game!;
-      expect(fireGame.controller.activeFires.length, inInclusiveRange(2, 3));
+      expect(fireGame.controller.activeFires, hasLength(2));
 
       final firstFire = fireGame.controller.activeFires.first;
       await tester.tapAt(

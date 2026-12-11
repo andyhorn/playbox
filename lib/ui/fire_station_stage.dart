@@ -98,8 +98,10 @@ class _FireStationStageState extends State<FireStationStage> {
           _game.handlePointerDown(event.pointer, event.localPosition),
       onPointerMove: (event) =>
           _game.handlePointerMove(event.pointer, event.localPosition),
-      onPointerUp: (event) => _game.handlePointerUp(event.pointer),
-      onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
+      onPointerUp: (event) =>
+          _game.handlePointerUp(event.pointer, event.localPosition),
+      onPointerCancel: (event) =>
+          _game.handlePointerCancel(event.pointer, event.localPosition),
       child: Stack(
         children: [
           Positioned.fill(child: GameWidget<FireStationGame>(game: _game)),

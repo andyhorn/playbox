@@ -118,7 +118,7 @@ Future<void> _settleRiveSwap(WidgetTester tester, FireStationGame game) async {
 
 void main() {
   testWidgets(
-    'entering Fire Station shows simplified stage with backdrop, Fire Truck, 2-3 fires, bundled sprites, and zero v1 sandbox clutter',
+    'entering Fire Station shows simplified stage with backdrop, Fire Truck, 2 fires, bundled sprites, and zero v1 sandbox clutter',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -138,7 +138,7 @@ void main() {
         hasLength(1),
       );
       expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
-      expect(game.controller.activeFires.length, inInclusiveRange(2, 3));
+      expect(game.controller.activeFires, hasLength(2));
 
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
@@ -207,8 +207,9 @@ void main() {
         audio: _FakeAudioPort(),
         clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
       );
-      final nightSky =
-          game.world.children.whereType<NightSkyComponent>().single;
+      final nightSky = game.world.children
+          .whereType<NightSkyComponent>()
+          .single;
 
       expect(nightSky.starCenters, hasLength(10));
       for (var i = 0; i < nightSky.starCenters.length; i++) {
@@ -241,8 +242,9 @@ void main() {
         audio: _FakeAudioPort(),
         clock: clock,
       );
-      final nightSky =
-          game.world.children.whereType<NightSkyComponent>().single;
+      final nightSky = game.world.children
+          .whereType<NightSkyComponent>()
+          .single;
       expect(game.fade.nightness, equals(0));
 
       await _holdAndAdvance(
@@ -259,8 +261,9 @@ void main() {
       await _pumpSeconds(tester, 1.25);
       expect(game.fade.nightness, inExclusiveRange(0, 1));
       expect(nightSky.opacity!(), equals(game.fade.nightness));
-      final backdrop =
-          game.world.children.whereType<FireStationBackdrop>().single;
+      final backdrop = game.world.children
+          .whereType<FireStationBackdrop>()
+          .single;
       expect(backdrop.nightness(), equals(game.fade.nightness));
       for (final layer
           in game.world.children.whereType<AmbientSwayComponent>()) {
@@ -286,37 +289,38 @@ void main() {
     },
   );
 
-  testWidgets('a Fire Station opened during Wind-Down is fully night once open', (
-    tester,
-  ) async {
-    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
-    await tester.binding.setSurfaceSize(const Size(1366, 1024));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      PlayboxApp(
-        audio: _FakeAudioPort(),
-        clock: clock,
-        settings: InMemorySettingsStore(),
-      ),
-    );
-    await tester.pump();
+  testWidgets(
+    'a Fire Station opened during Wind-Down is fully night once open',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        PlayboxApp(
+          audio: _FakeAudioPort(),
+          clock: clock,
+          settings: InMemorySettingsStore(),
+        ),
+      );
+      await tester.pump();
 
-    await _holdAndAdvance(
-      tester,
-      clock,
-      find.bySemanticsLabel('Parent Gate'),
-      const Duration(seconds: 3),
-    );
-    await tester.tap(find.text('Sleep Now'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Close Parent Corner'));
-    await tester.pump();
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
 
-    final game = await _openFireStation(tester);
+      final game = await _openFireStation(tester);
 
-    expect(game.controller.isSleeping, isTrue);
-    expect(game.fade.nightness, equals(1));
-  });
+      expect(game.controller.isSleeping, isTrue);
+      expect(game.fade.nightness, equals(1));
+    },
+  );
 
   testWidgets(
     'tapping fire extinguishes with particles and waterSpray, empty space splashes, and Fire Truck tap bounces with siren',
@@ -393,8 +397,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       // The siren stays silent in Quiet Mode; only the softened greeting plays.
       expect(audio.played, hasLength(1));
-      expect(audio.played.single.cue, equals(SoundCue.voiceGreetingFireStation));
-      expect(audio.played.single.intensity, equals(SoundIntensity.spokenPrompt));
+      expect(
+        audio.played.single.cue,
+        equals(SoundCue.voiceGreetingFireStation),
+      );
+      expect(
+        audio.played.single.intensity,
+        equals(SoundIntensity.spokenPrompt),
+      );
       expect(audio.played.single.volume, lessThanOrEqualTo(0.5));
 
       final game = tester
@@ -481,7 +491,112 @@ void main() {
 
       expect(game.controller.isCelebrating, isFalse);
       expect(game.controller.waveExtinguishedCount, equals(0));
-      expect(game.controller.activeFires.length, inInclusiveRange(2, 3));
+      expect(game.controller.activeFires, hasLength(2));
+    },
+  );
+
+  testWidgets(
+    'holding a finger still keeps the stream visible until the finger lifts, then it stops shortly after',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      const emptyGround = Offset(1250, 960);
+
+      final finger = await tester.startGesture(emptyGround);
+      await _pumpSeconds(tester, 1);
+
+      expect(game.isStreamVisible, isTrue);
+      expect(game.streamTarget, equals(emptyGround));
+
+      await finger.up();
+      await _pumpSeconds(tester, 0.5);
+
+      expect(game.isStreamVisible, isFalse);
+    },
+  );
+
+  testWidgets(
+    'dragging bends the single stream to follow the finger with no new burst on every move',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      int particleCount() =>
+          game.world.children.whereType<ParticleSystemComponent>().length;
+
+      final finger = await tester.startGesture(const Offset(1250, 960));
+      await tester.pump(const Duration(milliseconds: 20));
+      final particlesAfterDown = particleCount();
+
+      const sweep = [Offset(1200, 980), Offset(1150, 990), Offset(1300, 940)];
+      for (final point in sweep) {
+        await finger.moveTo(point);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(game.isStreamVisible, isTrue);
+        expect(game.streamTarget, equals(point));
+      }
+
+      expect(particleCount(), lessThanOrEqualTo(particlesAfterDown));
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 20));
+    },
+  );
+
+  testWidgets(
+    'a drag that starts on the Fire Truck sprays once it moves past the drag threshold',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      audio.played.clear();
+
+      final finger = await tester.startGesture(game.controller.truckPosition);
+      await tester.pump(const Duration(milliseconds: 20));
+      await finger.moveBy(const Offset(8, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(game.isStreamVisible, isFalse);
+      expect(audio.played.where((e) => e.cue == SoundCue.waterSpray), isEmpty);
+
+      await finger.moveBy(const Offset(32, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final stillOnTruck = game.controller.truckPosition + const Offset(40, 0);
+      expect(game.controller.isTruckHit(stillOnTruck), isTrue);
+      expect(game.isStreamVisible, isTrue);
+      expect(game.streamTarget, equals(stillOnTruck));
+      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+
+      final fire = game.controller.activeFires.first;
+      await finger.moveTo(fire.position);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(game.streamTarget, equals(fire.position));
+      expect(game.controller.isSlotActive(fire.slotIndex), isFalse);
+      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 20));
+    },
+  );
+
+  testWidgets(
+    'never more than two ground fires burn at once across extinguish and replacement cycles',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+
+      expect(game.controller.activeFires, hasLength(2));
+      for (var i = 0; i < 4; i++) {
+        await tester.tapAt(game.controller.activeFires.first.position);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(game.controller.activeFires.length, lessThanOrEqualTo(2));
+        clock.advance(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(game.controller.activeFires.length, lessThanOrEqualTo(2));
+      }
     },
   );
 
@@ -565,7 +680,7 @@ void main() {
       await tester.pump();
 
       expect(game.controller.isSleeping, isFalse);
-      expect(game.controller.activeFires.length, inInclusiveRange(2, 3));
+      expect(game.controller.activeFires, hasLength(2));
     },
   );
 
@@ -786,9 +901,9 @@ void main() {
     }
     expect(flashes, contains(beaconYellow));
 
-    final flames = game.world.children.whereType<FireSlotComponent>().firstWhere(
-      (slot) => game.controller.isSlotActive(slot.slotIndex),
-    );
+    final flames = game.world.children
+        .whereType<FireSlotComponent>()
+        .firstWhere((slot) => game.controller.isSlotActive(slot.slotIndex));
     final flamesWidth = flames.size.x.toInt();
     final flamesRect = flames.fittedSpriteRect(
       Rect.fromLTWH(0, 0, flames.size.x, flames.size.y),

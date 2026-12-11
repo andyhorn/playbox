@@ -9,7 +9,6 @@ import 'package:playbox/ports/clock.dart';
 
 /// Visual effect types emitted by [FireStationController] for the Flame canvas.
 enum FireStationEffectType {
-  waterStream,
   waterSplash,
   fireExtinguished,
   fireTruckBounce,
@@ -67,9 +66,9 @@ class FireStationController extends ChangeNotifier {
     required this._clock,
     required ParentSettingsController parentSettings,
     math.Random? random,
-  })  : _parentSettings = parentSettings,
-        _random = random ?? math.Random(),
-        _wasSleeping = parentSettings.windDownActive {
+  }) : _parentSettings = parentSettings,
+       _random = random ?? math.Random(),
+       _wasSleeping = parentSettings.windDownActive {
     _parentSettings.addListener(_handleParentSettingsChanged);
     if (!isSleeping) {
       _spawnInitialWave(_clock.now());
@@ -116,8 +115,14 @@ class FireStationController extends ChangeNotifier {
   /// Duration the Fire Truck flashes lights and bounces after a tap.
   static const Duration truckReactionDuration = Duration(milliseconds: 1600);
 
+  /// Distance a touch must travel from where it landed before a Hotspot
+  /// touch becomes a water stream.
+  static const double dragThreshold = 12.0;
+
+  /// Most ground fires that may burn at once.
+  static const int maxConcurrentFires = 2;
+
   static const double _truckHitPadding = 20.0;
-  static const int _maxConcurrentFires = 3;
 
   final AudioPort _audio;
   final Clock _clock;
@@ -137,6 +142,9 @@ class FireStationController extends ChangeNotifier {
   DateTime? _lastSprayAudioAt;
   bool _wasSleeping;
   bool _nextSleepCueIsChime = false;
+  final Map<int, _TrackedPointer> _pointers = {};
+  int? _streamPointer;
+  Offset? _streamTarget;
 
   /// Fixed virtual landscape viewport size for the World canvas.
   Size get viewportSize => defaultViewportSize;
@@ -149,6 +157,13 @@ class FireStationController extends ChangeNotifier {
 
   /// Fixed water nozzle origin on the Fire Truck roof.
   Offset get nozzlePosition => defaultNozzlePosition;
+
+  /// Where the held water stream currently ends, or null when no finger is
+  /// spraying.
+  ///
+  /// With several fingers down, the finger that most recently started or bent
+  /// the stream owns it, and lifting that finger ends the stream.
+  Offset? get streamTarget => _streamTarget;
 
   /// All six scenic fire slots in virtual World coordinates.
   List<Offset> get fireSlots => scenicFireSlots;
@@ -189,20 +204,73 @@ class FireStationController extends ChangeNotifier {
     return hitRect.contains(position);
   }
 
-  /// Handles a pointer down at [position] in virtual World coordinates.
-  void handleTapDown(Offset position) {
+  /// Handles a raw canvas pointer down at [position] in virtual World space.
+  ///
+  /// A touch on the Fire Truck reacts at once and only starts spraying once it
+  /// moves past [dragThreshold]. A touch anywhere else starts the held stream
+  /// immediately with a spray cue, so a quick tap gives a short burst. During
+  /// Wind-Down, any touch plays sleepy yawns and chimes instead.
+  void handlePointerDown(int pointer, Offset position) {
     if (isSleeping) {
       _interactDuringSleep(position);
       return;
     }
+    if (_pointers.containsKey(pointer)) return;
 
     final now = _clock.now();
-    if (isTruckHit(position)) {
+    final onTruck = isTruckHit(position);
+    _pointers[pointer] = _TrackedPointer(downPosition: position);
+    if (onTruck) {
       _triggerTruckReaction(now);
       return;
     }
+    _startStream(pointer, position, now);
+  }
 
-    _emitWaterStream(position);
+  /// Handles a raw canvas pointer move at [position] in virtual World space.
+  ///
+  /// A streaming pointer bends the stream to follow the finger. A pointer that
+  /// began on a Hotspot turns into a stream once it moves past
+  /// [dragThreshold], cancelling that Hotspot's reaction.
+  void handlePointerMove(int pointer, Offset position) {
+    final tracked = _pointers[pointer];
+    if (tracked == null) return;
+    final now = _clock.now();
+
+    if (!tracked.isStreaming) {
+      final pastThreshold =
+          (position - tracked.downPosition).distance > dragThreshold;
+      if (!pastThreshold) return;
+      _cancelTruckReaction();
+      _startStream(pointer, position, now);
+      return;
+    }
+
+    _streamPointer = pointer;
+    _streamTarget = position;
+    if (_lastSprayAudioAt == null ||
+        now.difference(_lastSprayAudioAt!) >= dragSprayAudioInterval) {
+      _playWaterSpray(now);
+    }
+    _extinguishFiresNear(position, now);
+    notifyListeners();
+  }
+
+  /// Handles a raw canvas pointer lift at [position] in virtual World space,
+  /// ending that pointer's stream.
+  void handlePointerUp(int pointer, Offset position) {
+    _releasePointer(pointer);
+  }
+
+  /// Handles an interrupted pointer, ending that pointer's stream.
+  void handlePointerCancel(int pointer) {
+    _releasePointer(pointer);
+  }
+
+  void _startStream(int pointer, Offset position, DateTime now) {
+    _pointers[pointer]!.isStreaming = true;
+    _streamPointer = pointer;
+    _streamTarget = position;
     _playWaterSpray(now);
 
     final extinguished = _extinguishFiresNear(position, now);
@@ -213,26 +281,21 @@ class FireStationController extends ChangeNotifier {
           position: position,
         ),
       );
-      return;
     }
     notifyListeners();
   }
 
-  /// Handles continuous pointer drag updates at [position] in virtual World space.
-  void handleDragUpdate(Offset position) {
-    if (isSleeping || isTruckHit(position)) return;
-    final now = _clock.now();
+  void _releasePointer(int pointer) {
+    _pointers.remove(pointer);
+    if (_streamPointer != pointer) return;
+    _streamPointer = null;
+    _streamTarget = null;
+    notifyListeners();
+  }
 
-    _emitWaterStream(position);
-    if (_lastSprayAudioAt == null ||
-        now.difference(_lastSprayAudioAt!) >= dragSprayAudioInterval) {
-      _playWaterSpray(now);
-    }
-
-    final extinguished = _extinguishFiresNear(position, now);
-    if (extinguished) {
-      notifyListeners();
-    }
+  void _cancelTruckReaction() {
+    _isTruckReacting = false;
+    _truckReactionEndsAt = null;
   }
 
   void _playWaterSpray(DateTime now) {
@@ -241,8 +304,9 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _interactDuringSleep(Offset position) {
-    final cue =
-        _nextSleepCueIsChime ? SoundCue.windDownChime : SoundCue.windDownYawn;
+    final cue = _nextSleepCueIsChime
+        ? SoundCue.windDownChime
+        : SoundCue.windDownYawn;
     _nextSleepCueIsChime = !_nextSleepCueIsChime;
     _audio.play(cue, intensity: SoundIntensity.standard);
     _effectsController.add(
@@ -287,16 +351,6 @@ class FireStationController extends ChangeNotifier {
     if (changed) {
       notifyListeners();
     }
-  }
-
-  void _emitWaterStream(Offset target) {
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.waterStream,
-        position: nozzlePosition,
-        targetPosition: target,
-      ),
-    );
   }
 
   bool _extinguishFiresNear(Offset position, DateTime now) {
@@ -348,7 +402,7 @@ class FireStationController extends ChangeNotifier {
     while (_pendingSpawns.isNotEmpty &&
         _isExpired(_pendingSpawns.first.spawnAt, now)) {
       final entry = _pendingSpawns.removeAt(0);
-      if (_activeFires.length < _maxConcurrentFires) {
+      if (_activeFires.length < maxConcurrentFires) {
         if (_spawnSingleFire(now, avoidedSlot: entry.avoidedSlot)) {
           spawned = true;
         }
@@ -383,10 +437,7 @@ class FireStationController extends ChangeNotifier {
   void _triggerTruckReaction(DateTime now) {
     _isTruckReacting = true;
     _truckReactionEndsAt = now.add(truckReactionDuration);
-    _audio.play(
-      SoundCue.fireTruckSiren,
-      intensity: SoundIntensity.loudAlert,
-    );
+    _audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
     _effectsController.add(
       FireStationEffectEvent(
         type: FireStationEffectType.fireTruckBounce,
@@ -397,8 +448,11 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _spawnInitialWave(DateTime now) {
-    final count = 2 + _random.nextInt(2);
-    final availableIndices = List<int>.generate(scenicFireSlots.length, (i) => i);
+    const count = maxConcurrentFires;
+    final availableIndices = List<int>.generate(
+      scenicFireSlots.length,
+      (i) => i,
+    );
     for (var i = 0; i < count && availableIndices.isNotEmpty; i++) {
       final pick = _random.nextInt(availableIndices.length);
       final slotIndex = availableIndices.removeAt(pick);
@@ -429,6 +483,9 @@ class FireStationController extends ChangeNotifier {
       _isTruckReacting = false;
       _truckReactionEndsAt = null;
       _lastSprayAudioAt = null;
+      _pointers.clear();
+      _streamPointer = null;
+      _streamTarget = null;
     } else {
       _waveExtinguishedCount = 0;
       _spawnInitialWave(_clock.now());
@@ -442,4 +499,11 @@ class FireStationController extends ChangeNotifier {
     _effectsController.close();
     super.dispose();
   }
+}
+
+class _TrackedPointer {
+  _TrackedPointer({required this.downPosition});
+
+  final Offset downPosition;
+  bool isStreaming = false;
 }
