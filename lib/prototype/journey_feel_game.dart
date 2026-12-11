@@ -1,6 +1,9 @@
 // PROTOTYPE, throwaway. Answers the wayfinder ticket "Journey feel: watch vs
 // drag-the-truck vs hold-to-go". Lives on the prototype/journey-feel branch
 // only and is never merged. See journey_feel_main.dart for how to run it.
+//
+// Round 2: Drag was dropped, Tap to rev was added, and the road gained three
+// stops (a car, a red light, a dog) that hold the truck until the child acts.
 
 import 'dart:math' as math;
 import 'dart:ui';
@@ -10,16 +13,16 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/ports/audio_port.dart';
 
-/// How the child moves the truck during the Journey.
+/// How the child moves the truck between road stops.
 enum JourneyVariant {
   /// The truck drives itself. The control.
   watch('A Watch'),
 
-  /// The child drags anywhere and the truck follows the finger's movement.
-  drag('B Drag'),
-
   /// The truck drives while any finger is down.
-  holdToGo('C Hold to go');
+  holdToGo('C Hold to go'),
+
+  /// Each tap gives the truck a burst of speed.
+  tapToRev('D Tap to rev');
 
   const JourneyVariant(this.label);
 
@@ -27,7 +30,7 @@ enum JourneyVariant {
   final String label;
 }
 
-/// What the truck does when the child stops giving input mid-drive.
+/// What the truck does when the child stops giving input between stops.
 enum IdleMode {
   /// The truck stops and nudges with lights and the siren.
   waitWithSirens('idle: wait + sirens'),
@@ -43,22 +46,43 @@ enum IdleMode {
 
 enum _Phase { alarm, driving, arrived, quiet }
 
+enum _StopKind { car, light, dog }
+
+class _RoadStop {
+  _RoadStop(this.kind, this.x);
+
+  final _StopKind kind;
+  final double x;
+  bool cleared = false;
+  double clearedFor = 0;
+  double blockedFor = 0;
+  double nudgeTimer = 0;
+
+  double get truckStopX => x - 330;
+
+  void reset() {
+    cleared = false;
+    clearedFor = 0;
+    blockedFor = 0;
+    nudgeTimer = 0;
+  }
+}
+
 class _Touch {
-  _Touch(this.start, this.startTime) : last = start;
+  _Touch(this.start, this.startTime);
 
   final Offset start;
   final double startTime;
-  Offset last;
   bool moved = false;
-  bool dispatched = false;
+  bool consumed = false;
 }
 
-/// Throwaway side-scrolling Journey with three switchable drive controls.
+/// Throwaway side-scrolling Journey with road stops and three drive controls.
 class JourneyFeelGame extends FlameGame {
   /// Creates the prototype game that plays sounds through [audio].
   JourneyFeelGame({required this.audio});
 
-  /// Plays the alarm, siren, honk and arrival sounds.
+  /// Plays the alarm, siren, honk, stop and arrival sounds.
   final AudioPort audio;
 
   /// One-line state readout for the parent corner.
@@ -67,25 +91,30 @@ class JourneyFeelGame extends FlameGame {
   /// The current drive control.
   JourneyVariant variant = JourneyVariant.watch;
 
-  /// The current behaviour when input stops.
+  /// The current behaviour when input stops between road stops.
   IdleMode idleMode = IdleMode.waitWithSirens;
 
   static const double _logicalHeight = 768;
   static const double _truckStartX = 330;
-  static const double _arriveX = 5400;
-  static const double _siteX = 5800;
-  static const double _worldEnd = 6300;
+  static const double _arriveX = 3300;
+  static const double _siteX = 3700;
+  static const double _worldEnd = 4200;
   static const double _groundTop = 540;
   static const double _roadTop = 580;
   static const double _roadBottom = 730;
   static const double _truckHeight = 210;
   static const double _truckWidth = _truckHeight * 640 / 450;
   static const double _truckBottom = 700;
-  static const double _driveSpeed = 340;
+  static const double _driveSpeed = 420;
   static const double _creepSpeed = 70;
+  static const double _revImpulse = 300;
+  static const double _revMaxSpeed = 650;
+  static const double _revDecay = 450;
   static const double _idleThreshold = 3;
+  static const double _stopNudgeAfter = 5;
   static const double _nudgeInterval = 4;
   static const double _alarmInterval = 4;
+  static const double _clearAnimation = 1;
   static const double _arrivedDuration = 5;
   static const double _quietDuration = 4;
   static const double _tapSlop = 12;
@@ -93,20 +122,24 @@ class JourneyFeelGame extends FlameGame {
   static const Offset _bellCenter = Offset(470, 230);
   static const Offset _needBubbleCenter = Offset(250, 170);
 
+  final List<_RoadStop> _stops = [
+    _RoadStop(_StopKind.car, 1400),
+    _RoadStop(_StopKind.light, 2150),
+    _RoadStop(_StopKind.dog, 2900),
+  ];
+
   final Map<int, _Touch> _touches = {};
-  Sprite? _truck;
-  Sprite? _tree;
-  Sprite? _cat;
-  final List<Sprite> _clouds = [];
+  final Map<String, Sprite> _sprites = {};
 
   _Phase _phase = _Phase.alarm;
   double _elapsed = 0;
   double _phaseTime = 0;
   double _truckX = _truckStartX;
   double _truckVelocity = 0;
+  double _revVelocity = 0;
   double _cameraX = 0;
   double _sinceInput = 0;
-  double _nudgeTimer = 0;
+  double _idleNudgeTimer = 0;
   double _alarmTimer = _alarmInterval;
   double _honkBounce = 0;
   double _readoutTimer = 0;
@@ -117,19 +150,44 @@ class JourneyFeelGame extends FlameGame {
   int _honks = 0;
   int _sirens = 0;
   int _runNumber = 0;
+  final List<String> _stopWaits = [];
 
   double get _scale => size.y <= 0 ? 1 : size.y / _logicalHeight;
   double get _viewWidth => size.x / _scale;
   bool get _isIdle => _sinceInput > _idleThreshold;
+  double get _progress => (_truckX - _truckStartX) / (_arriveX - _truckStartX);
+
+  _RoadStop? get _blockingStop {
+    for (final stop in _stops) {
+      if (!stop.cleared) {
+        return stop;
+      }
+    }
+    return null;
+  }
+
+  bool get _isBlocked {
+    final stop = _blockingStop;
+    return stop != null && _truckX >= stop.truckStopX - 0.5;
+  }
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _truck = Sprite(await images.load('fire_truck.png'));
-    _tree = Sprite(await images.load('dig_site_tree.png'));
-    _cat = Sprite(await images.load('tabby_cat.png'));
-    for (var i = 1; i <= 4; i++) {
-      _clouds.add(Sprite(await images.load('fire_station_cloud_$i.png')));
+    const files = [
+      'fire_truck.png',
+      'dig_site_tree.png',
+      'tabby_cat.png',
+      'move_obstacle_car.png',
+      'move_obstacle_traffic_light.png',
+      'move_obstacle_pet.png',
+      'fire_station_cloud_1.png',
+      'fire_station_cloud_2.png',
+      'fire_station_cloud_3.png',
+      'fire_station_cloud_4.png',
+    ];
+    for (final file in files) {
+      _sprites[file] = Sprite(await images.load(file));
     }
   }
 
@@ -143,22 +201,36 @@ class JourneyFeelGame extends FlameGame {
 
   /// Switches between waiting and creeping when input stops.
   void toggleIdleMode() {
+    _abandonRunIfDriving();
     idleMode = idleMode == IdleMode.waitWithSirens
         ? IdleMode.creep
         : IdleMode.waitWithSirens;
-    _publishReadout();
+    _resetToAlarm();
   }
 
   /// Handles a finger landing at [local] widget coordinates.
   void handlePointerDown(int pointer, Offset local) {
-    _touches[pointer] = _Touch(local, _elapsed);
+    final touch = _Touch(local, _elapsed);
+    _touches[pointer] = touch;
     _sinceInput = 0;
-    if (_phase == _Phase.driving) {
-      _touchCount++;
+    final world = _toWorld(local);
+    if (_phase == _Phase.alarm) {
+      if (_hitsDispatchTarget(world)) {
+        touch.consumed = true;
+        _dispatch();
+      }
+      return;
     }
-    if (_phase == _Phase.alarm && _hitsDispatchTarget(_toWorld(local))) {
-      _touches[pointer]!.dispatched = true;
-      _dispatch();
+    if (_phase != _Phase.driving) {
+      return;
+    }
+    _touchCount++;
+    if (_tryClearStop(world)) {
+      touch.consumed = true;
+      return;
+    }
+    if (variant == JourneyVariant.tapToRev) {
+      _revVelocity = math.min(_revMaxSpeed, _revVelocity + _revImpulse);
     }
   }
 
@@ -168,25 +240,17 @@ class JourneyFeelGame extends FlameGame {
     if (touch == null) {
       return;
     }
-    final delta = local - touch.last;
-    touch.last = local;
     if ((local - touch.start).distance > _tapSlop) {
       touch.moved = true;
     }
     _sinceInput = 0;
-    final isFirstFinger = _touches.keys.first == pointer;
-    if (_phase == _Phase.driving &&
-        variant == JourneyVariant.drag &&
-        isFirstFinger) {
-      _truckX = (_truckX + delta.dx / _scale).clamp(_truckStartX, _arriveX);
-    }
   }
 
   /// Handles a finger lifting at [local] widget coordinates.
   void handlePointerUp(int pointer, Offset local) {
     final touch = _touches.remove(pointer);
     _sinceInput = 0;
-    if (touch == null || touch.moved || touch.dispatched) {
+    if (touch == null || touch.moved || touch.consumed) {
       return;
     }
     final quick = _elapsed - touch.startTime <= _tapMaxSeconds;
@@ -204,6 +268,9 @@ class JourneyFeelGame extends FlameGame {
     _elapsed += dt;
     _phaseTime += dt;
     _honkBounce = math.max(0, _honkBounce - dt * 3);
+    for (final stop in _stops.where((s) => s.cleared)) {
+      stop.clearedFor += dt;
+    }
     switch (_phase) {
       case _Phase.alarm:
         _updateAlarm(dt);
@@ -227,6 +294,11 @@ class JourneyFeelGame extends FlameGame {
   }
 
   void _updateAlarm(double dt) {
+    if (const bool.fromEnvironment('JOURNEY_AUTO_DISPATCH') &&
+        _phaseTime > 1) {
+      _dispatch();
+      return;
+    }
     _alarmTimer += dt;
     if (_alarmTimer >= _alarmInterval) {
       _alarmTimer = 0;
@@ -245,18 +317,41 @@ class JourneyFeelGame extends FlameGame {
       _sinceInput += dt;
     }
     _longestGap = math.max(_longestGap, _sinceInput);
+    _revVelocity = math.max(0, _revVelocity - _revDecay * dt);
 
+    if (_isBlocked) {
+      _updateBlocked(dt);
+      return;
+    }
+
+    final limit = _blockingStop?.truckStopX ?? _arriveX;
     final before = _truckX;
-    _truckX = (_truckX + _autoVelocity() * dt).clamp(_truckStartX, _arriveX);
+    _truckX = math.min(limit, _truckX + _desiredVelocity() * dt);
     _truckVelocity = dt > 0 ? (_truckX - before) / dt : 0;
-    _maybeNudge(dt);
+    _maybeIdleNudge(dt);
 
     if (_truckX >= _arriveX) {
       _arrive();
     }
   }
 
-  double _autoVelocity() {
+  void _updateBlocked(double dt) {
+    final stop = _blockingStop!;
+    _truckVelocity = 0;
+    _revVelocity = 0;
+    _idleNudgeTimer = _nudgeInterval;
+    stop.blockedFor += dt;
+    if (stop.blockedFor < _stopNudgeAfter) {
+      return;
+    }
+    stop.nudgeTimer += dt;
+    if (stop.nudgeTimer >= _nudgeInterval) {
+      stop.nudgeTimer = 0;
+      audio.play(SoundCue.shapeHintPop);
+    }
+  }
+
+  double _desiredVelocity() {
     final idleVelocity = _isIdle && idleMode == IdleMode.creep
         ? _creepSpeed
         : 0.0;
@@ -264,22 +359,22 @@ class JourneyFeelGame extends FlameGame {
       JourneyVariant.watch => _driveSpeed,
       JourneyVariant.holdToGo =>
         _touches.isNotEmpty ? _driveSpeed : idleVelocity,
-      JourneyVariant.drag => idleVelocity,
+      JourneyVariant.tapToRev => math.max(_revVelocity, idleVelocity),
     };
   }
 
-  void _maybeNudge(double dt) {
+  void _maybeIdleNudge(double dt) {
     final nudging =
         variant != JourneyVariant.watch &&
         _isIdle &&
         idleMode == IdleMode.waitWithSirens;
     if (!nudging) {
-      _nudgeTimer = _nudgeInterval;
+      _idleNudgeTimer = _nudgeInterval;
       return;
     }
-    _nudgeTimer += dt;
-    if (_nudgeTimer >= _nudgeInterval) {
-      _nudgeTimer = 0;
+    _idleNudgeTimer += dt;
+    if (_idleNudgeTimer >= _nudgeInterval) {
+      _idleNudgeTimer = 0;
       audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
     }
   }
@@ -294,9 +389,41 @@ class JourneyFeelGame extends FlameGame {
     _cameraX += (target - _cameraX) * math.min(1, dt * 5);
   }
 
+  bool _tryClearStop(Offset world) {
+    final stop = _blockingStop;
+    if (stop == null || !_isBlocked) {
+      return false;
+    }
+    final onObstacle = _obstacleRect(stop).inflate(60).contains(world);
+    final honkClears =
+        stop.kind != _StopKind.light &&
+        _truckRect().inflate(30).contains(world);
+    if (!onObstacle && !honkClears) {
+      return false;
+    }
+    if (honkClears && !onObstacle) {
+      _honks++;
+      _honkBounce = 1;
+      audio.play(SoundCue.trafficConeBeep);
+    }
+    _clearStop(stop);
+    return true;
+  }
+
+  void _clearStop(_RoadStop stop) {
+    stop.cleared = true;
+    _stopWaits.add('${stop.kind.name}=${stop.blockedFor.toStringAsFixed(1)}s');
+    _sinceInput = 0;
+    audio.play(switch (stop.kind) {
+      _StopKind.car => SoundCue.trafficConeBeep,
+      _StopKind.light => SoundCue.activityCorrectChime,
+      _StopKind.dog => SoundCue.shapeSnapChime,
+    });
+  }
+
   void _dispatch() {
-    debugPrint('[journey-feel] dispatch variant=${variant.name}');
     _runNumber++;
+    debugPrint('[journey-feel] dispatch variant=${variant.name}');
     _phase = _Phase.driving;
     _phaseTime = 0;
     _runTime = 0;
@@ -305,6 +432,7 @@ class JourneyFeelGame extends FlameGame {
     _touchCount = 1;
     _honks = 0;
     _sirens = 0;
+    _stopWaits.clear();
     audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
   }
 
@@ -321,6 +449,9 @@ class JourneyFeelGame extends FlameGame {
     _phase = _Phase.quiet;
     _phaseTime = 0;
     _truckX = _truckStartX;
+    for (final stop in _stops) {
+      stop.reset();
+    }
   }
 
   void _resetToAlarm() {
@@ -328,8 +459,12 @@ class JourneyFeelGame extends FlameGame {
     _phaseTime = 0;
     _truckX = _truckStartX;
     _truckVelocity = 0;
+    _revVelocity = 0;
     _alarmTimer = _alarmInterval;
     _touches.clear();
+    for (final stop in _stops) {
+      stop.reset();
+    }
     _publishReadout();
   }
 
@@ -356,23 +491,27 @@ class JourneyFeelGame extends FlameGame {
   }
 
   void _logRun({required bool abandoned}) {
-    final progress = (_truckX - _truckStartX) / (_arriveX - _truckStartX);
     debugPrint(
       '[journey-feel] run=$_runNumber variant=${variant.name} '
       'idle=${idleMode.name} arrived=${!abandoned} '
       'time=${_runTime.toStringAsFixed(1)}s '
+      'stops=[${_stopWaits.join(', ')}] '
       'longestGap=${_longestGap.toStringAsFixed(1)}s '
       'touches=$_touchCount honks=$_honks sirens=$_sirens '
-      'progress=${(progress * 100).round()}%',
+      'progress=${(_progress * 100).round()}%',
     );
   }
 
   void _publishReadout() {
-    final progress = (_truckX - _truckStartX) / (_arriveX - _truckStartX);
+    final where = _isBlocked
+        ? 'stop: ${_blockingStop!.kind.name}'
+        : _phase.name;
+    final time = _runTime.toStringAsFixed(1);
+    final gap = _longestGap.toStringAsFixed(1);
+    final progress = (_progress * 100).round();
     readout.value =
-        '${variant.label} · ${idleMode.label} · ${_phase.name} · '
-        't ${_runTime.toStringAsFixed(1)}s · gap ${_longestGap.toStringAsFixed(1)}s · '
-        'touches $_touchCount · ${(progress * 100).round()}%';
+        '${variant.label} · ${idleMode.label} · $where · '
+        't ${time}s · gap ${gap}s · touches $_touchCount · $progress%';
   }
 
   Offset _toWorld(Offset local) =>
@@ -392,6 +531,12 @@ class JourneyFeelGame extends FlameGame {
     _truckHeight,
   );
 
+  Rect _obstacleRect(_RoadStop stop) => switch (stop.kind) {
+    _StopKind.car => Rect.fromLTWH(stop.x - 140, _truckBottom - 164, 280, 164),
+    _StopKind.light => Rect.fromLTWH(stop.x - 64, _groundTop - 330, 127, 300),
+    _StopKind.dog => Rect.fromLTWH(stop.x - 85, _truckBottom - 176, 170, 176),
+  };
+
   @override
   void render(Canvas canvas) {
     canvas.save();
@@ -403,6 +548,9 @@ class JourneyFeelGame extends FlameGame {
     _renderScenery(canvas);
     _renderStation(canvas);
     _renderRescueSite(canvas);
+    for (final stop in _stops) {
+      _renderStop(canvas, stop);
+    }
     _renderTruck(canvas);
     _renderHints(canvas);
     canvas.restore();
@@ -410,14 +558,36 @@ class JourneyFeelGame extends FlameGame {
     super.render(canvas);
   }
 
+  void _drawSprite(
+    Canvas canvas,
+    String file,
+    Rect rect, {
+    double opacity = 1,
+  }) {
+    final sprite = _sprites[file];
+    if (sprite == null) {
+      return;
+    }
+    sprite.render(
+      canvas,
+      position: Vector2(rect.left, rect.top),
+      size: Vector2(rect.width, rect.height),
+      overridePaint: Paint()
+        ..color = Color.fromRGBO(255, 255, 255, opacity.clamp(0, 1)),
+    );
+  }
+
   void _renderSky(Canvas canvas) {
     final view = Rect.fromLTWH(0, 0, _viewWidth, _logicalHeight);
     canvas.drawRect(view, Paint()..color = const Color(0xFFBFE3F5));
     for (var i = 0; i < 8; i++) {
-      final sprite = _clouds.isEmpty ? null : _clouds[i % _clouds.length];
       final x = i * 900.0 + 120 - _cameraX * 0.3;
       final y = 60.0 + (i % 3) * 55;
-      sprite?.render(canvas, position: Vector2(x, y), size: Vector2(260, 100));
+      _drawSprite(
+        canvas,
+        'fire_station_cloud_${i % 4 + 1}.png',
+        Rect.fromLTWH(x, y, 260, 100),
+      );
     }
     final hills = Paint()..color = const Color(0xFF9BCB8A);
     for (var i = 0; i < 14; i++) {
@@ -450,18 +620,14 @@ class JourneyFeelGame extends FlameGame {
 
   void _renderScenery(Canvas canvas) {
     var index = 0;
-    for (var x = 800.0; x < _arriveX - 200; x += 520) {
-      if (x + 400 < _cameraX || x - 400 > _cameraX + _viewWidth) {
-        index++;
-        continue;
-      }
+    for (var x = 850.0; x < _arriveX - 200; x += 520) {
       if (index.isEven) {
         _renderHouse(canvas, x, index);
       } else {
-        _tree?.render(
+        _drawSprite(
           canvas,
-          position: Vector2(x - 130, _groundTop - 270),
-          size: Vector2(260, 280),
+          'dig_site_tree.png',
+          Rect.fromLTWH(x - 130, _groundTop - 270, 260, 280),
         );
       }
       index++;
@@ -544,35 +710,87 @@ class JourneyFeelGame extends FlameGame {
       ..lineTo(_needBubbleCenter.dx + 80, _needBubbleCenter.dy + 70)
       ..close();
     canvas.drawPath(tail, bubble);
-    _tree?.render(
+    _drawSprite(
       canvas,
-      position: Vector2(_needBubbleCenter.dx - 70, _needBubbleCenter.dy - 80),
-      size: Vector2(140, 151),
+      'dig_site_tree.png',
+      Rect.fromLTWH(
+        _needBubbleCenter.dx - 70,
+        _needBubbleCenter.dy - 80,
+        140,
+        151,
+      ),
     );
-    _cat?.render(
+    _drawSprite(
       canvas,
-      position: Vector2(_needBubbleCenter.dx - 20, _needBubbleCenter.dy - 70),
-      size: Vector2(64, 70),
+      'tabby_cat.png',
+      Rect.fromLTWH(
+        _needBubbleCenter.dx - 20,
+        _needBubbleCenter.dy - 70,
+        64,
+        70,
+      ),
     );
   }
 
   void _renderRescueSite(Canvas canvas) {
-    _tree?.render(
+    _drawSprite(
       canvas,
-      position: Vector2(_siteX - 230, _groundTop - 490),
-      size: Vector2(460, 496),
+      'dig_site_tree.png',
+      Rect.fromLTWH(_siteX - 230, _groundTop - 490, 460, 496),
     );
     final arrived = _phase == _Phase.arrived;
     final hop = arrived ? (math.sin(_phaseTime * 10).abs() * 40) : 0.0;
     final catTop = arrived ? _groundTop - 160 - hop : _groundTop - 400;
     final catX = arrived ? _arriveX + 200 : _siteX - 40;
-    _cat?.render(
-      canvas,
-      position: Vector2(catX, catTop),
-      size: Vector2(120, 130),
-    );
+    _drawSprite(canvas, 'tabby_cat.png', Rect.fromLTWH(catX, catTop, 120, 130));
     if (arrived) {
       _renderConfetti(canvas);
+    }
+  }
+
+  void _renderStop(Canvas canvas, _RoadStop stop) {
+    final rect = _obstacleRect(stop);
+    final t = stop.clearedFor;
+    switch (stop.kind) {
+      case _StopKind.car:
+        final drive = stop.cleared ? t * t * 900 : 0.0;
+        final fade = stop.cleared ? 1 - t / _clearAnimation : 1.0;
+        _drawSprite(
+          canvas,
+          'move_obstacle_car.png',
+          rect.translate(drive, 0),
+          opacity: fade,
+        );
+      case _StopKind.light:
+        _drawSprite(canvas, 'move_obstacle_traffic_light.png', rect);
+        _renderLightState(canvas, rect, green: stop.cleared);
+      case _StopKind.dog:
+        final p = stop.cleared ? (t / _clearAnimation).clamp(0.0, 1.0) : 0.0;
+        final hop = math.sin(p * math.pi) * 90;
+        final fade = 1 - p;
+        _drawSprite(
+          canvas,
+          'move_obstacle_pet.png',
+          rect.translate(p * 60, p * 120 - hop),
+          opacity: fade,
+        );
+    }
+  }
+
+  void _renderLightState(Canvas canvas, Rect rect, {required bool green}) {
+    final unit = rect.width / 127;
+    final off = Paint()..color = const Color(0xCC2A2A2A);
+    final lamps = [57.0, 127.0, 190.0];
+    final lit = green ? 2 : 0;
+    for (var i = 0; i < lamps.length; i++) {
+      if (i == lit) {
+        continue;
+      }
+      canvas.drawCircle(
+        Offset(rect.left + 63 * unit, rect.top + lamps[i] * unit),
+        27 * unit,
+        off,
+      );
     }
   }
 
@@ -599,11 +817,7 @@ class JourneyFeelGame extends FlameGame {
     final bob = moving ? math.sin(_elapsed * 22) * 3 : 0.0;
     final bounce = _honkBounce * 18;
     final rect = _truckRect().translate(0, bob - bounce);
-    _truck?.render(
-      canvas,
-      position: Vector2(rect.left, rect.top),
-      size: Vector2(rect.width, rect.height),
-    );
+    _drawSprite(canvas, 'fire_truck.png', rect);
     final lightsOn = _phase == _Phase.driving || _phase == _Phase.alarm;
     if (lightsOn) {
       final flash = (_elapsed * 6).floor().isEven;
@@ -636,20 +850,21 @@ class JourneyFeelGame extends FlameGame {
       );
       return;
     }
-    final showHint =
-        _phase == _Phase.driving && variant != JourneyVariant.watch && _isIdle;
-    if (!showHint) {
+    if (_phase != _Phase.driving) {
       return;
     }
-    if (variant == JourneyVariant.drag) {
-      final start = Offset(truck.right + 30 + pulse * 40, truck.center.dy);
-      final arrow = Path()
-        ..moveTo(start.dx, start.dy - 45)
-        ..lineTo(start.dx + 70, start.dy)
-        ..lineTo(start.dx, start.dy + 45)
-        ..close();
-      canvas.drawPath(arrow, Paint()..color = const Color(0xDDFFFFFF));
-    } else {
+    final stop = _blockingStop;
+    if (_isBlocked && stop != null && stop.blockedFor >= _stopNudgeAfter) {
+      final obstacle = _obstacleRect(stop);
+      canvas.drawCircle(
+        obstacle.center,
+        obstacle.longestSide * 0.6 + pulse * 25,
+        hintPaint,
+      );
+      return;
+    }
+    final idleHint = !_isBlocked && variant != JourneyVariant.watch && _isIdle;
+    if (idleHint) {
       canvas.drawCircle(
         Offset(truck.center.dx, truck.bottom + 10),
         40 + pulse * 25,

@@ -6,10 +6,11 @@
 // long holds in the top corners so the child can't flip it.
 //
 // Run: fvm flutter run -t lib/prototype/journey_feel_main.dart -d <device>
+// Add --dart-define=JOURNEY_AUTO_DISPATCH=true to skip the Dispatch tap.
 //
 // Parent controls:
-// - Hold the top-left pill for 1.5 s: next variant (A Watch, B Drag, C Hold).
-// - Hold the top-right pill for 1.5 s: toggle idle mode (wait + sirens, creep).
+// - Hold the top-left pill for 1.5 s: next variant (A Watch, C Hold to go, D Tap to rev).
+// - Hold the top-right pill for 1.5 s: toggle idle mode (wait + sirens, creep) and restart.
 // Each finished or abandoned run prints a `[journey-feel]` line to the console.
 
 import 'dart:async';
