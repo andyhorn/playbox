@@ -1,6 +1,6 @@
 # 04 — Worlds Visual & Calm Animation Rollout (Fire Station, Dig Site, Airplane Sky)
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 03
 
 ## Goal
@@ -25,7 +25,7 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
   - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`. **Done:** merged to `main` as `5c66b2f`; the user confirmed the manual checks M3-M6 on 2026-12-10. Part 2 also smooths every scaled sprite and backdrop in the three Worlds (user decision, 2026-12-10); its speed on a physical iPad has not been measured.
 - **04c: Airplane Sky.** Planned in two parts (user decision, 2026-12-10).
   - **Part 1:** the Rive slot, the sprite fit, the spinning propeller and the floating-star celebration. Plan: `docs/plan/2026-12-10-feat-airplane-sky-slot-and-propeller-plan.md`. **Done:** merged to `main` as `1ee84bc`; the user approved the merge on 2026-12-11. No result was reported for the manual checks M1 and M2.
-  - **Part 2:** the art, the painted sky and hills, the painted clouds, stars and ribbons, the Wind-Down fade and the sleep atmosphere. Plan: `docs/plan/2026-12-10-feat-airplane-sky-painted-world-plan.md`. **Built** on `feat/airplane-sky-painted-world` (2026-12-11): the user approved all eight images on the review sheet (M3), and `bash .scratch/playbox-phase-3-polish/verify_04c_part2.sh` passes (SC1-SC6). The manual checks M4 (painted scene, hill seams) and M5 (Wind-Down on the iPad) are still open.
+  - **Part 2:** the art, the painted sky and hills, the painted clouds, stars and ribbons, the Wind-Down fade and the sleep atmosphere. Plan: `docs/plan/2026-12-10-feat-airplane-sky-painted-world-plan.md`. **Done:** merged to `main` as `b1d42e1` (2026-12-11); the user approved all eight images on the review sheet (M3), `bash .scratch/playbox-phase-3-polish/verify_04c_part2.sh` passes (SC1-SC6), and the user elected to forego the manual iPad checks (M4, M5) and mark ticket 04 resolved (2026-12-11).
 
 ### Before planning 04b
 
