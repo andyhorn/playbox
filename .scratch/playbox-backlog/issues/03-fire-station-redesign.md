@@ -1,6 +1,6 @@
 # 03 — Fire Station redesign: drag-the-water, bigger town, interactive tap locations
 
-Status: needs-triage
+Status: ready-for-human
 Type: feature (redesign)
 
 ## Background
@@ -20,3 +20,4 @@ In test play the toddler preferred dragging the water to the fires rather than t
 
 ## Comments
 - Consolidated with former issue 13 (interactive tap locations around the fire truck).
+- Triaged 2026-12-11: promote to epic — brainstorm and split into implementation tickets.

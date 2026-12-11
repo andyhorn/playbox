@@ -1,6 +1,6 @@
 # 04 — Dig Site (construction) redesign: large interactive site with tap-reactive vehicles & equipment
 
-Status: needs-triage
+Status: ready-for-human
 Type: feature (redesign)
 
 ## Goal
@@ -23,3 +23,4 @@ Turn the construction game (Dig Site, `construction_game.dart`) into one large, 
 
 ## Comments
 - Consolidated with former issues 11 (crane tap-to-move items), 12 (excavator tap-to-dig locations), and 15 (one large construction location with many tap interaction points).
+- Triaged 2026-12-11: promote to epic — brainstorm and split into implementation tickets.

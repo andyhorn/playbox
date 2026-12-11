@@ -1,6 +1,6 @@
 # 09 — New game: family identification
 
-Status: needs-triage
+Status: ready-for-human
 Type: new game
 
 ## Idea
@@ -14,3 +14,4 @@ Teach family roles: What is a mommy? What is a daddy? Who is *my* mommy/daddy? W
 - Illustrated families only, or parent-supplied photos? (privacy, storage, Parent Gate)
 
 ## Comments
+- Triaged 2026-12-11: promote to epic — brainstorm family roles and parent-supplied on-device photos vs. illustrations.

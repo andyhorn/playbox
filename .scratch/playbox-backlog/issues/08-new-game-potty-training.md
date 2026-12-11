@@ -11,3 +11,4 @@ Some kind of potty-training support game.
 - Consider reviewing with the child's pediatrician/caregiver materials for tone.
 
 ## Comments
+- Triaged 2026-12-11: keep `needs-info` until concept and caregiver tone are defined.
