@@ -82,6 +82,56 @@ abstract final class WorldAssets {
   static const String moveForestBackdropAsset =
       '$imagePrefix$moveForestBackdrop';
 
+  /// Filename relative to [imagePrefix] for the painted Move & Go city backdrop.
+  static const String moveCityBackdrop = 'move_city_backdrop.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go forest pine prop.
+  static const String moveForestPine = 'move_forest_pine.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go city shop prop.
+  static const String moveCityShop = 'move_city_shop.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go boulder obstacle.
+  static const String moveObstacleBoulder = 'move_obstacle_boulder.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go log obstacle.
+  static const String moveObstacleLog = 'move_obstacle_log.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go branch obstacle.
+  static const String moveObstacleBranch = 'move_obstacle_branch.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go log-arch obstacle.
+  static const String moveObstacleLogArch = 'move_obstacle_log_arch.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go car obstacle.
+  static const String moveObstacleCar = 'move_obstacle_car.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go pet obstacle.
+  static const String moveObstaclePet = 'move_obstacle_pet.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go awning obstacle.
+  static const String moveObstacleAwning = 'move_obstacle_awning.png';
+
+  /// Filename relative to [imagePrefix] for the Move & Go traffic light obstacle.
+  static const String moveObstacleTrafficLight =
+      'move_obstacle_traffic_light.png';
+
+  /// Active Flame sprite filenames loaded by Move & Go.
+  static const List<String> moveAndGoSpriteFiles = [
+    moveForestBackdrop,
+    moveCityBackdrop,
+    moveForestPine,
+    moveCityShop,
+    moveObstacleBoulder,
+    moveObstacleLog,
+    moveObstacleBranch,
+    moveObstacleLogArch,
+    moveObstacleCar,
+    moveObstaclePet,
+    moveObstacleAwning,
+    moveObstacleTrafficLight,
+  ];
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -147,7 +197,7 @@ abstract final class WorldAssets {
 
   /// Bundled Move & Go image asset paths.
   static List<String> get moveAndGoImageAssetPaths => [
-        moveForestBackdropAsset,
+        for (final file in moveAndGoSpriteFiles) imageAssetPath(file),
       ];
 
   /// Every active bundled PNG image used by the Home Hub and active Worlds.

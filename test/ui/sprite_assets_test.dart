@@ -54,6 +54,17 @@ void main() {
       'assets/images/airplane.png',
       'assets/images/shape_sorter_playmat.png',
       'assets/images/move_forest_backdrop.png',
+      'assets/images/move_city_backdrop.png',
+      'assets/images/move_forest_pine.png',
+      'assets/images/move_city_shop.png',
+      'assets/images/move_obstacle_boulder.png',
+      'assets/images/move_obstacle_log.png',
+      'assets/images/move_obstacle_branch.png',
+      'assets/images/move_obstacle_log_arch.png',
+      'assets/images/move_obstacle_car.png',
+      'assets/images/move_obstacle_pet.png',
+      'assets/images/move_obstacle_awning.png',
+      'assets/images/move_obstacle_traffic_light.png',
     ];
 
     expect(
@@ -318,16 +329,18 @@ void main() {
     await tester.pump();
 
     expect(moveAndGoGame.hasForestBackdropLoaded, isTrue);
+    expect(moveAndGoGame.hasCityBackdropLoaded, isTrue);
+    expect(moveAndGoGame.loadedObstacleSpriteCount, equals(8));
 
     final loadedStageAssetPaths = {
       WorldAssets.fireStationBackdropAsset,
       WorldAssets.shapeSorterPlaymatAsset,
-      WorldAssets.moveForestBackdropAsset,
       for (final file in {
         ...fireSpriteFiles,
         ...swayLayerFiles,
         ...digSiteSpriteFiles,
         ...airplaneSpriteFiles,
+        ...WorldAssets.moveAndGoSpriteFiles,
       })
         WorldAssets.imageAssetPath(file),
     };

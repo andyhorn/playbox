@@ -89,14 +89,51 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
   /// Whether the painted Forest Trail backdrop sprite has decoded.
   bool get hasForestBackdropLoaded => _backdrop.hasForestSpriteLoaded;
 
+  /// Whether the painted City Street backdrop sprite has decoded.
+  bool get hasCityBackdropLoaded => _backdrop.hasCitySpriteLoaded;
+
+  /// Number of obstacle sprites currently loaded for Move & Go.
+  int get loadedObstacleSpriteCount => _obstacleComponent.loadedSpriteCount;
+
   /// Preloads the bundled Move & Go sprites and binds them once decoded.
   Future<void> preloadSprites() async {
     try {
-      await images.load(WorldAssets.moveForestBackdrop);
+      await Future.wait([
+        for (final file in WorldAssets.moveAndGoSpriteFiles) images.load(file),
+      ]);
       if (!isMounted) return;
-      _backdrop.bindForestBackdrop(
-        Sprite(images.fromCache(WorldAssets.moveForestBackdrop)),
+      _backdrop.bindSprites(
+        forestBackdrop: Sprite(images.fromCache(WorldAssets.moveForestBackdrop)),
+        cityBackdrop: Sprite(images.fromCache(WorldAssets.moveCityBackdrop)),
+        forestPine: Sprite(images.fromCache(WorldAssets.moveForestPine)),
+        cityShop: Sprite(images.fromCache(WorldAssets.moveCityShop)),
       );
+      _obstacleComponent.bindSprites({
+        MoveAndGoObstacleKind.forestBoulder: Sprite(
+          images.fromCache(WorldAssets.moveObstacleBoulder),
+        ),
+        MoveAndGoObstacleKind.forestLog: Sprite(
+          images.fromCache(WorldAssets.moveObstacleLog),
+        ),
+        MoveAndGoObstacleKind.forestBranch: Sprite(
+          images.fromCache(WorldAssets.moveObstacleBranch),
+        ),
+        MoveAndGoObstacleKind.forestLogArch: Sprite(
+          images.fromCache(WorldAssets.moveObstacleLogArch),
+        ),
+        MoveAndGoObstacleKind.cityCar: Sprite(
+          images.fromCache(WorldAssets.moveObstacleCar),
+        ),
+        MoveAndGoObstacleKind.cityPet: Sprite(
+          images.fromCache(WorldAssets.moveObstaclePet),
+        ),
+        MoveAndGoObstacleKind.cityAwning: Sprite(
+          images.fromCache(WorldAssets.moveObstacleAwning),
+        ),
+        MoveAndGoObstacleKind.cityTrafficLight: Sprite(
+          images.fromCache(WorldAssets.moveObstacleTrafficLight),
+        ),
+      });
     } on Object {
       // Headless or asset-free test environments fall back to procedural art.
     }
@@ -302,14 +339,28 @@ class AdventurePathBackdrop extends Component {
   final double Function() nightness;
 
   Sprite? _forestBackdropSprite;
+  Sprite? _cityBackdropSprite;
+  Sprite? _forestPineSprite;
+  Sprite? _cityShopSprite;
   double _scrollDistance = 0;
 
   /// Whether the painted Forest Trail backdrop sprite is bound.
   bool get hasForestSpriteLoaded => _forestBackdropSprite != null;
 
-  /// Binds the decoded painted Forest Trail backdrop [sprite].
-  void bindForestBackdrop(Sprite sprite) {
-    _forestBackdropSprite = sprite;
+  /// Whether the painted City Street backdrop sprite is bound.
+  bool get hasCitySpriteLoaded => _cityBackdropSprite != null;
+
+  /// Binds the decoded painted Move & Go backdrop and roadside prop sprites.
+  void bindSprites({
+    required Sprite forestBackdrop,
+    required Sprite cityBackdrop,
+    required Sprite forestPine,
+    required Sprite cityShop,
+  }) {
+    _forestBackdropSprite = forestBackdrop;
+    _cityBackdropSprite = cityBackdrop;
+    _forestPineSprite = forestPine;
+    _cityShopSprite = cityShop;
   }
   double _cloudOffset = 0;
 
@@ -350,6 +401,9 @@ class AdventurePathBackdrop extends Component {
     final useForestSprite =
         controller.environment == MoveAndGoEnvironment.forestTrail &&
         _forestBackdropSprite != null;
+    final useCitySprite =
+        controller.environment == MoveAndGoEnvironment.cityStreet &&
+        _cityBackdropSprite != null;
 
     if (useForestSprite) {
       _forestBackdropSprite!.render(
@@ -359,6 +413,19 @@ class AdventurePathBackdrop extends Component {
       );
       _renderForestPath(canvas, size, horizonY, sleeping);
       _renderScrollingTrees(canvas, size, horizonY, sleeping);
+      return;
+    }
+
+    if (useCitySprite) {
+      // Shift city backdrop slightly upward so its avenue horizon aligns with horizonY.
+      _cityBackdropSprite!.render(
+        canvas,
+        position: Vector2(0, -135),
+        size: Vector2(size.width, size.height + 135),
+        overridePaint: WorldAssets.spritePaint(nightness: nightness()),
+      );
+      _renderCityRoadDashes(canvas, size, horizonY, sleeping);
+      _renderScrollingCityBuildings(canvas, size, horizonY, sleeping);
       return;
     }
 
@@ -538,6 +605,25 @@ class AdventurePathBackdrop extends Component {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4 * scale.clamp(0.45, 1.25);
 
+      final shopSprite = _cityShopSprite;
+      if (shopSprite != null) {
+        final shopW = 190 * scale;
+        final shopH = 268 * scale;
+        final lateralOffset = roadHalfWidth + 145 * scale;
+        final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+          ..color = Color.fromRGBO(255, 255, 255, alpha);
+        for (final side in const [-1.0, 1.0]) {
+          shopSprite.render(
+            canvas,
+            position: Vector2(cx + side * lateralOffset, baseY + 16 * scale),
+            size: Vector2(shopW, shopH),
+            anchor: Anchor.bottomCenter,
+            overridePaint: spritePaint,
+          );
+        }
+        continue;
+      }
+
       for (final side in const [-1.0, 1.0]) {
         final paletteIdx = ((itemIndex + (side > 0 ? 1 : 0)) % 3 + 3) % 3;
         final (rawCanopy, rawHighlight) = canopyPalette[paletteIdx];
@@ -551,6 +637,21 @@ class AdventurePathBackdrop extends Component {
           ..color = _withAlpha(highlightColor, alpha);
 
         final pos = Offset(cx + side * lateralOffset, baseY - 34 * scale);
+        final pineSprite = _forestPineSprite;
+        if (pineSprite != null) {
+          final w = 156 * scale;
+          final h = 204 * scale;
+          final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+            ..color = Color.fromRGBO(255, 255, 255, alpha);
+          pineSprite.render(
+            canvas,
+            position: Vector2(pos.dx, baseY + 46 * scale),
+            size: Vector2(w, h),
+            anchor: Anchor.bottomCenter,
+            overridePaint: spritePaint,
+          );
+          continue;
+        }
         final trunkRect = RRect.fromRectAndRadius(
           Rect.fromCenter(
             center: pos.translate(0, 34 * scale),
@@ -686,10 +787,20 @@ class AdventurePathBackdrop extends Component {
         ..strokeWidth = 12,
     );
 
-    // Scrolling dashed yellow center lane divider
+    _renderCityRoadDashes(canvas, size, horizonY, sleeping);
+  }
+
+  void _renderCityRoadDashes(
+    Canvas canvas,
+    Size size,
+    double horizonY,
+    bool sleeping,
+  ) {
+    final cx = size.width / 2;
+    final scrollOffset = _scrollDistance % 1.0;
     final dashColor = sleeping
         ? stage.dimGroundForWindDown(const Color(0xFFFFD54F))
-        : const Color(0xFFFFD54F);
+        : const Color(0xFFE6C888);
 
     for (var i = 0; i < 6; i++) {
       final t = (i / 6.0 + scrollOffset / 6.0) % 1.0;
@@ -748,6 +859,25 @@ class AdventurePathBackdrop extends Component {
         ..color = _withAlpha(_outlineColor, alpha)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4 * scale.clamp(0.45, 1.25);
+
+      final shopSprite = _cityShopSprite;
+      if (shopSprite != null) {
+        final shopW = 190 * scale;
+        final shopH = 268 * scale;
+        final lateralOffset = roadHalfWidth + 145 * scale;
+        final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+          ..color = Color.fromRGBO(255, 255, 255, alpha);
+        for (final side in const [-1.0, 1.0]) {
+          shopSprite.render(
+            canvas,
+            position: Vector2(cx + side * lateralOffset, baseY + 16 * scale),
+            size: Vector2(shopW, shopH),
+            anchor: Anchor.bottomCenter,
+            overridePaint: spritePaint,
+          );
+        }
+        continue;
+      }
       final windowPaint = Paint()..color = _withAlpha(baseWindowColor, alpha);
       final lampPostPaint = Paint()
         ..color = _withAlpha(baseLampPostColor, alpha)
@@ -844,7 +974,16 @@ class MoveAndGoObstacleComponent extends PositionComponent {
   /// Move & Go controller supplying active Prompt direction, obstacle kind, and approach progress.
   final MoveAndGoController controller;
 
+  Map<MoveAndGoObstacleKind, Sprite> _sprites = const {};
   double _elapsed = 0;
+
+  /// Number of obstacle sprites currently bound for rendering.
+  int get loadedSpriteCount => _sprites.length;
+
+  /// Binds decoded obstacle [sprites] keyed by [MoveAndGoObstacleKind].
+  void bindSprites(Map<MoveAndGoObstacleKind, Sprite> sprites) {
+    _sprites = sprites;
+  }
 
   /// Current world Y coordinate of the approaching obstacle's ground contact point.
   double get currentObstacleY =>
@@ -898,34 +1037,44 @@ class MoveAndGoObstacleComponent extends PositionComponent {
       canvas.translate(cx + nudgeAside, obstacleY + swayY);
       canvas.scale(obstacleScale, obstacleScale);
 
-      switch (kind) {
-        case MoveAndGoObstacleKind.forestLog:
-          _renderForestLog(canvas);
-        case MoveAndGoObstacleKind.forestBranch:
-          _renderForestBranch(canvas);
-        case MoveAndGoObstacleKind.forestLogArch:
-          _renderForestLogArch(canvas);
-        case MoveAndGoObstacleKind.forestBoulder:
-          _renderForestBoulder(
-            canvas,
-            onRightSide: direction == MoveDirection.left,
-          );
-        case MoveAndGoObstacleKind.cityCar:
-          _renderCityCar(
-            canvas,
-            onRightSide: direction == MoveDirection.left,
-          );
-        case MoveAndGoObstacleKind.cityPerson:
-          _renderCityPerson(
-            canvas,
-            onRightSide: direction == MoveDirection.left,
-          );
-        case MoveAndGoObstacleKind.cityPet:
-          _renderCityPet(canvas);
-        case MoveAndGoObstacleKind.cityAwning:
-          _renderCityAwning(canvas);
-        case MoveAndGoObstacleKind.cityTrafficLight:
-          _renderCityTrafficLight(canvas);
+      final obstacleSprite = _sprites[kind];
+      if (obstacleSprite != null) {
+        _renderObstacleSprite(
+          canvas,
+          kind,
+          obstacleSprite,
+          onRightSide: direction == MoveDirection.left,
+        );
+      } else {
+        switch (kind) {
+          case MoveAndGoObstacleKind.forestLog:
+            _renderForestLog(canvas);
+          case MoveAndGoObstacleKind.forestBranch:
+            _renderForestBranch(canvas);
+          case MoveAndGoObstacleKind.forestLogArch:
+            _renderForestLogArch(canvas);
+          case MoveAndGoObstacleKind.forestBoulder:
+            _renderForestBoulder(
+              canvas,
+              onRightSide: direction == MoveDirection.left,
+            );
+          case MoveAndGoObstacleKind.cityCar:
+            _renderCityCar(
+              canvas,
+              onRightSide: direction == MoveDirection.left,
+            );
+          case MoveAndGoObstacleKind.cityPerson:
+            _renderCityPerson(
+              canvas,
+              onRightSide: direction == MoveDirection.left,
+            );
+          case MoveAndGoObstacleKind.cityPet:
+            _renderCityPet(canvas);
+          case MoveAndGoObstacleKind.cityAwning:
+            _renderCityAwning(canvas);
+          case MoveAndGoObstacleKind.cityTrafficLight:
+            _renderCityTrafficLight(canvas);
+        }
       }
 
       if (obstacleAlpha < 0.99) {
@@ -948,6 +1097,81 @@ class MoveAndGoObstacleComponent extends PositionComponent {
       return (1.0 - (p - 1.05) / 0.35).clamp(0.0, 1.0);
     }
     return 1.0;
+  }
+
+  void _renderObstacleSprite(
+    Canvas canvas,
+    MoveAndGoObstacleKind kind,
+    Sprite sprite, {
+    required bool onRightSide,
+  }) {
+    final sideX = onRightSide ? 116.0 : -116.0;
+    final (pos, spriteSize, anchor, flipX) = switch (kind) {
+      MoveAndGoObstacleKind.forestBoulder => (
+          Vector2(sideX, 8),
+          Vector2(210, 166),
+          Anchor.bottomCenter,
+          false,
+        ),
+      MoveAndGoObstacleKind.forestLog => (
+          Vector2(0, 12),
+          Vector2(300, 164),
+          Anchor.bottomCenter,
+          false,
+        ),
+      MoveAndGoObstacleKind.forestBranch => (
+          Vector2(0, -172),
+          Vector2(360, 154),
+          Anchor.center,
+          false,
+        ),
+      MoveAndGoObstacleKind.forestLogArch => (
+          Vector2(0, 14),
+          Vector2(340, 185),
+          Anchor.bottomCenter,
+          false,
+        ),
+      MoveAndGoObstacleKind.cityCar => (
+          Vector2(sideX, 8),
+          Vector2(236, 138),
+          Anchor.bottomCenter,
+          onRightSide,
+        ),
+      MoveAndGoObstacleKind.cityPet => (
+          Vector2(0, 10),
+          Vector2(180, 187),
+          Anchor.bottomCenter,
+          false,
+        ),
+      MoveAndGoObstacleKind.cityAwning => (
+          Vector2(0, -172),
+          Vector2(360, 220),
+          Anchor.center,
+          false,
+        ),
+      MoveAndGoObstacleKind.cityTrafficLight => (
+          Vector2(0, 10),
+          Vector2(106, 250),
+          Anchor.bottomCenter,
+          false,
+        ),
+      MoveAndGoObstacleKind.cityPerson => (
+          Vector2(sideX, 8),
+          Vector2(180, 180),
+          Anchor.bottomCenter,
+          false,
+        ),
+    };
+
+    if (flipX) {
+      canvas.save();
+      canvas.translate(pos.x, pos.y);
+      canvas.scale(-1, 1);
+      sprite.render(canvas, size: spriteSize, anchor: anchor);
+      canvas.restore();
+    } else {
+      sprite.render(canvas, position: pos, size: spriteSize, anchor: anchor);
+    }
   }
 
   void _renderForestBoulder(Canvas canvas, {required bool onRightSide}) {
