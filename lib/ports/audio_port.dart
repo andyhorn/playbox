@@ -36,6 +36,12 @@ enum SoundCue {
   /// Fire Truck siren cue.
   fireTruckSiren,
 
+  /// Fire Truck horn honk cue, played when the cab is tapped.
+  fireTruckHorn,
+
+  /// Fire Truck ladder cue, played as the ladder raises.
+  fireTruckLadder,
+
   /// Fire Station water spray cue.
   waterSpray,
 

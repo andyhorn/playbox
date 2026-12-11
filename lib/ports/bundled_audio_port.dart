@@ -37,6 +37,8 @@ class BundledAudioPort implements AudioPort {
     SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
     SoundCue.windDownChime => 'assets/audio/wind_down_chime.wav',
     SoundCue.fireTruckSiren => 'assets/audio/fire_truck_siren.wav',
+    SoundCue.fireTruckHorn => 'assets/audio/fire_truck_horn.wav',
+    SoundCue.fireTruckLadder => 'assets/audio/fire_truck_ladder.wav',
     SoundCue.waterSpray => 'assets/audio/water_spray.wav',
     SoundCue.catMeow => 'assets/audio/cat_meow.wav',
     SoundCue.hydrantSplash => 'assets/audio/hydrant_splash.wav',

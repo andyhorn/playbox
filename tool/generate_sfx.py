@@ -285,6 +285,22 @@ def cue_fire_truck_siren(rng):
     return lowpass(wail, 2200)
 
 
+def cue_fire_truck_horn(rng):
+    out = silence(0.5)
+    for start in (0.0, 0.24):
+        for freq in (330, 415):
+            add(out, beep(freq, 0.2), start, 0.5)
+    return lowpass(out, 1800)
+
+
+def cue_fire_truck_ladder(rng):
+    out = silence(0.62)
+    for k in range(6):
+        add(out, knock(660 + 60 * k, 0.08), 0.08 * k, 0.7)
+    add(out, tone(988, 0.3, CELESTA, tau=0.1), 0.48, 0.5)
+    return out
+
+
 def cue_water_spray(rng):
     seconds = 0.55
     hiss = bandpass(noise(rng, seconds), 700, 3200)
@@ -432,6 +448,8 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
+    "fire_truck_horn": (cue_fire_truck_horn, 11025, 0.240),
+    "fire_truck_ladder": (cue_fire_truck_ladder, 13671, 0.180),
     "fire_truck_siren": (cue_fire_truck_siren, 14332, 0.305),
     "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
