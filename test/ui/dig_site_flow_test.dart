@@ -202,7 +202,7 @@ void main() {
 
       final game = await _enterDigSite(tester, audio: audio, clock: clock);
 
-      expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+      expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
       expect(find.byType(DigSiteStage), findsOneWidget);
       expect(find.byType(Text), findsNothing);
       expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);

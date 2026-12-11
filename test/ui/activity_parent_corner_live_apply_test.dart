@@ -144,7 +144,7 @@ void main() {
   testWidgets(
     'Letter Find pauses timers & speech while Parent Corner is open and live-applies Letter Case and Letter Prompt Mode on close',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      await tester.binding.setSurfaceSize(const Size(1366, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final store = InMemorySettingsStore();
@@ -239,7 +239,7 @@ void main() {
   testWidgets(
     'Number Find smart Number Range: expands without reset, narrows without reset if 1-5, and swaps immediately + speaks if 6-10 is on screen',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      await tester.binding.setSurfaceSize(const Size(1366, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final store = InMemorySettingsStore();
@@ -354,7 +354,7 @@ void main() {
   testWidgets(
     'Count Play pauses while Parent Corner is open and live-applies Number Range smartly on close',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      await tester.binding.setSurfaceSize(const Size(1366, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final store = InMemorySettingsStore();
@@ -459,7 +459,7 @@ void main() {
   testWidgets(
     'PlayboxApp wires ActivitySettingsController into ParentCornerOverlay and keeps Wind-Down ticking while open',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      await tester.binding.setSurfaceSize(const Size(1366, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final store = InMemorySettingsStore();
@@ -519,7 +519,7 @@ void main() {
   testWidgets(
     'Letter Find waking up from Wind-Down in Parent Corner speaks fresh prompt upon closing Parent Corner',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      await tester.binding.setSurfaceSize(const Size(1366, 1200));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final store = InMemorySettingsStore();

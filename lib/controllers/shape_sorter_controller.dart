@@ -46,6 +46,29 @@ enum SorterShapeKind {
   oval,
 }
 
+/// Spoken name cue for [kind], played when that shape snaps into place.
+SoundCue voiceCueForShape(SorterShapeKind kind) => switch (kind) {
+      SorterShapeKind.circle => SoundCue.voiceShapeCircle,
+      SorterShapeKind.square => SoundCue.voiceShapeSquare,
+      SorterShapeKind.triangle => SoundCue.voiceShapeTriangle,
+      SorterShapeKind.star => SoundCue.voiceShapeStar,
+      SorterShapeKind.heart => SoundCue.voiceShapeHeart,
+      SorterShapeKind.diamond => SoundCue.voiceShapeDiamond,
+      SorterShapeKind.hexagon => SoundCue.voiceShapeHexagon,
+      SorterShapeKind.moon => SoundCue.voiceShapeMoon,
+      SorterShapeKind.cloud => SoundCue.voiceShapeCloud,
+      SorterShapeKind.flower => SoundCue.voiceShapeFlower,
+      SorterShapeKind.plus => SoundCue.voiceShapePlus,
+      SorterShapeKind.oval => SoundCue.voiceShapeOval,
+    };
+
+/// Spoken praise cues rotated on each completed board.
+const List<SoundCue> boardPraiseCues = [
+  SoundCue.voicePraiseYouDidIt,
+  SoundCue.voicePraiseNiceJob,
+  SoundCue.voicePraiseWayToGo,
+];
+
 /// Visual effect types emitted by [ShapeSorterController] for the Flame canvas.
 enum ShapeSorterEffectType {
   /// Sparkle burst emitted when a shape magnetically snaps into its cutout.
@@ -250,6 +273,7 @@ class ShapeSorterController extends ChangeNotifier {
   }
 
   final AudioPort _audio;
+  int _completedBoards = 0;
   final Clock _clock;
   final ParentSettingsController _parentSettings;
   final math.Random _random;
@@ -594,6 +618,12 @@ class ShapeSorterController extends ChangeNotifier {
     _clearHints();
 
     _audio.play(SoundCue.shapeSnapChime, intensity: SoundIntensity.standard);
+    if (!_parentSettings.windDownActive) {
+      _audio.play(
+        voiceCueForShape(shape),
+        intensity: SoundIntensity.spokenPrompt,
+      );
+    }
     _effectsController.add(
       ShapeSorterEffectEvent(
         type: ShapeSorterEffectType.shapeSnapped,
@@ -621,6 +651,11 @@ class ShapeSorterController extends ChangeNotifier {
       SoundCue.celebrationFanfare,
       intensity: SoundIntensity.loudAlert,
     );
+    _audio.play(
+      boardPraiseCues[_completedBoards % boardPraiseCues.length],
+      intensity: SoundIntensity.spokenPrompt,
+    );
+    _completedBoards++;
     _effectsController.add(
       ShapeSorterEffectEvent(
         type: ShapeSorterEffectType.boardCelebration,

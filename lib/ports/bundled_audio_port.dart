@@ -49,6 +49,26 @@ class BundledAudioPort implements AudioPort {
         SoundCue.activityCountPop => 'assets/audio/activity_count_pop.wav',
         SoundCue.activityRoundFinaleChime =>
           'assets/audio/activity_round_finale_chime.wav',
+        SoundCue.voiceGreetingFireStation => 'assets/audio/voice_greeting_fire_station.wav',
+        SoundCue.voiceGreetingDigSite => 'assets/audio/voice_greeting_dig_site.wav',
+        SoundCue.voiceGreetingAirplaneSky => 'assets/audio/voice_greeting_airplane_sky.wav',
+        SoundCue.voiceGreetingShapeSorter => 'assets/audio/voice_greeting_shape_sorter.wav',
+        SoundCue.voiceGreetingMoveAndGo => 'assets/audio/voice_greeting_move_and_go.wav',
+        SoundCue.voiceShapeCircle => 'assets/audio/voice_shape_circle.wav',
+        SoundCue.voiceShapeSquare => 'assets/audio/voice_shape_square.wav',
+        SoundCue.voiceShapeTriangle => 'assets/audio/voice_shape_triangle.wav',
+        SoundCue.voiceShapeStar => 'assets/audio/voice_shape_star.wav',
+        SoundCue.voiceShapeHeart => 'assets/audio/voice_shape_heart.wav',
+        SoundCue.voiceShapeDiamond => 'assets/audio/voice_shape_diamond.wav',
+        SoundCue.voiceShapeHexagon => 'assets/audio/voice_shape_hexagon.wav',
+        SoundCue.voiceShapeMoon => 'assets/audio/voice_shape_moon.wav',
+        SoundCue.voiceShapeCloud => 'assets/audio/voice_shape_cloud.wav',
+        SoundCue.voiceShapeFlower => 'assets/audio/voice_shape_flower.wav',
+        SoundCue.voiceShapePlus => 'assets/audio/voice_shape_plus.wav',
+        SoundCue.voiceShapeOval => 'assets/audio/voice_shape_oval.wav',
+        SoundCue.voicePraiseYouDidIt => 'assets/audio/voice_praise_you_did_it.wav',
+        SoundCue.voicePraiseNiceJob => 'assets/audio/voice_praise_nice_job.wav',
+        SoundCue.voicePraiseWayToGo => 'assets/audio/voice_praise_way_to_go.wav',
       };
 
   @override

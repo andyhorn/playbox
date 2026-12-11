@@ -119,6 +119,66 @@ enum SoundCue {
 
   /// Joyful finale chime after completing a 5-prompt Activity mini-round.
   activityRoundFinaleChime,
+
+  /// Spoken "Fire Station" greeting on entering the destination.
+  voiceGreetingFireStation,
+
+  /// Spoken "Dig Site" greeting on entering the destination.
+  voiceGreetingDigSite,
+
+  /// Spoken "Airplane Sky" greeting on entering the destination.
+  voiceGreetingAirplaneSky,
+
+  /// Spoken "Shape Sorter" greeting on entering the destination.
+  voiceGreetingShapeSorter,
+
+  /// Spoken "Move and Go" greeting on entering the destination.
+  voiceGreetingMoveAndGo,
+
+  /// Spoken "Circle!" when a Shape Sorter shape snaps into place.
+  voiceShapeCircle,
+
+  /// Spoken "Square!" when a Shape Sorter shape snaps into place.
+  voiceShapeSquare,
+
+  /// Spoken "Triangle!" when a Shape Sorter shape snaps into place.
+  voiceShapeTriangle,
+
+  /// Spoken "Star!" when a Shape Sorter shape snaps into place.
+  voiceShapeStar,
+
+  /// Spoken "Heart!" when a Shape Sorter shape snaps into place.
+  voiceShapeHeart,
+
+  /// Spoken "Diamond!" when a Shape Sorter shape snaps into place.
+  voiceShapeDiamond,
+
+  /// Spoken "Hexagon!" when a Shape Sorter shape snaps into place.
+  voiceShapeHexagon,
+
+  /// Spoken "Moon!" when a Shape Sorter shape snaps into place.
+  voiceShapeMoon,
+
+  /// Spoken "Cloud!" when a Shape Sorter shape snaps into place.
+  voiceShapeCloud,
+
+  /// Spoken "Flower!" when a Shape Sorter shape snaps into place.
+  voiceShapeFlower,
+
+  /// Spoken "Plus!" when a Shape Sorter shape snaps into place.
+  voiceShapePlus,
+
+  /// Spoken "Oval!" when a Shape Sorter shape snaps into place.
+  voiceShapeOval,
+
+  /// Spoken "You did it!" praise when a Shape Sorter board is completed.
+  voicePraiseYouDidIt,
+
+  /// Spoken "Nice job!" praise when a Shape Sorter board is completed.
+  voicePraiseNiceJob,
+
+  /// Spoken "Way to go!" praise when a Shape Sorter board is completed.
+  voicePraiseWayToGo,
 }
 
 /// Edge port for playing bundled offline sound effects.

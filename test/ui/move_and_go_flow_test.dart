@@ -243,7 +243,7 @@ void main() {
 
       final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
 
-      expect(audio.played.single.cue, equals(SoundCue.moveAndGoEntry));
+      expect(audio.played.first.cue, equals(SoundCue.moveAndGoEntry));
       expect(find.byType(MoveAndGoStage), findsOneWidget);
       expect(find.byType(Text), findsNothing);
       expect(
@@ -927,7 +927,7 @@ void main() {
       await tester.tapAt(game.controller.runnerPosition);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played, hasLength(1));
-      expect(audio.played.single.volume, closeTo(0.65, 0.001));
+      expect(audio.played.single.volume, closeTo(0.5, 0.001));
 
       for (var step = 1; step <= 3; step++) {
         await _tapArrow(tester, game.controller.currentDirection);

@@ -84,6 +84,7 @@ class PlayboxController extends ChangeNotifier {
       _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
     } else {
       _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
+      _audio.play(world.greetingVoice, intensity: SoundIntensity.spokenPrompt);
     }
     _activeDestination = ActiveWorld(world);
     notifyListeners();

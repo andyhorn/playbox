@@ -166,7 +166,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.length, equals(1));
+    expect(audio.played.length, equals(2));
     expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(GameWidget<ConstructionGame>), findsOneWidget);
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
@@ -324,8 +324,8 @@ void main() {
         await tester.pump();
         await pumpStorybookFade(tester);
 
-        expect(audio.played.length, equals(1));
-        expect(audio.played.single.cue, equals(expectedCue));
+        expect(audio.played.length, equals(2));
+        expect(audio.played.first.cue, equals(expectedCue));
         expect(find.byType(stageType), findsOneWidget);
         expect(find.byType(Text), findsNothing);
         expect(find.bySemanticsLabel('Parent Gate'), findsOneWidget);
@@ -520,18 +520,23 @@ void main() {
       await tester.pump();
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(audio.played, isEmpty);
+      // The siren stays silent in Quiet Mode; only the softened greeting plays.
+      expect(audio.played, hasLength(1));
+      expect(audio.played.single.cue, equals(SoundCue.voiceGreetingFireStation));
+      expect(audio.played.single.intensity, equals(SoundIntensity.spokenPrompt));
+      expect(audio.played.single.volume, lessThanOrEqualTo(0.5));
 
       await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
+      audio.played.clear();
       await tester.tap(find.bySemanticsLabel('Dig Site'));
       await tester.pump();
       await tester.pump();
       await pumpStorybookFade(tester);
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(audio.played.length, equals(1));
+      expect(audio.played.length, equals(2));
       expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
       expect(audio.played.first.volume, lessThan(0.5));
     },
@@ -869,8 +874,8 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.length, equals(1));
-    expect(audio.played.single.cue, equals(SoundCue.fireStationEntry));
+    expect(audio.played.length, equals(2));
+    expect(audio.played.first.cue, equals(SoundCue.fireStationEntry));
     expect(find.byType(FireStationStage), findsOneWidget);
     expect(find.byType(DigSiteStage), findsNothing);
   });
@@ -960,7 +965,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(DigSiteStage), findsOneWidget);
   });
 
@@ -1073,7 +1078,7 @@ void main() {
     await tester.pump();
     await pumpStorybookFade(tester);
 
-    expect(audio.played.single.cue, equals(SoundCue.digSiteEntry));
+    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
     expect(find.byType(DigSiteStage), findsOneWidget);
   });
 

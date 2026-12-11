@@ -257,7 +257,7 @@ void main() {
       expect(find.bySemanticsLabel('Fly Up'), findsNothing);
       expect(find.bySemanticsLabel('Fly Down'), findsNothing);
       expect(find.byType(Text), findsNothing);
-      expect(audio.played.last.cue, equals(SoundCue.airplaneSkyEntry));
+      expect(audio.played.first.cue, equals(SoundCue.airplaneSkyEntry));
       expect(game.controller.touchSlop, closeTo(18.0, 0.01));
 
       expect(

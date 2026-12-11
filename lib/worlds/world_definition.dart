@@ -28,6 +28,7 @@ class WorldDefinition {
     required this.accessibilityLabel,
     required this.entrySound,
     required this.entrySoundIntensity,
+    required this.greetingVoice,
     required this.primaryColor,
     required this.accentColor,
     required this.skyColor,
@@ -47,6 +48,9 @@ class WorldDefinition {
 
   /// Intensity category used to route [entrySound] through Quiet Mode.
   final SoundIntensity entrySoundIntensity;
+
+  /// Spoken greeting played after [entrySound]; silenced during Wind-Down.
+  final SoundCue greetingVoice;
 
   /// Primary theme color for controls and accents.
   final Color primaryColor;
@@ -76,6 +80,7 @@ abstract final class WorldRegistry {
       accessibilityLabel: 'Fire Station',
       entrySound: SoundCue.fireStationEntry,
       entrySoundIntensity: SoundIntensity.loudAlert,
+      greetingVoice: SoundCue.voiceGreetingFireStation,
       primaryColor: Color(0xFFE53935),
       accentColor: Color(0xFFFFB300),
       skyColor: Color(0xFF90CAF9),
@@ -86,6 +91,7 @@ abstract final class WorldRegistry {
       accessibilityLabel: 'Dig Site',
       entrySound: SoundCue.digSiteEntry,
       entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingDigSite,
       primaryColor: Color(0xFFF9A825),
       accentColor: Color(0xFF5D4037),
       skyColor: Color(0xFFB3E5FC),
@@ -96,6 +102,7 @@ abstract final class WorldRegistry {
       accessibilityLabel: 'Airplane Sky',
       entrySound: SoundCue.airplaneSkyEntry,
       entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingAirplaneSky,
       primaryColor: Color(0xFF1E88E5),
       accentColor: Color(0xFFFFCA28),
       skyColor: Color(0xFF81D4FA),
@@ -106,6 +113,7 @@ abstract final class WorldRegistry {
       accessibilityLabel: 'Shape Sorter',
       entrySound: SoundCue.shapeSorterEntry,
       entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingShapeSorter,
       primaryColor: Color(0xFF8E24AA),
       accentColor: Color(0xFFFF7043),
       skyColor: Color(0xFFFFE0B2),
@@ -116,6 +124,7 @@ abstract final class WorldRegistry {
       accessibilityLabel: 'Move & Go',
       entrySound: SoundCue.moveAndGoEntry,
       entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingMoveAndGo,
       primaryColor: Color(0xFF43A047),
       accentColor: Color(0xFFFF5252),
       skyColor: Color(0xFFA5D6A7),

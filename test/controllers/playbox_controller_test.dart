@@ -56,9 +56,28 @@ void main() {
     controller.enterWorld(WorldId.fireStation);
 
     expect(controller.activeWorld?.id, equals(WorldId.fireStation));
-    expect(audio.played.length, equals(1));
+    expect(audio.played.length, equals(2));
     expect(audio.played.first.cue, equals(SoundCue.fireStationEntry));
     expect(audio.played.first.intensity, equals(SoundIntensity.loudAlert));
+    expect(audio.played.last.cue, equals(SoundCue.voiceGreetingFireStation));
+    expect(audio.played.last.intensity, equals(SoundIntensity.spokenPrompt));
+  });
+
+  test('every World greets the child by name with a spoken prompt', () {
+    final greetings = {
+      WorldId.fireStation: SoundCue.voiceGreetingFireStation,
+      WorldId.digSite: SoundCue.voiceGreetingDigSite,
+      WorldId.airplaneSky: SoundCue.voiceGreetingAirplaneSky,
+      WorldId.shapeSorter: SoundCue.voiceGreetingShapeSorter,
+      WorldId.moveAndGo: SoundCue.voiceGreetingMoveAndGo,
+    };
+    for (final entry in greetings.entries) {
+      final audio = _FakeAudioPort();
+      final controller = PlayboxController(audio: audio);
+      controller.enterWorld(entry.key);
+      expect(audio.played.last.cue, equals(entry.value));
+      expect(audio.played.last.intensity, equals(SoundIntensity.spokenPrompt));
+    }
   });
 
   test('entering each Phase 2 destination plays its entry cue and returns to Home Hub cleanly', () {
@@ -76,9 +95,9 @@ void main() {
       controller.enterWorld(id);
       expect(controller.activeWorld?.id, equals(id));
       expect(controller.activeWorld?.accessibilityLabel, equals(label));
-      expect(audio.played.length, equals(1));
-      expect(audio.played.single.cue, equals(expectedCue));
-      expect(audio.played.single.intensity, equals(SoundIntensity.standard));
+      expect(audio.played.length, equals(2));
+      expect(audio.played.first.cue, equals(expectedCue));
+      expect(audio.played.first.intensity, equals(SoundIntensity.standard));
 
       controller.returnToHomeHub();
       expect(controller.activeWorld, isNull);
@@ -91,8 +110,8 @@ void main() {
 
     controller.enterWorld(WorldId.digSite);
     expect(controller.activeWorld?.id, equals(WorldId.digSite));
-    expect(audio.played.last.cue, equals(SoundCue.digSiteEntry));
-    expect(audio.played.last.intensity, equals(SoundIntensity.standard));
+    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
+    expect(audio.played.first.intensity, equals(SoundIntensity.standard));
 
     controller.returnToHomeHub();
     expect(controller.activeWorld, isNull);
@@ -116,6 +135,11 @@ void main() {
     expect(audio.played.length, equals(1));
     expect(audio.played.first.cue, equals(SoundCue.windDownChime));
     expect(audio.played.first.intensity, equals(SoundIntensity.standard));
+    expect(
+      audio.played.map((p) => p.intensity),
+      isNot(contains(SoundIntensity.spokenPrompt)),
+      reason: 'entry greetings are suppressed during Wind-Down',
+    );
   });
 
   test('enterWorld is ignored while a world is active', () {
@@ -128,7 +152,7 @@ void main() {
     controller.enterWorld(WorldId.digSite);
 
     expect(controller.activeWorld?.id, equals(WorldId.fireStation));
-    expect(audio.played.length, equals(1));
+    expect(audio.played.length, equals(2));
     expect(notifications, equals(0));
   });
 

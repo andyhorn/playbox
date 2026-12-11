@@ -185,7 +185,7 @@ void main() {
       expect(celebrationOverlays.single.priority, equals(22));
       expect(game.controller.pieces, hasLength(3));
       expect(game.controller.cutouts, hasLength(3));
-      expect(audio.played.single.cue, equals(SoundCue.shapeSorterEntry));
+      expect(audio.played.first.cue, equals(SoundCue.shapeSorterEntry));
     },
   );
 
@@ -243,7 +243,7 @@ void main() {
         game.controller.pieceFor(firstPiece.shape).position,
         equals(matchingCutout.position),
       );
-      expect(audio.played.single.cue, equals(SoundCue.shapeSnapChime));
+      expect(audio.played.first.cue, equals(SoundCue.shapeSnapChime));
       expect(
         game.world.children.whereType<ParticleSystemComponent>(),
         isNotEmpty,
