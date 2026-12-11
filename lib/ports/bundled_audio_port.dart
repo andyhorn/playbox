@@ -1,11 +1,28 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:playbox/ports/audio_port.dart';
 
+final Random _pitchRandom = Random();
+
+double _randomPlaybackRate() =>
+    BundledAudioPort.minRate +
+    _pitchRandom.nextDouble() * (BundledAudioPort.maxRate - BundledAudioPort.minRate);
+
 /// Offline [AudioPort] that plays bundled `.wav` sound effects via platform audio.
 class BundledAudioPort implements AudioPort {
-  const BundledAudioPort();
+  /// Creates a port; [nextRate] supplies the playback rate for each sound effect.
+  const BundledAudioPort({this.nextRate = _randomPlaybackRate});
+
+  /// Slowest playback rate used for subtle pitch variation.
+  static const double minRate = 0.96;
+
+  /// Fastest playback rate used for subtle pitch variation.
+  static const double maxRate = 1.04;
+
+  /// Supplies the playback rate for non-spoken sound effects.
+  final double Function() nextRate;
 
   static const MethodChannel _channel = MethodChannel('playbox/audio');
 
@@ -80,14 +97,17 @@ class BundledAudioPort implements AudioPort {
     if (volume <= 0) return;
     final clampedVolume = volume.clamp(0.0, 1.0).toDouble();
     final asset = assetForCue(cue);
-    unawaited(_invokePlay(asset, clampedVolume));
+    final rate =
+        intensity == SoundIntensity.spokenPrompt ? 1.0 : nextRate();
+    unawaited(_invokePlay(asset, clampedVolume, rate));
   }
 
-  Future<void> _invokePlay(String asset, double volume) async {
+  Future<void> _invokePlay(String asset, double volume, double rate) async {
     try {
       await _channel.invokeMethod<void>('play', {
         'asset': asset,
         'volume': volume,
+        'rate': rate,
       });
     } on MissingPluginException {
       // Allow headless/non-iOS hosts without the native audio channel to run cleanly.

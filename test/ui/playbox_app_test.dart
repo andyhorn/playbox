@@ -11,6 +11,7 @@ import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
+import 'package:playbox/ports/ambient_port.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -69,18 +70,35 @@ Future<void> _holdAndAdvance(
   await tester.pump();
 }
 
+class _RecordingAmbientPort implements AmbientPort {
+  final List<String> calls = [];
+
+  @override
+  void playAmbient(AmbientBed bed, {required double volume}) =>
+      calls.add('play ${bed.name} ${volume.toStringAsFixed(2)}');
+
+  @override
+  void setAmbientVolume(double volume) =>
+      calls.add('volume ${volume.toStringAsFixed(2)}');
+
+  @override
+  void stopAmbient() => calls.add('stop');
+}
+
 void main() {
   Widget buildTestApp({
     Key? key,
     required AudioPort audio,
     required Clock clock,
     SettingsStore? settings,
+    AmbientPort ambient = const SilentAmbientPort(),
   }) {
     return PlayboxApp(
       key: key,
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      ambient: ambient,
     );
   }
 
@@ -148,6 +166,34 @@ void main() {
       expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
     },
   );
+
+  testWidgets('entering and leaving a World starts and stops its ambient bed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final ambient = _RecordingAmbientPort();
+    await tester.pumpWidget(
+      buildTestApp(
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 6, 9, 0)),
+        ambient: ambient,
+      ),
+    );
+    await tester.pump();
+    expect(ambient.calls, isEmpty);
+
+    await tester.tap(find.bySemanticsLabel('Dig Site'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    expect(ambient.calls, equals(['play digSite 0.20']));
+
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    expect(ambient.calls.last, equals('stop'));
+  });
 
   testWidgets('tapping a World card plays sound and opens Flame World stage', (
     tester,

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_assets.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
+import 'package:playbox/controllers/ambient_soundscape_controller.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
+import 'package:playbox/ports/ambient_port.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
@@ -32,6 +34,7 @@ class PlayboxApp extends StatefulWidget {
     required this.settings,
     this.riveActors = const NoRiveActorPort(),
     this.voice = const SilentVoicePort(),
+    this.ambient = const SilentAmbientPort(),
   });
 
   final AudioPort audio;
@@ -44,6 +47,9 @@ class PlayboxApp extends StatefulWidget {
   /// Single-channel voice port for spoken Activity Prompts.
   final VoicePort voice;
 
+  /// Looping ambient soundscape bed player.
+  final AmbientPort ambient;
+
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
 }
@@ -53,6 +59,8 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   late ActivitySettingsController _activitySettings;
   late RoutedAudioPort _routedAudio;
   late RoutedVoicePort _routedVoice;
+  late AmbientPort _ambientPort;
+  late AmbientSoundscapeController _soundscape;
   late ScreenScopedAudioPort _screenAudio;
   late PlayboxController _controller;
   Timer? _windDownTimer;
@@ -92,6 +100,12 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     _controller = PlayboxController(
       audio: _routedAudio,
       parentSettings: _parentSettings,
+    );
+    _ambientPort = widget.ambient;
+    _soundscape = AmbientSoundscapeController(
+      port: _ambientPort,
+      settings: _parentSettings,
+      playbox: _controller,
     );
     _lastActiveDestination = _controller.activeDestination;
     _screenAudio = _scopedAudio();
@@ -148,6 +162,8 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   }
 
   void _disposeControllers() {
+    _soundscape.dispose();
+    _ambientPort.stopAmbient();
     _controller.removeListener(_onActiveDestinationChanged);
     _controller.dispose();
     _routedVoice.dispose();
@@ -160,6 +176,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.audio != widget.audio ||
         oldWidget.voice != widget.voice ||
+        oldWidget.ambient != widget.ambient ||
         oldWidget.clock != widget.clock ||
         oldWidget.settings != widget.settings) {
       final previousDestination = _lastActiveDestination;
