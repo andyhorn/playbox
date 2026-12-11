@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/find_activity_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -63,6 +65,7 @@ class ActivityStageView extends StatefulWidget {
 
 class _ActivityStageViewState extends State<ActivityStageView> {
   late PlayboxActivityGame _game;
+  FindActivityController? _findController;
   bool _internalSpeaking = false;
   int _speakSerial = 0;
 
@@ -74,12 +77,50 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   }
 
   PlayboxActivityGame _createOrAttachGame() {
-    return widget.game ??
-        PlayboxActivityGame(
+    _disposeOwnedController();
+    if (widget.game != null) {
+      return widget.game!;
+    }
+    return switch (widget.activity.id) {
+      ActivityId.letterFind => _createLetterFindGame(),
+      ActivityId.numberFind || ActivityId.countPlay => PlayboxActivityGame(
           activity: widget.activity,
           parentSettings: widget.parentSettings,
           audio: widget.audio,
-        );
+        ),
+    };
+  }
+
+  FindActivityGame _createLetterFindGame() {
+    final controller = FindActivityController(
+      mode: FindActivityMode.letters,
+      audio: widget.audio,
+      voice: widget.voice,
+      clock: widget.clock,
+      parentSettings: widget.parentSettings,
+    );
+    controller.addListener(_onControllerChanged);
+    _findController = controller;
+    return FindActivityGame(
+      activity: widget.activity,
+      parentSettings: widget.parentSettings,
+      audio: widget.audio,
+      controller: controller,
+    );
+  }
+
+  void _disposeOwnedController() {
+    final controller = _findController;
+    if (controller == null) return;
+    controller.removeListener(_onControllerChanged);
+    controller.dispose();
+    _findController = null;
+  }
+
+  void _onControllerChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -92,13 +133,14 @@ class _ActivityStageViewState extends State<ActivityStageView> {
     if (oldWidget.activity.id != widget.activity.id ||
         oldWidget.game != widget.game ||
         oldWidget.parentSettings != widget.parentSettings ||
-        oldWidget.audio != widget.audio) {
+        oldWidget.audio != widget.audio ||
+        oldWidget.voice != widget.voice) {
       _game = _createOrAttachGame();
     }
   }
 
   void _onParentSettingsChanged() {
-    if (widget.parentSettings.windDownActive) {
+    if (_findController == null && widget.parentSettings.windDownActive) {
       _speakSerial++;
       if (_internalSpeaking) {
         _internalSpeaking = false;
@@ -117,9 +159,13 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       };
 
   void _handleReplayPrompt() {
-    if (widget.parentSettings.windDownActive) return;
+    if (_game.isSleeping) return;
     if (widget.onReplayPrompt != null) {
       widget.onReplayPrompt!();
+      return;
+    }
+    if (_findController != null) {
+      _findController!.replayPrompt();
       return;
     }
     final serial = ++_speakSerial;
@@ -141,6 +187,7 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   @override
   void dispose() {
     widget.parentSettings.removeListener(_onParentSettingsChanged);
+    _disposeOwnedController();
     unawaited(widget.voice.stop());
     super.dispose();
   }
@@ -148,7 +195,8 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   @override
   Widget build(BuildContext context) {
     final isSleeping = _game.isSleeping;
-    final speaking = !isSleeping && (widget.isSpeaking ?? _internalSpeaking);
+    final speaking = !isSleeping &&
+        (widget.isSpeaking ?? _findController?.isSpeaking ?? _internalSpeaking);
 
     return Scaffold(
       body: Stack(
