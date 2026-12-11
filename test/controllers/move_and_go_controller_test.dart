@@ -784,8 +784,27 @@ void main() {
     },
   );
 
+  test('opens in cityStreet when no initial environment is given', () {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final parentSettings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    final controller = MoveAndGoController(
+      audio: _RecordingAudioPort(),
+      clock: clock,
+      parentSettings: parentSettings,
+    );
+    addTearDown(() {
+      controller.dispose();
+      parentSettings.dispose();
+    });
+
+    expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+  });
+
   test(
-    'cycles cleanly between forestTrail and cityStreet after every 5-Prompt celebration and spawns environment-matched obstacles',
+    'never switches environment on its own after 5-Prompt celebrations and keeps spawning environment-matched obstacles',
     () {
       final harness = _createHarness(seed: 31);
       final controller = harness.controller;
@@ -796,49 +815,134 @@ void main() {
       controller.tick();
 
       final forestObstacles = <MoveAndGoObstacleKind>{};
-      for (var step = 1; step <= 5; step++) {
-        forestObstacles.add(controller.currentObstacleKind);
-        expect(
-          controller.currentObstacleKind,
-          switch (controller.currentDirection) {
-            MoveDirection.up => equals(MoveAndGoObstacleKind.forestLog),
-            MoveDirection.down => anyOf(
-                equals(MoveAndGoObstacleKind.forestBranch),
-                equals(MoveAndGoObstacleKind.forestLogArch),
-              ),
-            MoveDirection.left ||
-            MoveDirection.right =>
-              equals(MoveAndGoObstacleKind.forestBoulder),
-          },
-        );
-        controller.pressDirection(controller.currentDirection);
-        harness.clock.advance(MoveAndGoController.reactionDuration);
+      for (var round = 1; round <= 2; round++) {
+        for (var step = 1; step <= 5; step++) {
+          forestObstacles.add(controller.currentObstacleKind);
+          expect(
+            controller.currentObstacleKind,
+            switch (controller.currentDirection) {
+              MoveDirection.up => equals(MoveAndGoObstacleKind.forestLog),
+              MoveDirection.down => anyOf(
+                  equals(MoveAndGoObstacleKind.forestBranch),
+                  equals(MoveAndGoObstacleKind.forestLogArch),
+                ),
+              MoveDirection.left ||
+              MoveDirection.right =>
+                equals(MoveAndGoObstacleKind.forestBoulder),
+            },
+          );
+          controller.pressDirection(controller.currentDirection);
+          harness.clock.advance(MoveAndGoController.reactionDuration);
+          controller.tick();
+        }
+        expect(controller.isCelebrating, isTrue);
+        harness.clock.advance(MoveAndGoController.celebrationDuration);
         controller.tick();
+
+        expect(controller.isPrompting, isTrue);
+        expect(
+          controller.environment,
+          equals(MoveAndGoEnvironment.forestTrail),
+        );
       }
       expect(forestObstacles.length, greaterThanOrEqualTo(2));
-      expect(controller.isCelebrating, isTrue);
+    },
+  );
+
+  test(
+    'selectEnvironment switches the environment, swaps the live obstacle to a matching kind, and notifies once',
+    () {
+      final harness = _createHarness(seed: 5);
+      final controller = harness.controller;
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
       expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
 
-      // Celebration finishes -> advances cleanly to City Street!
-      harness.clock.advance(MoveAndGoController.celebrationDuration);
-      controller.tick();
+      controller.selectEnvironment(MoveAndGoEnvironment.cityStreet);
 
-      expect(controller.isPrompting, isTrue);
       expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
-      expect(controller.obstacleProgress, equals(0.0));
+      expect(notifications, equals(1));
+      expect(
+        controller.currentObstacleKind,
+        anyOf(
+          equals(MoveAndGoObstacleKind.cityCar),
+          equals(MoveAndGoObstacleKind.cityPerson),
+          equals(MoveAndGoObstacleKind.cityPet),
+          equals(MoveAndGoObstacleKind.cityAwning),
+          equals(MoveAndGoObstacleKind.cityTrafficLight),
+        ),
+      );
 
-      // Complete 5 city Prompts -> cycles back to Forest Trail!
+      controller.selectEnvironment(MoveAndGoEnvironment.forestTrail);
+
+      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
+      expect(notifications, equals(2));
+      expect(
+        controller.currentObstacleKind,
+        anyOf(
+          equals(MoveAndGoObstacleKind.forestBoulder),
+          equals(MoveAndGoObstacleKind.forestLog),
+          equals(MoveAndGoObstacleKind.forestBranch),
+          equals(MoveAndGoObstacleKind.forestLogArch),
+        ),
+      );
+    },
+  );
+
+  test('selecting the active environment is a silent no-op', () {
+    final harness = _createHarness(seed: 5);
+    final controller = harness.controller;
+    final obstacleBefore = controller.currentObstacleKind;
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    controller.selectEnvironment(MoveAndGoEnvironment.forestTrail);
+
+    expect(notifications, equals(0));
+    expect(controller.currentObstacleKind, equals(obstacleBefore));
+  });
+
+  test(
+    'a chosen environment survives the Prompt cycle, celebration, and Wind-Down sleep and wake',
+    () {
+      final harness = _createHarness(seed: 9);
+      final controller = harness.controller;
+      controller.selectEnvironment(MoveAndGoEnvironment.cityStreet);
+
+      harness.clock.advance(MoveAndGoController.initialPromptDelay);
+      controller.tick();
       for (var step = 1; step <= 5; step++) {
         controller.pressDirection(controller.currentDirection);
         harness.clock.advance(MoveAndGoController.reactionDuration);
         controller.tick();
       }
-      expect(controller.isCelebrating, isTrue);
       harness.clock.advance(MoveAndGoController.celebrationDuration);
       controller.tick();
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
 
-      expect(controller.isPrompting, isTrue);
-      expect(controller.environment, equals(MoveAndGoEnvironment.forestTrail));
+      harness.parentSettings.startWindDown(const Duration(seconds: 2));
+      harness.clock.advance(const Duration(seconds: 2));
+      harness.parentSettings.tick();
+      controller.pressDirection(controller.currentDirection);
+      harness.clock.advance(MoveAndGoController.reactionDuration);
+      controller.tick();
+      expect(controller.isSleeping, isTrue);
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+
+      harness.parentSettings.wakeUp();
+      expect(controller.isSleeping, isFalse);
+      expect(controller.environment, equals(MoveAndGoEnvironment.cityStreet));
+      expect(
+        controller.currentObstacleKind,
+        anyOf(
+          equals(MoveAndGoObstacleKind.cityCar),
+          equals(MoveAndGoObstacleKind.cityPerson),
+          equals(MoveAndGoObstacleKind.cityPet),
+          equals(MoveAndGoObstacleKind.cityAwning),
+          equals(MoveAndGoObstacleKind.cityTrafficLight),
+        ),
+      );
     },
   );
 

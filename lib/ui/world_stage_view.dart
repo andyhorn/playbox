@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -22,6 +23,8 @@ class WorldStageView extends StatelessWidget {
     required this.audio,
     required this.onReturnHome,
     this.riveActors = const NoRiveActorPort(),
+    this.moveAndGoEnvironment = MoveAndGoEnvironment.cityStreet,
+    this.onMoveAndGoEnvironmentChanged,
   });
 
   /// Active World definition determining which stage and palette to render.
@@ -42,6 +45,12 @@ class WorldStageView extends StatelessWidget {
   /// Supplies Rive files for World Actors.
   final RiveActorPort riveActors;
 
+  /// Environment Move & Go opens in, kept by the shell for the app session.
+  final MoveAndGoEnvironment moveAndGoEnvironment;
+
+  /// Called when the player picks a Move & Go environment.
+  final ValueChanged<MoveAndGoEnvironment>? onMoveAndGoEnvironmentChanged;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -54,6 +63,8 @@ class WorldStageView extends StatelessWidget {
               parentSettings: parentSettings,
               audio: audio,
               riveActors: riveActors,
+              moveAndGoEnvironment: moveAndGoEnvironment,
+              onMoveAndGoEnvironmentChanged: onMoveAndGoEnvironmentChanged,
             ),
           ),
           Positioned(
@@ -79,6 +90,8 @@ class WorldStageRouter extends StatelessWidget {
     required this.parentSettings,
     required this.audio,
     this.riveActors = const NoRiveActorPort(),
+    this.moveAndGoEnvironment = MoveAndGoEnvironment.cityStreet,
+    this.onMoveAndGoEnvironmentChanged,
   });
 
   /// Active World definition selecting the routed stage widget.
@@ -95,6 +108,12 @@ class WorldStageRouter extends StatelessWidget {
 
   /// Supplies Rive files for World Actors.
   final RiveActorPort riveActors;
+
+  /// Environment Move & Go opens in.
+  final MoveAndGoEnvironment moveAndGoEnvironment;
+
+  /// Called when the player picks a Move & Go environment.
+  final ValueChanged<MoveAndGoEnvironment>? onMoveAndGoEnvironmentChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +156,8 @@ class WorldStageRouter extends StatelessWidget {
         parentSettings: parentSettings,
         audio: audio,
         riveActors: riveActors,
+        initialEnvironment: moveAndGoEnvironment,
+        onEnvironmentChanged: onMoveAndGoEnvironmentChanged,
       ),
     };
   }

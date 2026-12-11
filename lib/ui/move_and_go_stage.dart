@@ -22,7 +22,8 @@ class MoveAndGoStage extends StatefulWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
-    this.initialEnvironment = MoveAndGoEnvironment.forestTrail,
+    this.initialEnvironment = MoveAndGoEnvironment.cityStreet,
+    this.onEnvironmentChanged,
     this.random,
     this.riveActors = const NoRiveActorPort(),
   });
@@ -39,8 +40,11 @@ class MoveAndGoStage extends StatefulWidget {
   /// Routed audio port for spoken Prompts, rewards, celebration, and sleep cues.
   final AudioPort audio;
 
-  /// Starting scenic course environment for the Move & Go runner.
+  /// Scenic course environment the runner starts in; read once when the stage opens.
   final MoveAndGoEnvironment initialEnvironment;
+
+  /// Called when the player picks a different environment, so the choice can outlive this stage.
+  final ValueChanged<MoveAndGoEnvironment>? onEnvironmentChanged;
 
   /// Optional seeded random generator for deterministic Prompt sequences.
   final math.Random? random;
@@ -69,7 +73,6 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
-        oldWidget.initialEnvironment != widget.initialEnvironment ||
         oldWidget.random != widget.random ||
         oldWidget.riveActors != widget.riveActors) {
       _controller.dispose();
@@ -92,6 +95,11 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
       groundColor: widget.world.groundColor,
       riveActors: widget.riveActors,
     );
+  }
+
+  void _selectEnvironment(MoveAndGoEnvironment environment) {
+    _controller.selectEnvironment(environment);
+    widget.onEnvironmentChanged?.call(environment);
   }
 
   @override
@@ -134,11 +142,147 @@ class _MoveAndGoStageState extends State<MoveAndGoStage> {
                       onPressed: _controller.pressDirection,
                     ),
                   ),
+                if (!_controller.isSleeping)
+                  _EnvironmentPicker(
+                    selected: _controller.environment,
+                    compact: compact,
+                    onSelected: _selectEnvironment,
+                  ),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+class _EnvironmentOption {
+  const _EnvironmentOption({
+    required this.environment,
+    required this.icon,
+    required this.semanticsLabel,
+  });
+
+  final MoveAndGoEnvironment environment;
+  final IconData icon;
+  final String semanticsLabel;
+}
+
+const List<_EnvironmentOption> _environmentOptions = [
+  _EnvironmentOption(
+    environment: MoveAndGoEnvironment.cityStreet,
+    icon: Icons.location_city_rounded,
+    semanticsLabel: 'City Street',
+  ),
+  _EnvironmentOption(
+    environment: MoveAndGoEnvironment.forestTrail,
+    icon: Icons.park_rounded,
+    semanticsLabel: 'Forest Trail',
+  ),
+];
+
+const double _parentGateInset = 16.0;
+const double _pickerGap = 16.0;
+
+// The shell's Parent Gate button draws a hold ring this much wider than its face.
+const double _parentGateRingAllowance = 24.0;
+
+/// Icon-only environment picker stacked under the shell's top-right Parent Gate button.
+class _EnvironmentPicker extends StatelessWidget {
+  const _EnvironmentPicker({
+    required this.selected,
+    required this.compact,
+    required this.onSelected,
+  });
+
+  final MoveAndGoEnvironment selected;
+  final bool compact;
+  final ValueChanged<MoveAndGoEnvironment> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final gateFace = compact ? 32.0 : 76.0;
+    final gateOuter = gateFace + _parentGateRingAllowance;
+    final top = padding.top + _parentGateInset + gateOuter + _pickerGap;
+
+    return Positioned(
+      top: top,
+      right: padding.right + _parentGateInset,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _pickerGap,
+        children: [
+          for (final option in _environmentOptions)
+            _EnvironmentButton(
+              option: option,
+              compact: compact,
+              isSelected: option.environment == selected,
+              onTap: () => onSelected(option.environment),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One big icon-only environment choice with a marigold ring when active.
+class _EnvironmentButton extends StatelessWidget {
+  const _EnvironmentButton({
+    required this.option,
+    required this.compact,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final _EnvironmentOption option;
+  final bool compact;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 56.0 : 96.0;
+    final iconSize = compact ? 32.0 : 56.0;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: option.semanticsLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: isSelected
+                ? StorybookPalette.paperCream
+                : StorybookPalette.birchWood,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isSelected
+                  ? StorybookPalette.marigoldOchre
+                  : StorybookPalette.deepWalnut,
+              width: isSelected ? 5 : 2.5,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: StorybookPalette.birchLedge,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              option.icon,
+              size: iconSize,
+              color: StorybookPalette.deepWalnut,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

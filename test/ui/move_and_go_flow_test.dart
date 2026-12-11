@@ -112,6 +112,14 @@ Future<void> _tapArrow(WidgetTester tester, MoveDirection direction) async {
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+Future<void> _tapEnvironment(WidgetTester tester, String label) async {
+  await tester.tap(find.bySemanticsLabel(label));
+  await tester.pump();
+}
+
+Rect _environmentRect(WidgetTester tester, String label) =>
+    tester.getRect(find.bySemanticsLabel(label));
+
 Future<void> _advanceAndPump(
   WidgetTester tester,
   _FakeClock clock,
@@ -266,6 +274,17 @@ void main() {
 
       final homeRect = tester.getRect(find.byType(HomeButton));
       final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
+      final pickerRects = [
+        _environmentRect(tester, 'City Street'),
+        _environmentRect(tester, 'Forest Trail'),
+      ];
+      for (final pickerRect in pickerRects) {
+        expect(pickerRect.width, greaterThanOrEqualTo(88));
+        expect(pickerRect.height, greaterThanOrEqualTo(88));
+        expect(pickerRect.overlaps(homeRect), isFalse);
+        expect(pickerRect.overlaps(gateRect), isFalse);
+      }
+      expect(pickerRects[0].overlaps(pickerRects[1]), isFalse);
       final arrowRects = <Rect>[];
       await _visitEveryPrompt(tester, clock, game, (direction) async {
         final finder = find.bySemanticsLabel(_labelForDirection(direction));
@@ -276,6 +295,9 @@ void main() {
         expect(rect.height, greaterThanOrEqualTo(100));
         expect(rect.overlaps(homeRect), isFalse);
         expect(rect.overlaps(gateRect), isFalse);
+        for (final pickerRect in pickerRects) {
+          expect(rect.overlaps(pickerRect), isFalse);
+        }
         arrowRects.add(rect);
       });
 
@@ -305,12 +327,26 @@ void main() {
 
       final homeRect = tester.getRect(find.byType(HomeButton));
       final gateRect = tester.getRect(find.bySemanticsLabel('Parent Gate'));
+      final pickerRects = [
+        _environmentRect(tester, 'City Street'),
+        _environmentRect(tester, 'Forest Trail'),
+      ];
+      for (final pickerRect in pickerRects) {
+        expect(pickerRect.right, lessThanOrEqualTo(667));
+        expect(pickerRect.bottom, lessThanOrEqualTo(375));
+        expect(pickerRect.overlaps(homeRect), isFalse);
+        expect(pickerRect.overlaps(gateRect), isFalse);
+      }
+      expect(pickerRects[0].overlaps(pickerRects[1]), isFalse);
       final arrowRects = <Rect>[];
 
       await _visitEveryPrompt(tester, clock, game, (direction) async {
         final rect = tester.getRect(
           find.bySemanticsLabel(_labelForDirection(direction)),
         );
+        for (final pickerRect in pickerRects) {
+          expect(rect.overlaps(pickerRect), isFalse);
+        }
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.top, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(667));
@@ -419,6 +455,13 @@ void main() {
     tester.view.padding = padding;
     addTearDown(tester.view.resetPadding);
     await tester.pump();
+
+    for (final label in ['City Street', 'Forest Trail']) {
+      final rect = _environmentRect(tester, label);
+      expect(rect.top, greaterThanOrEqualTo(padding.top + 8));
+      expect(rect.right, lessThanOrEqualTo(screen.width - padding.right - 8));
+      expect(rect.bottom, lessThanOrEqualTo(screen.height - padding.bottom));
+    }
 
     await _visitEveryPrompt(tester, clock, game, (direction) async {
       final rect = tester.getRect(
@@ -1062,12 +1105,14 @@ void main() {
       expect(game.controller.isSleeping, isTrue);
       expect(game.controller.isPathMoving, isFalse);
       expect(find.byType(DirectionalArrowButton), findsNothing);
+      expect(find.bySemanticsLabel('City Street'), findsNothing);
+      expect(find.bySemanticsLabel('Forest Trail'), findsNothing);
       expect(game.backgroundColor(), equals(MoveAndGoGame.nightSkyColor));
     },
   );
 
   testWidgets(
-    'approaching obstacle scales from horizon to runner, collision stops path for head-rub & jump-back-up, and 5-prompt celebration cycles to City Street',
+    'approaching obstacle scales from horizon to runner, collision stops path for head-rub & jump-back-up, and 5-prompt celebration keeps the chosen environment',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -1075,7 +1120,7 @@ void main() {
 
       expect(
         game.controller.environment,
-        equals(MoveAndGoEnvironment.forestTrail),
+        equals(MoveAndGoEnvironment.cityStreet),
       );
       await _advanceAndPump(
         tester,
@@ -1139,7 +1184,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(game.backdrop.scrollOffset, isNot(equals(frozenScroll)));
 
-      // Complete 5 Prompts + rainbow celebration -> cycles to City Street!
+      // Complete 5 Prompts + rainbow celebration -> the environment stays put.
       for (var step = 1; step <= 5; step++) {
         await _tapArrow(tester, game.controller.currentDirection);
         await _advanceAndPump(
@@ -1179,6 +1224,126 @@ void main() {
   );
 
   testWidgets(
+    'environment picker opens on City Street, switches to Forest Trail on tap, and never changes on its own through a celebration',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.cityStreet),
+      );
+      expect(game.backgroundColor(), equals(MoveAndGoGame.citySkyColor));
+      expect(find.bySemanticsLabel('City Street'), findsOneWidget);
+      expect(find.bySemanticsLabel('Forest Trail'), findsOneWidget);
+      expect(find.byType(Text), findsNothing);
+
+      await _tapEnvironment(tester, 'Forest Trail');
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+      expect(game.backgroundColor(), isNot(equals(MoveAndGoGame.citySkyColor)));
+      expect(find.byType(Text), findsNothing);
+
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.initialPromptDelay,
+      );
+      for (var step = 1; step <= 5; step++) {
+        await _tapArrow(tester, game.controller.currentDirection);
+        await _advanceAndPump(
+          tester,
+          clock,
+          MoveAndGoController.reactionDuration,
+        );
+      }
+      await _advanceAndPump(
+        tester,
+        clock,
+        MoveAndGoController.celebrationDuration,
+      );
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the chosen environment survives leaving Move & Go via the two-tap Home button and coming back',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      var game = await _enterMoveAndGo(tester, audio: audio, clock: clock);
+
+      await _tapEnvironment(tester, 'Forest Trail');
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      expect(find.byType(MoveAndGoStage), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Move & Go'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      game = tester
+          .widget<GameWidget<MoveAndGoGame>>(
+            find.byType(GameWidget<MoveAndGoGame>),
+          )
+          .game!;
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+    },
+  );
+
+  testWidgets(
+    'a fresh app launch opens Move & Go on City Street again because the choice is session-only',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final settings = InMemorySettingsStore();
+      var game = await _enterMoveAndGo(
+        tester,
+        audio: audio,
+        clock: clock,
+        settings: settings,
+      );
+      await _tapEnvironment(tester, 'Forest Trail');
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      game = await _enterMoveAndGo(
+        tester,
+        audio: audio,
+        clock: clock,
+        settings: settings,
+      );
+
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.cityStreet),
+      );
+    },
+  );
+
+  testWidgets(
     'scrolls Forest Trail trees and City Street buildings continuously across multiple full scroll cycles without exceptions or Text widgets',
     (tester) async {
       final audio = _FakeAudioPort();
@@ -1193,49 +1358,12 @@ void main() {
 
       expect(
         game.controller.environment,
-        equals(MoveAndGoEnvironment.forestTrail),
-      );
-
-      // Scroll through multiple full cycles in Forest Trail (> 3.0 units of scrollDistance).
-      final forestStartDistance = game.backdrop.scrollDistance;
-      var previousDistance = forestStartDistance;
-      for (var frame = 0; frame < 50; frame++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        final currentDistance = game.backdrop.scrollDistance;
-        expect(currentDistance, greaterThan(previousDistance));
-        expect(game.backdrop.scrollOffset, inInclusiveRange(0.0, 1.0));
-        expect(game.backdrop.scrollOffset, lessThan(1.0));
-        previousDistance = currentDistance;
-      }
-      expect(
-        game.backdrop.scrollDistance - forestStartDistance,
-        greaterThan(3.0),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byType(Text), findsNothing);
-
-      // Complete 5 Prompts + celebration to transition cleanly into City Street.
-      for (var step = 1; step <= 5; step++) {
-        await _tapArrow(tester, game.controller.currentDirection);
-        await _advanceAndPump(
-          tester,
-          clock,
-          MoveAndGoController.reactionDuration,
-        );
-      }
-      await _advanceAndPump(
-        tester,
-        clock,
-        MoveAndGoController.celebrationDuration,
-      );
-      expect(
-        game.controller.environment,
         equals(MoveAndGoEnvironment.cityStreet),
       );
 
       // Scroll through multiple full cycles in City Street (> 3.0 units of scrollDistance).
       final cityStartDistance = game.backdrop.scrollDistance;
-      previousDistance = cityStartDistance;
+      var previousDistance = cityStartDistance;
       for (var frame = 0; frame < 50; frame++) {
         await tester.pump(const Duration(milliseconds: 50));
         final currentDistance = game.backdrop.scrollDistance;
@@ -1246,6 +1374,31 @@ void main() {
       }
       expect(
         game.backdrop.scrollDistance - cityStartDistance,
+        greaterThan(3.0),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Text), findsNothing);
+
+      await _tapEnvironment(tester, 'Forest Trail');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        game.controller.environment,
+        equals(MoveAndGoEnvironment.forestTrail),
+      );
+
+      // Scroll through multiple full cycles in Forest Trail (> 3.0 units of scrollDistance).
+      final forestStartDistance = game.backdrop.scrollDistance;
+      previousDistance = forestStartDistance;
+      for (var frame = 0; frame < 50; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final currentDistance = game.backdrop.scrollDistance;
+        expect(currentDistance, greaterThan(previousDistance));
+        expect(game.backdrop.scrollOffset, inInclusiveRange(0.0, 1.0));
+        expect(game.backdrop.scrollOffset, lessThan(1.0));
+        previousDistance = currentDistance;
+      }
+      expect(
+        game.backdrop.scrollDistance - forestStartDistance,
         greaterThan(3.0),
       );
       expect(tester.takeException(), isNull);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_assets.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
+import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -60,6 +61,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
   bool _precached = false;
   int _screenSerial = 0;
   ActiveDestination? _lastActiveDestination;
+  MoveAndGoEnvironment _moveAndGoEnvironment = MoveAndGoEnvironment.cityStreet;
 
   @override
   void initState() {
@@ -219,6 +221,11 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                       audio: _screenAudio,
                       onReturnHome: _controller.returnToHomeHub,
                       riveActors: widget.riveActors,
+                      moveAndGoEnvironment: _moveAndGoEnvironment,
+                      // No setState: the stage already shows the pick, and a
+                      // rebuild here would only risk resetting a live game.
+                      onMoveAndGoEnvironmentChanged: (environment) =>
+                          _moveAndGoEnvironment = environment,
                     ),
                   ActiveActivity(:final activity) => ActivityStageView(
                       activity: activity,

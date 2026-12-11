@@ -182,7 +182,7 @@ class MoveAndGoController extends ChangeNotifier {
     required this._clock,
     required this._parentSettings,
     this.viewportSize = defaultViewportSize,
-    MoveAndGoEnvironment initialEnvironment = MoveAndGoEnvironment.forestTrail,
+    MoveAndGoEnvironment initialEnvironment = MoveAndGoEnvironment.cityStreet,
     math.Random? random,
   })  : _environment = initialEnvironment,
         _random = random ?? math.Random() {
@@ -293,6 +293,20 @@ class MoveAndGoController extends ChangeNotifier {
 
   /// Active scenic course environment along the Move & Go path.
   MoveAndGoEnvironment get environment => _environment;
+
+  /// Switches the scenic course to [environment] at the player's request.
+  ///
+  /// The environment never changes on its own. A live Prompt gets an obstacle
+  /// from the new environment right away; every other phase picks one when the
+  /// next Prompt begins. Re-selecting the active environment is a no-op.
+  void selectEnvironment(MoveAndGoEnvironment environment) {
+    if (environment == _environment) return;
+    _environment = environment;
+    if (_phase == MoveAndGoPhase.prompting) {
+      _currentObstacleKind = _pickObstacleKind(_environment, _currentDirection);
+    }
+    notifyListeners();
+  }
 
   /// Active themed obstacle approaching the runner for the current Prompt.
   MoveAndGoObstacleKind get currentObstacleKind => _currentObstacleKind;
@@ -544,7 +558,6 @@ class MoveAndGoController extends ChangeNotifier {
         _isExpired(_celebrationEndsAt, now)) {
       _celebrationEndsAt = null;
       _completedStreak = 0;
-      _environment = _nextEnvironment(_environment);
       if (_isWindDownPending || _parentSettings.windDownActive) {
         _enterSleep(notify: false);
       } else {
@@ -686,12 +699,6 @@ class MoveAndGoController extends ChangeNotifier {
     ];
     return candidates[_random.nextInt(candidates.length)];
   }
-
-  MoveAndGoEnvironment _nextEnvironment(MoveAndGoEnvironment current) =>
-      switch (current) {
-        MoveAndGoEnvironment.forestTrail => MoveAndGoEnvironment.cityStreet,
-        MoveAndGoEnvironment.cityStreet => MoveAndGoEnvironment.forestTrail,
-      };
 
   MoveAndGoObstacleKind _pickObstacleKind(
     MoveAndGoEnvironment environment,
