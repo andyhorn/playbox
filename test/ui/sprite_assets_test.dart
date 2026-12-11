@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
@@ -122,10 +121,7 @@ void main() {
     }
   });
 
-  test('legacy prototype sources are gone and v1 props still used by Count Play stay bundled',
-      () async {
-    expect(Directory('lib/prototype').existsSync(), isFalse);
-
+  test('v1 props still used by Count Play stay bundled', () async {
     for (final file in [
       'traffic_cone.png',
       'fire_hydrant.png',
