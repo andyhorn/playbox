@@ -48,8 +48,8 @@ Every game that hosts a `RiveActorSlot` must mix in `RiveSlotOwner` (`lib/flame/
 Sizes are in logical pixels. They come from the code that sizes each Actor's component today.
 
 - **Wired:** the Actor's slot is wired in code today.
-- **Wired, no file yet:** the slot is wired and shows the sprite. The file waits for the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which may change the contract.
-- **Ticket 04 / ticket 05:** that ticket wires the slot and may add properties.
+- **Wired, no file yet:** the slot is wired and shows the sprite. The Dig Site's files wait for its redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which may change their contracts. No file is planned for the Airplane.
+- **Ticket 05:** that ticket wires the slot and may add properties.
 - **Getter:** the controller getter or effect event that will drive the property. All listed getters and events exist today.
 
 ### Fire Truck: wired
@@ -122,12 +122,14 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `isReacting` | boolean | The shared `ConstructionController.isReacting`, true only while the Crane is the active vehicle |
 | `bounce` | trigger | Tap bounce |
 
-### Airplane: ticket 04
+### Airplane: wired, no file yet
+
+No file is planned (user decision, 2026-12-10): the sprite's propeller spins in Flame. The sprite tilts and rolls itself; a file does both from `pitch` and `barrelRoll`.
 
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/airplane.riv` |
-| Artboard | `Airplane`, 216×128 (`airplane_sky_controller.dart:137`) |
+| Artboard | `Airplane`, 216×128 (`rive_actor_contracts.dart`) |
 | State machine | `AirplaneMachine` |
 | View model | `Airplane Data` |
 
@@ -139,7 +141,7 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `isCelebrating` | boolean | `AirplaneSkyController.isCelebrating` |
 | `bounce` | trigger | Tap bounce |
 
-Ticket 04 may add a propeller property.
+A file can stop its own propeller from `isSleeping`, so there is no propeller property.
 
 ### Move & Go runner: ticket 05
 

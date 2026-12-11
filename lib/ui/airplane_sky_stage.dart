@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -20,6 +21,7 @@ class AirplaneSkyStage extends StatefulWidget {
     required this.parentSettings,
     required this.audio,
     this.random,
+    this.riveActors = const NoRiveActorPort(),
   });
 
   /// Airplane Sky metadata supplying daytime sky and horizon colors.
@@ -36,6 +38,9 @@ class AirplaneSkyStage extends StatefulWidget {
 
   /// Optional seeded random generator for deterministic sky target spawns.
   final math.Random? random;
+
+  /// Supplies Rive files for the Airplane Actor.
+  final RiveActorPort riveActors;
 
   @override
   State<AirplaneSkyStage> createState() => _AirplaneSkyStageState();
@@ -58,7 +63,8 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
-        oldWidget.random != widget.random) {
+        oldWidget.random != widget.random ||
+        oldWidget.riveActors != widget.riveActors) {
       _controller.dispose();
       _initGame();
     }
@@ -75,6 +81,7 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
       controller: _controller,
       skyColor: widget.world.skyColor,
       horizonColor: widget.world.groundColor,
+      riveActors: widget.riveActors,
     );
   }
 

@@ -121,6 +121,7 @@ class WorldStageRouter extends StatelessWidget {
         clock: clock,
         parentSettings: parentSettings,
         audio: audio,
+        riveActors: riveActors,
       ),
       WorldId.shapeSorter => ShapeSorterStage(
         key: const ValueKey(WorldId.shapeSorter),

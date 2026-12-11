@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
@@ -63,6 +64,7 @@ void main() {
       'assets/images/dirt_mound.png',
       'assets/images/block_pad.png',
       'assets/images/airplane.png',
+      'assets/images/airplane_propeller.png',
     ];
 
     expect(
@@ -71,7 +73,10 @@ void main() {
     );
     expect(
       WorldAssets.airplaneSkySpriteFiles,
-      equals([WorldAssets.airplaneSprite]),
+      equals([
+        WorldAssets.airplaneSprite,
+        WorldAssets.airplanePropellerSprite,
+      ]),
     );
 
     for (final path in WorldAssets.activeImageAssetPaths) {
@@ -113,6 +118,20 @@ void main() {
         reason: file,
       );
     }
+  });
+
+  test('Airplane art matches its box proportions', () async {
+    final box = RiveActorContracts.airplane.artboardSize;
+    expect(AirplaneSkyController.defaultAirplaneSize, equals(box));
+
+    final plane = await _imageSize(
+      WorldAssets.imageAssetPath(WorldAssets.airplaneSprite),
+    );
+    final propeller = await _imageSize(
+      WorldAssets.imageAssetPath(WorldAssets.airplanePropellerSprite),
+    );
+    expect(propeller, equals(plane));
+    expect(plane.aspectRatio / box.aspectRatio, closeTo(1, 0.03));
   });
 
   testWidgets('Home Hub cards render bundled 2D artwork images for all 5 destinations', (
@@ -291,16 +310,16 @@ void main() {
     await tester.runAsync(() => airplaneGame.preloadSprites());
     await tester.pump();
 
-    final airplanes =
-        airplaneGame.world.children.whereType<AirplaneToyComponent>().toList();
-    expect(airplanes, hasLength(1));
+    final airplane = airplaneGame.airplaneSlot.fallback;
+    expect(airplane.isMounted, isTrue);
     expect(airplaneGame.hasAllSpritesLoaded, isTrue);
-    expect(airplanes.single.hasSprite, isTrue);
-    expect(
-      airplanes.single.spriteAssetFile,
-      equals(WorldAssets.airplaneSprite),
-    );
-    final airplaneSpriteFiles = {airplanes.single.spriteAssetFile};
+    expect(airplane.hasSprite, isTrue);
+    expect(airplane.propeller.hasSprite, isTrue);
+    expect(airplane.spriteAssetFile, equals(WorldAssets.airplaneSprite));
+    final airplaneSpriteFiles = {
+      airplane.spriteAssetFile,
+      airplane.propeller.spriteAssetFile,
+    };
     expect(
       airplaneSpriteFiles,
       unorderedEquals(WorldAssets.airplaneSkySpriteFiles),

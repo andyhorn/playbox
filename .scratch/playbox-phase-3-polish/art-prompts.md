@@ -269,7 +269,7 @@ A small, sturdy wooden stacking pallet for a children's picture book, side view:
 
 ## 04c: Airplane Sky
 
-The sky scrolls sideways. The two hill layers slide at different speeds for parallax (today's cloud layers use 0.25 and 0.55 of the scroll, `airplane_sky_game.dart:294`, `:303`), so each hill layer must tile seamlessly left to right.
+The sky scrolls sideways. The two hill layers slide at different speeds for parallax (today's cloud layers use 0.25 and 0.55 of the scroll, `AirplaneSkyBackdrop` in `airplane_sky_game.dart`), so each hill layer must tile seamlessly left to right.
 
 ### `airplane_sky_backdrop.png` (the sky)
 
@@ -303,7 +303,31 @@ A long, wide, low strip of nearby rolling green hills for a children's picture b
 
 ### `airplane.png` (replaces the current sprite)
 
-- **Drawn at:** 216×128 (`airplane_sky_controller.dart:137`), about 1.7 times as wide as it is tall. 04c's Rive file adds the spinning propeller; this sprite is the fallback and keeps a painted one.
+**Skipped (user decision, 2026-12-10).** The current sprite is already gouache and is the same image as the Home Hub toy, so it stays. Don't generate this one.
+
+Its propeller was cut into `airplane_propeller.png` instead, so the game can spin it, and both images were padded to the 216×128 box's shape. These commands made them, from the untouched `home_airplane_sky.png`:
+
+```bash
+# from the repo root
+mkdir -p .scratch/playbox-phase-3-polish/pilot/processed && cd .scratch/playbox-phase-3-polish/pilot/processed
+src=../../../../assets/images/home_airplane_sky.png
+fit=(-compose over -crop 620x305+10+10 +repage -background none -gravity center -extent 620x367 -strip)
+blades=(
+  -draw "polygon 572,40 639,40 639,150 612,149 591,147 589,136 584,120 572,105"
+  -draw "polygon 593,200 612,200 639,203 639,310 578,310 578,240 586,222 590,210"
+)
+mask=(-alpha off -colorspace gray -threshold 50%)
+magick -size 640x325 xc:black -fill white "${blades[@]}" "${mask[@]}" /tmp/blades.png
+# the plane keeps 2 px of each blade's root, so scaling can't open a seam at the hub
+magick -size 640x325 xc:black -fill white "${blades[@]}" \
+  -fill black -draw "rectangle 589,145 639,202" "${mask[@]}" /tmp/cutaway.png
+magick $src \( $src -alpha extract /tmp/blades.png -compose multiply -composite \) \
+  -alpha off -compose copy-opacity -composite "${fit[@]}" PNG32:airplane_propeller.png
+magick $src \( $src -alpha extract \( /tmp/cutaway.png -negate \) -compose multiply -composite \) \
+  -alpha off -compose copy-opacity -composite "${fit[@]}" PNG32:airplane.png
+```
+
+- **Drawn at:** 216×128 (`AirplaneSkyController.defaultAirplaneSize`), about 1.7 times as wide as it is tall.
 - **Aspect ratio:** 16:9.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/airplane.png .scratch/playbox-phase-3-polish/pilot/processed/airplane.png --width 648 --height 384`
 
@@ -313,7 +337,7 @@ A chunky toy propeller airplane for a children's picture book, side view, flying
 
 ### `sky_cloud_1.png`
 
-- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart:561`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`airplane_sky_game.dart:430-435`).
+- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`SkyTargetsLayer._renderCloud`).
 - **Aspect ratio:** 3:2.
 - **Background:** flat green, not white, for the same reason as `dig_site_cloud_1.png`.
 - **Processing:**
@@ -325,7 +349,7 @@ A single soft, puffy, rounded cartoon cloud for a children's picture book, made 
 
 ### `sky_cloud_2.png`
 
-- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart:561`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`airplane_sky_game.dart:430-435`).
+- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`SkyTargetsLayer._renderCloud`).
 - **Aspect ratio:** 3:2.
 - **Background:** flat green, not white, for the same reason as `dig_site_cloud_1.png`.
 - **A different shape from `sky_cloud_1.png`,** so that the sky doesn't repeat one cloud.
@@ -338,7 +362,7 @@ A single soft, puffy, rounded cartoon cloud for a children's picture book, made 
 
 ### `sky_star.png`
 
-- **Drawn at:** about 96×96. It is a tap target with a 48-unit radius (`airplane_sky_controller.dart:562`).
+- **Drawn at:** about 96×96. It is a tap target with a 48-unit radius (`airplane_sky_controller.dart`).
 - **Aspect ratio:** 1:1.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/sky_star.png .scratch/playbox-phase-3-polish/pilot/processed/sky_star.png --width 288 --height 288`
 
@@ -348,7 +372,7 @@ A single chunky, friendly five-pointed star for a children's picture book, with 
 
 ### `sky_ribbon.png`
 
-- **What it is:** it replaces the rainbow ring the airplane flies through. That ring is a tall oval, drawn today at about 120×186 for its 74-unit radius (`airplane_sky_controller.dart:563`, `airplane_sky_game.dart:497-502`).
+- **What it is:** it replaces the rainbow ring the airplane flies through. That ring is a tall oval, drawn today at about 120×186 for its 74-unit radius (`SkyTargetsLayer._renderRainbowRing`).
 - **Aspect ratio:** 2:3.
 - **Processing** (two steps, because the hoop's enclosed centre is not reached by the edge flood-fill):
 

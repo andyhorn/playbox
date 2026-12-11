@@ -1,20 +1,30 @@
-import 'package:flame/components.dart' show ParticleSystemComponent;
+import 'dart:math' as math;
+
+import 'package:flame/components.dart'
+    show Anchor, ParticleSystemComponent, PositionComponent;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
+import 'package:flame/particles.dart' show ComposedParticle;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
+import 'package:playbox/flame/airplane_toy.dart';
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
+import '../helpers/fake_rive_actor_port.dart';
 import '../helpers/home_button.dart';
+import '../helpers/raster.dart';
 import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
@@ -63,6 +73,7 @@ Future<AirplaneSkyGame> _enterAirplaneSky(
   required _FakeAudioPort audio,
   required _FakeClock clock,
   SettingsStore? settings,
+  RiveActorPort riveActors = const NoRiveActorPort(),
   Size surfaceSize = const Size(1366, 1024),
 }) async {
   tester.view.physicalSize = surfaceSize;
@@ -75,10 +86,14 @@ Future<AirplaneSkyGame> _enterAirplaneSky(
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      riveActors: riveActors,
     ),
   );
   await tester.pump();
+  return _openAirplaneSky(tester);
+}
 
+Future<AirplaneSkyGame> _openAirplaneSky(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel('Airplane Sky'));
   await tester.pump();
   await tester.pump();
@@ -90,6 +105,81 @@ Future<AirplaneSkyGame> _enterAirplaneSky(
         find.byType(GameWidget<AirplaneSkyGame>),
       )
       .game!;
+}
+
+Future<void> _settleSprites(WidgetTester tester, AirplaneSkyGame game) async {
+  await tester.runAsync(() => game.preloadSprites());
+  await tester.pump();
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> _flyUntilCelebrating(
+  WidgetTester tester,
+  AirplaneSkyGame game,
+) async {
+  var iterations = 0;
+  while (!game.controller.isCelebrating && iterations < 500) {
+    iterations += 1;
+    final approaching = game.controller.targets
+        .where(
+          (t) =>
+              t.isCollectible &&
+              t.position.dx >= game.controller.airplanePosition.dx - 80,
+        )
+        .toList()
+      ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
+    if (approaching.isNotEmpty) {
+      await _dragSkyToPosition(tester, game, approaching.first.position);
+    } else {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+}
+
+List<int> _starsPerOrigin(AirplaneSkyGame game) => [
+      for (final system
+          in game.world.children.whereType<stage.FloatingStarParticles>())
+        (system.particle! as ComposedParticle).children.length,
+    ];
+
+Future<Color> _drawnColor(
+  WidgetTester tester,
+  PositionComponent component,
+  Offset point,
+) async {
+  final width = component.size.x.toInt();
+  final pixels = await tester.runAsync(
+    () => rasterize(
+      component.render,
+      width: width,
+      height: component.size.y.toInt(),
+    ),
+  );
+  return pixelAt(pixels!, width, point);
+}
+
+Matcher _isDimmedFrom(Color day) {
+  final night = nightTintColor(day, 1);
+  const tolerance = 0.02;
+  return isA<Color>()
+      .having((c) => c.a, 'alpha', closeTo(1, tolerance))
+      .having((c) => c.r, 'red', closeTo(night.r, tolerance))
+      .having((c) => c.g, 'green', closeTo(night.g, tolerance))
+      .having((c) => c.b, 'blue', closeTo(night.b, tolerance));
+}
+
+Future<void> _sleepNow(WidgetTester tester, _FakeClock clock) async {
+  await _holdAndAdvance(
+    tester,
+    clock,
+    find.bySemanticsLabel('Parent Gate'),
+    const Duration(seconds: 3),
+  );
+  await tester.tap(find.text('Sleep Now'));
+  await tester.pump();
+  await tester.tap(find.byTooltip('Close Parent Corner'));
+  await tester.pump();
 }
 
 Offset _virtualToScreen(
@@ -150,9 +240,10 @@ void main() {
         hasLength(1),
       );
       expect(
-        game.world.children.whereType<AirplaneToyComponent>(),
+        game.world.children.whereType<RiveActorSlot<AirplaneToyComponent>>(),
         hasLength(1),
       );
+      expect(game.airplaneSlot.fallback.isMounted, isTrue);
       expect(game.controller.targets, isNotEmpty);
       expect(
         game.controller.airplanePosition.dx,
@@ -162,9 +253,7 @@ void main() {
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
 
-      final airplane = game.world.children
-          .whereType<AirplaneToyComponent>()
-          .single;
+      final airplane = game.airplaneSlot.fallback;
       expect(airplane.hasSprite, isTrue);
       expect(airplane.spriteAssetFile, equals(WorldAssets.airplaneSprite));
       expect(game.hasAllSpritesLoaded, isTrue);
@@ -181,8 +270,7 @@ void main() {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
       final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
-      final airplane =
-          game.world.children.whereType<AirplaneToyComponent>().single;
+      final airplane = game.airplaneSlot.fallback;
 
       Future<void> pumpFrames(int frames) async {
         for (var i = 0; i < frames; i++) {
@@ -302,6 +390,8 @@ void main() {
       }
 
       expect(game.controller.isCelebrating, isTrue);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_starsPerOrigin(game), equals([7, 7, 7, 7, 7]));
       expect(
         audio.played.any(
           (e) =>
@@ -380,31 +470,15 @@ void main() {
         audio.played.any((e) => e.cue == SoundCue.airplaneBarrelRoll),
         isTrue,
       );
-      final airplane = game.world.children
-          .whereType<AirplaneToyComponent>()
-          .single;
+      final airplane = game.airplaneSlot.fallback;
       expect(airplane.children.whereType<ScaleEffect>(), isNotEmpty);
 
       // Collect 5 collectibles by dragging the sky: celebration runs without loudAlert fanfare.
-      var iterations = 0;
-      while (!game.controller.isCelebrating && iterations < 500) {
-        iterations += 1;
-        final approaching = game.controller.targets
-            .where(
-              (t) =>
-                  t.isCollectible &&
-                  t.position.dx >= game.controller.airplanePosition.dx - 80,
-            )
-            .toList()
-          ..sort((a, b) => a.position.dx.compareTo(b.position.dx));
-        if (approaching.isNotEmpty) {
-          await _dragSkyToPosition(tester, game, approaching.first.position);
-        } else {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-      }
+      await _flyUntilCelebrating(tester, game);
 
       expect(game.controller.isCelebrating, isTrue);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_starsPerOrigin(game), equals([3, 3, 3, 3, 3]));
       expect(
         audio.played.where((e) => e.cue == SoundCue.celebrationFanfare),
         isEmpty,
@@ -715,4 +789,255 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'the Airplane shows its sprite and follows the controller without a Rive file',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
+      await _settleSprites(tester, game);
+
+      final slot = game.airplaneSlot;
+      expect(slot.isShowingRive, isFalse);
+      expect(slot.fallback.isMounted, isTrue);
+      expect(slot.fallback.hasSprite, isTrue);
+      expect(slot.fallback.size, equals(Vector2(216, 128)));
+
+      void expectCentredOnController() {
+        final expected = game.controller.airplanePosition;
+        expect(slot.fallback.absoluteCenter.x, closeTo(expected.dx, 0.01));
+        expect(slot.fallback.absoluteCenter.y, closeTo(expected.dy, 0.01));
+      }
+
+      expectCentredOnController();
+      final startPosition = game.controller.airplanePosition;
+
+      await tester.tapAt(const Offset(960, 260));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expectCentredOnController();
+      }
+      expect(game.controller.airplanePosition.dx, closeTo(960, 2));
+      expect(
+        game.controller.airplanePosition.dx,
+        isNot(closeTo(startPosition.dx, 100)),
+      );
+
+      final finger = await tester.startGesture(const Offset(960, 260));
+      await finger.moveTo(const Offset(960, 800));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(slot.fallback.angle, greaterThan(0.1));
+      await finger.up();
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await tester.tapAt(game.controller.airplanePosition);
+      var steepestAngle = 0.0;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        steepestAngle = math.max(steepestAngle, slot.fallback.angle.abs());
+        expectCentredOnController();
+      }
+      expect(steepestAngle, greaterThan(2.5));
+      expect(slot.fallback.angle.abs(), lessThan(0.1));
+      expect(slot.angle, equals(0));
+    },
+  );
+
+  testWidgets('the propeller spins by day and rests open in Wind-Down', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterAirplaneSky(tester, audio: audio, clock: clock);
+    await _settleSprites(tester, game);
+    final toy = game.airplaneSlot.fallback;
+    final propeller = toy.propeller;
+
+    expect(propeller.hasSprite, isTrue);
+    expect(
+      propeller.spriteAssetFile,
+      equals(WorldAssets.airplanePropellerSprite),
+    );
+    expect(propeller.parent, same(toy));
+    expect(propeller.size, equals(toy.size));
+    expect(propeller.anchor, equals(const Anchor(0.5, 0.53)));
+    expect(propeller.position.x, closeTo(toy.size.x * 0.5, 0.001));
+    expect(propeller.position.y, closeTo(toy.size.y * 0.53, 0.001));
+
+    final daySamples = <double>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      daySamples.add(propeller.scale.y);
+    }
+    expect(daySamples.every((y) => y >= 0.1 && y <= 1), isTrue);
+    final daySwing = daySamples.reduce(math.max) - daySamples.reduce(math.min);
+    expect(daySwing, greaterThan(0.5));
+    expect(daySamples.toSet().length, greaterThan(10));
+    const noseCone = Offset(190, 70);
+    const upperBlade = Offset(206, 45);
+    final dayNose = await _drawnColor(tester, toy, noseCone);
+    final dayBlade = await _drawnColor(tester, propeller, upperBlade);
+    expect(dayNose.a, closeTo(1, 0.01));
+    expect(dayBlade.a, closeTo(1, 0.01));
+
+    await _sleepNow(tester, clock);
+    expect(game.controller.isSleeping, isTrue);
+
+    final nightSamples = <double>[];
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      nightSamples.add(propeller.scale.y);
+    }
+    expect(nightSamples, everyElement(equals(1.0)));
+
+    expect(
+      await _drawnColor(tester, toy, noseCone),
+      _isDimmedFrom(dayNose),
+    );
+    expect(
+      await _drawnColor(tester, propeller, upperBlade),
+      _isDimmedFrom(dayBlade),
+    );
+  });
+
+  testWidgets('a Rive Airplane receives sleep, pitch and celebration', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterAirplaneSky(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleSprites(tester, game);
+
+    expect(rive.bindings, hasLength(1));
+    expect(game.airplaneSlot.isShowingRive, isTrue);
+    final calls = rive.bindings.single.calls;
+    expect(
+      calls,
+      containsAllInOrder([
+        'bool:isSleeping:false',
+        startsWith('number:pitch:'),
+        'bool:isCelebrating:false',
+        'apply',
+      ]),
+    );
+
+    List<double> pitches() => [
+          for (final call in calls)
+            if (call.startsWith('number:pitch:'))
+              double.parse(call.substring('number:pitch:'.length)),
+        ];
+    final pitchCountAtRest = pitches().length;
+
+    final finger = await tester.startGesture(const Offset(960, 300));
+    await finger.moveTo(const Offset(400, 800));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await finger.up();
+    final dragPitches = pitches().skip(pitchCountAtRest);
+    expect(dragPitches, isNotEmpty);
+    expect(dragPitches.any((pitch) => pitch > 0.1), isTrue);
+
+    await _flyUntilCelebrating(tester, game);
+    expect(game.controller.isCelebrating, isTrue);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(calls, contains('bool:isCelebrating:true'));
+
+    clock.advance(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(game.controller.isCelebrating, isFalse);
+    expect(
+      calls.lastWhere((c) => c.startsWith('bool:isCelebrating:')),
+      equals('bool:isCelebrating:false'),
+    );
+
+    await _sleepNow(tester, clock);
+    expect(game.controller.isSleeping, isTrue);
+    await tester.pump();
+    expect(calls, contains('bool:isSleeping:true'));
+  });
+
+  testWidgets(
+    'a Rive Airplane rolls and bounces once per tap without Flame effects',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = FakeRiveActorPort();
+      final game = await _enterAirplaneSky(
+        tester,
+        audio: audio,
+        clock: clock,
+        riveActors: rive,
+      );
+      await _settleSprites(tester, game);
+      final calls = rive.bindings.single.calls;
+      int count(String call) => calls.where((c) => c == call).length;
+
+      int sparkles() =>
+          game.world.children.whereType<ParticleSystemComponent>().length;
+
+      for (var tap = 1; tap <= 2; tap++) {
+        final sparklesBefore = sparkles();
+        await tester.tapAt(game.controller.airplanePosition);
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(sparkles(), greaterThan(sparklesBefore));
+
+        expect(game.controller.isBarrelRolling, isTrue);
+        expect(count('fire:barrelRoll'), equals(tap));
+        expect(count('fire:bounce'), equals(tap));
+        expect(game.airplaneSlot.children.whereType<ScaleEffect>(), isEmpty);
+        expect(
+          game.airplaneSlot.fallback.children.whereType<ScaleEffect>(),
+          isEmpty,
+        );
+
+        for (var i = 0; i < 20 && game.controller.isBarrelRolling; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(game.controller.isBarrelRolling, isFalse);
+        clock.advance(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    },
+  );
+
+  testWidgets('leaving Airplane Sky disposes the Rive Airplane', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final rive = FakeRiveActorPort();
+    final game = await _enterAirplaneSky(
+      tester,
+      audio: audio,
+      clock: clock,
+      riveActors: rive,
+    );
+    await _settleSprites(tester, game);
+    expect(rive.bindings, hasLength(1));
+    expect(rive.bindings.first.disposeCount, equals(0));
+
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    expect(find.byType(AirplaneSkyStage), findsNothing);
+    expect(rive.bindings.first.disposeCount, equals(1));
+
+    final reentered = await _openAirplaneSky(tester);
+    await _settleSprites(tester, reentered);
+    expect(rive.bindings, hasLength(2));
+    expect(rive.bindings.last.disposeCount, equals(0));
+    expect(reentered.airplaneSlot.isShowingRive, isTrue);
+  });
 }

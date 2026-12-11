@@ -67,4 +67,20 @@ abstract final class RiveActorContracts {
       RivePropertySpec('bounce', RivePropertyType.trigger),
     ],
   );
+
+  /// The Airplane Sky Airplane Actor.
+  static const airplane = RiveActorContract(
+    assetPath: 'assets/rive/airplane.riv',
+    artboard: 'Airplane',
+    artboardSize: Size(216, 128),
+    stateMachine: 'AirplaneMachine',
+    viewModel: 'Airplane Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('pitch', RivePropertyType.number),
+      RivePropertySpec('barrelRoll', RivePropertyType.trigger),
+      RivePropertySpec('isCelebrating', RivePropertyType.boolean),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+    ],
+  );
 }

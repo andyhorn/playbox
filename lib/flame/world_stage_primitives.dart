@@ -30,6 +30,21 @@ const Size worldStageVirtualSize = Size(
   worldStageVirtualHeight,
 );
 
+/// Peak rotation of a World's swaying tree, in radians.
+const double treeSwayRadians = 0.6 * math.pi / 180;
+
+/// Seconds for one full sway cycle of a World's tree.
+const double treeSwaySeconds = 7;
+
+/// Peak side-to-side drift of a World's clouds, in stage pixels.
+const double cloudDriftPixels = 12;
+
+/// Converts stage [pixels] into the 0-1 positions [NightSkyComponent] takes.
+List<Offset> stageFractions(List<(double, double)> pixels) => [
+      for (final (x, y) in pixels)
+        Offset(x / worldStageVirtualWidth, y / worldStageVirtualHeight),
+    ];
+
 /// Night sky background color used across all Worlds during Wind-Down.
 const Color nightSkyColor = Color(0xFF0D1B2A);
 

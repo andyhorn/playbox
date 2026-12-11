@@ -368,6 +368,20 @@ void main() {
     expect(nightSky.moonRadius, equals(38));
   });
 
+  test('stageFractions normalises stage pixels', () {
+    final fractions = stageFractions(const [
+      (0.0, 0.0),
+      (683.0, 512.0),
+      (worldStageVirtualWidth, worldStageVirtualHeight),
+    ]);
+
+    expect(
+      fractions,
+      equals(const [Offset(0, 0), Offset(0.5, 0.5), Offset(1, 1)]),
+    );
+    expect(stageFractions(const []), isEmpty);
+  });
+
   test('SleepAtmosphereComponent draws nothing at nightness 0', () async {
     final atmosphere = SleepAtmosphereComponent(
       nightness: () => 0,

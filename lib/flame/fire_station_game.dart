@@ -24,27 +24,20 @@ const List<Offset> _celebrationFountainTargets = [
   Offset(980, 280),
 ];
 
-final List<Offset> _nightStarPositions = [
-  for (final (x, y) in const [
-    (90.0, 60.0),
-    (200.0, 130.0),
-    (310.0, 45.0),
-    (370.0, 160.0),
-    (420.0, 110.0),
-    (530.0, 60.0),
-    (640.0, 150.0),
-    (860.0, 50.0),
-    (900.0, 140.0),
-    (140.0, 165.0),
-  ])
-    Offset(x / stage.worldStageVirtualWidth, y / stage.worldStageVirtualHeight),
-];
+final List<Offset> _nightStarPositions = stage.stageFractions(const [
+  (90.0, 60.0),
+  (200.0, 130.0),
+  (310.0, 45.0),
+  (370.0, 160.0),
+  (420.0, 110.0),
+  (530.0, 60.0),
+  (640.0, 150.0),
+  (860.0, 50.0),
+  (900.0, 140.0),
+  (140.0, 165.0),
+]);
 
 const Offset _nightMoonCenter = Offset(0.55, 0.11);
-
-const double _treeSwayRadians = 0.6 * math.pi / 180;
-const double _treeSwayPeriod = 7;
-const double _cloudDriftPixels = 12;
 
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame with RiveSlotOwner {
@@ -88,15 +81,15 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         tint: fireStationNightTint,
         period: cloud.period,
         phase: cloud.phase,
-        driftPixels: _cloudDriftPixels,
+        driftPixels: stage.cloudDriftPixels,
       ),
     stage.AmbientSwayComponent(
       imageFile: WorldAssets.fireStationTree,
       offset: fireStationTreeOffset,
       nightness: () => _fade.nightness,
       tint: fireStationNightTint,
-      period: _treeSwayPeriod,
-      swayRadians: _treeSwayRadians,
+      period: stage.treeSwaySeconds,
+      swayRadians: stage.treeSwayRadians,
       pivot: fireStationTreePivot,
     ),
   ];

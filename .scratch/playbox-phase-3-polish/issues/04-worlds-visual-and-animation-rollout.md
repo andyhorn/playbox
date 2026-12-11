@@ -23,7 +23,9 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 - **04b: Dig Site.** Planned in two parts (user decision, 2026-12-10). **Done:** both parts are merged, and the user confirmed the manual checks on 2026-12-10.
   - **Part 1:** vehicle slots, storybook controls, the sprite-box fit and the cleanups. Plan: `docs/plan/2026-12-10-feat-dig-site-vehicle-slots-and-controls-plan.md`. **Done:** merged to `main` as `af190d4`; the user confirmed the manual checks M1 and M2 on 2026-12-10.
   - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`. **Done:** merged to `main` as `5c66b2f`; the user confirmed the manual checks M3-M6 on 2026-12-10. Part 2 also smooths every scaled sprite and backdrop in the three Worlds (user decision, 2026-12-10); its speed on a physical iPad has not been measured.
-- **04c: Airplane Sky.** Not planned yet.
+- **04c: Airplane Sky.** Planned in two parts (user decision, 2026-12-10).
+  - **Part 1:** the Rive slot, the sprite fit, the spinning propeller and the floating-star celebration. Plan: `docs/plan/2026-12-10-feat-airplane-sky-slot-and-propeller-plan.md`. Built on 2026-12-11; the manual checks M1 and M2 and the merge are still to do.
+  - **Part 2:** the art, the painted sky and hills, the painted clouds, stars and ribbons, the Wind-Down fade and the sleep atmosphere. Plan: `docs/plan/2026-12-10-feat-airplane-sky-painted-world-plan.md`.
 
 ### Before planning 04b
 
@@ -41,9 +43,9 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 
 ### Moved to 04c
 
-- The airplane sprite fit.
+- **Done in part 1.** The airplane sprite fit.
 - Airplane Sky's Wind-Down fade wiring and sleep atmosphere.
-- The sway constants and the star-position helper, which the Fire Station and Dig Site games each copy. Share them before Airplane Sky makes a third copy.
+- **Done in part 1.** The sway constants and the star-position helper, which the Fire Station and Dig Site games each copied. They are shared in `lib/flame/world_stage_primitives.dart`.
 
 ## Carried over from ticket 03 review
 

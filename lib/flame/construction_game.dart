@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -18,30 +17,23 @@ import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
-final List<Offset> _nightStarPositions = [
-  for (final (x, y) in const [
-    (190.0, 80.0),
-    (290.0, 165.0),
-    (400.0, 60.0),
-    (500.0, 200.0),
-    (610.0, 95.0),
-    (720.0, 175.0),
-    (830.0, 60.0),
-    (930.0, 150.0),
-    (1030.0, 205.0),
-    (1180.0, 195.0),
-  ])
-    Offset(x / stage.worldStageVirtualWidth, y / stage.worldStageVirtualHeight),
-];
+final List<Offset> _nightStarPositions = stage.stageFractions(const [
+  (190.0, 80.0),
+  (290.0, 165.0),
+  (400.0, 60.0),
+  (500.0, 200.0),
+  (610.0, 95.0),
+  (720.0, 175.0),
+  (830.0, 60.0),
+  (930.0, 150.0),
+  (1030.0, 205.0),
+  (1180.0, 195.0),
+]);
 
 const Offset _nightMoonCenter = Offset(
   1120 / stage.worldStageVirtualWidth,
   105 / stage.worldStageVirtualHeight,
 );
-
-const double _treeSwayRadians = 0.6 * math.pi / 180;
-const double _treeSwayPeriod = 7;
-const double _cloudDriftPixels = 12;
 
 const Color _dirtColor = Color(0xFF9C7656);
 const Color _pebbleColor = Color(0xFF8F6F55);
@@ -93,7 +85,7 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
         tint: digSiteNightTint,
         period: cloud.period,
         phase: cloud.phase,
-        driftPixels: _cloudDriftPixels,
+        driftPixels: stage.cloudDriftPixels,
       ),
     stage.AmbientSwayComponent(
       imageFile: WorldAssets.digSiteTree,
@@ -101,8 +93,8 @@ class ConstructionGame extends FlameGame with TapCallbacks, RiveSlotOwner {
       drawWidth: digSiteTreeWidth,
       nightness: () => _fade.nightness,
       tint: digSiteNightTint,
-      period: _treeSwayPeriod,
-      swayRadians: _treeSwayRadians,
+      period: stage.treeSwaySeconds,
+      swayRadians: stage.treeSwayRadians,
       pivot: digSiteTreePivot,
     ),
   ];

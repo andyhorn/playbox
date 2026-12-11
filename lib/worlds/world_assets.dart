@@ -29,6 +29,10 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Airplane Sky Airplane Toy.
   static const String airplaneSprite = 'airplane.png';
 
+  /// Filename relative to [imagePrefix] for the Airplane Sky propeller blades,
+  /// drawn over [airplaneSprite].
+  static const String airplanePropellerSprite = 'airplane_propeller.png';
+
   /// Flutter asset path for the Home Hub playroom backdrop.
   static const String playroomBackdropAsset =
       '${imagePrefix}playroom_backdrop.png';
@@ -98,6 +102,7 @@ abstract final class WorldAssets {
   /// Active Flame sprite filenames loaded by the Airplane Sky World.
   static const List<String> airplaneSkySpriteFiles = [
     airplaneSprite,
+    airplanePropellerSprite,
   ];
 
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
