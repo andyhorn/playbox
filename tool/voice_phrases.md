@@ -33,7 +33,7 @@ the phone. Missing files are skipped, so you can do a few at a time.
 | `shape_plus` | "Plus!" |
 | `shape_oval` | "Oval!" |
 
-## Praise (played when a Shape Sorter board is finished)
+## Praise (played when a Shape Sorter board is finished and after every 5 Move and Go prompts)
 
 | File name | Say |
 |---|---|

@@ -337,11 +337,11 @@ void main() {
       expect(controller.completedStreak, equals(5));
       expect(
         harness.rawAudio.played.map((e) => e.cue),
-        equals([SoundCue.celebrationFanfare]),
+        equals([SoundCue.celebrationFanfare, praiseCues.first]),
       );
       expect(
-        harness.rawAudio.played.single.intensity,
-        equals(SoundIntensity.loudAlert),
+        harness.rawAudio.played.map((e) => e.intensity),
+        equals([SoundIntensity.loudAlert, SoundIntensity.spokenPrompt]),
       );
       expect(
         events.map((e) => e.type),
@@ -554,9 +554,82 @@ void main() {
         harness.rawAudio.played.any((e) => e.cue == SoundCue.celebrationFanfare),
         isFalse,
       );
+      final praise = harness.rawAudio.played.last;
+      expect(praise.cue, equals(praiseCues.first));
+      expect(praise.intensity, equals(SoundIntensity.spokenPrompt));
+      expect(
+        praise.volume,
+        closeTo(0.8 * RoutedAudioPort.quietModeSpokenScale, 0.001),
+      );
       expect(events.every((e) => e.subdued), isTrue);
     },
   );
+
+  test('each 5-Prompt celebration speaks the next praise phrase in rotation, wrapping after the last', () {
+    final harness = _createHarness(seed: 21);
+    final controller = harness.controller;
+
+    harness.clock.advance(MoveAndGoController.initialPromptDelay);
+    controller.tick();
+
+    final spoken = <SoundCue>[];
+    for (
+      var celebration = 0;
+      celebration < praiseCues.length + 1;
+      celebration++
+    ) {
+      for (
+        var step = 1;
+        step <= MoveAndGoController.promptsPerCelebration;
+        step++
+      ) {
+        controller.pressDirection(controller.currentDirection);
+        harness.clock.advance(MoveAndGoController.reactionDuration);
+        controller.tick();
+      }
+      expect(controller.isCelebrating, isTrue);
+      spoken.add(
+        harness.rawAudio.played
+            .lastWhere((e) => praiseCues.contains(e.cue))
+            .cue,
+      );
+      harness.clock.advance(MoveAndGoController.celebrationDuration);
+      controller.tick();
+    }
+
+    expect(spoken, equals([...praiseCues, praiseCues.first]));
+  });
+
+  test('a 5-Prompt celebration that begins while Wind-Down is pending still praises, then sleeps', () {
+    final harness = _createHarness(seed: 23);
+    final controller = harness.controller;
+
+    harness.clock.advance(MoveAndGoController.initialPromptDelay);
+    controller.tick();
+    for (var step = 1; step <= 4; step++) {
+      controller.pressDirection(controller.currentDirection);
+      harness.clock.advance(MoveAndGoController.reactionDuration);
+      controller.tick();
+    }
+    controller.pressDirection(controller.currentDirection);
+    harness.parentSettings.startWindDown(MoveAndGoController.reactionDuration);
+    harness.rawAudio.played.clear();
+
+    harness.clock.advance(MoveAndGoController.reactionDuration);
+    harness.parentSettings.tick();
+    expect(controller.isWindDownPending, isTrue);
+    controller.tick();
+
+    expect(controller.isCelebrating, isTrue);
+    expect(
+      harness.rawAudio.played.map((e) => e.cue),
+      contains(praiseCues.first),
+    );
+
+    harness.clock.advance(MoveAndGoController.celebrationDuration);
+    controller.tick();
+    expect(controller.isSleeping, isTrue);
+  });
 
   test(
     'scheduled Wind-Down lets child finish the active Prompt, then sleeps with yawn/chime taps and wakes to a fresh Prompt',
