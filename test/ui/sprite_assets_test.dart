@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
@@ -118,6 +119,20 @@ void main() {
         equals(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
         reason: '$path must have a valid PNG signature',
       );
+    }
+  });
+
+  test('legacy prototype sources are gone and v1 props still used by Count Play stay bundled',
+      () async {
+    expect(Directory('lib/prototype').existsSync(), isFalse);
+
+    for (final file in [
+      'traffic_cone.png',
+      'fire_hydrant.png',
+      'tabby_cat.png',
+    ]) {
+      final data = await rootBundle.load('assets/images/$file');
+      expect(data.lengthInBytes, greaterThan(64), reason: file);
     }
   });
 

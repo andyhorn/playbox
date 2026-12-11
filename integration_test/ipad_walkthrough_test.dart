@@ -22,6 +22,8 @@ import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
 import 'package:playbox/ui/speaker_button.dart';
 import 'package:playbox/ui/storybook_fade.dart';
+import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/worlds/world_definition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const List<String> _allDestinationLabels = [
@@ -62,6 +64,17 @@ void _expectEightCardHomeHub() {
     expect(find.bySemanticsLabel(label), findsOneWidget);
   }
   expect(find.byType(ParentGateButton), findsOneWidget);
+
+  final cardArt = {
+    for (final world in WorldId.values) WorldAssets.homeCardImageAsset(world),
+  };
+  final renderedCardArt = [
+    for (final image in find.byType(Image).evaluate().map((e) => e.widget as Image))
+      if (image.image case AssetImage(:final assetName)
+          when cardArt.contains(assetName))
+        assetName,
+  ];
+  expect(renderedCardArt, hasLength(cardArt.length));
 }
 
 Future<void> _pumpFade(WidgetTester tester) {
