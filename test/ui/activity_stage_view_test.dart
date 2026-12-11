@@ -5,7 +5,9 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/find_activity_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -92,14 +94,22 @@ void main() {
     final voice = _ManualVoicePort();
     var returnedHome = false;
 
+    final activity = ActivityRegistry.byId(ActivityId.numberFind);
+    final smokeGame = PlayboxActivityGame(
+      activity: activity,
+      parentSettings: settings,
+      audio: audio,
+    );
+
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityStageView(
-          activity: ActivityRegistry.byId(ActivityId.numberFind),
+          activity: activity,
           clock: clock,
           parentSettings: settings,
           audio: audio,
           voice: voice,
+          game: smokeGame,
           onReturnHome: () => returnedHome = true,
         ),
       ),
@@ -203,5 +213,56 @@ void main() {
 
     game.handleTapAtVirtualPosition(const Offset(500, 512));
     expect(audio.played.last.cue, equals(SoundCue.windDownChime));
+  });
+
+  testWidgets('ActivityStageView wires ActivityId.numberFind to FindActivityGame in numbers mode', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final clock = _FakeClock(DateTime(2026, 12, 11, 15, 0));
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+
+    final audio = _RecordingAudioPort();
+    final voice = _ManualVoicePort();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityStageView(
+          activity: ActivityRegistry.byId(ActivityId.numberFind),
+          clock: clock,
+          parentSettings: settings,
+          audio: audio,
+          voice: voice,
+          onReturnHome: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final game = tester
+        .widget<GameWidget<PlayboxActivityGame>>(
+          find.byType(GameWidget<PlayboxActivityGame>),
+        )
+        .game!;
+    expect(game, isA<FindActivityGame>());
+    final findGame = game as FindActivityGame;
+    expect(findGame.controller.mode, equals(FindActivityMode.numbers));
+    expect(findGame.controller.numberRange, equals(NumberRange.oneToFive));
+
+    final targetNumber = int.parse(findGame.controller.targetKey);
+    expect(targetNumber, inInclusiveRange(1, 5));
+    expect(voice.spoken, equals([NumberFindPromptCue(targetNumber)]));
+
+    voice.completeCurrent();
+    await tester.pump();
+    voice.spoken.clear();
+
+    await tester.tap(find.bySemanticsLabel('Replay prompt'));
+    await tester.pump();
+    expect(voice.spoken, equals([NumberFindPromptCue(targetNumber)]));
   });
 }

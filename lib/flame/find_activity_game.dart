@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
+import 'dart:ui' hide TextStyle;
 
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/painting.dart' show TextStyle;
 import 'package:playbox/activities/activity_assets.dart';
 import 'package:playbox/activities/activity_typography.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
@@ -371,14 +372,29 @@ class FindChoiceTileComponent extends PositionComponent with PaddedHitbox {
     );
   }
 
-  double _glyphFontSize() {
+  /// Resolved Andika Bold [TextStyle] for [displayLabel] (open-top `4` via `cv04=1`).
+  TextStyle glyphTextStyle({Color color = ActivityTypography.tileInkColor}) {
     final scaleFactor = size.x / FindActivityGame.choiceTileSize;
-    final baseSize = switch (displayLabel.length) {
-      1 => 144.0,
-      2 => isNumberMode ? 124.0 : 112.0,
-      _ => 104.0,
+    return switch (displayLabel.length) {
+      1 => ActivityTypography.singleGlyphStyle(
+          fontSize: 144.0 * scaleFactor,
+          color: color,
+        ),
+      2 => isNumberMode
+          ? ActivityTypography.twoDigitStyle(
+              fontSize: 124.0 * scaleFactor,
+              color: color,
+            )
+          : ActivityTypography.letterPairStyle(
+              fontSize: 112.0 * scaleFactor,
+              color: color,
+            ),
+      _ => ActivityTypography.textStyle(
+          fontSize: 104.0 * scaleFactor,
+          color: color,
+          height: 1.0,
+        ),
     };
-    return baseSize * scaleFactor;
   }
 
   @override
@@ -446,10 +462,7 @@ class FindChoiceTileComponent extends PositionComponent with PaddedHitbox {
           n * 0.85,
         ) ??
         ActivityTypography.tileInkColor;
-    final textPaint = ActivityTypography.flameTextPaint(
-      fontSize: _glyphFontSize(),
-      color: inkColor,
-    );
+    final textPaint = TextPaint(style: glyphTextStyle(color: inkColor));
     textPaint.render(
       canvas,
       displayLabel,

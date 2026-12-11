@@ -85,19 +85,15 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       return widget.game!;
     }
     return switch (widget.activity.id) {
-      ActivityId.letterFind => _createLetterFindGame(),
+      ActivityId.letterFind => _createFindGame(FindActivityMode.letters),
+      ActivityId.numberFind => _createFindGame(FindActivityMode.numbers),
       ActivityId.countPlay => _createCountPlayGame(),
-      ActivityId.numberFind => PlayboxActivityGame(
-          activity: widget.activity,
-          parentSettings: widget.parentSettings,
-          audio: widget.audio,
-        ),
     };
   }
 
-  FindActivityGame _createLetterFindGame() {
+  FindActivityGame _createFindGame(FindActivityMode mode) {
     final controller = FindActivityController(
-      mode: FindActivityMode.letters,
+      mode: mode,
       audio: widget.audio,
       voice: widget.voice,
       clock: widget.clock,
