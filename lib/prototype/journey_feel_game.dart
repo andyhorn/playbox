@@ -1,6 +1,7 @@
-// PROTOTYPE, throwaway. Answers the wayfinder ticket "Journey feel: watch vs
-// drag-the-truck vs hold-to-go". Lives on the prototype/journey-feel branch
-// only and is never merged. See journey_feel_main.dart for how to run it.
+// PROTOTYPE, throwaway, for the wayfinder ticket "Journey feel" (round 2:
+// A Watch, C Hold to go, D Tap to rev, with road stops). Lives on the
+// prototype/journey-feel branch only and is never merged. See
+// journey_feel_main.dart for how to run it.
 //
 // Round 2: Drag was dropped, Tap to rev was added, and the road gained three
 // stops (a car, a red light, a dog) that hold the truck until the child acts.
@@ -56,7 +57,7 @@ class _RoadStop {
   bool cleared = false;
   double clearedFor = 0;
   double blockedFor = 0;
-  double nudgeTimer = 0;
+  double nudgeTimer = JourneyFeelGame._nudgeInterval;
 
   double get truckStopX => x - 330;
 
@@ -64,7 +65,7 @@ class _RoadStop {
     cleared = false;
     clearedFor = 0;
     blockedFor = 0;
-    nudgeTimer = 0;
+    nudgeTimer = JourneyFeelGame._nudgeInterval;
   }
 }
 
@@ -391,11 +392,13 @@ class JourneyFeelGame extends FlameGame {
 
   bool _tryClearStop(Offset world) {
     final stop = _blockingStop;
-    if (stop == null || !_isBlocked) {
+    final onScreen = stop != null && stop.x - _cameraX < _viewWidth + 100;
+    if (stop == null || !onScreen) {
       return false;
     }
     final onObstacle = _obstacleRect(stop).inflate(60).contains(world);
     final honkClears =
+        _isBlocked &&
         stop.kind != _StopKind.light &&
         _truckRect().inflate(30).contains(world);
     if (!onObstacle && !honkClears) {
@@ -455,6 +458,9 @@ class JourneyFeelGame extends FlameGame {
   }
 
   void _resetToAlarm() {
+    _runTime = 0;
+    _longestGap = 0;
+    _touchCount = 0;
     _phase = _Phase.alarm;
     _phaseTime = 0;
     _truckX = _truckStartX;

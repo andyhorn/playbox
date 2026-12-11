@@ -1,5 +1,5 @@
-// PROTOTYPE, throwaway, for the wayfinder ticket "Journey feel: watch vs
-// drag-the-truck vs hold-to-go". Never merged.
+// PROTOTYPE, throwaway, for the wayfinder ticket "Journey feel" (round 2:
+// A Watch, C Hold to go, D Tap to rev, with road stops). Never merged.
 //
 // Adapted from the prototype skill's UI branch: Flutter has no `?variant=`
 // URL, so this is its own entrypoint, and the variant switcher hides behind
