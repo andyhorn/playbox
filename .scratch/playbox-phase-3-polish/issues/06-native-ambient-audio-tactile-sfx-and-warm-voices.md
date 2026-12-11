@@ -1,6 +1,6 @@
 # 06 — Native Ambient Audio Engine, Tactile SFX & Warm Spoken Voices
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 ## Goal
@@ -16,3 +16,6 @@ Amended 2026-12-09: the spoken clips use the same generated voice the parent pic
 - Craft warm offline acoustic/Foley WAV replacements for SFX + 6 gentle looping ambient beds (Fire Station, Dig Site, Airplane Sky, Shape Sorter, Move & Go, Wind-Down lullaby).
 - Wire ~25 warm spoken clips (5 destination greetings, 12 shape names, 3 gentle praise phrases, 4 Move & Go prompts) in the parent-picked generated voice (amended 2026-12-09: the 4 Move & Go prompts are already done, trimmed and normalized to 16-bit mono 22050 Hz; the remaining ~21 use the same voice), respecting Quiet Mode (50% volume) and suppressing entry greetings during Wind-Down.
 - Add `tool/import_voices.sh` + phrase checklist so Mom/Dad can easily drop in and normalize custom family recordings anytime.
+
+## Resolution
+Merged to `main` in PR #27 (engine, ambient beds, spoken clips, import tooling) and PR #28 (Foley SFX, Move & Go praise), 2026-12-11. GitHub issue #4 closed by PR #28. Not verified on a device: playback, ambient cross-fades, interruption recovery, the Fire Station greeting over the siren. These moved to the checklist on issue #5.
