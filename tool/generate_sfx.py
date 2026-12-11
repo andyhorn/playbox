@@ -2,10 +2,10 @@
 """Synthesize the warm acoustic/Foley sound effects under `assets/audio/`.
 
 Pure standard library (no numpy, sox or ffmpeg needed). Output is
-deterministic (fixed per-cue seeds), 16-bit mono 22050 Hz, and every cue keeps
-the exact frame count of the clip it replaces and targets its RMS loudness (a
-cue that cannot reach 85% of target prints a warning) so controller timing and
-the mix against spoken voice and ambient beds do not shift.
+deterministic (fixed per-cue seeds), 16-bit mono 22050 Hz. Each cue has a fixed
+frame count and target RMS so controller timing and the mix against spoken voice
+and ambient beds stay stable. A cue that reaches under 85% of its target RMS is
+reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
@@ -418,7 +418,7 @@ def cue_wind_down_yawn(rng):
     return shape(voice, env)
 
 
-# (frames, target RMS) measured from the clips these cues replace.
+# (frames, target RMS) per cue.
 CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
@@ -490,9 +490,9 @@ def soft_limit(x: Signal, gain: float) -> Signal:
 def normalize(x: Signal, target_rms: float) -> tuple[Signal, float, float]:
     """Match `target_rms` under a soft ceiling at PEAK.
 
-    Sparse percussive cues replace sustained tones, so hitting the original RMS
-    would clip; the tanh ceiling lets them reach it without a hard clip, up to
-    MAX_DRIVE times the gain that would just touch PEAK.
+    Sparse percussive cues have high crest factors, so hitting the target RMS
+    with linear gain would clip; the tanh ceiling lets them reach it without a
+    hard clip, up to MAX_DRIVE times the gain that would just touch PEAK.
     """
     peak = max(abs(v) for v in x)
     low = target_rms / rms_of(x)
@@ -541,12 +541,16 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     print(f"{'cue':22} {'sec':>5} {'rms':>6} {'target':>6} {'peak':>5}")
+    too_quiet = []
     for name in args.cues or sorted(CUES):
         x, rms, peak = render(name)
         write_wav(args.out / f"{name}.wav", x)
         print(f"{name:22} {len(x) / RATE:5.2f} {rms:6.3f} {CUES[name][2]:6.3f} {peak:5.2f}")
         if rms < 0.85 * CUES[name][2]:
-            print(f"  warning: {name} is more than 15% under its target RMS", file=sys.stderr)
+            too_quiet.append(name)
+    if too_quiet:
+        print(f"under 85% of target RMS: {', '.join(too_quiet)}", file=sys.stderr)
+        return 1
     return 0
 
 
