@@ -65,7 +65,12 @@ flutter:
 
   assets:
     - assets/audio/
+    - assets/audio/voice/letters/
+    - assets/audio/voice/numbers/
+    - assets/audio/voice/counting/
     - assets/images/
+    - assets/images/activities/anchors/
+    - assets/images/activities/count_play/
     - assets/rive/
 
   fonts:
