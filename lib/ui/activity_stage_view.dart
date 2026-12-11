@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/controllers/count_play_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/count_play_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -63,6 +65,7 @@ class ActivityStageView extends StatefulWidget {
 
 class _ActivityStageViewState extends State<ActivityStageView> {
   late PlayboxActivityGame _game;
+  CountPlayController? _countPlayController;
   bool _internalSpeaking = false;
   int _speakSerial = 0;
 
@@ -73,13 +76,46 @@ class _ActivityStageViewState extends State<ActivityStageView> {
     widget.parentSettings.addListener(_onParentSettingsChanged);
   }
 
+  void _disposeCountPlayController() {
+    final controller = _countPlayController;
+    if (controller == null) return;
+    controller.removeListener(_onCountPlayChanged);
+    controller.dispose();
+    _countPlayController = null;
+  }
+
+  void _onCountPlayChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   PlayboxActivityGame _createOrAttachGame() {
-    return widget.game ??
-        PlayboxActivityGame(
-          activity: widget.activity,
-          parentSettings: widget.parentSettings,
-          audio: widget.audio,
-        );
+    _disposeCountPlayController();
+    if (widget.game != null) {
+      return widget.game!;
+    }
+    if (widget.activity.id == ActivityId.countPlay) {
+      final controller = CountPlayController(
+        audio: widget.audio,
+        voice: widget.voice,
+        clock: widget.clock,
+        parentSettings: widget.parentSettings,
+      );
+      controller.addListener(_onCountPlayChanged);
+      _countPlayController = controller;
+      return CountPlayGame(
+        controller: controller,
+        activity: widget.activity,
+        parentSettings: widget.parentSettings,
+        audio: widget.audio,
+      );
+    }
+    return PlayboxActivityGame(
+      activity: widget.activity,
+      parentSettings: widget.parentSettings,
+      audio: widget.audio,
+    );
   }
 
   @override
@@ -92,13 +128,15 @@ class _ActivityStageViewState extends State<ActivityStageView> {
     if (oldWidget.activity.id != widget.activity.id ||
         oldWidget.game != widget.game ||
         oldWidget.parentSettings != widget.parentSettings ||
-        oldWidget.audio != widget.audio) {
+        oldWidget.audio != widget.audio ||
+        oldWidget.voice != widget.voice ||
+        oldWidget.clock != widget.clock) {
       _game = _createOrAttachGame();
     }
   }
 
   void _onParentSettingsChanged() {
-    if (widget.parentSettings.windDownActive) {
+    if (_countPlayController == null && widget.parentSettings.windDownActive) {
       _speakSerial++;
       if (_internalSpeaking) {
         _internalSpeaking = false;
@@ -117,9 +155,14 @@ class _ActivityStageViewState extends State<ActivityStageView> {
       };
 
   void _handleReplayPrompt() {
-    if (widget.parentSettings.windDownActive) return;
+    if (_game.isSleeping) return;
     if (widget.onReplayPrompt != null) {
       widget.onReplayPrompt!();
+      return;
+    }
+    final countPlay = _countPlayController;
+    if (countPlay != null) {
+      countPlay.replayPrompt();
       return;
     }
     final serial = ++_speakSerial;
@@ -141,6 +184,7 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   @override
   void dispose() {
     widget.parentSettings.removeListener(_onParentSettingsChanged);
+    _disposeCountPlayController();
     unawaited(widget.voice.stop());
     super.dispose();
   }
@@ -148,7 +192,10 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   @override
   Widget build(BuildContext context) {
     final isSleeping = _game.isSleeping;
-    final speaking = !isSleeping && (widget.isSpeaking ?? _internalSpeaking);
+    final speaking = !isSleeping &&
+        (widget.isSpeaking ??
+            _countPlayController?.isSpeaking ??
+            _internalSpeaking);
 
     return Scaffold(
       body: Stack(
@@ -156,8 +203,41 @@ class _ActivityStageViewState extends State<ActivityStageView> {
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (event) =>
-                  _game.handlePointerDown(event.localPosition),
+              onPointerDown: (event) {
+                final game = _game;
+                if (game is CountPlayGame) {
+                  game.handleCountPlayPointerDown(
+                    event.pointer,
+                    event.localPosition,
+                  );
+                } else {
+                  game.handlePointerDown(event.localPosition);
+                }
+              },
+              onPointerMove: (event) {
+                final game = _game;
+                if (game is CountPlayGame) {
+                  game.handleCountPlayPointerMove(
+                    event.pointer,
+                    event.localPosition,
+                  );
+                }
+              },
+              onPointerUp: (event) {
+                final game = _game;
+                if (game is CountPlayGame) {
+                  game.handleCountPlayPointerUp(
+                    event.pointer,
+                    event.localPosition,
+                  );
+                }
+              },
+              onPointerCancel: (event) {
+                final game = _game;
+                if (game is CountPlayGame) {
+                  game.handleCountPlayPointerCancel(event.pointer);
+                }
+              },
               child: GameWidget<PlayboxActivityGame>(game: _game),
             ),
           ),
