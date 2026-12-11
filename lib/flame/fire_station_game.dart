@@ -213,6 +213,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   void _handleEffect(FireStationEffectEvent event) {
     switch (event.type) {
+      case FireStationEffectType.waterStream:
+        _waterStreamArc.showStream(event.targetPosition ?? event.position);
       case FireStationEffectType.waterSplash:
         world.add(
           stage.createBurstParticles(
@@ -427,6 +429,11 @@ class _WaterStreamArcComponent extends Component {
   bool get isVisible => _streamRemaining > 0 && _target != null;
 
   Offset? get target => _target;
+
+  void showStream(Offset target) {
+    _target = target;
+    _streamRemaining = _streamFadeOut;
+  }
 
   void showCelebrationFountain() {
     _celebrationRemaining = _celebrationLifespan;

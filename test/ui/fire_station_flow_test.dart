@@ -516,6 +516,26 @@ void main() {
     },
   );
 
+  testWidgets('a quick tap on empty space sprays a short burst of stream', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(tester, audio: audio, clock: clock);
+    audio.played.clear();
+    const emptyGround = Offset(1250, 960);
+
+    await tester.tapAt(emptyGround);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(audio.played.single.cue, equals(SoundCue.waterSpray));
+    expect(game.isStreamVisible, isTrue);
+    expect(game.streamTarget, equals(emptyGround));
+
+    await _pumpSeconds(tester, 0.5);
+    expect(game.isStreamVisible, isFalse);
+  });
+
   testWidgets(
     'dragging bends the single stream to follow the finger with no new burst on every move',
     (tester) async {

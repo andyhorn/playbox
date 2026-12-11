@@ -9,6 +9,9 @@ import 'package:playbox/ports/clock.dart';
 
 /// Visual effect types emitted by [FireStationController] for the Flame canvas.
 enum FireStationEffectType {
+  /// Fires once when a touch starts spraying, so even a tap that lifts before
+  /// the next frame shows its stream.
+  waterStream,
   waterSplash,
   fireExtinguished,
   fireTruckBounce,
@@ -272,6 +275,13 @@ class FireStationController extends ChangeNotifier {
     _streamPointer = pointer;
     _streamTarget = position;
     _playWaterSpray(now);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.waterStream,
+        position: nozzlePosition,
+        targetPosition: position,
+      ),
+    );
 
     final extinguished = _extinguishFiresNear(position, now);
     if (!extinguished) {

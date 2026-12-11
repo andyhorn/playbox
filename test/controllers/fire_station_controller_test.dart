@@ -193,9 +193,14 @@ void main() {
 
     expect(
       effects.map((e) => e.type),
-      equals([FireStationEffectType.fireExtinguished]),
+      equals([
+        FireStationEffectType.waterStream,
+        FireStationEffectType.fireExtinguished,
+      ]),
     );
-    expect(effects.single.position, equals(targetFire.position));
+    expect(effects.first.position, equals(controller.nozzlePosition));
+    expect(effects.first.targetPosition, equals(coarseTouch));
+    expect(effects.last.position, equals(targetFire.position));
 
     subject.clock.advance(const Duration(milliseconds: 900));
     controller.tick();
@@ -234,9 +239,14 @@ void main() {
     expect(subject.audio.played.first.cue, equals(SoundCue.waterSpray));
     expect(
       effects.map((e) => e.type),
-      equals([FireStationEffectType.waterSplash]),
+      equals([
+        FireStationEffectType.waterStream,
+        FireStationEffectType.waterSplash,
+      ]),
     );
-    expect(effects.single.position, equals(emptyPoint));
+    expect(effects.first.position, equals(controller.nozzlePosition));
+    expect(effects.first.targetPosition, equals(emptyPoint));
+    expect(effects.last.position, equals(emptyPoint));
   });
 
   test('dragging sweeps water stream, extinguishes crossed fires, and rate-limits waterSpray audio to 250ms', () {
@@ -279,6 +289,7 @@ void main() {
     expect(
       effects.map((e) => e.type),
       equals([
+        FireStationEffectType.waterStream,
         FireStationEffectType.waterSplash,
         FireStationEffectType.fireExtinguished,
         FireStationEffectType.fireExtinguished,
