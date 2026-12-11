@@ -42,6 +42,13 @@ class BundledAudioPort implements AudioPort {
         SoundCue.moveDuckDown => 'assets/audio/move_duck_down.wav',
         SoundCue.moveStepReward => 'assets/audio/move_step_reward.wav',
         SoundCue.moveGentleWiggle => 'assets/audio/move_gentle_wiggle.wav',
+        SoundCue.activityEntryChime => 'assets/audio/activity_entry_chime.wav',
+        SoundCue.activityCorrectChime =>
+          'assets/audio/activity_correct_chime.wav',
+        SoundCue.activityWrongPlunk => 'assets/audio/activity_wrong_plunk.wav',
+        SoundCue.activityCountPop => 'assets/audio/activity_count_pop.wav',
+        SoundCue.activityRoundFinaleChime =>
+          'assets/audio/activity_round_finale_chime.wav',
       };
 
   @override

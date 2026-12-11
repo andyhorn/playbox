@@ -121,7 +121,62 @@ The user approved the base and the five layers on 2026-12-09, before they were c
 
 ## 04b: Dig Site
 
-Stage layout (1366×1024): the ground band starts at y ≈ 717, 30% of the height up from the bottom (`worldStageGroundHeightRatio`). The vehicles, dirt mounds and block stack are drawn by the game in the yard at y ≈ 700-850. So the backdrop's yard must stay empty.
+Stage layout (1366×1024): the painted ground line is at y ≈ 690. The vehicles, dirt mounds and block stack are drawn by the game in the yard at y ≈ 700-850. So the backdrop's yard must stay empty.
+
+### Generated 2026-12-10 (04b)
+
+All seven images were made with `agy`, which returned JPEGs in about 35 s each. The raw files are `pilot/<name>_raw.jpg` and the finished ones are in `pilot/processed/`. **Approved by the user on 2026-12-10**, all seven. Part 2 copied them into `assets/images/` unchanged on the same day. Review sheets: `pilot/dig_site_review_day.png` (the assembled scene) and `pilot/dig_site_review_images.png`.
+
+- **First try:** backdrop, tree, cloud, dump truck.
+- **Second try, with a changed prompt:** the crane (its hook hung too low), the dirt mound (too flat, with coloured specks) and the block pad (coloured pegs). The prompts used are below; they replace the ones in the entries that follow. The first attempts were not kept.
+- **Not supported:** `agy` has no 21:9. The pad used 16:9, the mound 3:2 and the crane 2:3.
+- **Extra processing:** the backdrop's white paper corners are cropped off. The crane's cable is lengthened by 60 px so that the hook meets the block the game draws. The white inside the crane's lattice and between the tree's branches is removed.
+
+`crane`, 2:3:
+
+```text
+A chunky toy tower crane for a children's picture book, side view, much taller than it is wide: a tall, narrow picture, 7 wide by 10 tall, with a tall tower and a short jib. A mustard-yellow lattice tower stands in the left third of the picture on a small, low, warm-brown base. At the top, a small rounded cab with a pale-blue window, and a short, sturdy mustard-yellow jib reaching right, with a short counter-jib and a small brick-red counterweight on the left. From partway along the jib, about three quarters of the way out, a very short dark cable hangs down to a small rounded hook close under the jib; the hook is high up, in the top third of the picture, well above the middle. Nothing hangs on the hook. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No blocks, no ground, no shadow, no other objects, no face. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+`dirt_mound`, 3:2:
+
+```text
+A single soft, rounded heap of loose dirt for a children's picture book, side view: one tall, plump, steep-sided dome-shaped mound, like a scoop of ice cream of warm brown and ochre earth with a flat bottom edge, a few small rounded pebbles and lumps on its surface, and gentle brush texture. The mound is tall and rounded: only one and a half times as wide as it is tall. It is all earth brown, with no coloured specks. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No ground line, no shadow, no tools, no other objects. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+`block_pad`, 16:9:
+
+```text
+A small, sturdy wooden stacking pallet for a children's picture book, side view: a low, flat platform of three warm tan wooden planks resting on three short chunky cream wooden feet, seen exactly from the side at eye level so that the top surface is a straight line, with a flat top surface for toy blocks to be stacked on. It is about three times as wide as it is tall. Plain wood only: no pegs, no bolts, no coloured dots. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No blocks on it, no ground, no shadow, no other objects. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+Commands, from `pilot/`:
+
+```bash
+sprite() { python3 ../../../tool/process_storybook_assets.py sprite "$1" "$2" --width 1400 --height 1400; }
+# keys out every near-white pixel, not just the connected background
+keyed() { magick "$1" -alpha set -fuzz "$3" -transparent white -channel A -morphology Erode Disk:1 -blur 0x0.6 -level 15%,95% +channel -trim +repage -strip PNG32:"$2"; }
+
+magick dig_site_backdrop_raw.jpg -crop 1112x834+20+15 +repage /tmp/bd.png
+python3 ../../../tool/process_storybook_assets.py backdrop /tmp/bd.png processed/dig_site_backdrop.png --width 1366 --height 1024
+
+# crane: lengthen the cable, repaint the window highlights, paint out the faint base shadow, then key
+magick crane_raw.jpg \( crane_raw.jpg -crop 55x150+577+360 +repage \) -geometry +577+420 -composite \( crane_raw.jpg -crop 55x1+577+355 +repage -scale '55x62!' \) -geometry +577+359 -composite /tmp/c1.png
+magick /tmp/c1.png \( /tmp/c1.png -crop 128x95+232+222 +repage -fuzz 20% -fill '#d5e8ee' -opaque white \) -geometry +232+222 -composite -fill white -draw "polygon 100,1120 166,1120 166,1158 313,1170 393,1138 393,1100 520,1100 520,1247 100,1247" /tmp/c2.png
+keyed /tmp/c2.png /tmp/crane.png 18%
+magick /tmp/crane.png -resize 588x828 -background none -gravity southeast -extent 588x828 PNG32:processed/crane.png
+
+keyed dig_site_tree_raw.jpg /tmp/tree.png 12%
+magick /tmp/tree.png -resize 600x PNG32:processed/dig_site_tree.png
+
+sprite dump_truck_raw.jpg /tmp/dt.png; magick /tmp/dt.png -trim +repage -resize 690x438 -background none -gravity south -extent 690x438 PNG32:processed/dump_truck.png
+sprite dirt_mound_raw.jpg /tmp/dm.png; magick /tmp/dm.png -trim +repage -resize 570x324 -background none -gravity south -extent 570x324 PNG32:processed/dirt_mound.png
+sprite block_pad_raw.jpg /tmp/bp.png; magick /tmp/bp.png -trim +repage -resize 312x PNG32:processed/block_pad.png
+
+magick dig_site_cloud_1_raw.jpg -alpha set -fuzz 15% -fill none -draw "color 0,0 floodfill" -trim +repage -resize 520x PNG32:processed/dig_site_cloud_1.png
+```
+
+The entries below are the original briefs. Where one disagrees with this section on a prompt, aspect ratio, size or command, this section is what shipped.
 
 ### `dig_site_backdrop.png` (clean plate)
 
@@ -157,7 +212,9 @@ A single soft, puffy cartoon cloud for a children's picture book: a wide, low cl
 
 ### `excavator.png` (replaces the current sprite)
 
-- **Drawn at:** 220×150 (`construction_game.dart:464`). That is 3:2, so draw it about 1.5 times as wide as it is tall.
+**Skipped (user decision, 2026-12-10).** The current sprite is already gouache and is the same image as the Home Hub toy, so it stays. Don't generate this one.
+
+- **Drawn at:** 220×150 (`rive_actor_contracts.dart`). That is 3:2, so draw it about 1.5 times as wide as it is tall.
 - **Aspect ratio:** 3:2.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/excavator.png .scratch/playbox-phase-3-polish/pilot/processed/excavator.png --width 660 --height 450`
 
@@ -167,7 +224,7 @@ A chunky toy excavator for a children's picture book, side view, facing right. A
 
 ### `dump_truck.png` (replaces the current sprite)
 
-- **Drawn at:** 230×146 (`construction_game.dart:465`), about 1.6 times as wide as it is tall.
+- **Drawn at:** 230×146 (`rive_actor_contracts.dart`), about 1.6 times as wide as it is tall.
 - **Aspect ratio:** 3:2.
 - **The game draws the rocks.** It paints rocks behind the left half of the truck, just above the bed's rim, so the bed must be open-topped and empty.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/dump_truck.png .scratch/playbox-phase-3-polish/pilot/processed/dump_truck.png --width 690 --height 438`
@@ -178,7 +235,7 @@ A chunky toy dump truck for a children's picture book, side view, facing right. 
 
 ### `crane.png` (replaces the current sprite)
 
-- **Drawn at:** 196×276 (`construction_game.dart:466`). That is portrait, about 0.7 times as wide as it is tall.
+- **Drawn at:** 196×276 (`rive_actor_contracts.dart`). That is portrait, about 0.7 times as wide as it is tall.
 - **Aspect ratio:** 3:4.
 - **The game draws the block.** It draws the block hanging from the hook at about 82% of the way across and just under halfway down, so the hook must end there with nothing on it.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/crane.png .scratch/playbox-phase-3-polish/pilot/processed/crane.png --width 588 --height 828`
@@ -189,7 +246,7 @@ A chunky toy tower crane for a children's picture book, side view, taller than i
 
 ### `dirt_mound.png` (replaces the current sprite)
 
-- **Drawn at:** 190×108 (`construction_game.dart:275`), about 1.75 times as wide as it is tall. The game draws a flat pit oval under it.
+- **Drawn at:** 190×108 (`DirtMoundComponent` in `construction_game.dart`), about 1.75 times as wide as it is tall. The game draws a flat pit oval under it.
 - **Aspect ratio:** 16:9.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/dirt_mound.png .scratch/playbox-phase-3-polish/pilot/processed/dirt_mound.png --width 570 --height 324`
 
@@ -199,7 +256,7 @@ A single soft, rounded heap of loose dirt for a children's picture book, side vi
 
 ### `block_pad.png` (replaces the current sprite)
 
-- **Drawn at:** a 104×120 box at the bottom of its 104×170 component (`construction_game.dart:331`, `:395-396`). The game draws the crane's stacked blocks on top of it, from just above the pad upward.
+- **Drawn at:** a 104×120 box at the bottom of its 104×170 component (`CraneBlockStackComponent` in `construction_game.dart`). The game draws the crane's stacked blocks on top of it, from just above the pad upward.
 - **Aspect ratio:** 21:9, or the widest available. The pad itself is about 3:1; processing trims away the extra margin.
 - **Generate a low, wide pad, not a tall one.** Today the code stretches this sprite to fill the 104×120 box. 04b's sprite-fit task draws it at its own proportions along the box's bottom edge. A pad drawn tall to fill the box would sit under the blocks instead of beneath them.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/block_pad.png .scratch/playbox-phase-3-polish/pilot/processed/block_pad.png --width 312 --height 120`
@@ -212,7 +269,7 @@ A small, sturdy wooden stacking pallet for a children's picture book, side view:
 
 ## 04c: Airplane Sky
 
-The sky scrolls sideways. The two hill layers slide at different speeds for parallax (today's cloud layers use 0.25 and 0.55 of the scroll, `airplane_sky_game.dart:294`, `:303`), so each hill layer must tile seamlessly left to right.
+The sky scrolls sideways. The two hill layers slide at different speeds for parallax (today's cloud layers use 0.25 and 0.55 of the scroll, `AirplaneSkyBackdrop` in `airplane_sky_game.dart`), so each hill layer must tile seamlessly left to right.
 
 ### `airplane_sky_backdrop.png` (the sky)
 
@@ -246,7 +303,31 @@ A long, wide, low strip of nearby rolling green hills for a children's picture b
 
 ### `airplane.png` (replaces the current sprite)
 
-- **Drawn at:** 216×128 (`airplane_sky_controller.dart:137`), about 1.7 times as wide as it is tall. 04c's Rive file adds the spinning propeller; this sprite is the fallback and keeps a painted one.
+**Skipped (user decision, 2026-12-10).** The current sprite is already gouache and is the same image as the Home Hub toy, so it stays. Don't generate this one.
+
+Its propeller was cut into `airplane_propeller.png` instead, so the game can spin it, and both images were padded to the 216×128 box's shape. These commands made them, from the untouched `home_airplane_sky.png`:
+
+```bash
+# from the repo root
+mkdir -p .scratch/playbox-phase-3-polish/pilot/processed && cd .scratch/playbox-phase-3-polish/pilot/processed
+src=../../../../assets/images/home_airplane_sky.png
+fit=(-compose over -crop 620x305+10+10 +repage -background none -gravity center -extent 620x367 -strip)
+blades=(
+  -draw "polygon 572,40 639,40 639,150 612,149 591,147 589,136 584,120 572,105"
+  -draw "polygon 593,200 612,200 639,203 639,310 578,310 578,240 586,222 590,210"
+)
+mask=(-alpha off -colorspace gray -threshold 50%)
+magick -size 640x325 xc:black -fill white "${blades[@]}" "${mask[@]}" /tmp/blades.png
+# the plane keeps 2 px of each blade's root, so scaling can't open a seam at the hub
+magick -size 640x325 xc:black -fill white "${blades[@]}" \
+  -fill black -draw "rectangle 589,145 639,202" "${mask[@]}" /tmp/cutaway.png
+magick $src \( $src -alpha extract /tmp/blades.png -compose multiply -composite \) \
+  -alpha off -compose copy-opacity -composite "${fit[@]}" PNG32:airplane_propeller.png
+magick $src \( $src -alpha extract \( /tmp/cutaway.png -negate \) -compose multiply -composite \) \
+  -alpha off -compose copy-opacity -composite "${fit[@]}" PNG32:airplane.png
+```
+
+- **Drawn at:** 216×128 (`AirplaneSkyController.defaultAirplaneSize`), about 1.7 times as wide as it is tall.
 - **Aspect ratio:** 16:9.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/airplane.png .scratch/playbox-phase-3-polish/pilot/processed/airplane.png --width 648 --height 384`
 
@@ -256,7 +337,7 @@ A chunky toy propeller airplane for a children's picture book, side view, flying
 
 ### `sky_cloud_1.png`
 
-- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart:561`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`airplane_sky_game.dart:430-435`).
+- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`SkyTargetsLayer._renderCloud`).
 - **Aspect ratio:** 3:2.
 - **Background:** flat green, not white, for the same reason as `dig_site_cloud_1.png`.
 - **Processing:**
@@ -268,7 +349,7 @@ A single soft, puffy, rounded cartoon cloud for a children's picture book, made 
 
 ### `sky_cloud_2.png`
 
-- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart:561`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`airplane_sky_game.dart:430-435`).
+- **Drawn at:** about 167×112. The clouds are tap targets with a 72-unit radius (`airplane_sky_controller.dart`), drawn today as four puffs spanning about 2.3 × 1.6 times the radius (`SkyTargetsLayer._renderCloud`).
 - **Aspect ratio:** 3:2.
 - **Background:** flat green, not white, for the same reason as `dig_site_cloud_1.png`.
 - **A different shape from `sky_cloud_1.png`,** so that the sky doesn't repeat one cloud.
@@ -281,7 +362,7 @@ A single soft, puffy, rounded cartoon cloud for a children's picture book, made 
 
 ### `sky_star.png`
 
-- **Drawn at:** about 96×96. It is a tap target with a 48-unit radius (`airplane_sky_controller.dart:562`).
+- **Drawn at:** about 96×96. It is a tap target with a 48-unit radius (`airplane_sky_controller.dart`).
 - **Aspect ratio:** 1:1.
 - **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/sky_star.png .scratch/playbox-phase-3-polish/pilot/processed/sky_star.png --width 288 --height 288`
 
@@ -291,7 +372,7 @@ A single chunky, friendly five-pointed star for a children's picture book, with 
 
 ### `sky_ribbon.png`
 
-- **What it is:** it replaces the rainbow ring the airplane flies through. That ring is a tall oval, drawn today at about 120×186 for its 74-unit radius (`airplane_sky_controller.dart:563`, `airplane_sky_game.dart:497-502`).
+- **What it is:** it replaces the rainbow ring the airplane flies through. That ring is a tall oval, drawn today at about 120×186 for its 74-unit radius (`SkyTargetsLayer._renderRainbowRing`).
 - **Aspect ratio:** 2:3.
 - **Processing** (two steps, because the hoop's enclosed centre is not reached by the edge flood-fill):
 

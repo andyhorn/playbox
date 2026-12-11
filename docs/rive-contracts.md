@@ -48,7 +48,8 @@ Every game that hosts a `RiveActorSlot` must mix in `RiveSlotOwner` (`lib/flame/
 Sizes are in logical pixels. They come from the code that sizes each Actor's component today.
 
 - **Wired:** the Actor's slot is wired in code today.
-- **Ticket 04 / ticket 05:** that ticket wires the slot and may add properties.
+- **Wired, no file yet:** the slot is wired and shows the sprite. The Dig Site's files wait for its redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which may change their contracts. No file is planned for the Airplane.
+- **Ticket 05:** that ticket wires the slot and may add properties.
 - **Getter:** the controller getter or effect event that will drive the property. All listed getters and events exist today.
 
 ### Fire Truck: wired
@@ -66,14 +67,14 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 | `isReacting` | boolean | `FireStationController.isTruckReacting`. Drives the beacon flash. |
 | `bounce` | trigger | `FireStationEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
 
-### Excavator: ticket 04
+### Excavator: wired, no file yet
 
-The Excavator, Dump Truck and Crane are one slot per vehicle inside `ConstructionVehicleComponent` (`construction_game.dart:438`), which shows the active vehicle.
+The Excavator, Dump Truck and Crane are one slot per vehicle inside `ConstructionVehicleComponent` (`construction_vehicles.dart`), which shows only the active vehicle's slot.
 
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/excavator.riv` |
-| Artboard | `Excavator`, 220×150 (`construction_game.dart:464`) |
+| Artboard | `Excavator`, 220×150 (`rive_actor_contracts.dart`) |
 | State machine | `ExcavatorMachine` |
 | View model | `Excavator Data` |
 
@@ -83,14 +84,14 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `facingRight` | boolean | `ConstructionController.facingRight` |
 | `isDriving` | boolean | `ConstructionController.isDriving` |
 | `bounce` | trigger | Tap bounce, as for the Fire Truck |
-| `scoop` | trigger | `ConstructionEffectType.excavatorScoop` |
+| `scoop` | trigger | `ConstructionEffectType.excavatorScoop`, or `excavatorMoundBurst` when the scoop hits a mound |
 
-### Dump Truck: ticket 04
+### Dump Truck: wired, no file yet
 
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/dump_truck.riv` |
-| Artboard | `DumpTruck`, 230×146 (`construction_game.dart:465`) |
+| Artboard | `DumpTruck`, 230×146 (`rive_actor_contracts.dart`) |
 | State machine | `DumpTruckMachine` |
 | View model | `DumpTruck Data` |
 
@@ -103,12 +104,12 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `isTipping` | boolean | `ConstructionController.isDumpTruckTipping` |
 | `bounce` | trigger | Tap bounce |
 
-### Crane: ticket 04
+### Crane: wired, no file yet
 
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/crane.riv` |
-| Artboard | `Crane`, 196×276 (`construction_game.dart:466`) |
+| Artboard | `Crane`, 196×276 (`rive_actor_contracts.dart`) |
 | State machine | `CraneMachine` |
 | View model | `Crane Data` |
 
@@ -118,15 +119,17 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `facingRight` | boolean | `ConstructionController.facingRight` |
 | `isDriving` | boolean | `ConstructionController.isDriving` |
 | `stackHeight` | number | `ConstructionController.craneStackHeight` |
-| `isReacting` | boolean | The shared `ConstructionController.isReacting`, pushed only while the Crane is the active vehicle |
+| `isReacting` | boolean | The shared `ConstructionController.isReacting`, true only while the Crane is the active vehicle |
 | `bounce` | trigger | Tap bounce |
 
-### Airplane: ticket 04
+### Airplane: wired, no file yet
+
+No file is planned (user decision, 2026-12-10): the sprite's propeller spins in Flame. The sprite tilts and rolls itself; a file does both from `pitch` and `barrelRoll`.
 
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/airplane.riv` |
-| Artboard | `Airplane`, 216×128 (`airplane_sky_controller.dart:137`) |
+| Artboard | `Airplane`, 216×128 (`rive_actor_contracts.dart`) |
 | State machine | `AirplaneMachine` |
 | View model | `Airplane Data` |
 
@@ -138,7 +141,7 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `isCelebrating` | boolean | `AirplaneSkyController.isCelebrating` |
 | `bounce` | trigger | Tap bounce |
 
-Ticket 04 may add a propeller property.
+A file can stop its own propeller from `isSleeping`, so there is no propeller property.
 
 ### Move & Go runner: ticket 05
 

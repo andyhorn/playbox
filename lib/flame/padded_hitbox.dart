@@ -1,9 +1,9 @@
-import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/game.dart';
-import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 
 /// Expands a [PositionComponent] hit target by [hitboxPadding] for toddler touch ergonomics.
 mixin PaddedHitbox on PositionComponent {
@@ -18,54 +18,56 @@ mixin PaddedHitbox on PositionComponent {
   }
 }
 
-/// Loads and renders a bundled 2D [Sprite] with Wind-Down tint and fallback silhouette.
-mixin BundledSprite on PositionComponent, HasGameReference<FlameGame> {
-  Sprite? _sprite;
-  Future<void>? _spriteLoadFuture;
-
-  /// Filename relative to [WorldAssets.imagePrefix].
-  String get spriteAssetFile;
-
-  /// Whether the bundled 2D sprite asset has finished decoding.
-  bool get hasSprite => _sprite != null;
-
-  @override
-  Future<void> onLoad() async {
-    await super.onLoad();
-    unawaited(ensureSpriteLoaded());
-  }
-
-  /// Ensures the bundled 2D sprite is decoded and cached on this component.
-  Future<void> ensureSpriteLoaded() {
-    return _spriteLoadFuture ??= _loadSprite();
-  }
-
-  Future<void> _loadSprite() async {
-    final image = await game.images.load(spriteAssetFile);
-    if (!isRemoved) {
-      _sprite = Sprite(image);
-    }
+/// Renders a bundled 2D [Sprite] with Wind-Down tint and fallback silhouette.
+mixin BundledSprite on SpriteLoader {
+  /// The rectangle the decoded sprite occupies inside [box] when it keeps its
+  /// own proportions: as large as fits, centred, resting on the bottom edge.
+  ///
+  /// Returns [box] until the sprite has loaded.
+  Rect fittedSpriteRect(Rect box) {
+    final loaded = sprite;
+    if (loaded == null) return box;
+    final source = loaded.srcSize;
+    final scale = math.min(box.width / source.x, box.height / source.y);
+    final width = source.x * scale;
+    final height = source.y * scale;
+    return Rect.fromLTWH(
+      box.left + (box.width - width) / 2,
+      box.bottom - height,
+      width,
+      height,
+    );
   }
 
   /// Draws the decoded [Sprite], or a soft placeholder while loading.
   ///
   /// [nightness] is the 0-1 Wind-Down dimming applied to the sprite tint.
+  /// With [keepAspect] the sprite keeps its own proportions inside the box;
+  /// otherwise it is stretched to fill it.
   void renderSpriteOrFallback(
     Canvas canvas, {
     required double nightness,
     Vector2? position,
     Vector2? renderSize,
     double fallbackRadius = 16,
+    bool keepAspect = false,
   }) {
     final targetPosition = position ?? Vector2.zero();
     final targetSize = renderSize ?? size;
-    final loaded = _sprite;
+    final loaded = sprite;
     if (loaded != null) {
+      final box = Rect.fromLTWH(
+        targetPosition.x,
+        targetPosition.y,
+        targetSize.x,
+        targetSize.y,
+      );
+      final drawn = keepAspect ? fittedSpriteRect(box) : box;
       loaded.render(
         canvas,
-        position: targetPosition,
-        size: targetSize,
-        overridePaint: WorldAssets.spritePaint(nightness: nightness),
+        position: Vector2(drawn.left, drawn.top),
+        size: Vector2(drawn.width, drawn.height),
+        overridePaint: nightTintPaint(nightness, spriteNightTint),
       );
       return;
     }

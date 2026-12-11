@@ -1,84 +1,55 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flame/components.dart';
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/painted_backdrop.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
-/// Decorative Dig Site hills, dirt berm, and gantry frame backdrop.
-class DigSiteBackdrop extends Component {
-  DigSiteBackdrop({required this.isSleeping});
+/// Region of the Dig Site backdrop that is open sky, in stage pixels.
+///
+/// It ends above the clouds, and clear of the Home button and the Parent Gate.
+const Rect digSiteOpenSky = Rect.fromLTRB(150, 20, 1216, 230);
 
-  /// Returns whether Wind-Down sleep dimming is active.
-  final bool Function() isSleeping;
+/// Region of the Dig Site yard that daytime dust drifts over, in stage pixels.
+const Rect digSiteDustRegion = Rect.fromLTRB(0, 600, 1366, 900);
+
+/// Colour the Dig Site backdrop, tree and clouds are modulated toward at full
+/// Wind-Down.
+const Color digSiteNightTint = Color(0xFF4A5A7A);
+
+/// Top-left of the tree layer `dig_site_tree.png`, in stage pixels.
+const Offset digSiteTreeOffset = Offset(790, 376);
+
+/// Width the tree layer is drawn at, in stage pixels.
+const double digSiteTreeWidth = 300;
+
+/// Trunk base the tree layer rocks about, relative to the layer's top-left.
+const Offset digSiteTreePivot = Offset(150, 323);
+
+/// A drifting Dig Site cloud: its top-left and width in stage pixels, and its
+/// drift cycle in seconds and radians.
+typedef DigSiteCloudLayer = ({
+  Offset offset,
+  double width,
+  double period,
+  double phase,
+});
+
+/// The three drifting clouds, all drawn from [WorldAssets.digSiteCloud].
+const List<DigSiteCloudLayer> digSiteCloudLayers = [
+  (offset: Offset(150, 240), width: 260, period: 14, phase: 0),
+  (offset: Offset(590, 292), width: 200, period: 12, phase: 2.1),
+  (offset: Offset(1080, 240), width: 150, period: 10, phase: 4.2),
+];
+
+/// Painted Dig Site scene that fills the stage behind every other layer.
+class DigSiteBackdrop extends PaintedBackdrop {
+  /// Creates a backdrop covering [size], dimmed by [nightness] (0 day, 1 night).
+  DigSiteBackdrop({required super.size, required super.nightness});
 
   @override
-  void render(Canvas canvas) {
-    final sleeping = isSleeping();
+  String get spriteAssetFile => WorldAssets.digSiteBackdrop;
 
-    _drawQuarryHills(canvas, sleeping);
-    _drawConstructionFence(canvas, sleeping);
-    _drawSignpost(canvas, sleeping);
-  }
-
-  void _drawQuarryHills(Canvas canvas, bool sleeping) {
-    final farHillPaint = Paint()
-      ..color = sleeping ? const Color(0xFF4A3728) : const Color(0xFFD7A86E);
-    final nearHillPaint = Paint()
-      ..color = sleeping ? const Color(0xFF3E2D20) : const Color(0xFFC68B59);
-
-    final farHill = Path()
-      ..moveTo(0, 725)
-      ..quadraticBezierTo(280, 520, 620, 725)
-      ..close();
-    canvas.drawPath(farHill, farHillPaint);
-
-    final nearHill = Path()
-      ..moveTo(460, 725)
-      ..quadraticBezierTo(840, 545, 1180, 725)
-      ..close();
-    canvas.drawPath(nearHill, nearHillPaint);
-  }
-
-  void _drawConstructionFence(Canvas canvas, bool sleeping) {
-    final woodPaint = Paint()
-      ..color = sleeping ? const Color(0xFF3E2723) : const Color(0xFF8D6E63);
-    final stripePaint = Paint()
-      ..color = sleeping ? const Color(0xFF8C7238) : const Color(0xFFFFB300);
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(780, 650, 290, 22),
-        const Radius.circular(6),
-      ),
-      stripePaint,
-    );
-    for (final postX in [805.0, 920.0, 1035.0]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(postX, 642, 16, 80),
-          const Radius.circular(4),
-        ),
-        woodPaint,
-      );
-    }
-  }
-
-  void _drawSignpost(Canvas canvas, bool sleeping) {
-    final postPaint = Paint()
-      ..color = sleeping ? const Color(0xFF455A64) : const Color(0xFF78909C);
-    final signPaint = Paint()
-      ..color = sleeping ? const Color(0xFF8C6E24) : const Color(0xFFFFC107);
-
-    canvas.drawRect(const Rect.fromLTWH(160, 575, 14, 150), postPaint);
-    canvas.save();
-    canvas.translate(167, 575);
-    canvas.rotate(math.pi / 4);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-32, -32, 64, 64),
-        const Radius.circular(8),
-      ),
-      signPaint,
-    );
-    canvas.restore();
-  }
+  @override
+  Paint paintFor(double nightness) =>
+      nightTintPaint(nightness, digSiteNightTint);
 }

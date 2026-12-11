@@ -6,7 +6,7 @@ enum SoundIntensity {
   /// Intense alert sound suppressed when Quiet Mode is enabled.
   loudAlert,
 
-  /// Spoken Activity Prompt softened to half relative volume in Quiet Mode.
+  /// Spoken Activity Prompt softened in Quiet Mode alongside standard SFX.
   spokenPrompt,
 }
 
@@ -104,6 +104,21 @@ enum SoundCue {
 
   /// Move & Go non-prompted directional button gentle wiggle cue.
   moveGentleWiggle,
+
+  /// Entry chime for Letters & Numbers Activities.
+  activityEntryChime,
+
+  /// Warm ascending chime for a correct Activity Choice Tile tap.
+  activityCorrectChime,
+
+  /// Gentle wooden plunk for a non-target Choice Tile tap.
+  activityWrongPlunk,
+
+  /// Crisp wooden pop when dropping a prop into a Count Play Drop Zone.
+  activityCountPop,
+
+  /// Joyful finale chime after completing a 5-prompt Activity mini-round.
+  activityRoundFinaleChime,
 }
 
 /// Edge port for playing bundled offline sound effects.

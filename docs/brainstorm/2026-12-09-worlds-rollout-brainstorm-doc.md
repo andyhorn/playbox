@@ -64,6 +64,7 @@ Three splits were considered:
     - If the file loses, it is not bundled, and the slot keeps showing the sprite.
     - Either way, the slot and contract are wired.
 - **Amended 2026-12-10 (user decision):** the three Dig Site `.riv` files are deferred to the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), because it changes the vehicle actions they bind to. 04b still wires the slots, which show the sprites. This settles the "Backlog redesigns versus the `.riv` work" question below for the Dig Site. The Airplane decision is unchanged.
+- **Amended 2026-12-10 (user decision):** there is no `airplane.riv` either. The current painting stays, its propeller is cut into its own layer and spun in Flame, and the slot is wired and shows the sprite. The Airplane contract therefore gains no propeller property, which the list below still says it does.
 - **Each `.riv` follows the existing contract.** Names, sizes and properties come from `docs/rive-contracts.md`, following the contract rules recorded there, some of which come from OpenRive limits:
   - the view model is named `<Artboard> Data`;
   - there are no enum properties;

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -9,7 +8,9 @@ import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter/painting.dart' show HSLColor;
+import 'package:flutter/painting.dart' show EdgeInsets, HSLColor;
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 final math.Random _defaultParticleRandom = math.Random();
@@ -29,8 +30,20 @@ const Size worldStageVirtualSize = Size(
   worldStageVirtualHeight,
 );
 
-/// Fraction of virtual canvas height occupied by the World ground band.
-const double worldStageGroundHeightRatio = 0.30;
+/// Peak rotation of a World's swaying tree, in radians.
+const double treeSwayRadians = 0.6 * math.pi / 180;
+
+/// Seconds for one full sway cycle of a World's tree.
+const double treeSwaySeconds = 7;
+
+/// Peak side-to-side drift of a World's clouds, in stage pixels.
+const double cloudDriftPixels = 12;
+
+/// Converts stage [pixels] into the 0-1 positions [NightSkyComponent] takes.
+List<Offset> stageFractions(List<(double, double)> pixels) => [
+      for (final (x, y) in pixels)
+        Offset(x / worldStageVirtualWidth, y / worldStageVirtualHeight),
+    ];
 
 /// Night sky background color used across all Worlds during Wind-Down.
 const Color nightSkyColor = Color(0xFF0D1B2A);
@@ -233,8 +246,8 @@ class NightSkyComponent extends Component {
   }
 }
 
-class _Firefly {
-  _Firefly({
+class _Mote {
+  _Mote({
     required this.center,
     required this.amplitude,
     required this.angularSpeed,
@@ -273,57 +286,69 @@ class _Glint {
   Rect get bounds => Rect.fromCircle(center: center, radius: radius);
 }
 
-/// Soft fireflies and starlight glints that fade in with Wind-Down nightness.
-class SleepAtmosphereComponent extends Component {
-  /// Creates an atmosphere covering [viewportSize], faded by [nightness].
+/// Softly glowing motes that drift, and star-shaped glints that twinkle.
+abstract class DriftAndTwinkleComponent extends Component {
+  /// Creates [moteCount] motes and [glintCount] glints, faded by [level].
   ///
-  /// Starlight glints stay inside [starlightRegion], which defaults to the
-  /// upper 40% of the viewport. Pass a seeded [random] for repeatable layouts.
-  SleepAtmosphereComponent({
-    this.viewportSize = worldStageVirtualSize,
-    required this.nightness,
+  /// Motes drift around points inside [moteRegion], so they can stray a little
+  /// way out of it; glints stay inside [glintRegion]. [moteAlpha] and
+  /// [glintAlpha] scale how opaque each gets. Pass a seeded [random] for
+  /// repeatable layouts.
+  DriftAndTwinkleComponent({
+    required this.level,
+    required int moteCount,
+    required Rect moteRegion,
+    required this.moteColor,
+    required int glintCount,
+    required Rect glintRegion,
+    required this.glintColor,
+    this.moteAlpha = 1,
+    this.glintAlpha = 1,
     math.Random? random,
-    Rect? starlightRegion,
   }) {
     final rng = random ?? _defaultParticleRandom;
-    final region =
-        starlightRegion ??
-        Rect.fromLTWH(0, 0, viewportSize.width, viewportSize.height * 0.4);
-    _fireflies = [for (var i = 0; i < _fireflyCount; i++) _spawnFirefly(rng)];
-    _glints = [for (var i = 0; i < _glintCount; i++) _spawnGlint(rng, region)];
+    _motes = [for (var i = 0; i < moteCount; i++) _spawnMote(rng, moteRegion)];
+    _glints = [
+      for (var i = 0; i < glintCount; i++) _spawnGlint(rng, glintRegion),
+    ];
   }
 
-  /// Virtual dimensions the atmosphere drifts across.
-  final Size viewportSize;
+  /// Returns the current 0-1 level that scales every alpha.
+  final double Function() level;
 
-  /// Returns the current 0-1 nightness that scales every alpha.
-  final double Function() nightness;
+  /// Colour of the drifting motes.
+  final Color moteColor;
 
-  static const int _fireflyCount = 8;
-  static const int _glintCount = 6;
-  static const Color _fireflyColor = Color(0xFFFFF3A0);
-  static const Color _glintColor = Color(0xFFFFF3C4);
-  static const double _fireflyCoreRadius = 3;
-  static const double _fireflyGlowRadius = 10;
-  static const double _fireflyGlowAlpha = 0.35;
+  /// Colour of the twinkling glints.
+  final Color glintColor;
 
-  late final List<_Firefly> _fireflies;
+  /// Alpha of a mote's core at its brightest, drawn over a fainter glow.
+  final double moteAlpha;
+
+  /// Alpha of a glint at its brightest.
+  final double glintAlpha;
+
+  static const Offset _minMoteDrift = Offset(40, 31);
+  static const Offset _maxMoteDrift = Offset(80, 46);
+  static const double _moteCoreRadius = 3;
+  static const double _moteGlowRadius = 10;
+  static const double _moteGlowAlpha = 0.35;
+
+  late final List<_Mote> _motes;
   late final List<_Glint> _glints;
   final Paint _paint = Paint();
   double _time = 0;
 
-  _Firefly _spawnFirefly(math.Random rng) {
-    final width = viewportSize.width;
-    final height = viewportSize.height;
+  _Mote _spawnMote(math.Random rng, Rect region) {
     final amplitude = Offset(
-      _between(rng, 40, 80),
-      _between(rng, 0.03, 0.045) * height,
+      _between(rng, _minMoteDrift.dx, _maxMoteDrift.dx),
+      _between(rng, _minMoteDrift.dy, _maxMoteDrift.dy),
     );
     final speed = Offset(_between(rng, 12, 20), _between(rng, 12, 20));
-    return _Firefly(
+    return _Mote(
       center: Offset(
-        _between(rng, 0.08, 0.92) * width,
-        _between(rng, 0.6, 0.9) * height,
+        _between(rng, region.left, region.right),
+        _between(rng, region.top, region.bottom),
       ),
       amplitude: amplitude,
       angularSpeed: Offset(speed.dx / amplitude.dx, speed.dy / amplitude.dy),
@@ -350,14 +375,14 @@ class SleepAtmosphereComponent extends Component {
     );
   }
 
-  Offset _fireflyPosition(_Firefly firefly) {
+  Offset _motePosition(_Mote mote) {
     return Offset(
-      firefly.center.dx +
-          math.sin(_time * firefly.angularSpeed.dx + firefly.phase.dx) *
-              firefly.amplitude.dx,
-      firefly.center.dy +
-          math.sin(_time * firefly.angularSpeed.dy + firefly.phase.dy) *
-              firefly.amplitude.dy,
+      mote.center.dx +
+          math.sin(_time * mote.angularSpeed.dx + mote.phase.dx) *
+              mote.amplitude.dx,
+      mote.center.dy +
+          math.sin(_time * mote.angularSpeed.dy + mote.phase.dy) *
+              mote.amplitude.dy,
     );
   }
 
@@ -365,45 +390,112 @@ class SleepAtmosphereComponent extends Component {
     return 0.5 + 0.5 * math.sin(_time * math.pi * 2 / period + phase);
   }
 
-  /// Current firefly centres in stage pixels.
+  /// Current mote centres in stage pixels.
   @visibleForTesting
-  List<Offset> get fireflyPositions => [
-    for (final firefly in _fireflies) _fireflyPosition(firefly),
+  List<Offset> get motePositions => [
+    for (final mote in _motes) _motePosition(mote),
   ];
 
-  /// Bounding rect of each starlight glint in stage pixels.
+  /// Bounding rect of each glint in stage pixels.
   @visibleForTesting
-  List<Rect> get starlightBounds => [for (final glint in _glints) glint.bounds];
+  List<Rect> get glintBounds => [for (final glint in _glints) glint.bounds];
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (nightness() <= 0) return;
+    if (level() <= 0) return;
     _time += dt;
   }
 
   @override
   void render(Canvas canvas) {
-    final level = nightness().clamp(0.0, 1.0);
+    final level = this.level().clamp(0.0, 1.0);
     if (level <= 0) return;
 
     for (final glint in _glints) {
       final twinkle = 0.3 + 0.7 * _wave(glint.period, glint.phase);
-      _paint.color = _glintColor.withValues(alpha: twinkle * level);
+      _paint.color = glintColor.withValues(alpha: twinkle * glintAlpha * level);
       canvas.drawPath(glint.starPath, _paint);
     }
 
-    for (final firefly in _fireflies) {
-      final pulse = 0.5 + 0.5 * _wave(firefly.pulsePeriod, firefly.pulsePhase);
-      final position = _fireflyPosition(firefly);
-      _paint.color = _fireflyColor.withValues(
-        alpha: _fireflyGlowAlpha * pulse * level,
-      );
-      canvas.drawCircle(position, _fireflyGlowRadius, _paint);
-      _paint.color = _fireflyColor.withValues(alpha: pulse * level);
-      canvas.drawCircle(position, _fireflyCoreRadius, _paint);
+    for (final mote in _motes) {
+      final pulse = 0.5 + 0.5 * _wave(mote.pulsePeriod, mote.pulsePhase);
+      final alpha = pulse * moteAlpha * level;
+      final position = _motePosition(mote);
+      _paint.color = moteColor.withValues(alpha: _moteGlowAlpha * alpha);
+      canvas.drawCircle(position, _moteGlowRadius, _paint);
+      _paint.color = moteColor.withValues(alpha: alpha);
+      canvas.drawCircle(position, _moteCoreRadius, _paint);
     }
   }
+}
+
+/// Soft fireflies and starlight glints that fade in with Wind-Down nightness.
+class SleepAtmosphereComponent extends DriftAndTwinkleComponent {
+  /// Creates an atmosphere covering [viewportSize], faded by [nightness].
+  ///
+  /// Starlight glints stay inside [starlightRegion], which defaults to the
+  /// upper 40% of the viewport. Pass a seeded [random] for repeatable layouts.
+  SleepAtmosphereComponent({
+    Size viewportSize = worldStageVirtualSize,
+    required double Function() nightness,
+    super.random,
+    Rect? starlightRegion,
+  }) : super(
+         level: nightness,
+         moteCount: 8,
+         moteRegion: Rect.fromLTRB(
+           viewportSize.width * 0.08,
+           viewportSize.height * 0.6,
+           viewportSize.width * 0.92,
+           viewportSize.height * 0.9,
+         ),
+         moteColor: const Color(0xFFFFF3A0),
+         glintCount: 6,
+         glintRegion:
+             starlightRegion ??
+             Rect.fromLTWH(
+               0,
+               0,
+               viewportSize.width,
+               viewportSize.height * 0.4,
+             ),
+         glintColor: const Color(0xFFFFF3C4),
+       );
+
+  /// Current firefly centres in stage pixels.
+  @visibleForTesting
+  List<Offset> get fireflyPositions => motePositions;
+
+  /// Bounding rect of each starlight glint in stage pixels.
+  @visibleForTesting
+  List<Rect> get starlightBounds => glintBounds;
+}
+
+/// Faint dust and sparkle that drift over the ground by day and fade out as
+/// Wind-Down deepens.
+class AmbientDustComponent extends DriftAndTwinkleComponent {
+  /// Creates dust that stays inside [region], faded out by [nightness].
+  ///
+  /// Pass a seeded [random] for repeatable layouts.
+  AmbientDustComponent({
+    required Rect region,
+    required double Function() nightness,
+    super.random,
+  }) : super(
+         level: () => 1 - nightness(),
+         moteCount: 10,
+         moteRegion: EdgeInsets.symmetric(
+           horizontal: DriftAndTwinkleComponent._maxMoteDrift.dx,
+           vertical: DriftAndTwinkleComponent._maxMoteDrift.dy,
+         ).deflateRect(region),
+         moteColor: const Color(0xFFFFF3D6),
+         moteAlpha: 0.35,
+         glintCount: 4,
+         glintRegion: region,
+         glintColor: const Color(0xFFFFF3D6),
+         glintAlpha: 0.6,
+       );
 }
 
 /// One bundled image that rocks or drifts gently by day and settles still as
@@ -412,12 +504,14 @@ class SleepAtmosphereComponent extends Component {
 /// The image is drawn with its top-left at the component's position. Both
 /// motions follow `sin(2πt / period + phase)`, scaled by `1 − nightness()`.
 class AmbientSwayComponent extends PositionComponent
-    with HasGameReference<FlameGame> {
+    with HasGameReference<FlameGame>, SpriteLoader {
   /// Creates a layer drawing [imageFile] with its top-left at [offset].
   ///
-  /// [swayRadians] rocks the image about [pivot], given relative to the
-  /// image's top-left. [driftPixels] moves it side to side. [tint] is the
-  /// colour the image is modulated toward by [nightness].
+  /// The image is drawn [drawWidth] wide, keeping its proportions, or at its
+  /// own size when that is null. [swayRadians] rocks the image about [pivot],
+  /// given in stage pixels relative to the drawn image's top-left.
+  /// [driftPixels] moves it side to side. [tint] is the colour the image is
+  /// modulated toward by [nightness].
   AmbientSwayComponent({
     required this.imageFile,
     required Offset offset,
@@ -428,6 +522,7 @@ class AmbientSwayComponent extends PositionComponent
     this.swayRadians = 0,
     this.pivot = Offset.zero,
     this.driftPixels = 0,
+    this.drawWidth,
   }) : assert(period > 0, 'period must be positive'),
        super(position: Vector2(offset.dx, offset.dy));
 
@@ -455,12 +550,13 @@ class AmbientSwayComponent extends PositionComponent
   /// Peak horizontal drift, in stage pixels.
   final double driftPixels;
 
-  double _elapsed = 0;
-  Sprite? _sprite;
-  Future<void>? _spriteLoadFuture;
+  /// Width the image is drawn at in stage pixels, or null for its own width.
+  final double? drawWidth;
 
-  /// Whether the image has been decoded and will be drawn.
-  bool get hasSprite => _sprite != null;
+  double _elapsed = 0;
+
+  @override
+  String get spriteAssetFile => imageFile;
 
   double get _wave {
     final settle = 1 - nightness().clamp(0.0, 1.0);
@@ -480,24 +576,6 @@ class AmbientSwayComponent extends PositionComponent
   Paint get paint => nightTintPaint(nightness(), tint);
 
   @override
-  Future<void> onLoad() async {
-    await super.onLoad();
-    unawaited(ensureSpriteLoaded());
-  }
-
-  /// Ensures the image is decoded and cached on this component.
-  Future<void> ensureSpriteLoaded() {
-    return _spriteLoadFuture ??= _loadSprite();
-  }
-
-  Future<void> _loadSprite() async {
-    final image = await game.images.load(imageFile);
-    if (!isRemoved) {
-      _sprite = Sprite(image);
-    }
-  }
-
-  @override
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
@@ -505,14 +583,16 @@ class AmbientSwayComponent extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final sprite = _sprite;
+    final sprite = this.sprite;
     if (sprite == null) return;
+    final imageSize = sprite.srcSize;
+    final scale = (drawWidth ?? imageSize.x) / imageSize.x;
     canvas
       ..save()
       ..translate(drift + pivot.dx, pivot.dy)
       ..rotate(swayAngle)
       ..translate(-pivot.dx, -pivot.dy);
-    sprite.render(canvas, overridePaint: paint);
+    sprite.render(canvas, size: imageSize * scale, overridePaint: paint);
     canvas.restore();
   }
 }

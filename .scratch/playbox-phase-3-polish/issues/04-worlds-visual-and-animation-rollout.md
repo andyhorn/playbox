@@ -20,27 +20,32 @@ The ticket ships in stages, each with its own plan, build and merge. Brainstorm:
 - **04a part 1:** Rive slot leftovers from ticket 03, plus the Gemini art prompts (`.scratch/playbox-phase-3-polish/art-prompts.md`). Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-1-plan.md`. **Done:** merged to `main` as `74c7cbf`; the user confirmed the manual checks M10 and M12 on 2026-12-09.
 - **04a part 2:** the gradual Wind-Down fade, sleep atmosphere, floating-star celebration, the drawn Fire Station backdrop, the painted water ribbon and the paper grain. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-2-plan.md`. **Done:** merged to `main` as `3200f4b`; the user confirmed the manual checks M1-M7 on 2026-12-09.
 - **04a part 3:** Fire Station cloud and tree sway. Plan: `docs/plan/2026-12-09-feat-worlds-rollout-foundation-part-3-plan.md`. **Done:** merged to `main` as `7409006`; the user marked it resolved on 2026-12-10. No result was reported for the manual sway check M9.
-- **04b: Dig Site.** Next. Not planned yet; see "Before planning 04b".
-- **04c: Airplane Sky.** Not planned yet.
+- **04b: Dig Site.** Planned in two parts (user decision, 2026-12-10). **Done:** both parts are merged, and the user confirmed the manual checks on 2026-12-10.
+  - **Part 1:** vehicle slots, storybook controls, the sprite-box fit and the cleanups. Plan: `docs/plan/2026-12-10-feat-dig-site-vehicle-slots-and-controls-plan.md`. **Done:** merged to `main` as `af190d4`; the user confirmed the manual checks M1 and M2 on 2026-12-10.
+  - **Part 2:** the art, painted backdrop, Wind-Down fade, sway and dust. Plan: `docs/plan/2026-12-10-feat-dig-site-painted-world-plan.md`. **Done:** merged to `main` as `5c66b2f`; the user confirmed the manual checks M3-M6 on 2026-12-10. Part 2 also smooths every scaled sprite and backdrop in the three Worlds (user decision, 2026-12-10); its speed on a physical iPad has not been measured.
+- **04c: Airplane Sky.** Planned in two parts (user decision, 2026-12-10).
+  - **Part 1:** the Rive slot, the sprite fit, the spinning propeller and the floating-star celebration. Plan: `docs/plan/2026-12-10-feat-airplane-sky-slot-and-propeller-plan.md`. **Done:** merged to `main` as `1ee84bc`; the user approved the merge on 2026-12-11. No result was reported for the manual checks M1 and M2.
+  - **Part 2:** the art, the painted sky and hills, the painted clouds, stars and ribbons, the Wind-Down fade and the sleep atmosphere. Plan: `docs/plan/2026-12-10-feat-airplane-sky-painted-world-plan.md`. Not started.
 
 ### Before planning 04b
 
 - **No new `.riv` files (user decision, 2026-12-10).** 04b wires the Excavator, Dump Truck and Crane slots, and each slot shows its sprite. The files wait for the Dig Site redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which changes the vehicle actions they bind to. The two ticket 03 leftovers below were deferred to 04b because it would test three new files; the plan checks them against `assets/rive/fire_truck.riv`, or moves them.
 - **Plan from:** `docs/brainstorm/2026-12-09-worlds-rollout-brainstorm-doc.md` and `docs/rive-contracts.md`.
-- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". None has been generated yet.
+- **Art:** the prompts for all eight images are in `.scratch/playbox-phase-3-polish/art-prompts.md`, under "04b: Dig Site". Seven were generated and approved on 2026-12-10, and part 2 copied them into `assets/images/`. The user kept the current `excavator.png` on 2026-12-10, because it is already gouache and matches the Home Hub toy.
 
 ### Moved to 04b
 
-- The Dig Site chrome restyle (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:261`).
-- The sprite-box fit (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:260`): the Fire Station truck and flames, which the user deferred from 04a on 2026-12-09, plus the Dig Site's new sprites.
-- The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
-- Ticket 03 leftovers "`_RiveBinding` state machine" and "Port validation" (below).
-- Two cleanups from the 04a part 3 review: a shared sprite-loader mixin, and a better home for `nightTintPaint` (`lib/worlds/world_assets.dart:147`).
+- **Done in part 1.** The Dig Site chrome restyle (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:261`).
+- **Done in part 1.** The sprite-box fit (`docs/plan/2026-12-07-feat-playroom-home-hub-shell-polish-plan.md:260`): the Fire Station truck and flames, which the user deferred from 04a on 2026-12-09, plus the Dig Site's new sprites.
+- **Done in part 2.** The Dig Site sky layer, its Wind-Down fade wiring and its sleep atmosphere.
+- **Done in part 1.** Ticket 03 leftovers "`_RiveBinding` state machine" and "Port validation" (below).
+- **Done in part 1.** Two cleanups from the 04a part 3 review: a shared sprite-loader mixin (`lib/flame/sprite_loader.dart`), and a better home for `nightTintPaint` (`lib/flame/night_tint.dart`).
 
 ### Moved to 04c
 
-- The airplane sprite fit.
+- **Done in part 1.** The airplane sprite fit.
 - Airplane Sky's Wind-Down fade wiring and sleep atmosphere.
+- **Done in part 1.** The sway constants and the star-position helper, which the Fire Station and Dig Site games each copied. They are shared in `lib/flame/world_stage_primitives.dart`.
 
 ## Carried over from ticket 03 review
 
@@ -49,7 +54,7 @@ These are deferred review items from the ticket 03 build. They touch `lib/flame/
 - [x] **Same-frame revert edge case.** If the binding throws in the same frame as the swap, `_revertToFallback` sees `fallback.isMounted` still true while its removal is pending. The removal then goes ahead and neither child shows. Handle `fallback.isRemoving`, or cancel the pending removal, and add a test. The real port validates its accessors first, so this is unlikely today.
 - [x] **Slot disposal ownership.** Each game must call `slot.dispose()` from its own `onRemove`, because Flame skips descendant `onRemove` on `GameWidget` disposal. With five more slots, add a game mixin that tracks and disposes its slots, or a re-entry dispose test for each wired Actor.
 - [x] **Contract catalog.** Move `RiveActorContract.fireTruck` and the new contracts out of `lib/ports/rive_actor_port.dart` into their own catalog file, so the port file keeps only the types.
-- [ ] **`_RiveBinding` state machine.** → 04b. It keeps a `_stateMachine` field beside `_resources.stateMachine`. Keep a single source of truth.
+- [x] **`_RiveBinding` state machine.** → 04b part 1. It keeps a `_stateMachine` field beside `_resources.stateMachine`. Keep a single source of truth.
 - [ ] **Slot simplifications** (optional): skipped.
   - fold `RiveEnumSync` into a string sync;
   - drop `prepareFallback` if the revert path doesn't need a pre-warmed sprite;
@@ -57,7 +62,7 @@ These are deferred review items from the ticket 03 build. They touch `lib/flame/
   - use one try/catch around binding dispose;
   - replace the `throw AssertionError` in `_syncsMatchContract` with per-sync `assert`s;
   - default `NoRiveActorPort` only at the ends of the widget chain.
-- [ ] **Port validation.** → 04b. `_hasProperties` and `_RiveBinding.tryCreate` both check properties. Keep one pass.
+- [x] **Port validation.** → 04b part 1. `_hasProperties` and `_RiveBinding.tryCreate` both check properties. Keep one pass.
 - [x] **Slot test polish:**
   - replace the real-time delays in `_settle` with awaited futures;
   - cover a throwing `binding.dispose` and add a direct `NoRiveActorPort` test;

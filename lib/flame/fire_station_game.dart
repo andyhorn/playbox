@@ -11,6 +11,7 @@ import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
@@ -23,27 +24,20 @@ const List<Offset> _celebrationFountainTargets = [
   Offset(980, 280),
 ];
 
-final List<Offset> _nightStarPositions = [
-  for (final (x, y) in const [
-    (90.0, 60.0),
-    (200.0, 130.0),
-    (310.0, 45.0),
-    (370.0, 160.0),
-    (420.0, 110.0),
-    (530.0, 60.0),
-    (640.0, 150.0),
-    (860.0, 50.0),
-    (900.0, 140.0),
-    (140.0, 165.0),
-  ])
-    Offset(x / stage.worldStageVirtualWidth, y / stage.worldStageVirtualHeight),
-];
+final List<Offset> _nightStarPositions = stage.stageFractions(const [
+  (90.0, 60.0),
+  (200.0, 130.0),
+  (310.0, 45.0),
+  (370.0, 160.0),
+  (420.0, 110.0),
+  (530.0, 60.0),
+  (640.0, 150.0),
+  (860.0, 50.0),
+  (900.0, 140.0),
+  (140.0, 165.0),
+]);
 
 const Offset _nightMoonCenter = Offset(0.55, 0.11);
-
-const double _treeSwayRadians = 0.6 * math.pi / 180;
-const double _treeSwayPeriod = 7;
-const double _cloudDriftPixels = 12;
 
 /// Flame 2D canvas rendering the simplified Fire Station World.
 class FireStationGame extends FlameGame with RiveSlotOwner {
@@ -87,15 +81,15 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         tint: fireStationNightTint,
         period: cloud.period,
         phase: cloud.phase,
-        driftPixels: _cloudDriftPixels,
+        driftPixels: stage.cloudDriftPixels,
       ),
     stage.AmbientSwayComponent(
       imageFile: WorldAssets.fireStationTree,
       offset: fireStationTreeOffset,
       nightness: () => _fade.nightness,
       tint: fireStationNightTint,
-      period: _treeSwayPeriod,
-      swayRadians: _treeSwayRadians,
+      period: stage.treeSwaySeconds,
+      swayRadians: stage.treeSwayRadians,
       pivot: fireStationTreePivot,
     ),
   ];
@@ -321,7 +315,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
 /// Anchored Fire Truck Toy component with flashing lights, bounce, and Wind-Down sleep cue.
 class FireTruckComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the anchored Fire Truck component driven by [controller].
   FireTruckComponent({required this.controller, required this.nightness})
     : super(anchor: Anchor.center) {
@@ -357,6 +351,7 @@ class FireTruckComponent extends PositionComponent
       canvas,
       nightness: nightness(),
       fallbackRadius: 18,
+      keepAspect: true,
     );
     if (!sleeping && controller.isTruckReacting) {
       _renderBeaconFlash(canvas);
@@ -368,7 +363,11 @@ class FireTruckComponent extends PositionComponent
 
   void _renderBeaconFlash(Canvas canvas) {
     if (!(_flashElapsed * 8).floor().isEven) return;
-    final center = Offset(size.x * 0.77, size.y * 0.17);
+    final spriteRect = fittedSpriteRect(Offset.zero & size.toSize());
+    final center = Offset(
+      spriteRect.left + spriteRect.width * 0.74,
+      spriteRect.top + spriteRect.height * 0.13,
+    );
     canvas.drawCircle(center, 28, Paint()..color = const Color(0x66FFEB3B));
     canvas.drawCircle(center, 12, Paint()..color = const Color(0xFFFFEB3B));
   }
@@ -376,7 +375,7 @@ class FireTruckComponent extends PositionComponent
 
 /// Animated, gently pulsing pop-up fire Hotspot rendered on a scenic slot.
 class FireSlotComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates a scenic pop-up fire slot for [slotIndex].
   FireSlotComponent({
     required this.slotIndex,
@@ -425,7 +424,12 @@ class FireSlotComponent extends PositionComponent
     canvas.translate(cx, bottom);
     canvas.scale(1.0 + math.sin(phase * 0.8) * 0.03, pulse);
     canvas.translate(-cx, -bottom);
-    renderSpriteOrFallback(canvas, nightness: 0, fallbackRadius: 14);
+    renderSpriteOrFallback(
+      canvas,
+      nightness: 0,
+      fallbackRadius: 14,
+      keepAspect: true,
+    );
     canvas.restore();
   }
 }

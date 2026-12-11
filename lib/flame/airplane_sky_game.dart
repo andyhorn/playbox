@@ -3,11 +3,16 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/airplane_sky_controller.dart';
-import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/airplane_toy.dart';
+import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
-import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
+import 'package:playbox/ports/rive_actor_port.dart';
 
 const List<Color> _rainbowSparkleColors = [
   Color(0xFFFF5252),
@@ -27,12 +32,13 @@ const List<Offset> _skyCelebrationOrigins = [
 ];
 
 /// Flame 2D canvas rendering the Airplane Sky World.
-class AirplaneSkyGame extends FlameGame {
+class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   /// Creates an Airplane Sky canvas driven by [controller] at fixed virtual resolution.
   AirplaneSkyGame({
     required this.controller,
     this.skyColor = const Color(0xFF81D4FA),
     this.horizonColor = const Color(0xFFE1F5FE),
+    this.riveActors = const NoRiveActorPort(),
   }) : super(
           camera: stage.createWorldStageCamera(
             viewportSize: controller.viewportSize,
@@ -51,11 +57,21 @@ class AirplaneSkyGame extends FlameGame {
   /// Lower daytime horizon glow color.
   final Color horizonColor;
 
+  /// Supplies Rive files for the Airplane Actor; the default shows the sprite.
+  final RiveActorPort riveActors;
+
   StreamSubscription<AirplaneSkyEffectEvent>? _effectsSubscription;
-  late AirplaneToyComponent _airplaneComponent;
+
+  /// The slot wrapping the Airplane Toy, for tests.
+  @visibleForTesting
+  late final RiveActorSlot<AirplaneToyComponent> airplaneSlot =
+      _createAirplaneSlot();
 
   /// Whether every bundled 2D sprite in Airplane Sky has finished decoding.
-  bool get hasAllSpritesLoaded => isLoaded && _airplaneComponent.hasSprite;
+  bool get hasAllSpritesLoaded {
+    final toy = airplaneSlot.fallback;
+    return isLoaded && toy.hasSprite && toy.propeller.hasSprite;
+  }
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -75,20 +91,39 @@ class AirplaneSkyGame extends FlameGame {
       isVisible: () => controller.isSleeping,
     );
     final targetsLayer = SkyTargetsLayer(controller: controller);
-    _airplaneComponent = AirplaneToyComponent(controller: controller);
 
     world.add(backdrop);
     world.add(nightSky);
     world.add(targetsLayer);
-    world.add(_airplaneComponent);
+    world.add(airplaneSlot);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
     unawaited(preloadSprites());
   }
 
+  RiveActorSlot<AirplaneToyComponent> _createAirplaneSlot() {
+    final toy = AirplaneToyComponent(
+      controller: controller,
+      nightness: () => controller.isSleeping ? 1 : 0,
+    );
+    return RiveActorSlot<AirplaneToyComponent>(
+      port: riveActors,
+      contract: RiveActorContracts.airplane,
+      fallback: toy,
+      syncs: [
+        RiveBoolSync('isSleeping', () => controller.isSleeping),
+        RiveNumberSync('pitch', () => controller.airplanePitchRadians),
+        RiveBoolSync('isCelebrating', () => controller.isCelebrating),
+      ],
+      position: controller.airplanePosition.toVector2(),
+      size: controller.airplaneSize.toVector2(),
+      prepareFallback: toy.ensureSpriteLoaded,
+    );
+  }
+
   /// Preloads every bundled 2D sprite used by the Airplane Sky World.
   Future<void> preloadSprites() async {
-    await _airplaneComponent.ensureSpriteLoaded();
+    await airplaneSlot.fallback.ensureSpriteLoaded();
   }
 
   /// Handles a raw canvas pointer down in widget-local coordinates.
@@ -170,7 +205,11 @@ class AirplaneSkyGame extends FlameGame {
           );
         }
       case AirplaneSkyEffectType.barrelRoll:
-        _airplaneComponent.playBarrelRollBounce();
+        airplaneSlot.fireTrigger('barrelRoll');
+        airplaneSlot.fireTrigger(
+          'bounce',
+          orElse: (toy) => toy.playBarrelRollBounce(),
+        );
         final trailOrigin = event.position.translate(-70, 0);
         world.add(
           stage.createBurstParticles(
@@ -189,15 +228,12 @@ class AirplaneSkyGame extends FlameGame {
           ),
         );
       case AirplaneSkyEffectType.skyCelebration:
-        final perBurst = event.subdued ? 5 : 12;
-        for (var i = 0; i < _skyCelebrationOrigins.length; i++) {
-          final color = _rainbowSparkleColors[i % _rainbowSparkleColors.length];
+        final starsPerOrigin = event.subdued ? 3 : 7;
+        for (final origin in _skyCelebrationOrigins) {
           world.add(
-            stage.createBurstParticles(
-              origin: _skyCelebrationOrigins[i],
-              color: color,
-              count: perBurst,
-              lifespan: 1.0,
+            stage.createFloatingStarParticles(
+              origin: origin,
+              count: starsPerOrigin,
             ),
           );
         }
@@ -223,6 +259,10 @@ class AirplaneSkyGame extends FlameGame {
   void update(double dt) {
     super.update(dt);
     controller.update(dt.clamp(0.0, 0.1));
+    airplaneSlot.position.setValues(
+      controller.airplanePosition.dx,
+      controller.airplanePosition.dy,
+    );
   }
 
   @override
@@ -527,101 +567,5 @@ class SkyTargetsLayer extends Component {
           ..strokeWidth = 6.5,
       );
     }
-  }
-}
-
-/// Playable Airplane Toy component with bundled sprite, nose-pitch tilt, barrel roll, and Wind-Down sleep eyes.
-class AirplaneToyComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
-  /// Creates the Airplane Toy component driven by [controller].
-  AirplaneToyComponent({required this.controller}) : super(anchor: Anchor.center) {
-    position = Vector2(
-      controller.airplanePosition.dx,
-      controller.airplanePosition.dy,
-    );
-    size = Vector2(
-      controller.airplaneSize.width,
-      controller.airplaneSize.height,
-    );
-  }
-
-  /// Airplane Sky controller supplying flight pose, barrel roll, and sleep state.
-  final AirplaneSkyController controller;
-
-  double _elapsed = 0.0;
-
-  @override
-  String get spriteAssetFile => WorldAssets.airplaneSprite;
-
-  /// Plays a joyful squash-and-stretch bounce tween when tapped for a barrel roll.
-  void playBarrelRollBounce() {
-    stage.playBounceEffect(
-      this,
-      targetScale: Vector2(1.18, 0.86),
-      duration: 0.16,
-      reverseDuration: 0.2,
-    );
-  }
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _elapsed += dt;
-    position.setValues(
-      controller.airplanePosition.dx,
-      controller.airplanePosition.dy,
-    );
-    final rollRadians = controller.barrelRollProgress * math.pi * 2;
-    angle = controller.airplanePitchRadians + rollRadians;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final sleeping = controller.isSleeping;
-    if (!sleeping) {
-      _renderContrailWisps(canvas);
-    }
-
-    renderSpriteOrFallback(
-      canvas,
-      nightness: sleeping ? 1 : 0,
-      fallbackRadius: 24,
-    );
-
-    if (sleeping) {
-      stage.renderClosedSleepEyes(
-        canvas,
-        leftCenter: Offset(size.x * 0.61, size.y * 0.45),
-        rightCenter: Offset(size.x * 0.72, size.y * 0.45),
-        radius: 9.0,
-        strokeWidth: 3.5,
-        color: const Color(0xFF1A2332),
-      );
-      stage.renderSleepCue(canvas, centerX: size.x * 0.56, top: 8);
-    }
-  }
-
-  void _renderContrailWisps(Canvas canvas) {
-    final puffPaint = Paint()..color = const Color(0x99FFFFFF);
-    final bob = math.sin(_elapsed * 12) * 3.0;
-    final speedFactor = (controller.airplaneHorizontalVelocity /
-            AirplaneSkyController.maxFollowSpeed)
-        .clamp(-1.0, 1.0);
-    final trailStretch = 1.0 + speedFactor * 0.35;
-    canvas.drawCircle(
-      Offset(-18 * trailStretch, size.y * 0.54 + bob),
-      11,
-      puffPaint,
-    );
-    canvas.drawCircle(
-      Offset(-44 * trailStretch, size.y * 0.56 - bob),
-      8,
-      puffPaint,
-    );
-    canvas.drawCircle(
-      Offset(-66 * trailStretch, size.y * 0.54 + bob * 0.6),
-      5.5,
-      puffPaint,
-    );
   }
 }

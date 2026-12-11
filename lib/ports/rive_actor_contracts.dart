@@ -32,4 +32,70 @@ abstract final class RiveActorContracts {
       RivePropertySpec('bounce', RivePropertyType.trigger),
     ],
   );
+
+  /// The Dig Site Excavator Actor.
+  static const excavator = RiveActorContract(
+    assetPath: 'assets/rive/excavator.riv',
+    artboard: 'Excavator',
+    artboardSize: Size(220, 150),
+    stateMachine: 'ExcavatorMachine',
+    viewModel: 'Excavator Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('facingRight', RivePropertyType.boolean),
+      RivePropertySpec('isDriving', RivePropertyType.boolean),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+      RivePropertySpec('scoop', RivePropertyType.trigger),
+    ],
+  );
+
+  /// The Dig Site Dump Truck Actor.
+  static const dumpTruck = RiveActorContract(
+    assetPath: 'assets/rive/dump_truck.riv',
+    artboard: 'DumpTruck',
+    artboardSize: Size(230, 146),
+    stateMachine: 'DumpTruckMachine',
+    viewModel: 'DumpTruck Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('facingRight', RivePropertyType.boolean),
+      RivePropertySpec('isDriving', RivePropertyType.boolean),
+      RivePropertySpec('isLoaded', RivePropertyType.boolean),
+      RivePropertySpec('isTipping', RivePropertyType.boolean),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+    ],
+  );
+
+  /// The Dig Site Crane Actor.
+  static const crane = RiveActorContract(
+    assetPath: 'assets/rive/crane.riv',
+    artboard: 'Crane',
+    artboardSize: Size(196, 276),
+    stateMachine: 'CraneMachine',
+    viewModel: 'Crane Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('facingRight', RivePropertyType.boolean),
+      RivePropertySpec('isDriving', RivePropertyType.boolean),
+      RivePropertySpec('stackHeight', RivePropertyType.number),
+      RivePropertySpec('isReacting', RivePropertyType.boolean),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+    ],
+  );
+
+  /// The Airplane Sky Airplane Actor.
+  static const airplane = RiveActorContract(
+    assetPath: 'assets/rive/airplane.riv',
+    artboard: 'Airplane',
+    artboardSize: Size(216, 128),
+    stateMachine: 'AirplaneMachine',
+    viewModel: 'Airplane Data',
+    properties: [
+      RivePropertySpec('isSleeping', RivePropertyType.boolean),
+      RivePropertySpec('pitch', RivePropertyType.number),
+      RivePropertySpec('barrelRoll', RivePropertyType.trigger),
+      RivePropertySpec('isCelebrating', RivePropertyType.boolean),
+      RivePropertySpec('bounce', RivePropertyType.trigger),
+    ],
+  );
 }

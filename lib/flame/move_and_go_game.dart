@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
+import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
@@ -412,7 +413,7 @@ class AdventurePathBackdrop extends Component {
       _forestBackdropSprite!.render(
         canvas,
         size: Vector2(size.width, size.height),
-        overridePaint: WorldAssets.spritePaint(nightness: nightness()),
+        overridePaint: nightTintPaint(nightness(), spriteNightTint),
       );
       _renderForestPath(canvas, size, horizonY, sleeping);
       _renderScrollingTrees(canvas, size, horizonY, sleeping);
@@ -425,7 +426,7 @@ class AdventurePathBackdrop extends Component {
         canvas,
         position: Vector2(0, -135),
         size: Vector2(size.width, size.height + 135),
-        overridePaint: WorldAssets.spritePaint(nightness: nightness()),
+        overridePaint: nightTintPaint(nightness(), spriteNightTint),
       );
       _renderCityRoadDashes(canvas, size, horizonY, sleeping);
       _renderScrollingCityBuildings(canvas, size, horizonY, sleeping);
@@ -613,7 +614,7 @@ class AdventurePathBackdrop extends Component {
         final shopW = 190 * scale;
         final shopH = 268 * scale;
         final lateralOffset = roadHalfWidth + 145 * scale;
-        final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+        final spritePaint = nightTintPaint(nightness(), spriteNightTint)
           ..color = Color.fromRGBO(255, 255, 255, alpha);
         for (final side in const [-1.0, 1.0]) {
           shopSprite.render(
@@ -644,7 +645,7 @@ class AdventurePathBackdrop extends Component {
         if (pineSprite != null) {
           final w = 156 * scale;
           final h = 204 * scale;
-          final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+          final spritePaint = nightTintPaint(nightness(), spriteNightTint)
             ..color = Color.fromRGBO(255, 255, 255, alpha);
           pineSprite.render(
             canvas,
@@ -868,7 +869,7 @@ class AdventurePathBackdrop extends Component {
         final shopW = 190 * scale;
         final shopH = 268 * scale;
         final lateralOffset = roadHalfWidth + 145 * scale;
-        final spritePaint = WorldAssets.spritePaint(nightness: nightness())
+        final spritePaint = nightTintPaint(nightness(), spriteNightTint)
           ..color = Color.fromRGBO(255, 255, 255, alpha);
         for (final side in const [-1.0, 1.0]) {
           shopSprite.render(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
+import 'package:playbox/flame/airplane_toy.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
@@ -262,9 +263,11 @@ void main() {
               hasLength(1),
             );
             expect(
-              game.world.children.whereType<AirplaneToyComponent>(),
+              game.world.children
+                  .whereType<RiveActorSlot<AirplaneToyComponent>>(),
               hasLength(1),
             );
+            expect(game.airplaneSlot.fallback.isMounted, isTrue);
             expect(
               game.world.children.whereType<SkyTargetsLayer>(),
               hasLength(1),
