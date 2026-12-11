@@ -33,8 +33,16 @@ Any animated figure that can have a Rive slot: the World Toys plus the Move & Go
 _Avoid_: Character, sprite, hero.
 
 **Hotspot**:
-An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
-_Avoid_: Trigger, zone, button, prop.
+An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with. A Hotspot may be stationary or moving (such as a passing car or a drifting cloud).
+_Avoid_: Trigger, zone, button, prop, ambient mover.
+
+**Job**:
+A sequence in which a Toy travels to a target in its World and does something there (such as a fire truck raising its ladder at a tree, or an excavator digging at a pile).
+_Avoid_: Task, quest, mission.
+
+**Rescue**:
+A Job in the Fire Station World in which the fire truck helps something in trouble (such as a cat stuck in a tree) and always completes, with no fail state.
+_Avoid_: Mission, emergency, level.
 
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.
