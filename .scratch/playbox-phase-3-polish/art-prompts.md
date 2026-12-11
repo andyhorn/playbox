@@ -271,21 +271,55 @@ A small, sturdy wooden stacking pallet for a children's picture book, side view:
 
 The sky scrolls sideways. The two hill layers slide at different speeds for parallax (today's cloud layers use 0.25 and 0.55 of the scroll, `AirplaneSkyBackdrop` in `airplane_sky_game.dart`), so each hill layer must tile seamlessly left to right.
 
+### Generated 2026-12-11 (04c part 2)
+
+All eight images were made with `agy` on the first try, and **approved by the user on 2026-12-11** from one review sheet (`pilot/airplane_sky_review_day.png`, `_night.png` and `_images.png`, built by `pilot/airplane_sky_review.sh`). They were copied into `assets/images/` unchanged. The raw files are `pilot/<name>_raw.jpg`; `agy` returned 1152×864 for 4:3, 1344×756 for 16:9, 1248×832 for 3:2, 832×1248 for 2:3 and 1024×1024 for 1:1.
+
+- **Checks run before showing:** the sky had no white corners, so no crop; the strips came out 2732×338 (far) and 2732×351 (near), above the 304 and 174 px minimums; the ribbon's centre alpha is 0.
+- **Clouds:** the command left a one-pixel green fringe (about 940 flagged pixels each). A despill pass, with green clamped to the larger of red and blue, took it to 0 without a regeneration:
+
+  ```bash
+  magick processed/sky_cloud_$c.png \( +clone -alpha off -channel G -fx "min(g,max(r,b))" +channel \) \( -clone 0 -alpha extract \) -delete 0 -compose copy-opacity -composite -strip PNG32:processed/sky_cloud_$c.png
+  ```
+
+- **Sky:** `python3 tool/process_storybook_assets.py backdrop pilot/airplane_sky_backdrop_raw.jpg pilot/processed/airplane_sky_backdrop.png --width 1366 --height 1024`. The other processing commands are the ones in each entry below, run with the raw JPEG as the input.
+- **Placement:** the plan's starting values were kept; the review sheet shows them.
+
 ### `airplane_sky_backdrop.png` (the sky)
 
 - **Size:** 1366×1024, opaque. **Aspect ratio:** 4:3.
 - **Processing:** `python3 tool/process_storybook_assets.py backdrop .scratch/playbox-phase-3-polish/pilot/airplane_sky_backdrop.png .scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_backdrop.png --width 1366 --height 1024`
 
 ```text
-A wide open sky background for a children's picture book, 4:3, 1366 by 1024 pixels. Only sky: a soft painted gradient from gentle sky blue at the top to warm pale cream at the bottom, with a soft, round, warm-yellow sun in the upper left, about one sixth of the way down and one quarter of the way across, with a faint glow. No clouds, no hills, no ground, no birds, no aircraft, nothing else. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+A wide open sky background for a children's picture book, 4:3, 1366 by 1024 pixels. Only sky: a soft painted gradient from gentle sky blue at the top to warm pale cream at the bottom. No sun, no clouds, no hills, no ground, no birds, no aircraft, nothing else. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### `sky_sun.png`
+
+- **Drawn at:** 150 px wide. It is its own image so that it can fade out with Wind-Down. Painted into the sky, the night tint would leave a grey disc beside the moon.
+- **Aspect ratio:** 1:1.
+- **Processing:** `python3 tool/process_storybook_assets.py sprite .scratch/playbox-phase-3-polish/pilot/sky_sun_raw.jpg .scratch/playbox-phase-3-polish/pilot/processed/sky_sun.png --width 360 --height 360`
+
+```text
+A single soft, round sun for a children's picture book: a plain, chunky warm-yellow circle with a lighter cream highlight on its upper left and a soft warm-brown outline all the way round. Centre it on a plain, flat, pure white background with a wide empty white margin on every side. No rays, no glow, no shadow, no other objects, no face. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
+```
+
+### Hill strips: processing (both)
+
+`agy` has no 21:9, so both strips are asked for at 16:9. The command keeps the full width, with no side border, and trims the top edge only: a plain `-trim` would also remove the solid hill at the bottom. It then mirrors the strip (`image + flipped image`) so that its left and right edges always match; asking the image tool for a seamless strip is unreliable. It was tried on a synthetic hill on 2026-12-10: the result was 2732 px wide and its edges matched exactly. Where the mirror joins, two slopes can meet in a V, which reads as one hill in front of another.
+
+```bash
+# from .scratch/playbox-phase-3-polish/pilot; N is airplane_sky_hills_far or airplane_sky_hills_near
+magick ${N}_raw.jpg -alpha set -bordercolor white -border 2x2 -fuzz 10% -fill none -draw "color 0,0 floodfill" -shave 2x2 \
+  -channel A -morphology Erode Disk:0.7 -blur 0x0.6 -level 15%,95% +channel +fuzz \
+  -define trim:edges=north -trim +repage -resize 1366x -strip PNG32:/tmp/$N.png
+magick /tmp/$N.png \( +clone -flop \) +append -strip PNG32:processed/$N.png
 ```
 
 ### `airplane_sky_hills_far.png`
 
-- **Size:** a strip 1366 wide, transparent above the hills. **Aspect ratio:** 16:9 or wider.
-- **Processing** (a custom command: it keeps the full width, with no side border, so the strip tiles):
-  `magick .scratch/playbox-phase-3-polish/pilot/airplane_sky_hills_far.png -alpha set -bordercolor white -border 2x2 -fuzz 10% -fill none -draw "color 0,0 floodfill" -shave 2x2 -resize 1366x -strip PNG32:.scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_far.png`
-- **Seam check:** `magick .scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_far.png .scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_far.png +append .scratch/playbox-phase-3-polish/pilot/processed/hills_far_seam.png`. Then look at the middle of the result. If the join shows, regenerate the image or ask Claude to blend it.
+- **Size:** 2732 wide after mirroring, transparent above the hills; at least 304 px tall (`magick identify`). **Aspect ratio:** 16:9.
+- **Processing:** the hill strip command above, with `N=airplane_sky_hills_far`.
 
 ```text
 A long, wide strip of distant rolling hills for a children's picture book, side view, designed to tile seamlessly from left to right: the hill line meets the left and right edges at exactly the same height, and the bottom edge is a solid fill of hill colour from edge to edge. Three or four gentle, low, rounded hills in soft, pale, misty sage green and blue-green, with very little detail, as if far away. Above the hills, the background is plain, flat, pure white with nothing in it. No trees, no houses, no sky colour, no clouds, no shadow. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
@@ -293,9 +327,8 @@ A long, wide strip of distant rolling hills for a children's picture book, side 
 
 ### `airplane_sky_hills_near.png`
 
-- **Size:** a strip 1366 wide, transparent above the hills. It is lower than the far hills, so it sits at the bottom of the stage. **Aspect ratio:** 21:9, or the widest available.
-- **Processing:** `magick .scratch/playbox-phase-3-polish/pilot/airplane_sky_hills_near.png -alpha set -bordercolor white -border 2x2 -fuzz 10% -fill none -draw "color 0,0 floodfill" -shave 2x2 -resize 1366x -strip PNG32:.scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_near.png`
-- **Seam check:** `magick .scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_near.png .scratch/playbox-phase-3-polish/pilot/processed/airplane_sky_hills_near.png +append .scratch/playbox-phase-3-polish/pilot/processed/hills_near_seam.png`. Then look at the middle of the result.
+- **Size:** 2732 wide after mirroring, transparent above the hills; at least 174 px tall (`magick identify`). It is lower than the far hills, so it sits at the bottom of the stage. **Aspect ratio:** 16:9.
+- **Processing:** the hill strip command above, with `N=airplane_sky_hills_near`.
 
 ```text
 A long, wide, low strip of nearby rolling green hills for a children's picture book, side view, designed to tile seamlessly from left to right: the hill line meets the left and right edges at exactly the same height, and the bottom edge is a solid fill of hill colour from edge to edge. Gentle, rounded hills in warm sage and grass green, a little brighter and more detailed than distant hills, with a few small round bushes along the top and tiny cream and pink flower dots scattered lower down on the green, well below the hill line. Above the hills, the background is plain, flat, pure white with nothing in it. No trees, no houses, no sky colour, no clouds, no shadow. Every shape is closed by its outline. Warm Picture-Book style: a hand-painted gouache children's picture-book illustration with soft, visible brush texture. Gentle hand-drawn outlines in warm dark brown (never black), of even medium weight. A muted, warm palette: brick red, mustard yellow, sage green, soft sky blue, cream and warm tan. Rounded, chunky, toy-like shapes with simple forms and no fine detail. Soft, even daylight with a light highlight from the top left, and no hard shadows. No text, no letters, no numbers, no logos, and no faces. Calm and friendly for a three-year-old.
