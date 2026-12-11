@@ -4,7 +4,7 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, AVAudioPlayerDelegate {
-  private var activePlayers: Set<AVAudioPlayer> = []
+  private var audioEngine: PlayboxAudioEngine?
   private var voicePlayer: AVAudioPlayer?
   private var pendingVoiceResult: FlutterResult?
 
@@ -28,16 +28,42 @@ import UIKit
       name: "playbox/audio",
       binaryMessenger: registrar.messenger()
     )
-    audioChannel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "play",
-            let args = call.arguments as? [String: Any],
-            let asset = args["asset"] as? String else {
-        result(FlutterMethodNotImplemented)
-        return
+    let engine = PlayboxAudioEngine { asset in
+      let key = registrar.lookupKey(forAsset: asset)
+      guard let path = Bundle.main.path(forResource: key, ofType: nil) else {
+        return nil
       }
-      let volume = Float((args["volume"] as? NSNumber)?.doubleValue ?? 1.0)
-      self?.playAsset(asset, volume: volume, registrar: registrar)
-      result(nil)
+      return URL(fileURLWithPath: path)
+    }
+    audioEngine = engine
+    audioChannel.setMethodCallHandler { call, result in
+      let args = call.arguments as? [String: Any]
+      let volume = Float((args?["volume"] as? NSNumber)?.doubleValue ?? 1.0)
+      switch call.method {
+      case "play":
+        guard let asset = args?["asset"] as? String else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let rate = Float((args?["rate"] as? NSNumber)?.doubleValue ?? 1.0)
+        engine.play(asset: asset, volume: volume, rate: rate)
+        result(nil)
+      case "playAmbient":
+        guard let asset = args?["asset"] as? String else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        engine.playAmbient(asset: asset, volume: volume)
+        result(nil)
+      case "setAmbientVolume":
+        engine.setAmbientVolume(volume)
+        result(nil)
+      case "stopAmbient":
+        engine.stopAmbient()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
 
     let voiceChannel = FlutterMethodChannel(
@@ -78,26 +104,6 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
-  }
-
-  private func playAsset(
-    _ asset: String,
-    volume: Float,
-    registrar: FlutterPluginRegistrar
-  ) {
-    let key = registrar.lookupKey(forAsset: asset)
-    guard let path = Bundle.main.path(forResource: key, ofType: nil) else {
-      return
-    }
-    let url = URL(fileURLWithPath: path)
-    guard let player = try? AVAudioPlayer(contentsOf: url) else {
-      return
-    }
-    player.delegate = self
-    player.volume = max(0.0, min(1.0, volume))
-    player.prepareToPlay()
-    activePlayers.insert(player)
-    player.play()
   }
 
   private func speakVoice(
@@ -158,7 +164,6 @@ import UIKit
       callback?(flag ? "completed" : "interrupted")
       return
     }
-    activePlayers.remove(player)
   }
 
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
@@ -169,6 +174,5 @@ import UIKit
       callback?("unavailable")
       return
     }
-    activePlayers.remove(player)
   }
 }
