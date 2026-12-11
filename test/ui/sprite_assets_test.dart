@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
@@ -21,6 +23,15 @@ import '../helpers/storybook_fade.dart';
 class _TestClock implements Clock {
   @override
   DateTime now() => DateTime(2026, 12, 6, 10, 0);
+}
+
+Future<Size> _imageSize(String assetPath) async {
+  final data = await rootBundle.load(assetPath);
+  final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+  final frame = await codec.getNextFrame();
+  final image = frame.image;
+  addTearDown(image.dispose);
+  return Size(image.width.toDouble(), image.height.toDouble());
 }
 
 void main() {
@@ -43,6 +54,9 @@ void main() {
       'assets/images/fire_station_cloud_2.png',
       'assets/images/fire_station_cloud_3.png',
       'assets/images/fire_station_cloud_4.png',
+      'assets/images/dig_site_backdrop.png',
+      'assets/images/dig_site_tree.png',
+      'assets/images/dig_site_cloud_1.png',
       'assets/images/excavator.png',
       'assets/images/dump_truck.png',
       'assets/images/crane.png',
@@ -72,14 +86,33 @@ void main() {
     }
   });
 
-  test('Fire Station backdrop matches the 1366x1024 virtual stage', () async {
-    final data = await rootBundle.load(WorldAssets.fireStationBackdropAsset);
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    addTearDown(frame.image.dispose);
+  test('World backdrops match the 1366x1024 virtual stage', () async {
+    for (final backdrop in [
+      WorldAssets.fireStationBackdropAsset,
+      WorldAssets.digSiteBackdropAsset,
+    ]) {
+      expect(
+        await _imageSize(backdrop),
+        equals(const Size(1366, 1024)),
+        reason: backdrop,
+      );
+    }
+  });
 
-    expect(frame.image.width, 1366);
-    expect(frame.image.height, 1024);
+  test('Dig Site vehicle art matches its box proportions', () async {
+    const boxes = {
+      WorldAssets.dumpTruckSprite: RiveActorContracts.dumpTruck,
+      WorldAssets.craneSprite: RiveActorContracts.crane,
+    };
+    for (final MapEntry(key: file, value: contract) in boxes.entries) {
+      final image = await _imageSize(WorldAssets.imageAssetPath(file));
+      final box = contract.artboardSize;
+      expect(
+        image.aspectRatio / box.aspectRatio,
+        closeTo(1, 0.03),
+        reason: file,
+      );
+    }
   });
 
   testWidgets('Home Hub cards render bundled 2D artwork images for all 5 destinations', (
@@ -175,6 +208,9 @@ void main() {
       expect(layer.hasSprite, isTrue, reason: '${layer.imageFile} should load');
     }
     final swayLayerFiles = {for (final layer in swayLayers) layer.imageFile};
+    final backdrops = [
+      fireGame.world.children.whereType<PaintedBackdrop>().single,
+    ];
 
     await tester.pumpWidget(
       PlayboxApp(
@@ -212,6 +248,25 @@ void main() {
       for (final sprite in digSiteGame.spriteComponents) sprite.spriteAssetFile,
     };
     expect(digSiteSpriteFiles, unorderedEquals(WorldAssets.digSiteSpriteFiles));
+    final digSiteSwayLayers =
+        digSiteGame.world.children.whereType<AmbientSwayComponent>().toList();
+    expect(digSiteSwayLayers, hasLength(4));
+    for (final layer in digSiteSwayLayers) {
+      expect(layer.hasSprite, isTrue, reason: '${layer.imageFile} should load');
+    }
+    swayLayerFiles.addAll([
+      for (final layer in digSiteSwayLayers) layer.imageFile,
+    ]);
+    backdrops.add(
+      digSiteGame.world.children.whereType<PaintedBackdrop>().single,
+    );
+    for (final backdrop in backdrops) {
+      expect(
+        backdrop.hasSprite,
+        isTrue,
+        reason: '${backdrop.spriteAssetFile} should load',
+      );
+    }
 
     await tester.pumpWidget(
       PlayboxApp(
@@ -252,8 +307,8 @@ void main() {
     );
 
     final loadedStageAssetPaths = {
-      WorldAssets.fireStationBackdropAsset,
       for (final file in {
+        for (final backdrop in backdrops) backdrop.spriteAssetFile,
         ...fireSpriteFiles,
         ...swayLayerFiles,
         ...digSiteSpriteFiles,

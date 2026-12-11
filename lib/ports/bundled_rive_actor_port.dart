@@ -128,10 +128,6 @@ class BundledRiveActorPort implements RiveActorPort {
     }
     resources.viewModel = viewModel;
 
-    if (!_hasProperties(path, viewModel, contract.properties)) {
-      return null;
-    }
-
     final instance = viewModel.createDefaultInstance();
     if (instance == null) {
       debugPrint('[rive] $path: default view-model instance missing.');
@@ -141,8 +137,8 @@ class BundledRiveActorPort implements RiveActorPort {
 
     final binding = _RiveBinding.tryCreate(
       path: path,
+      viewModel: viewModel,
       instance: instance,
-      stateMachine: stateMachine,
       resources: resources,
       contract: contract,
     );
@@ -158,40 +154,6 @@ class BundledRiveActorPort implements RiveActorPort {
       size: Vector2(size.width, size.height),
     );
     return LoadedRiveActor(component, binding);
-  }
-
-  bool _hasProperties(
-    String path,
-    ViewModel viewModel,
-    List<RivePropertySpec> specs,
-  ) {
-    final types = {
-      for (final property in viewModel.properties) property.name: property.type,
-    };
-    for (final spec in specs) {
-      final type = types[spec.name];
-      if (type == null) {
-        debugPrint('[rive] $path: property "${spec.name}" missing.');
-        return false;
-      }
-      if (type != _dataTypeFor(spec.type)) {
-        debugPrint(
-          '[rive] $path: property "${spec.name}" has type $type, '
-          'expected ${spec.type.name}.',
-        );
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static DataType _dataTypeFor(RivePropertyType type) {
-    return switch (type) {
-      RivePropertyType.boolean => DataType.boolean,
-      RivePropertyType.number => DataType.number,
-      RivePropertyType.string => DataType.string,
-      RivePropertyType.trigger => DataType.trigger,
-    };
   }
 }
 
@@ -217,17 +179,32 @@ class _RiveResources {
 }
 
 class _RiveBinding implements RiveActorBinding {
-  _RiveBinding._(this._resources, this._stateMachine, this._accessors);
+  _RiveBinding._(this._resources, this._accessors);
 
   static _RiveBinding? tryCreate({
     required String path,
+    required ViewModel viewModel,
     required ViewModelInstance instance,
-    required StateMachine stateMachine,
     required _RiveResources resources,
     required RiveActorContract contract,
   }) {
+    final types = {
+      for (final property in viewModel.properties) property.name: property.type,
+    };
     final accessors = <String, Object>{};
     for (final spec in contract.properties) {
+      final type = types[spec.name];
+      if (type == null) {
+        debugPrint('[rive] $path: property "${spec.name}" missing.');
+        return null;
+      }
+      if (type != _dataTypeFor(spec.type)) {
+        debugPrint(
+          '[rive] $path: property "${spec.name}" has type $type, '
+          'expected ${spec.type.name}.',
+        );
+        return null;
+      }
       final accessor = switch (spec.type) {
         RivePropertyType.boolean => instance.boolean(spec.name),
         RivePropertyType.number => instance.number(spec.name),
@@ -240,11 +217,19 @@ class _RiveBinding implements RiveActorBinding {
       }
       accessors[spec.name] = accessor;
     }
-    return _RiveBinding._(resources, stateMachine, accessors);
+    return _RiveBinding._(resources, accessors);
+  }
+
+  static DataType _dataTypeFor(RivePropertyType type) {
+    return switch (type) {
+      RivePropertyType.boolean => DataType.boolean,
+      RivePropertyType.number => DataType.number,
+      RivePropertyType.string => DataType.string,
+      RivePropertyType.trigger => DataType.trigger,
+    };
   }
 
   final _RiveResources _resources;
-  final StateMachine _stateMachine;
   final Map<String, Object> _accessors;
 
   @override
@@ -264,7 +249,7 @@ class _RiveBinding implements RiveActorBinding {
       (_accessors[trigger]! as ViewModelInstanceTrigger).trigger();
 
   @override
-  void apply() => _stateMachine.advanceAndApply(0);
+  void apply() => _resources.stateMachine!.advanceAndApply(0);
 
   @override
   void dispose() => _resources.dispose();

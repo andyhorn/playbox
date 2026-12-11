@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/worlds/world_assets.dart';
 
@@ -532,7 +533,7 @@ class SkyTargetsLayer extends Component {
 
 /// Playable Airplane Toy component with bundled sprite, nose-pitch tilt, barrel roll, and Wind-Down sleep eyes.
 class AirplaneToyComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the Airplane Toy component driven by [controller].
   AirplaneToyComponent({required this.controller}) : super(anchor: Anchor.center) {
     position = Vector2(

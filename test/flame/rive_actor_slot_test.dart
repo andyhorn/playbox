@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 
 enum _Mood { calm, excited }
@@ -26,7 +27,7 @@ const _testContract = RiveActorContract(
 );
 
 class _TestFallback extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   _TestFallback() : super(size: Vector2(260, 154));
 
   @override

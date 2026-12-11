@@ -11,6 +11,7 @@ import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
@@ -321,7 +322,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
 /// Anchored Fire Truck Toy component with flashing lights, bounce, and Wind-Down sleep cue.
 class FireTruckComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the anchored Fire Truck component driven by [controller].
   FireTruckComponent({required this.controller, required this.nightness})
     : super(anchor: Anchor.center) {
@@ -357,6 +358,7 @@ class FireTruckComponent extends PositionComponent
       canvas,
       nightness: nightness(),
       fallbackRadius: 18,
+      keepAspect: true,
     );
     if (!sleeping && controller.isTruckReacting) {
       _renderBeaconFlash(canvas);
@@ -368,7 +370,11 @@ class FireTruckComponent extends PositionComponent
 
   void _renderBeaconFlash(Canvas canvas) {
     if (!(_flashElapsed * 8).floor().isEven) return;
-    final center = Offset(size.x * 0.77, size.y * 0.17);
+    final spriteRect = fittedSpriteRect(Offset.zero & size.toSize());
+    final center = Offset(
+      spriteRect.left + spriteRect.width * 0.74,
+      spriteRect.top + spriteRect.height * 0.13,
+    );
     canvas.drawCircle(center, 28, Paint()..color = const Color(0x66FFEB3B));
     canvas.drawCircle(center, 12, Paint()..color = const Color(0xFFFFEB3B));
   }
@@ -376,7 +382,7 @@ class FireTruckComponent extends PositionComponent
 
 /// Animated, gently pulsing pop-up fire Hotspot rendered on a scenic slot.
 class FireSlotComponent extends PositionComponent
-    with HasGameReference<FlameGame>, BundledSprite {
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates a scenic pop-up fire slot for [slotIndex].
   FireSlotComponent({
     required this.slotIndex,
@@ -425,7 +431,12 @@ class FireSlotComponent extends PositionComponent
     canvas.translate(cx, bottom);
     canvas.scale(1.0 + math.sin(phase * 0.8) * 0.03, pulse);
     canvas.translate(-cx, -bottom);
-    renderSpriteOrFallback(canvas, nightness: 0, fallbackRadius: 14);
+    renderSpriteOrFallback(
+      canvas,
+      nightness: 0,
+      fallbackRadius: 14,
+      keepAspect: true,
+    );
     canvas.restore();
   }
 }
