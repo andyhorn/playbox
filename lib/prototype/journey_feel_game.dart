@@ -174,7 +174,10 @@ class JourneyFeelGame extends FlameGame {
       touch.moved = true;
     }
     _sinceInput = 0;
-    if (_phase == _Phase.driving && variant == JourneyVariant.drag) {
+    final isFirstFinger = _touches.keys.first == pointer;
+    if (_phase == _Phase.driving &&
+        variant == JourneyVariant.drag &&
+        isFirstFinger) {
       _truckX = (_truckX + delta.dx / _scale).clamp(_truckStartX, _arriveX);
     }
   }
