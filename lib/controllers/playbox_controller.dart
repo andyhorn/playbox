@@ -37,6 +37,9 @@ final class ActiveActivity extends ActiveDestination {
   int get hashCode => Object.hash(ActiveActivity, activity.id);
 }
 
+/// Wind-Down entry chime is a calm acknowledgement, not an attention cue.
+const double _windDownEntryChimeVolume = 0.35;
+
 /// Controls navigation between the Home Hub, Worlds, and Activities.
 class PlayboxController extends ChangeNotifier {
   PlayboxController({
@@ -44,8 +47,8 @@ class PlayboxController extends ChangeNotifier {
     this._parentSettings,
     List<WorldDefinition> worlds = WorldRegistry.allWorlds,
     List<ActivityDefinition> activities = ActivityRegistry.allActivities,
-  })  : _worlds = List.unmodifiable(worlds),
-        _activities = List.unmodifiable(activities);
+  }) : _worlds = List.unmodifiable(worlds),
+       _activities = List.unmodifiable(activities);
 
   final AudioPort _audio;
   final ParentSettingsController? _parentSettings;
@@ -64,15 +67,15 @@ class PlayboxController extends ChangeNotifier {
 
   /// Currently open World, or `null` when viewing the Home Hub or an Activity.
   WorldDefinition? get activeWorld => switch (_activeDestination) {
-        ActiveWorld(:final world) => world,
-        _ => null,
-      };
+    ActiveWorld(:final world) => world,
+    _ => null,
+  };
 
   /// Currently open Activity, or `null` when viewing the Home Hub or a World.
   ActivityDefinition? get activeActivity => switch (_activeDestination) {
-        ActiveActivity(:final activity) => activity,
-        _ => null,
-      };
+    ActiveActivity(:final activity) => activity,
+    _ => null,
+  };
 
   /// Plays the World's signature sound and opens [id].
   ///
@@ -81,7 +84,11 @@ class PlayboxController extends ChangeNotifier {
     if (_activeDestination != null) return;
     final world = _worlds.firstWhere((item) => item.id == id);
     if (_parentSettings?.windDownActive ?? false) {
-      _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      _audio.play(
+        SoundCue.windDownChime,
+        intensity: SoundIntensity.standard,
+        volume: _windDownEntryChimeVolume,
+      );
     } else {
       _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
       _audio.play(world.greetingVoice, intensity: SoundIntensity.spokenPrompt);
@@ -97,7 +104,11 @@ class PlayboxController extends ChangeNotifier {
     if (_activeDestination != null) return;
     final activity = _activities.firstWhere((item) => item.id == id);
     if (_parentSettings?.windDownActive ?? false) {
-      _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      _audio.play(
+        SoundCue.windDownChime,
+        intensity: SoundIntensity.standard,
+        volume: _windDownEntryChimeVolume,
+      );
     } else {
       _audio.play(activity.entrySound, intensity: SoundIntensity.standard);
     }

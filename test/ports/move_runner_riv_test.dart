@@ -10,77 +10,80 @@ import 'package:playbox/ports/rive_actor_contracts.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'move_runner.riv satisfies RiveActorContracts.moveRunner under Factory.flutter',
-    () async {
-      final port = await BundledRiveActorPort.create();
-      expect(port, isA<BundledRiveActorPort>());
+  test('move_runner.riv satisfies RiveActorContracts.moveRunner under Factory.flutter', () async {
+    final port = await BundledRiveActorPort.create();
+    if (port is! BundledRiveActorPort) {
+      markTestSkipped(
+        'rive_native is not installed on this host; run '
+        '`dart run rive_native:setup --platform macos` to enable.',
+      );
+      return;
+    }
 
-      final rawBytes = await rootBundle.load('assets/rive/move_runner.riv');
-      expect(rawBytes.lengthInBytes, greaterThan(1000));
+    final rawBytes = await rootBundle.load('assets/rive/move_runner.riv');
+    expect(rawBytes.lengthInBytes, greaterThan(1000));
 
-      final fireTruck = await port.load(RiveActorContracts.fireTruck);
-      expect(fireTruck, isNotNull);
-      fireTruck!.binding.dispose();
+    final fireTruck = await port.load(RiveActorContracts.fireTruck);
+    expect(fireTruck, isNotNull);
+    fireTruck!.binding.dispose();
 
-      final actor = await port.load(RiveActorContracts.moveRunner);
-      expect(actor, isNotNull);
+    final actor = await port.load(RiveActorContracts.moveRunner);
+    expect(actor, isNotNull);
 
-      final binding = actor!.binding;
-      final component = actor.component;
+    final binding = actor!.binding;
+    final component = actor.component;
 
-      expect(component.size.x, equals(220));
-      expect(component.size.y, equals(260));
+    expect(component.size.x, equals(220));
+    expect(component.size.y, equals(260));
 
-      // Exercise all 13 RunnerPose names, reactionProgress, isSleeping, and bounce.
-      for (final pose in RunnerPose.values) {
-        binding.setBool('isSleeping', pose == RunnerPose.sleeping);
-        binding.setString('pose', pose.name);
-        binding.setNumber('reactionProgress', 0.5);
-        binding.apply();
-        component.update(0.15);
-      }
-
-      binding.setBool('isSleeping', false);
-      binding.setString('pose', RunnerPose.jogging.name);
-      binding.fire('bounce');
+    // Exercise all 13 RunnerPose names, reactionProgress, isSleeping, and bounce.
+    for (final pose in RunnerPose.values) {
+      binding.setBool('isSleeping', pose == RunnerPose.sleeping);
+      binding.setString('pose', pose.name);
+      binding.setNumber('reactionProgress', 0.5);
       binding.apply();
-      component.update(0.1);
+      component.update(0.15);
+    }
 
-      // Render a few representative states to PNG in the system temp dir to
-      // verify Factory.flutter canvas rendering produces non-empty output.
-      final outDir = Directory.systemTemp.createTempSync('move_runner_preview_');
-      try {
-        for (final (label, sleeping, pose) in [
-          ('jogging', false, RunnerPose.jogging),
-          ('jumpUp', false, RunnerPose.jumpUp),
-          ('dodgeLeft', false, RunnerPose.dodgeLeft),
-          ('duckDown', false, RunnerPose.duckDown),
-          ('fallenRubbingHead', false, RunnerPose.fallenRubbingHead),
-          ('celebrateDance', false, RunnerPose.celebrateDance),
-          ('sleeping', true, RunnerPose.sleeping),
-        ]) {
-          binding.setBool('isSleeping', sleeping);
-          binding.setString('pose', pose.name);
-          binding.apply();
-          component.update(0.25);
+    binding.setBool('isSleeping', false);
+    binding.setString('pose', RunnerPose.jogging.name);
+    binding.fire('bounce');
+    binding.apply();
+    component.update(0.1);
 
-          final recorder = ui.PictureRecorder();
-          final canvas = ui.Canvas(recorder);
-          component.render(canvas);
-          final picture = recorder.endRecording();
-          final image = await picture.toImage(220, 260);
-          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          expect(bytes, isNotNull);
-          expect(bytes!.lengthInBytes, greaterThan(500));
-          File('${outDir.path}/$label.png')
-              .writeAsBytesSync(bytes.buffer.asUint8List());
-        }
-      } finally {
-        outDir.deleteSync(recursive: true);
+    // Render a few representative states to PNG in the system temp dir to
+    // verify Factory.flutter canvas rendering produces non-empty output.
+    final outDir = Directory.systemTemp.createTempSync('move_runner_preview_');
+    try {
+      for (final (label, sleeping, pose) in [
+        ('jogging', false, RunnerPose.jogging),
+        ('jumpUp', false, RunnerPose.jumpUp),
+        ('dodgeLeft', false, RunnerPose.dodgeLeft),
+        ('duckDown', false, RunnerPose.duckDown),
+        ('fallenRubbingHead', false, RunnerPose.fallenRubbingHead),
+        ('celebrateDance', false, RunnerPose.celebrateDance),
+        ('sleeping', true, RunnerPose.sleeping),
+      ]) {
+        binding.setBool('isSleeping', sleeping);
+        binding.setString('pose', pose.name);
+        binding.apply();
+        component.update(0.25);
+
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        component.render(canvas);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(220, 260);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        expect(bytes, isNotNull);
+        expect(bytes!.lengthInBytes, greaterThan(500));
+        File('${outDir.path}/$label.png')
+            .writeAsBytesSync(bytes.buffer.asUint8List());
       }
+    } finally {
+      outDir.deleteSync(recursive: true);
+    }
 
-      binding.dispose();
-    },
-  );
+    binding.dispose();
+  });
 }

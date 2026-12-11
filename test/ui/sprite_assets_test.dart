@@ -121,6 +121,17 @@ void main() {
     }
   });
 
+  test('v1 props still used by Count Play stay bundled', () async {
+    for (final file in [
+      'traffic_cone.png',
+      'fire_hydrant.png',
+      'tabby_cat.png',
+    ]) {
+      final data = await rootBundle.load('assets/images/$file');
+      expect(data.lengthInBytes, greaterThan(64), reason: file);
+    }
+  });
+
   test('World backdrops match the 1366x1024 virtual stage', () async {
     for (final backdrop in [
       WorldAssets.fireStationBackdropAsset,

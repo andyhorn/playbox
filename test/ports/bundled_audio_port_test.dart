@@ -211,6 +211,39 @@ void main() {
     expect(calls[1].arguments, equals({'volume': 0.0}));
   });
 
+  test('every bundled top-level audio file is reachable from a cue or ambient bed', () {
+    final mapped = {
+      for (final cue in SoundCue.values) BundledAudioPort.assetForCue(cue),
+      for (final bed in AmbientBed.values) BundledAmbientPort.assetForBed(bed),
+    };
+    final onDisk = Directory('assets/audio')
+        .listSync()
+        .whereType<File>()
+        .map((f) => 'assets/audio/${f.uri.pathSegments.last}')
+        .where((p) => p.endsWith('.wav'))
+        .toSet();
+
+    expect(onDisk.difference(mapped), isEmpty, reason: 'orphaned audio files');
+    expect(mapped.difference(onDisk), isEmpty, reason: 'missing audio files');
+  });
+
+  test('spoken greetings, shape names and praise are dedicated voice clips', () async {
+    final spoken = SoundCue.values.where(
+      (cue) => cue.name.startsWith('voice'),
+    );
+    expect(spoken, hasLength(20));
+    for (final cue in spoken) {
+      final path = BundledAudioPort.assetForCue(cue);
+      expect(path, startsWith('assets/audio/voice_'));
+      final bytes = (await rootBundle.load(path)).buffer.asUint8List();
+      expect(
+        _inspectRiffWaveChunks(bytes).dataChunkSize,
+        greaterThan(0),
+        reason: path,
+      );
+    }
+  });
+
   test('Phase 2 spoken Move & Go Prompt cues map to dedicated bundled .wav paths', () {
     expect(
       BundledAudioPort.assetForCue(SoundCue.moveGoLeft),

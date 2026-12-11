@@ -22,6 +22,8 @@ import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
 import 'package:playbox/ui/speaker_button.dart';
 import 'package:playbox/ui/storybook_fade.dart';
+import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/worlds/world_definition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const List<String> _allDestinationLabels = [
@@ -62,6 +64,22 @@ void _expectEightCardHomeHub() {
     expect(find.bySemanticsLabel(label), findsOneWidget);
   }
   expect(find.byType(ParentGateButton), findsOneWidget);
+
+  final cardArt = {
+    for (final world in WorldId.values) WorldAssets.homeCardImageAsset(world),
+  };
+  final images = find
+      .byType(Image)
+      .evaluate()
+      .map((e) => e.widget)
+      .cast<Image>();
+  final renderedCardArt = [
+    for (final image in images)
+      if (image.image case AssetImage(:final assetName)
+          when cardArt.contains(assetName))
+        assetName,
+  ];
+  expect(renderedCardArt, hasLength(cardArt.length));
 }
 
 Future<void> _pumpFade(WidgetTester tester) {
@@ -400,9 +418,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final letterGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
-      final letterGame = tester
-          .widget<GameWidget<PlayboxActivityGame>>(letterGameFinder)
-          .game! as FindActivityGame;
+      final letterGame =
+          tester.widget<GameWidget<PlayboxActivityGame>>(letterGameFinder).game!
+              as FindActivityGame;
       expect(find.byType(Text), findsNothing);
       expect(find.byType(SpeakerButton), findsOneWidget);
       expect(letterGame.controller.mode, equals(FindActivityMode.letters));
@@ -450,9 +468,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final numberGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
-      final numberGame = tester
-          .widget<GameWidget<PlayboxActivityGame>>(numberGameFinder)
-          .game! as FindActivityGame;
+      final numberGame =
+          tester.widget<GameWidget<PlayboxActivityGame>>(numberGameFinder).game!
+              as FindActivityGame;
       expect(find.byType(Text), findsNothing);
       expect(numberGame.controller.mode, equals(FindActivityMode.numbers));
       expect(numberGame.choiceTiles, hasLength(3));
@@ -481,9 +499,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final countGameFinder = find.byType(GameWidget<PlayboxActivityGame>);
-      final countGame = tester
-          .widget<GameWidget<PlayboxActivityGame>>(countGameFinder)
-          .game! as CountPlayGame;
+      final countGame =
+          tester.widget<GameWidget<PlayboxActivityGame>>(countGameFinder).game!
+              as CountPlayGame;
       expect(find.byType(Text), findsNothing);
       expect(countGame.propComponents, isNotEmpty);
 
