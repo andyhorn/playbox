@@ -6,6 +6,7 @@ import 'package:playbox/ports/settings_store.dart';
 abstract final class ParentSettingsKeys {
   static const String masterVolume = 'masterVolume';
   static const String quietMode = 'quietMode';
+  static const String ambientSoundscapesEnabled = 'ambientSoundscapesEnabled';
   static const String windDownActive = 'windDownActive';
   static const String windDownTargetEpochMs = 'windDownTargetEpochMs';
   static const String windDownTriggeredDateIso = 'windDownTriggeredDateIso';
@@ -21,6 +22,9 @@ class ParentSettingsController extends ChangeNotifier {
             (settings.getDouble(ParentSettingsKeys.masterVolume) ?? 1.0)
                 .clamp(0.0, 1.0),
         _quietMode = settings.getBool(ParentSettingsKeys.quietMode) ?? false,
+        _ambientSoundscapesEnabled =
+            settings.getBool(ParentSettingsKeys.ambientSoundscapesEnabled) ??
+                true,
         _windDownActive =
             settings.getBool(ParentSettingsKeys.windDownActive) ?? false,
         _windDownTargetEpochMs =
@@ -35,6 +39,7 @@ class ParentSettingsController extends ChangeNotifier {
 
   double _masterVolume;
   bool _quietMode;
+  bool _ambientSoundscapesEnabled;
   bool _windDownActive;
   bool _windDownTriggeredImmediately = false;
   int? _windDownTargetEpochMs;
@@ -45,6 +50,9 @@ class ParentSettingsController extends ChangeNotifier {
 
   /// Whether Quiet Mode is enabled to suppress loud alerts.
   bool get quietMode => _quietMode;
+
+  /// Whether looping ambient soundscape beds may play (default `true`).
+  bool get ambientSoundscapesEnabled => _ambientSoundscapesEnabled;
 
   /// Whether Wind-Down sleep mode is currently active.
   bool get windDownActive => _windDownActive;
@@ -76,6 +84,14 @@ class ParentSettingsController extends ChangeNotifier {
     if (enabled == _quietMode) return;
     _quietMode = enabled;
     _settings.setBool(ParentSettingsKeys.quietMode, enabled);
+    notifyListeners();
+  }
+
+  /// Enables or disables ambient soundscapes and persists the setting.
+  void setAmbientSoundscapesEnabled(bool enabled) {
+    if (enabled == _ambientSoundscapesEnabled) return;
+    _ambientSoundscapesEnabled = enabled;
+    _settings.setBool(ParentSettingsKeys.ambientSoundscapesEnabled, enabled);
     notifyListeners();
   }
 

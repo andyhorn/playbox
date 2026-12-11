@@ -13,6 +13,44 @@ class _FixedClock implements Clock {
 }
 
 void main() {
+  testWidgets('Ambient Soundscapes switch sits between Quiet Mode and Wind-Down and toggles the setting', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          onClose: () {},
+        ),
+      ),
+    );
+
+    final ambient = find.byKey(const ValueKey('ambientSoundscapesSwitch'));
+    expect(ambient, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(ambient).value, isTrue);
+    final quietY = tester.getTopLeft(find.byKey(const ValueKey('quietModeSwitch'))).dy;
+    final ambientY = tester.getTopLeft(ambient).dy;
+    final windDownY = tester.getTopLeft(find.text('Wind-Down').first).dy;
+    expect(quietY, lessThan(ambientY));
+    expect(ambientY, lessThan(windDownY));
+
+    await tester.tap(ambient);
+    await tester.pump();
+    expect(settings.ambientSoundscapesEnabled, isFalse);
+  });
+
   testWidgets('parent corner icons and dividers use storybook colors', (
     tester,
   ) async {
@@ -135,6 +173,8 @@ void main() {
         equals('phonicsSound'),
       );
 
+      await tester.ensureVisible(find.text('1–10'));
+      await tester.pump();
       await tester.tap(find.text('1–10'));
       await tester.pump();
       expect(activitySettings.numberRange, equals(NumberRange.oneToTen));
