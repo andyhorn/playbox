@@ -1,6 +1,6 @@
 # 05 — New game: clean up a messy room
 
-Status: needs-triage
+Status: ready-for-human
 Type: new game
 
 ## Idea
@@ -11,3 +11,4 @@ Toys, clothes and books are scattered around a room; the child puts each item wh
 - Drag-and-drop vs. tap-to-send; gentle feedback, no fail states.
 
 ## Comments
+- Triaged 2026-12-11: promote to epic — brainstorm World vs Activity and drag/tap loop.

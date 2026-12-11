@@ -1,6 +1,6 @@
 # 02 — Move & Go: replace auto-switching with an environment picker
 
-Status: needs-triage
+Status: ready-for-agent
 Type: feature
 
 ## Goal
@@ -14,5 +14,10 @@ The two Move & Go environments must **not** auto-switch. The player chooses whic
 ## Open questions
 - Default environment on first open? Remember across launches?
 - Picker placement (corner vs. start screen) so it isn't tapped accidentally mid-play.
+
+## Decisions (triaged 2026-12-11)
+- Default environment on open: City.
+- Persistence: session-only (does not persist across app launches).
+- Placement: top-corner big icon picker (text-free, positioned away from mid-play tap areas).
 
 ## Comments
