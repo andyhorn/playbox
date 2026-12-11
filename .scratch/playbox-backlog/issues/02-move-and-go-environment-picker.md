@@ -1,6 +1,6 @@
 # 02 — Move & Go: replace auto-switching with an environment picker
 
-Status: ready-for-agent
+Status: resolved
 Type: feature
 
 ## Goal
@@ -21,3 +21,7 @@ The two Move & Go environments must **not** auto-switch. The player chooses whic
 - Placement: top-corner big icon picker (text-free, positioned away from mid-play tap areas).
 
 ## Comments
+
+- Resolved: auto-switching removed; a two-icon picker (City Street, Forest Trail) sits top-right under the Parent Gate, hidden during Wind-Down sleep.
+- The choice is held in `PlayboxApp` state, so it survives a Home round-trip but resets on relaunch (session-only).
+- Also fixed a bug found while testing Forest: it drew city shop fronts instead of pines.
