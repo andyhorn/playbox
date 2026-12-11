@@ -140,7 +140,7 @@ Apart from the buttons and less-stretched sprites, the child sees no change.
   |---|---|---|
   | Switcher tray | `paperCream` at 0.92, ledge `birchLedge` | – |
   | Vehicle button | `marigoldOchre` selected, `warmParchment` otherwise | border `deepWalnut`: 4 px selected, 2 px at 35% otherwise |
-  | Drive button | `paperCream` at 0.92, `birchWood` pressed | `deepWalnut` |
+  | Drive button | `paperCream` at 0.92, `marigoldOchre` pressed | `deepWalnut` |
   | Action: scoop, or load | `marigoldOchre` | `deepWalnut` |
   | Action: dump, or smash | `terracottaRed` | `paperCream` |
   | Action: stack | `skyWatercolor` | `deepWalnut` |

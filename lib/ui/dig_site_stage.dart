@@ -408,7 +408,7 @@ class _DriveHoldButtonState extends State<DriveHoldButton> {
           child: _RoundControlFace(
             size: buttonSize,
             color: pressed
-                ? StorybookPalette.birchWood
+                ? StorybookPalette.marigoldOchre
                 : StorybookPalette.paperCream.withValues(alpha: 0.92),
             borderWidth: 4,
             pressed: pressed,
