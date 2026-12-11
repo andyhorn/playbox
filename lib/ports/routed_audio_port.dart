@@ -9,8 +9,8 @@ class RoutedAudioPort implements AudioPort {
     required this._settings,
   });
 
-  /// Relative volume multiplier applied to spoken Prompts in Quiet Mode.
-  static const double quietSpokenPromptScale = 0.5;
+  /// Relative volume multiplier applied to all non-alert sounds in Quiet Mode.
+  static const double quietModeScale = 0.65;
 
   final AudioPort _delegate;
   final ParentSettingsController _settings;
@@ -24,10 +24,7 @@ class RoutedAudioPort implements AudioPort {
     if (_settings.quietMode && intensity == SoundIntensity.loudAlert) {
       return;
     }
-    final quietScale =
-        _settings.quietMode && intensity == SoundIntensity.spokenPrompt
-            ? quietSpokenPromptScale
-            : 1.0;
+    final quietScale = _settings.quietMode ? quietModeScale : 1.0;
     final scaledVolume =
         (volume * quietScale * _settings.masterVolume).clamp(0.0, 1.0);
     _delegate.play(cue, intensity: intensity, volume: scaledVolume);

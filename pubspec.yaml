@@ -68,6 +68,12 @@ flutter:
     - assets/images/
     - assets/rive/
 
+  fonts:
+    - family: Andika
+      fonts:
+        - asset: assets/fonts/Andika-Bold.ttf
+          weight: 700
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

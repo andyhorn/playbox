@@ -371,6 +371,6 @@ void main() {
     controller.triggerAction();
     expect(delegate.played.length, equals(1));
     expect(delegate.played.single.cue, equals(SoundCue.excavatorScoop));
-    expect(delegate.played.single.volume, closeTo(0.4, 0.001));
+    expect(delegate.played.single.volume, closeTo(0.26, 0.001));
   });
 }

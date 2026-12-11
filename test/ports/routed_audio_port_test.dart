@@ -53,10 +53,10 @@ void main() {
 
     expect(recorder.played.length, equals(3));
     expect(recorder.played.last.cue, equals(SoundCue.windDownChime));
-    expect(recorder.played.last.volume, closeTo(0.4, 0.001));
+    expect(recorder.played.last.volume, closeTo(0.26, 0.001));
   });
 
-  test('RoutedAudioPort softens spokenPrompt to 50% relative volume in Quiet Mode while scaling by masterVolume', () {
+  test('RoutedAudioPort softens standard and spokenPrompt cues to 65% relative volume in Quiet Mode while scaling by masterVolume', () {
     final store = InMemorySettingsStore();
     final clock = _FakeClock(DateTime(2026, 12, 6, 19, 0));
     final settings = ParentSettingsController(settings: store, clock: clock);
@@ -81,8 +81,8 @@ void main() {
 
     expect(recorder.played.length, equals(3));
     expect(recorder.played[1].cue, equals(SoundCue.moveJumpUp));
-    expect(recorder.played[1].volume, closeTo(0.4, 0.001));
+    expect(recorder.played[1].volume, closeTo(0.52, 0.001));
     expect(recorder.played[2].cue, equals(SoundCue.moveDuckDown));
-    expect(recorder.played[2].volume, closeTo(0.2, 0.001));
+    expect(recorder.played[2].volume, closeTo(0.26, 0.001));
   });
 }
