@@ -292,6 +292,17 @@ void main() {
           in game.world.children.whereType<AmbientSwayComponent>()) {
         expect(layer.nightness(), equals(game.fade.nightness));
       }
+      final scenery = game.world.children
+          .whereType<FireStationTownScenery>()
+          .single;
+      expect(scenery.nightness(), equals(game.fade.nightness));
+      for (final car in game.world.children.whereType<TownCarComponent>()) {
+        expect(car.nightness(), equals(game.fade.nightness));
+      }
+      for (final person
+          in game.world.children.whereType<TownPersonComponent>()) {
+        expect(person.nightness(), equals(game.fade.nightness));
+      }
 
       await _pumpSeconds(tester, 3);
       expect(game.fade.nightness, equals(1));
@@ -753,6 +764,44 @@ void main() {
       for (final (i, person) in people.indexed) {
         expect(person.position, isNot(equals(personStarts[i])));
       }
+    },
+  );
+
+  testWidgets(
+    'a car slows to a stop near the Fire Truck, waits, then drives on past it',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final truck = game.controller.truckHitRect;
+      final car = game.world.children.whereType<TownCarComponent>().firstWhere(
+        (car) => car.position.x < truck.left,
+      );
+
+      final xs = <double>[];
+      for (var i = 0; i < 250; i++) {
+        clock.advance(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+        xs.add(car.position.x);
+      }
+
+      const heldSteps = 10;
+      final stoppedAt = [
+        for (var i = heldSteps; i < xs.length; i++)
+          if (xs[i] == xs[i - heldSteps]) i,
+      ];
+      expect(stoppedAt, isNotEmpty, reason: 'the car never waited');
+      final stopX = xs[stoppedAt.first];
+      final carFront = stopX + car.size.x / 2;
+      expect(truck.left - carFront, inInclusiveRange(0, 120));
+      expect(
+        xs.sublist(stoppedAt.first).any((x) => x > truck.right),
+        isTrue,
+        reason: 'the car never drove on past the Fire Truck',
+      );
     },
   );
 

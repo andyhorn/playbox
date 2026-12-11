@@ -441,11 +441,8 @@ class FireStationController extends ChangeNotifier {
       return;
     }
 
-    if (townStep > Duration.zero) {
-      for (final hotspot in _townHotspots) {
-        hotspot.advance(townStep, now);
-      }
-      changed = true;
+    for (final hotspot in _townHotspots) {
+      hotspot.advance(townStep, now);
     }
 
     if (_isCelebrating && _isExpired(_celebrationEndsAt, now)) {
