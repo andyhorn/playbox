@@ -116,6 +116,9 @@ abstract final class WorldAssets {
   static const String moveObstacleTrafficLight =
       'move_obstacle_traffic_light.png';
 
+  /// Filename relative to [imagePrefix] for the Move & Go person obstacle.
+  static const String moveObstaclePerson = 'move_obstacle_person.png';
+
   /// Active Flame sprite filenames loaded by Move & Go.
   static const List<String> moveAndGoSpriteFiles = [
     moveForestBackdrop,
@@ -130,6 +133,7 @@ abstract final class WorldAssets {
     moveObstaclePet,
     moveObstacleAwning,
     moveObstacleTrafficLight,
+    moveObstaclePerson,
   ];
 
   /// Active Flame sprite filenames loaded by the Fire Station World.

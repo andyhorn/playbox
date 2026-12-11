@@ -65,6 +65,7 @@ void main() {
       'assets/images/move_obstacle_pet.png',
       'assets/images/move_obstacle_awning.png',
       'assets/images/move_obstacle_traffic_light.png',
+      'assets/images/move_obstacle_person.png',
     ];
 
     expect(
@@ -330,7 +331,7 @@ void main() {
 
     expect(moveAndGoGame.hasForestBackdropLoaded, isTrue);
     expect(moveAndGoGame.hasCityBackdropLoaded, isTrue);
-    expect(moveAndGoGame.loadedObstacleSpriteCount, equals(8));
+    expect(moveAndGoGame.loadedObstacleSpriteCount, equals(9));
 
     final loadedStageAssetPaths = {
       WorldAssets.fireStationBackdropAsset,

@@ -133,6 +133,9 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
         MoveAndGoObstacleKind.cityTrafficLight: Sprite(
           images.fromCache(WorldAssets.moveObstacleTrafficLight),
         ),
+        MoveAndGoObstacleKind.cityPerson: Sprite(
+          images.fromCache(WorldAssets.moveObstaclePerson),
+        ),
       });
     } on Object {
       // Headless or asset-free test environments fall back to procedural art.
@@ -1157,7 +1160,7 @@ class MoveAndGoObstacleComponent extends PositionComponent {
         ),
       MoveAndGoObstacleKind.cityPerson => (
           Vector2(sideX, 8),
-          Vector2(180, 180),
+          Vector2(119, 220),
           Anchor.bottomCenter,
           false,
         ),
