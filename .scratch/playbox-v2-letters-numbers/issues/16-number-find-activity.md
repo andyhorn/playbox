@@ -4,9 +4,9 @@
 
 **Blocked by:** 15 (Letter Find Activity — shared Find controller and Choice Tile stage)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] **Number Find** presents 3 oversized ivory **Choice Tiles** using **Andika Bold 700** (open-top `4`) for `1–5` by default or `1–10` when expanded, excluding `0`.
-- [ ] Distractor selection avoids mirror/visual pairs and repeats across a shuffle-bag round.
-- [ ] Success celebration, Miss 1 / Miss 2 / Miss 3+ spotlight, idle nudges, `350ms` bounce debounce, 5-prompt finale, Quiet Mode, and Wind-Down match **Letter Find** behavior.
-- [ ] Controller and Flame tests verify `1–5` and `1–10` range selection, open-top `4` rendering, and end-to-end Find loop.
+- [x] **Number Find** presents 3 oversized ivory **Choice Tiles** using **Andika Bold 700** (open-top `4`) for `1–5` by default or `1–10` when expanded, excluding `0`.
+- [x] Distractor selection avoids mirror/visual pairs and repeats across a shuffle-bag round.
+- [x] Success celebration, Miss 1 / Miss 2 / Miss 3+ spotlight, idle nudges, `350ms` bounce debounce, 5-prompt finale, Quiet Mode, and Wind-Down match **Letter Find** behavior.
+- [x] Controller and Flame tests verify `1–5` and `1–10` range selection, open-top `4` rendering, and end-to-end Find loop.

@@ -4,8 +4,8 @@
 
 **Blocked by:** 15 (Letter Find), 16 (Number Find), 17 (Count Play), 18 (Parent Corner controls), and Phase 3 merged
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] **Home Hub** displays the static two-row icon-only layout with zero scrolling, minimum hit-target guarantees, and zero cross-mode gating between **Worlds** and **Activities**.
-- [ ] **Wind-Down** dims **Home Hub** to its starry twilight palette and opens any of the 5 cards straight into its sleeping stage.
-- [ ] `fvm flutter analyze`, `fvm flutter test`, and `fvm flutter test -d flutter-tester integration_test/ipad_walkthrough_test.dart` all pass with zero warnings across all **Worlds** and **Activities**.
+- [x] **Home Hub** displays the static two-row icon-only layout with zero scrolling, minimum hit-target guarantees, and zero cross-mode gating between **Worlds** and **Activities**.
+- [x] **Wind-Down** dims **Home Hub** to its starry twilight palette and opens any of the 5 cards straight into its sleeping stage.
+- [x] `fvm flutter analyze`, `fvm flutter test`, and `fvm flutter test -d flutter-tester integration_test/ipad_walkthrough_test.dart` all pass with zero warnings across all **Worlds** and **Activities**.
