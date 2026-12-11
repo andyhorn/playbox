@@ -169,6 +169,8 @@ void main() {
       controller.dropPropInZone(0);
       voice.completeCurrent();
       await tester.pump();
+      voice.completeCurrent();
+      await tester.pump();
       clock.advance(CountPlayController.postVoiceAdvanceDelay);
       controller.tick();
     }

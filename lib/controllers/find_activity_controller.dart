@@ -137,6 +137,7 @@ class FindActivityController extends ChangeNotifier {
     NumberRange initialNumberRange = NumberRange.oneToFive,
     math.Random? random,
     bool autoStart = true,
+    this._playEntryChime = true,
   })  : _letterCase = initialLetterCase,
         _letterPromptMode = initialLetterPromptMode,
         _numberRange = initialNumberRange,
@@ -155,15 +156,15 @@ class FindActivityController extends ChangeNotifier {
   ];
 
   /// Mirror/visual confusion pairs that must never appear together on screen.
-  static const Set<String> mirrorForbiddenPairs = {
-    'B|D',
-    'D|B',
-    'P|Q',
-    'Q|P',
-    'M|W',
-    'W|M',
-    '6|9',
-    '9|6',
+  static const Set<(String, String)> mirrorForbiddenPairs = {
+    ('B', 'D'),
+    ('D', 'B'),
+    ('P', 'Q'),
+    ('Q', 'P'),
+    ('M', 'W'),
+    ('W', 'M'),
+    ('6', '9'),
+    ('9', '6'),
   };
 
   /// Minimum interval between accepted taps to filter toddler bounce micro-taps.
@@ -189,6 +190,7 @@ class FindActivityController extends ChangeNotifier {
   final Clock _clock;
   final ParentSettingsController _parentSettings;
   final math.Random _random;
+  final bool _playEntryChime;
 
   final StreamController<FindActivityEffect> _effectsController =
       StreamController<FindActivityEffect>.broadcast();
@@ -294,12 +296,19 @@ class FindActivityController extends ChangeNotifier {
 
     if (_parentSettings.windDownActive) {
       _preparePromptTiles();
-      _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      if (_playEntryChime) {
+        _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+      }
       _enterSleep(notify: true);
       return;
     }
 
-    _audio.play(SoundCue.activityEntryChime, intensity: SoundIntensity.standard);
+    if (_playEntryChime) {
+      _audio.play(
+        SoundCue.activityEntryChime,
+        intensity: SoundIntensity.standard,
+      );
+    }
     _startNextPrompt(speakPrompt: true);
   }
 
@@ -567,7 +576,7 @@ class FindActivityController extends ChangeNotifier {
     _speak(
       reinforcementCueFor(targetTile.key),
       onFinished: (result) {
-        if (result != VoicePlayResult.completed) return;
+        if (result == VoicePlayResult.interrupted) return;
         if (_phase != FindActivityPhase.celebrating) return;
         _postVoiceCountdownSeconds =
             postVoiceAdvanceDelay.inMilliseconds / 1000.0;
@@ -674,7 +683,7 @@ class FindActivityController extends ChangeNotifier {
   }
 
   static bool _isMirrorPair(String a, String b) =>
-      mirrorForbiddenPairs.contains('${a.toUpperCase()}|${b.toUpperCase()}');
+      mirrorForbiddenPairs.contains((a.toUpperCase(), b.toUpperCase()));
 
   void _handleParentSettingsChanged() {
     if (_disposed) return;
@@ -708,7 +717,12 @@ class FindActivityController extends ChangeNotifier {
         SoundCue.activityEntryChime,
         intensity: SoundIntensity.standard,
       );
-      _startNextPrompt(speakPrompt: true);
+      if (_paused) {
+        _startNextPrompt(speakPrompt: false);
+        _pendingSpeakOnResume = true;
+      } else {
+        _startNextPrompt(speakPrompt: true);
+      }
     } else {
       notifyListeners();
     }

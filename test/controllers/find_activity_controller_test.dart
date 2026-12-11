@@ -100,6 +100,7 @@ void main() {
     NumberRange numberRange = NumberRange.oneToFive,
     int seed = 42,
     bool autoStart = true,
+    bool playEntryChime = true,
   }) {
     return FindActivityController(
       mode: mode,
@@ -112,6 +113,7 @@ void main() {
       initialNumberRange: numberRange,
       random: math.Random(seed),
       autoStart: autoStart,
+      playEntryChime: playEntryChime,
     );
   }
 
@@ -319,6 +321,57 @@ void main() {
 
     controller.tick(2.0);
     expect(controller.phase, equals(FindActivityPhase.celebrating));
+  });
+
+  test('unavailable reinforcement voice still triggers 900ms auto-advance without deadlocking', () async {
+    final controller = createController();
+    addTearDown(controller.dispose);
+    final firstTarget = controller.targetKey;
+
+    expect(controller.tapTile(firstTarget), isTrue);
+    await _flushMicrotasks();
+    expect(controller.phase, equals(FindActivityPhase.celebrating));
+
+    voice.completeCurrent(VoicePlayResult.unavailable);
+    await _flushMicrotasks();
+
+    controller.tick(0.85);
+    expect(controller.phase, equals(FindActivityPhase.celebrating));
+
+    controller.tick(0.06);
+    expect(controller.phase, equals(FindActivityPhase.prompting));
+    expect(controller.targetKey, isNot(equals(firstTarget)));
+  });
+
+  test('playEntryChime: false skips entry and Wind-Down chimes on enter', () {
+    final awake = createController(playEntryChime: false);
+    addTearDown(awake.dispose);
+    expect(audio.played, isEmpty);
+
+    settings.triggerWindDownNow();
+    final sleeping = createController(playEntryChime: false);
+    addTearDown(sleeping.dispose);
+    expect(audio.played, isEmpty);
+    expect(sleeping.isSleeping, isTrue);
+  });
+
+  test('waking up from Wind-Down while paused speaks fresh prompt on resume', () async {
+    settings.triggerWindDownNow();
+    final controller = createController();
+    addTearDown(controller.dispose);
+    expect(controller.isSleeping, isTrue);
+
+    controller.pause();
+    voice.spoken.clear();
+
+    settings.wakeUp();
+    expect(controller.isSleeping, isFalse);
+    expect(controller.phase, equals(FindActivityPhase.prompting));
+    // Must not speak while Parent Corner is still open.
+    expect(voice.spoken, isEmpty);
+
+    controller.resume();
+    expect(voice.spoken, equals([LetterNamePromptCue(controller.targetKey)]));
   });
 
   test('every 5th prompt triggers mini-round finale chime and star shower before continuing seamlessly', () async {

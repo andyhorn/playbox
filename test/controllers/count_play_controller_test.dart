@@ -77,6 +77,10 @@ Future<void> _completePrompt(
   for (var i = 0; i < controller.targetCount; i++) {
     controller.dropPropInZone(i);
   }
+  // Complete final CountNumberCue(N) -> triggers CountAffirmationCue.
+  voice.completeCurrent();
+  await Future<void>.delayed(Duration.zero);
+  // Complete CountAffirmationCue -> schedules 900ms post-voice advance.
   voice.completeCurrent();
   await Future<void>.delayed(Duration.zero);
   clock.advance(CountPlayController.postVoiceAdvanceDelay);
@@ -135,7 +139,7 @@ void main() {
       voice: voice,
       clock: clock,
       parentSettings: settings,
-      initialRange: CountPlayRange.oneToFive,
+      initialRange: NumberRange.oneToFive,
       random: math.Random(11),
     );
     addTearDown(controller.dispose);
@@ -159,7 +163,7 @@ void main() {
 
     // Expand live to 1–10: preserves current Prompt and draws full 1..10 bag next.
     final preservedTarget = controller.targetCount;
-    controller.setNumberRange(CountPlayRange.oneToTen);
+    controller.setNumberRange(NumberRange.oneToTen);
     expect(controller.targetCount, equals(preservedTarget));
 
     await _completePrompt(controller, voice, clock);
@@ -176,7 +180,7 @@ void main() {
       await _completePrompt(controller, voice, clock);
     }
     expect(controller.targetCount, greaterThan(5));
-    controller.setNumberRange(CountPlayRange.oneToFive);
+    controller.setNumberRange(NumberRange.oneToFive);
     expect(controller.targetCount, inInclusiveRange(1, 5));
     expect(controller.countedCount, equals(0));
     expect(voice.spoken.last, equals(CountPlayPromptCue(controller.targetCount)));
@@ -270,22 +274,33 @@ void main() {
     addTearDown(sub.cancel);
 
     // Complete prompt 1.
-    for (var i = 0; i < controller.targetCount; i++) {
+    final firstTarget = controller.targetCount;
+    for (var i = 0; i < firstTarget; i++) {
       controller.dropPropInZone(i);
     }
     expect(controller.isCelebrating, isTrue);
     expect(controller.isInputLocked, isTrue);
     expect(audio.played.last.cue, equals(SoundCue.activityCorrectChime));
-    expect(voice.spoken.last, isA<CountAffirmationCue>());
+    expect(voice.spoken.last, equals(CountNumberCue(firstTarget)));
     expect(events.last.type, equals(CountPlayEffectType.promptCelebration));
     expect(events.last.isRoundFinale, isFalse);
 
-    // Before voice completes, advancing 900ms does NOT advance.
+    // Before final CountNumberCue completes, advancing 900ms does NOT advance.
     clock.advance(CountPlayController.postVoiceAdvanceDelay);
     controller.tick();
     expect(controller.isCelebrating, isTrue);
 
-    // Complete voice -> still waits 900ms before advancing.
+    // Completing final CountNumberCue speaks rotating CountAffirmationCue next.
+    voice.completeCurrent(VoicePlayResult.completed);
+    await Future<void>.delayed(Duration.zero);
+    expect(voice.spoken.last, isA<CountAffirmationCue>());
+
+    // Before affirmation completes, advancing 900ms does NOT advance.
+    clock.advance(CountPlayController.postVoiceAdvanceDelay);
+    controller.tick();
+    expect(controller.isCelebrating, isTrue);
+
+    // Complete affirmation -> still waits 900ms before advancing.
     voice.completeCurrent(VoicePlayResult.completed);
     await Future<void>.delayed(Duration.zero);
     clock.advance(const Duration(milliseconds: 899));
@@ -306,19 +321,25 @@ void main() {
     // Complete prompt 5 -> triggers finale chime + isRoundFinale celebration.
     audio.played.clear();
     events.clear();
-    for (var i = 0; i < controller.targetCount; i++) {
+    final fifthTarget = controller.targetCount;
+    for (var i = 0; i < fifthTarget; i++) {
       controller.dropPropInZone(i);
     }
     expect(
       audio.played.map((e) => e.cue),
       containsAll([
+        SoundCue.activityCountPop,
         SoundCue.activityCorrectChime,
         SoundCue.activityRoundFinaleChime,
       ]),
     );
+    expect(voice.spoken.last, equals(CountNumberCue(fifthTarget)));
     expect(events.last.type, equals(CountPlayEffectType.promptCelebration));
     expect(events.last.isRoundFinale, isTrue);
 
+    voice.completeCurrent(VoicePlayResult.completed);
+    await Future<void>.delayed(Duration.zero);
+    expect(voice.spoken.last, isA<CountAffirmationCue>());
     voice.completeCurrent(VoicePlayResult.completed);
     await Future<void>.delayed(Duration.zero);
     clock.advance(CountPlayController.postVoiceAdvanceDelay);
@@ -349,12 +370,116 @@ void main() {
       controller.dropPropInZone(i);
     }
     expect(controller.isCelebrating, isTrue);
+    expect(voice.spoken.last, equals(CountNumberCue(controller.targetCount)));
+
+    // Interrupting final CountNumberCue does not speak affirmation or advance.
+    voice.completeCurrent(VoicePlayResult.interrupted);
+    await Future<void>.delayed(Duration.zero);
+    expect(voice.spoken.last, isNot(isA<CountAffirmationCue>()));
+    clock.advance(const Duration(seconds: 5));
+    controller.tick();
+    expect(controller.isCelebrating, isTrue);
+
+    // Interrupting CountAffirmationCue also does not advance.
+    final controller2 = CountPlayController(
+      audio: audio,
+      voice: voice,
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(2),
+    );
+    addTearDown(controller2.dispose);
+    for (var i = 0; i < controller2.targetCount; i++) {
+      controller2.dropPropInZone(i);
+    }
+    voice.completeCurrent(VoicePlayResult.completed);
+    await Future<void>.delayed(Duration.zero);
+    expect(voice.spoken.last, isA<CountAffirmationCue>());
 
     voice.completeCurrent(VoicePlayResult.interrupted);
     await Future<void>.delayed(Duration.zero);
     clock.advance(const Duration(seconds: 5));
+    controller2.tick();
+    expect(controller2.isCelebrating, isTrue);
+  });
+
+  test('unavailable final count and affirmation voice still advance after 900ms without deadlocking', () async {
+    final clock = _FakeClock(DateTime(2026, 12, 11, 10, 0));
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+
+    final audio = _RecordingAudioPort();
+    final voice = _ManualVoicePort();
+    final controller = CountPlayController(
+      audio: audio,
+      voice: voice,
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(5),
+    );
+    addTearDown(controller.dispose);
+
+    final firstTarget = controller.targetCount;
+    for (var i = 0; i < firstTarget; i++) {
+      controller.dropPropInZone(i);
+    }
+    expect(controller.isCelebrating, isTrue);
+    expect(voice.spoken.last, equals(CountNumberCue(firstTarget)));
+
+    voice.completeCurrent(VoicePlayResult.unavailable);
+    await Future<void>.delayed(Duration.zero);
+    expect(voice.spoken.last, isA<CountAffirmationCue>());
+
+    voice.completeCurrent(VoicePlayResult.unavailable);
+    await Future<void>.delayed(Duration.zero);
+
+    clock.advance(const Duration(milliseconds: 899));
     controller.tick();
     expect(controller.isCelebrating, isTrue);
+
+    clock.advance(const Duration(milliseconds: 1));
+    controller.tick();
+    expect(controller.isCelebrating, isFalse);
+    expect(controller.promptIndexInRound, equals(2));
+  });
+
+  test('playEntryChime: false skips entry and Wind-Down chimes on construction', () {
+    final clock = _FakeClock(DateTime(2026, 12, 11, 10, 0));
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+
+    final audio = _RecordingAudioPort();
+    final voice = _ManualVoicePort();
+    final awake = CountPlayController(
+      audio: audio,
+      voice: voice,
+      clock: clock,
+      parentSettings: settings,
+      playEntryChime: false,
+      random: math.Random(1),
+    );
+    addTearDown(awake.dispose);
+    expect(audio.played, isEmpty);
+
+    settings.triggerWindDownNow();
+    audio.played.clear();
+    final sleeping = CountPlayController(
+      audio: audio,
+      voice: voice,
+      clock: clock,
+      parentSettings: settings,
+      playEntryChime: false,
+      random: math.Random(2),
+    );
+    addTearDown(sleeping.dispose);
+    expect(audio.played, isEmpty);
+    expect(sleeping.isSleeping, isTrue);
   });
 
   test('gentle idle nudge repeats prompt then wiggles uncounted prop, and Quiet Mode skips spoken repeat', () async {

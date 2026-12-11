@@ -226,6 +226,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                       parentSettings: _parentSettings,
                       activitySettings: _activitySettings,
                       isPaused: _parentCornerOpen,
+                      playEntryChime: false,
                       audio: _screenAudio,
                       voice: _routedVoice,
                       onReturnHome: _controller.returnToHomeHub,
