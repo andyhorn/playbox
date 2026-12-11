@@ -3,10 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:playbox/activities/activity_assets.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/voice_port.dart';
+
+export 'package:playbox/controllers/activity_settings_controller.dart'
+    show LetterCase, LetterPromptMode, NumberRange;
 
 /// Content mode for [FindActivityController] (shared by Letter Find and Number Find).
 enum FindActivityMode {
@@ -15,41 +19,6 @@ enum FindActivityMode {
 
   /// Numerals `1`–`5` or `1`–`10`.
   numbers,
-}
-
-/// Display letter casing for Letter Find Choice Tiles (Parent Corner setting).
-enum LetterCase {
-  /// Uppercase glyphs (`A`–`Z`).
-  uppercase,
-
-  /// Uppercase + lowercase pairs (`Aa`–`Zz`).
-  upperAndLower,
-
-  /// Lowercase glyphs (`a`–`z`).
-  lowercase,
-}
-
-/// Spoken prompt mode for Letter Find (Parent Corner setting).
-enum LetterPromptMode {
-  /// Prompt by letter name (`"Find A!"`).
-  letterName,
-
-  /// Prompt by isolated US phonics sound (`"Find /æ/!"`).
-  phonicsSound,
-}
-
-/// Active numeral range for Number Find and Count Play (Parent Corner setting).
-enum NumberRange {
-  /// Numerals `1`–`5`.
-  oneToFive(5),
-
-  /// Numerals `1`–`10`.
-  oneToTen(10);
-
-  const NumberRange(this.maxValue);
-
-  /// Highest numeral included in this range.
-  final int maxValue;
 }
 
 /// High-level lifecycle phase of a Find Activity session.

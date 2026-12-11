@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 
-/// Parent-only settings overlay for Master Volume, Quiet Mode, and Wind-Down.
+/// Parent-only settings overlay for Audio & Wind-Down and Activity controls.
 class ParentCornerOverlay extends StatelessWidget {
   const ParentCornerOverlay({
     super.key,
     required this.settings,
+    required this.activitySettings,
     required this.onClose,
   });
 
   final ParentSettingsController settings;
+  final ActivitySettingsController activitySettings;
   final VoidCallback onClose;
 
   @override
@@ -31,7 +34,7 @@ class ParentCornerOverlay extends StatelessWidget {
             ),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
+                constraints: const BoxConstraints(maxWidth: 560),
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: DecoratedBox(
@@ -58,7 +61,10 @@ class ParentCornerOverlay extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: ListenableBuilder(
-                          listenable: settings,
+                          listenable: Listenable.merge([
+                            settings,
+                            activitySettings,
+                          ]),
                           builder: (context, _) {
                             return SingleChildScrollView(
                               child: Column(
@@ -67,11 +73,17 @@ class ParentCornerOverlay extends StatelessWidget {
                                 children: [
                                   _ParentCornerHeader(onClose: onClose),
                                   const SizedBox(height: 16),
+                                  const _SectionHeading('Audio & Wind-Down'),
+                                  const SizedBox(height: 12),
                                   _MasterVolumeSection(settings: settings),
                                   const Divider(height: 24),
                                   _QuietModeToggle(settings: settings),
                                   const Divider(height: 24),
                                   _WindDownSection(settings: settings),
+                                  const Divider(height: 28),
+                                  _ActivitiesSection(
+                                    activitySettings: activitySettings,
+                                  ),
                                 ],
                               ),
                             );
@@ -123,6 +135,30 @@ ThemeData _parentCornerTheme(ThemeData base) {
       style: FilledButton.styleFrom(
         backgroundColor: StorybookPalette.birchWood,
         foregroundColor: StorybookPalette.deepWalnut,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return StorybookPalette.paperCream;
+          }
+          return StorybookPalette.deepWalnut;
+        }),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return StorybookPalette.terracottaRed;
+          }
+          return StorybookPalette.paperCream;
+        }),
+        side: WidgetStatePropertyAll(
+          BorderSide(
+            color: StorybookPalette.deepWalnut.withValues(alpha: 0.35),
+          ),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
       ),
     ),
   );
@@ -225,7 +261,7 @@ class _QuietModeToggle extends StatelessWidget {
         ),
       ),
       subtitle: const Text(
-        'Silences loud sirens while keeping soft chimes',
+        'Silences loud alerts and softens sounds, voices, and sparkles',
         style: TextStyle(color: StorybookPalette.deepWalnut),
       ),
       value: settings.quietMode,
@@ -350,6 +386,150 @@ class _ActiveWindDownBanner extends StatelessWidget {
           FilledButton(onPressed: onWakeUp, child: const Text('Wake Up')),
         ],
       ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.6,
+        color: StorybookPalette.deepWalnut.withValues(alpha: 0.72),
+      ),
+    );
+  }
+}
+
+class _ActivitiesSection extends StatelessWidget {
+  const _ActivitiesSection({required this.activitySettings});
+
+  final ActivitySettingsController activitySettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeading('Activities'),
+        const SizedBox(height: 12),
+        _ActivitySettingControl<LetterCase>(
+          title: 'Letter Case',
+          subtitle: 'Letters shown on Letter Find tiles',
+          selected: activitySettings.letterCase,
+          onSelected: activitySettings.setLetterCase,
+          segments: const [
+            ButtonSegment<LetterCase>(
+              value: LetterCase.uppercase,
+              label: Text('ABC'),
+            ),
+            ButtonSegment<LetterCase>(
+              value: LetterCase.upperAndLower,
+              label: Text('Aa'),
+            ),
+            ButtonSegment<LetterCase>(
+              value: LetterCase.lowercase,
+              label: Text('abc'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _ActivitySettingControl<LetterPromptMode>(
+          title: 'Letter Prompt Mode',
+          subtitle: 'Ask "Find B" vs. "Find /b/" (always reinforces both)',
+          selected: activitySettings.letterPromptMode,
+          onSelected: activitySettings.setLetterPromptMode,
+          segments: const [
+            ButtonSegment<LetterPromptMode>(
+              value: LetterPromptMode.letterName,
+              label: Text('Letter Names'),
+            ),
+            ButtonSegment<LetterPromptMode>(
+              value: LetterPromptMode.phonicsSound,
+              label: Text('Phonics Sounds'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _ActivitySettingControl<NumberRange>(
+          title: 'Number Range',
+          subtitle: 'Applies to Number Find and Count Play',
+          selected: activitySettings.numberRange,
+          onSelected: activitySettings.setNumberRange,
+          segments: const [
+            ButtonSegment<NumberRange>(
+              value: NumberRange.oneToFive,
+              label: Text('1–5'),
+            ),
+            ButtonSegment<NumberRange>(
+              value: NumberRange.oneToTen,
+              label: Text('1–10'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ActivitySettingControl<T> extends StatelessWidget {
+  const _ActivitySettingControl({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onSelected,
+    required this.segments,
+  });
+
+  final String title;
+  final String subtitle;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final List<ButtonSegment<T>> segments;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: StorybookPalette.deepWalnut,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 13,
+            color: StorybookPalette.deepWalnut.withValues(alpha: 0.8),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<T>(
+          showSelectedIcon: false,
+          segments: segments,
+          selected: <T>{selected},
+          onSelectionChanged: (selection) {
+            if (selection.isNotEmpty) {
+              onSelected(selection.first);
+            }
+          },
+        ),
+      ],
     );
   }
 }
