@@ -227,7 +227,7 @@ class JourneyFeelGame extends FlameGame {
     }
     _touchCount++;
     if (_tryClearStop(world)) {
-      touch.consumed = true;
+      _touches.remove(pointer);
       return;
     }
     if (variant == JourneyVariant.tapToRev) {
@@ -414,8 +414,9 @@ class JourneyFeelGame extends FlameGame {
   }
 
   void _clearStop(_RoadStop stop) {
+    final wait = _isBlocked ? '${stop.blockedFor.toStringAsFixed(1)}s' : 'early';
     stop.cleared = true;
-    _stopWaits.add('${stop.kind.name}=${stop.blockedFor.toStringAsFixed(1)}s');
+    _stopWaits.add('${stop.kind.name}=$wait');
     _sinceInput = 0;
     audio.play(switch (stop.kind) {
       _StopKind.car => SoundCue.trafficConeBeep,
