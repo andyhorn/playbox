@@ -171,15 +171,22 @@ enum SoundCue {
   /// Spoken "Oval!" when a Shape Sorter shape snaps into place.
   voiceShapeOval,
 
-  /// Spoken "You did it!" praise when a Shape Sorter board is completed.
+  /// Spoken "You did it!" praise when a Shape Sorter board or Move & Go round is completed.
   voicePraiseYouDidIt,
 
-  /// Spoken "Nice job!" praise when a Shape Sorter board is completed.
+  /// Spoken "Nice job!" praise when a Shape Sorter board or Move & Go round is completed.
   voicePraiseNiceJob,
 
-  /// Spoken "Way to go!" praise when a Shape Sorter board is completed.
+  /// Spoken "Way to go!" praise when a Shape Sorter board or Move & Go round is completed.
   voicePraiseWayToGo,
 }
+
+/// Spoken praise cues that destinations rotate through on each celebration.
+const List<SoundCue> praiseCues = [
+  SoundCue.voicePraiseYouDidIt,
+  SoundCue.voicePraiseNiceJob,
+  SoundCue.voicePraiseWayToGo,
+];
 
 /// Edge port for playing bundled offline sound effects.
 abstract interface class AudioPort {

@@ -264,6 +264,7 @@ class MoveAndGoController extends ChangeNotifier {
   MoveAndGoPhase _phase = MoveAndGoPhase.prompting;
   RunnerPose _runnerPose = RunnerPose.jogging;
   int _completedStreak = 0;
+  int _completedCelebrations = 0;
   int _promptPulseVersion = 0;
   double _obstacleProgress = 0.0;
   double _reactionStartObstacleProgress = 0.0;
@@ -629,6 +630,11 @@ class MoveAndGoController extends ChangeNotifier {
       SoundCue.celebrationFanfare,
       intensity: SoundIntensity.loudAlert,
     );
+    _audio.play(
+      praiseCues[_completedCelebrations % praiseCues.length],
+      intensity: SoundIntensity.spokenPrompt,
+    );
+    _completedCelebrations++;
     _effectsController.add(
       MoveAndGoEffectEvent(
         type: MoveAndGoEffectType.rainbowCelebration,

@@ -62,13 +62,6 @@ SoundCue voiceCueForShape(SorterShapeKind kind) => switch (kind) {
       SorterShapeKind.oval => SoundCue.voiceShapeOval,
     };
 
-/// Spoken praise cues rotated on each completed board.
-const List<SoundCue> boardPraiseCues = [
-  SoundCue.voicePraiseYouDidIt,
-  SoundCue.voicePraiseNiceJob,
-  SoundCue.voicePraiseWayToGo,
-];
-
 /// Visual effect types emitted by [ShapeSorterController] for the Flame canvas.
 enum ShapeSorterEffectType {
   /// Sparkle burst emitted when a shape magnetically snaps into its cutout.
@@ -652,7 +645,7 @@ class ShapeSorterController extends ChangeNotifier {
       intensity: SoundIntensity.loudAlert,
     );
     _audio.play(
-      boardPraiseCues[_completedBoards % boardPraiseCues.length],
+      praiseCues[_completedBoards % praiseCues.length],
       intensity: SoundIntensity.spokenPrompt,
     );
     _completedBoards++;

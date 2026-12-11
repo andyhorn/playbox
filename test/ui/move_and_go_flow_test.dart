@@ -815,7 +815,7 @@ void main() {
       expect(game.controller.runnerPose, equals(RunnerPose.celebrateDance));
       expect(
         audio.played.map((e) => e.cue),
-        equals([SoundCue.celebrationFanfare]),
+        equals([SoundCue.celebrationFanfare, praiseCues.first]),
       );
 
       await _advanceAndPump(
@@ -952,7 +952,10 @@ void main() {
         audio.played.any((e) => e.cue == SoundCue.celebrationFanfare),
         isFalse,
       );
-      expect(audio.played.map((e) => e.cue), equals([SoundCue.moveStepReward]));
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.moveStepReward, praiseCues.first]),
+      );
     },
   );
 
