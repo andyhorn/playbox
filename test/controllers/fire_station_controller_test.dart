@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_station_town.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -111,7 +112,7 @@ void main() {
     );
     expect(truckRect.left, greaterThanOrEqualTo(0));
     expect(truckRect.bottom, lessThanOrEqualTo(1024));
-    expect(controller.truckPosition.dx, lessThan(450));
+    expect(truckRect.right, lessThanOrEqualTo(1366));
     expect(controller.truckPosition.dy, greaterThan(650));
 
     for (final slot in controller.fireSlots) {
@@ -129,6 +130,63 @@ void main() {
         reason: 'slot $slot overlaps Fire Truck',
       );
     }
+  });
+
+  test('a car eases to a stop near the Fire Truck, waits, then speeds back up and drives past', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final car = controller.townHotspots.lastWhere(
+      (hotspot) => hotspot.kind == TownHotspotKind.car,
+    );
+    const step = Duration(milliseconds: 50);
+    final speeds = <double>[];
+    final xs = <double>[];
+    controller.tick();
+    for (var i = 0; i < 600; i++) {
+      final before = car.position.dx;
+      subject.clock.advance(step);
+      controller.tick();
+      speeds.add((car.position.dx - before) / 0.05);
+      xs.add(car.position.dx);
+    }
+
+    final firstStop = speeds.indexWhere((speed) => speed == 0);
+    expect(firstStop, greaterThan(0), reason: 'the car never stopped');
+    final stopRect = Rect.fromCenter(
+      center: Offset(xs[firstStop], car.position.dy),
+      width: car.size.width,
+      height: car.size.height,
+    );
+    final gapToTruck = controller.truckHitRect.left - stopRect.right;
+    expect(gapToTruck, inInclusiveRange(0, 120));
+
+    final cruise = speeds.reduce(math.max);
+    expect(cruise, closeTo(townTrafficSpeed, 1));
+    final approach = speeds.sublist(firstStop - 20, firstStop);
+    expect(approach.first, greaterThan(approach.last));
+    expect(approach.last, lessThan(cruise / 2));
+
+    final resume = speeds.indexWhere((speed) => speed > 0, firstStop);
+    final waited = step * (resume - firstStop);
+    expect(waited, greaterThanOrEqualTo(const Duration(seconds: 1)));
+    final departure = speeds.sublist(resume, resume + 20);
+    expect(departure.first, lessThan(cruise / 2));
+    expect(departure.last, greaterThan(departure.first));
+    expect(
+      xs.sublist(resume).any((x) => x > controller.truckHitRect.right),
+      isTrue,
+      reason: 'the car never drove on past the Fire Truck',
+    );
+  });
+
+  test('town traffic and walkers stay still while the clock stands still', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final before = [for (final h in controller.townHotspots) h.position];
+    for (var i = 0; i < 20; i++) {
+      controller.tick();
+    }
+    expect([for (final h in controller.townHotspots) h.position], before);
   });
 
   test('tapping anchored Fire Truck bounces, flashes lights, plays loudAlert siren, and respects Quiet Mode and Master Volume', () {

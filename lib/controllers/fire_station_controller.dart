@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:playbox/controllers/fire_station_town.dart';
+import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -17,6 +19,9 @@ enum FireStationEffectType {
   fireTruckBounce,
   waveCelebration,
   sleepyZzz,
+
+  /// A tapped cloud puffs.
+  cloudPuff,
 }
 
 /// Transient visual effect event emitted by [FireStationController].
@@ -72,6 +77,10 @@ class FireStationController extends ChangeNotifier {
   }) : _parentSettings = parentSettings,
        _random = random ?? math.Random(),
        _wasSleeping = parentSettings.windDownActive {
+    _townHotspots = buildTownHotspots(
+      onReact: _reactToTownHotspot,
+      truckRect: () => truckHitRect,
+    );
     _parentSettings.addListener(_handleParentSettingsChanged);
     if (!isSleeping) {
       _spawnInitialWave(_clock.now());
@@ -81,23 +90,30 @@ class FireStationController extends ChangeNotifier {
   /// Fixed virtual landscape viewport size for the Fire Station canvas.
   static const Size defaultViewportSize = Size(1366, 1024);
 
-  /// Anchored lower-left center coordinate for the Fire Truck Toy.
-  static const Offset defaultTruckPosition = Offset(230, 820);
+  /// Center of the Fire Truck Toy, parked beside the station's bay door on
+  /// the upper half of the street.
+  static const Offset defaultTruckPosition = Offset(720, 734);
 
-  /// Display dimensions for the anchored Fire Truck Toy.
-  static const Size defaultTruckSize = Size(260, 154);
+  /// Display dimensions for the Fire Truck Toy, about 1.6 times its first
+  /// size with the same proportions.
+  static const Size defaultTruckSize = Size(416, 246);
 
-  /// Roof nozzle origin on the Fire Truck where water streams arc from.
-  static const Offset defaultNozzlePosition = Offset(325, 755);
+  /// The street across the bottom of the scene; traffic keeps to its lower
+  /// half.
+  static const Rect streetBand = fireStationStreetBand;
 
-  /// Six scenic fire slots clear of Home, Parent Gate, and the Fire Truck.
+  /// Display and target size of one pop-up fire.
+  static const Size fireSlotSize = Size(136, 146);
+
+  /// Six scenic fire slots clear of Home, Parent Gate, the Fire Truck and
+  /// every town Hotspot.
   static const List<Offset> scenicFireSlots = [
+    Offset(150, 500),
+    Offset(380, 530),
     Offset(410, 330),
-    Offset(540, 585),
     Offset(745, 435),
-    Offset(700, 775),
-    Offset(1110, 370),
-    Offset(1055, 735),
+    Offset(1080, 390),
+    Offset(1060, 580),
   ];
 
   /// Generous radial hit distance around active fire centers in virtual units.
@@ -125,7 +141,15 @@ class FireStationController extends ChangeNotifier {
   /// Most ground fires that may burn at once.
   static const int maxConcurrentFires = 2;
 
+  /// Longest step the town's traffic and walkers take in one tick, so a
+  /// stalled frame or a resumed app does not teleport them.
+  static const Duration maxTownStep = Duration(milliseconds: 100);
+
   static const double _truckHitPadding = 20.0;
+
+  static const double _truckArtAspect = 640 / 450;
+
+  static const Offset _nozzleArtFraction = Offset(0.934, 0.078);
 
   final AudioPort _audio;
   final Clock _clock;
@@ -148,6 +172,8 @@ class FireStationController extends ChangeNotifier {
   final Map<int, _TrackedPointer> _pointers = {};
   int? _streamPointer;
   Offset? _streamTarget;
+  late final List<Hotspot<TownHotspotKind>> _townHotspots;
+  DateTime? _lastTickAt;
 
   /// Fixed virtual landscape viewport size for the World canvas.
   Size get viewportSize => defaultViewportSize;
@@ -158,8 +184,42 @@ class FireStationController extends ChangeNotifier {
   /// Display size for the anchored Fire Truck Toy.
   Size get truckSize => defaultTruckSize;
 
-  /// Fixed water nozzle origin on the Fire Truck roof.
-  Offset get nozzlePosition => defaultNozzlePosition;
+  /// Water nozzle on the Fire Truck roof, placed on the truck art as it is
+  /// fitted into [truckSize].
+  Offset get nozzlePosition {
+    final artWidth = math.min(
+      truckSize.width,
+      truckSize.height * _truckArtAspect,
+    );
+    final artHeight = artWidth / _truckArtAspect;
+    final art = Rect.fromCenter(
+      center: truckPosition,
+      width: artWidth,
+      height: artHeight,
+    );
+    return Offset(
+      art.left + art.width * _nozzleArtFraction.dx,
+      art.top + art.height * _nozzleArtFraction.dy,
+    );
+  }
+
+  /// The Fire Truck's touch area: its display box plus a little padding.
+  Rect get truckHitRect => Rect.fromCenter(
+    center: truckPosition,
+    width: truckSize.width + _truckHitPadding * 2,
+    height: truckSize.height + _truckHitPadding * 2,
+  );
+
+  /// The clouds, people and cars of the town, each a Hotspot.
+  List<Hotspot<TownHotspotKind>> get townHotspots =>
+      List.unmodifiable(_townHotspots);
+
+  /// The display and target area of scenic fire slot [slotIndex].
+  Rect fireSlotRect(int slotIndex) => Rect.fromCenter(
+    center: scenicFireSlots[slotIndex],
+    width: fireSlotSize.width,
+    height: fireSlotSize.height,
+  );
 
   /// Where the held water stream currently ends, or null when no finger is
   /// spraying.
@@ -198,21 +258,15 @@ class FireStationController extends ChangeNotifier {
   }
 
   /// Returns whether [position] falls inside the anchored Fire Truck hit area.
-  bool isTruckHit(Offset position) {
-    final hitRect = Rect.fromCenter(
-      center: truckPosition,
-      width: truckSize.width + _truckHitPadding * 2,
-      height: truckSize.height + _truckHitPadding * 2,
-    );
-    return hitRect.contains(position);
-  }
+  bool isTruckHit(Offset position) => truckHitRect.contains(position);
 
   /// Handles a raw canvas pointer down at [position] in virtual World space.
   ///
-  /// A touch on the Fire Truck reacts at once and only starts spraying once it
-  /// moves past [dragThreshold]. A touch anywhere else starts the held stream
-  /// immediately with a spray cue, so a quick tap gives a short burst. During
-  /// Wind-Down, any touch plays sleepy yawns and chimes instead.
+  /// A touch on the Fire Truck or a town Hotspot reacts at once and only
+  /// starts spraying once it moves past [dragThreshold]. A touch anywhere else
+  /// starts the held stream immediately with a spray cue, so a quick tap gives
+  /// a short burst. During Wind-Down, any touch plays sleepy yawns and chimes
+  /// instead.
   void handlePointerDown(int pointer, Offset position) {
     if (isSleeping) {
       _interactDuringSleep(position);
@@ -221,13 +275,51 @@ class FireStationController extends ChangeNotifier {
     if (_pointers.containsKey(pointer)) return;
 
     final now = _clock.now();
-    final onTruck = isTruckHit(position);
-    _pointers[pointer] = _TrackedPointer(downPosition: position);
-    if (onTruck) {
+    if (isTruckHit(position)) {
+      _pointers[pointer] = _TrackedPointer(downPosition: position);
       _triggerTruckReaction(now);
       return;
     }
+    final hotspot = _townHotspotAt(position);
+    if (hotspot != null) {
+      _pointers[pointer] = _TrackedPointer(
+        downPosition: position,
+        hotspot: hotspot,
+      );
+      hotspot.react(now);
+      notifyListeners();
+      return;
+    }
+    _pointers[pointer] = _TrackedPointer(downPosition: position);
     _startStream(pointer, position, now);
+  }
+
+  Hotspot<TownHotspotKind>? _townHotspotAt(Offset position) {
+    for (final hotspot in _townHotspots) {
+      if (hotspot.contains(position)) return hotspot;
+    }
+    return null;
+  }
+
+  void _reactToTownHotspot(Hotspot<TownHotspotKind> hotspot) {
+    switch (hotspot.kind) {
+      case TownHotspotKind.car:
+        _audio.play(
+          SoundCue.trafficConeBeep,
+          intensity: SoundIntensity.standard,
+        );
+      case TownHotspotKind.cloud:
+        _audio.play(SoundCue.cloudPuff, intensity: SoundIntensity.standard);
+        _effectsController.add(
+          FireStationEffectEvent(
+            type: FireStationEffectType.cloudPuff,
+            position: hotspot.position,
+            subdued: isQuietMode,
+          ),
+        );
+      case TownHotspotKind.person:
+        break;
+    }
   }
 
   /// Handles a raw canvas pointer move at [position] in virtual World space.
@@ -244,7 +336,12 @@ class FireStationController extends ChangeNotifier {
       final pastThreshold =
           (position - tracked.downPosition).distance > dragThreshold;
       if (!pastThreshold) return;
-      _cancelTruckReaction();
+      final hotspot = tracked.hotspot;
+      if (hotspot == null) {
+        _cancelTruckReaction();
+      } else {
+        hotspot.cancelReaction();
+      }
       _startStream(pointer, position, now);
       return;
     }
@@ -330,6 +427,7 @@ class FireStationController extends ChangeNotifier {
   /// Advances timed reactions, spawns, and celebrations against [Clock.now].
   void tick() {
     final now = _clock.now();
+    final townStep = _townStepSinceLastTick(now);
     var changed = false;
 
     if (_isTruckReacting && _isExpired(_truckReactionEndsAt, now)) {
@@ -341,6 +439,13 @@ class FireStationController extends ChangeNotifier {
     if (isSleeping) {
       if (changed) notifyListeners();
       return;
+    }
+
+    if (townStep > Duration.zero) {
+      for (final hotspot in _townHotspots) {
+        hotspot.advance(townStep, now);
+      }
+      changed = true;
     }
 
     if (_isCelebrating && _isExpired(_celebrationEndsAt, now)) {
@@ -361,6 +466,15 @@ class FireStationController extends ChangeNotifier {
     if (changed) {
       notifyListeners();
     }
+  }
+
+  Duration _townStepSinceLastTick(DateTime now) {
+    final last = _lastTickAt;
+    _lastTickAt = now;
+    if (last == null) return Duration.zero;
+    final step = now.difference(last);
+    if (step < Duration.zero) return Duration.zero;
+    return step > maxTownStep ? maxTownStep : step;
   }
 
   bool _extinguishFiresNear(Offset position, DateTime now) {
@@ -496,6 +610,9 @@ class FireStationController extends ChangeNotifier {
       _pointers.clear();
       _streamPointer = null;
       _streamTarget = null;
+      for (final hotspot in _townHotspots) {
+        hotspot.cancelReaction();
+      }
     } else {
       _waveExtinguishedCount = 0;
       _spawnInitialWave(_clock.now());
@@ -512,8 +629,9 @@ class FireStationController extends ChangeNotifier {
 }
 
 class _TrackedPointer {
-  _TrackedPointer({required this.downPosition});
+  _TrackedPointer({required this.downPosition, this.hotspot});
 
   final Offset downPosition;
+  final Hotspot<TownHotspotKind>? hotspot;
   bool isStreaming = false;
 }

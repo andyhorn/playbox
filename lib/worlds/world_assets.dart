@@ -75,7 +75,8 @@ abstract final class WorldAssets {
   static const String shapeSorterPlaymat = 'shape_sorter_playmat.png';
 
   /// Flutter asset path for the painted Shape Sorter playmat.
-  static const String shapeSorterPlaymatAsset = '$imagePrefix$shapeSorterPlaymat';
+  static const String shapeSorterPlaymatAsset =
+      '$imagePrefix$shapeSorterPlaymat';
 
   /// Filename relative to [imagePrefix] for the painted Move & Go forest backdrop.
   static const String moveForestBackdrop = 'move_forest_backdrop.png';
@@ -184,6 +185,8 @@ abstract final class WorldAssets {
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
     popupFlamesSprite,
+    moveObstacleCar,
+    moveObstaclePerson,
   ];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
@@ -215,64 +218,65 @@ abstract final class WorldAssets {
 
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
-        WorldId.fireStation => '${imagePrefix}home_fire_station.png',
-        WorldId.digSite => '${imagePrefix}home_dig_site.png',
-        WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
-        WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
-        WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
-      };
+    WorldId.fireStation => '${imagePrefix}home_fire_station.png',
+    WorldId.digSite => '${imagePrefix}home_dig_site.png',
+    WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
+    WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
+    WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
+  };
 
   /// Full Flutter asset path for a sprite filename relative to [imagePrefix].
   static String imageAssetPath(String spriteFile) => '$imagePrefix$spriteFile';
 
   /// Bundled Home Hub image asset paths: backdrop, toys, and paper grain.
   static List<String> get homeHubImageAssetPaths => [
-        playroomBackdropAsset,
-        for (final world in WorldId.values) homeCardImageAsset(world),
-        paperGrainAsset,
-      ];
+    playroomBackdropAsset,
+    for (final world in WorldId.values) homeCardImageAsset(world),
+    paperGrainAsset,
+  ];
 
   /// Bundled Fire Station image asset paths: sprites, the painted backdrop and
   /// its sway layers.
   static List<String> get fireStationImageAssetPaths => [
-        fireStationBackdropAsset,
-        imageAssetPath(fireStationTree),
-        for (final file in fireStationClouds) imageAssetPath(file),
-        for (final file in fireStationSpriteFiles) imageAssetPath(file),
-      ];
+    fireStationBackdropAsset,
+    imageAssetPath(fireStationTree),
+    for (final file in fireStationClouds) imageAssetPath(file),
+    for (final file in fireStationSpriteFiles) imageAssetPath(file),
+  ];
 
   /// Bundled Dig Site image asset paths: sprites, the painted backdrop and its
   /// sway layers.
   static List<String> get digSiteImageAssetPaths => [
-        digSiteBackdropAsset,
-        imageAssetPath(digSiteTree),
-        imageAssetPath(digSiteCloud),
-        for (final file in digSiteSpriteFiles) imageAssetPath(file),
-      ];
+    digSiteBackdropAsset,
+    imageAssetPath(digSiteTree),
+    imageAssetPath(digSiteCloud),
+    for (final file in digSiteSpriteFiles) imageAssetPath(file),
+  ];
 
   /// Bundled Airplane Sky image asset paths: sprites and scenery.
   static List<String> get airplaneSkyImageAssetPaths => [
-        for (final file in airplaneSkySceneryFiles) imageAssetPath(file),
-        for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
-      ];
+    for (final file in airplaneSkySceneryFiles) imageAssetPath(file),
+    for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
+  ];
 
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
-        shapeSorterPlaymatAsset,
-      ];
+    shapeSorterPlaymatAsset,
+  ];
 
   /// Bundled Move & Go image asset paths.
   static List<String> get moveAndGoImageAssetPaths => [
-        for (final file in moveAndGoSpriteFiles) imageAssetPath(file),
-      ];
+    for (final file in moveAndGoSpriteFiles) imageAssetPath(file),
+  ];
 
-  /// Every active bundled PNG image used by the Home Hub and active Worlds.
-  static List<String> get activeImageAssetPaths => [
-        ...homeHubImageAssetPaths,
-        ...fireStationImageAssetPaths,
-        ...digSiteImageAssetPaths,
-        ...airplaneSkyImageAssetPaths,
-        ...shapeSorterImageAssetPaths,
-        ...moveAndGoImageAssetPaths,
-      ];
+  /// Every active bundled PNG image used by the Home Hub and active Worlds,
+  /// each listed once even when several Worlds share it.
+  static List<String> get activeImageAssetPaths => {
+    ...homeHubImageAssetPaths,
+    ...fireStationImageAssetPaths,
+    ...digSiteImageAssetPaths,
+    ...airplaneSkyImageAssetPaths,
+    ...shapeSorterImageAssetPaths,
+    ...moveAndGoImageAssetPaths,
+  }.toList();
 }

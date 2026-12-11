@@ -26,29 +26,30 @@ typedef FireStationCloudLayer = ({
 });
 
 /// The four drifting cloud layers, one per entry in
-/// [WorldAssets.fireStationClouds].
+/// [WorldAssets.fireStationClouds]. Each rests where its cloud Hotspot sits
+/// in `fireStationCloudArt`.
 const List<FireStationCloudLayer> fireStationCloudLayers = [
   (
     imageFile: WorldAssets.fireStationCloud1,
-    offset: Offset(110, 236),
+    offset: Offset(300, 40),
     period: 11,
     phase: 0,
   ),
   (
     imageFile: WorldAssets.fireStationCloud2,
-    offset: Offset(467, 337),
+    offset: Offset(60, 300),
     period: 13,
     phase: 1.6,
   ),
   (
     imageFile: WorldAssets.fireStationCloud3,
-    offset: Offset(612, 196),
+    offset: Offset(700, 50),
     period: 10,
     phase: 3.2,
   ),
   (
     imageFile: WorldAssets.fireStationCloud4,
-    offset: Offset(893, 170),
+    offset: Offset(650, 218),
     period: 14,
     phase: 4.8,
   ),

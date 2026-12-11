@@ -6,8 +6,12 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/fire_station_town.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_station_town_components.dart';
+import 'package:playbox/flame/fire_station_town_scenery.dart';
+import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -20,6 +24,7 @@ import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 import '../helpers/fake_rive_actor_port.dart';
+import '../helpers/fire_station_points.dart';
 import '../helpers/home_button.dart';
 import '../helpers/raster.dart';
 import '../helpers/storybook_fade.dart';
@@ -153,11 +158,18 @@ void main() {
       for (final slot in game.world.children.whereType<FireSlotComponent>()) {
         expect(slot.hasSprite, isTrue);
       }
+      for (final car in game.world.children.whereType<TownCarComponent>()) {
+        expect(car.hasSprite, isTrue);
+      }
+      for (final person
+          in game.world.children.whereType<TownPersonComponent>()) {
+        expect(person.hasSprite, isTrue);
+      }
     },
   );
 
   testWidgets(
-    'World layers stack backdrop, sway layers, night sky, atmosphere, fires, truck, then water arc',
+    'World layers stack backdrop, town scenery, sway layers, night sky, atmosphere, fires, people and cars, truck, then water arc',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -177,8 +189,10 @@ void main() {
       final lastFire = layers.lastIndexWhere((l) => l is FireSlotComponent);
       final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
 
+      final scenery = indexOfType<FireStationTownScenery>();
       expect(backdrop, equals(0));
-      expect(firstSway, equals(backdrop + 1));
+      expect(scenery, equals(backdrop + 1));
+      expect(firstSway, equals(scenery + 1));
       expect(lastSway, equals(firstSway + 4));
       expect(
         [
@@ -194,7 +208,16 @@ void main() {
         lastFire,
         equals(firstFire + game.controller.fireSlots.length - 1),
       );
-      expect(truck, equals(lastFire + 1));
+      final townCount = game.controller.townHotspots
+          .where((hotspot) => hotspot.kind != TownHotspotKind.cloud)
+          .length;
+      final firstTown = indexOfType<HotspotComponent<TownHotspotKind>>();
+      final lastTown = layers.lastIndexWhere(
+        (l) => l is HotspotComponent<TownHotspotKind>,
+      );
+      expect(firstTown, equals(lastFire + 1));
+      expect(lastTown, equals(firstTown + townCount - 1));
+      expect(truck, equals(lastTown + 1));
       expect(layers, hasLength(truck + 2));
     },
   );
@@ -343,7 +366,7 @@ void main() {
       );
 
       audio.played.clear();
-      await tester.tapAt(const Offset(900, 175));
+      await tester.tapAt(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played.length, equals(1));
       expect(audio.played.first.cue, equals(SoundCue.waterSpray));
@@ -432,7 +455,7 @@ void main() {
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
 
       audio.played.clear();
-      await tester.tapAt(const Offset(900, 175));
+      await tester.tapAt(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played.single.cue, equals(SoundCue.waterSpray));
     },
@@ -501,7 +524,7 @@ void main() {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
       final game = await _enterFireStation(tester, audio: audio, clock: clock);
-      const emptyGround = Offset(1250, 960);
+      const emptyGround = fireStationEmptyGrass;
 
       final finger = await tester.startGesture(emptyGround);
       await _pumpSeconds(tester, 1);
@@ -523,7 +546,7 @@ void main() {
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final game = await _enterFireStation(tester, audio: audio, clock: clock);
     audio.played.clear();
-    const emptyGround = Offset(1250, 960);
+    const emptyGround = fireStationEmptyGrass;
 
     await tester.tapAt(emptyGround);
     await tester.pump(const Duration(milliseconds: 50));
@@ -545,11 +568,11 @@ void main() {
       int particleCount() =>
           game.world.children.whereType<ParticleSystemComponent>().length;
 
-      final finger = await tester.startGesture(const Offset(1250, 960));
+      final finger = await tester.startGesture(fireStationEmptyGrass);
       await tester.pump(const Duration(milliseconds: 20));
       final particlesAfterDown = particleCount();
 
-      const sweep = [Offset(1200, 980), Offset(1150, 990), Offset(1300, 940)];
+      const sweep = [Offset(1200, 670), Offset(1150, 690), Offset(1300, 660)];
       for (final point in sweep) {
         await finger.moveTo(point);
         await tester.pump(const Duration(milliseconds: 50));
@@ -601,6 +624,151 @@ void main() {
     },
   );
 
+  testWidgets('tapping a car beeps and bounces it at once, with no water', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(tester, audio: audio, clock: clock);
+    await _settleRiveSwap(tester, game);
+    audio.played.clear();
+    final car = game.world.children.whereType<TownCarComponent>().first;
+
+    await tester.tapAt(car.hotspot.position);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(audio.played.single.cue, equals(SoundCue.trafficConeBeep));
+    expect(audio.played.single.intensity, equals(SoundIntensity.standard));
+    expect(car.children.whereType<ScaleEffect>(), isNotEmpty);
+    expect(game.isStreamVisible, isFalse);
+  });
+
+  testWidgets('tapping a person makes them wave at once, with no water', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(tester, audio: audio, clock: clock);
+    audio.played.clear();
+    final person = game.world.children.whereType<TownPersonComponent>().first;
+    expect(person.waveAngle, equals(0));
+
+    await tester.tapAt(person.hotspot.position);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(person.waveAngle, isNot(equals(0)));
+    expect(audio.played.where((e) => e.cue == SoundCue.waterSpray), isEmpty);
+    expect(game.isStreamVisible, isFalse);
+
+    clock.advance(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(person.waveAngle, equals(0));
+  });
+
+  testWidgets('tapping a cloud puffs it at once, with no water', (
+    tester,
+  ) async {
+    final audio = _FakeAudioPort();
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(tester, audio: audio, clock: clock);
+    audio.played.clear();
+    int particleCount() =>
+        game.world.children.whereType<ParticleSystemComponent>().length;
+    final particlesBefore = particleCount();
+    final cloud = game.controller.townHotspots.firstWhere(
+      (hotspot) => hotspot.kind == TownHotspotKind.cloud,
+    );
+
+    await tester.tapAt(cloud.position);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(audio.played.single.cue, equals(SoundCue.cloudPuff));
+    expect(audio.played.single.intensity, equals(SoundIntensity.standard));
+    expect(particleCount(), greaterThan(particlesBefore));
+    expect(game.isStreamVisible, isFalse);
+  });
+
+  testWidgets(
+    'a touch that starts on a car, person or cloud and moves past the drag threshold cancels its reaction and sprays',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      final starts = [
+        for (final kind in TownHotspotKind.values)
+          game.controller.townHotspots.firstWhere(
+            (hotspot) => hotspot.kind == kind,
+          ),
+      ];
+
+      for (final hotspot in starts) {
+        audio.played.clear();
+        final finger = await tester.startGesture(hotspot.position);
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(hotspot.isReacting, isTrue, reason: hotspot.kind.name);
+        expect(game.isStreamVisible, isFalse, reason: hotspot.kind.name);
+
+        await finger.moveBy(const Offset(0, 30));
+        await tester.pump(const Duration(milliseconds: 20));
+
+        expect(hotspot.isReacting, isFalse, reason: hotspot.kind.name);
+        expect(game.isStreamVisible, isTrue, reason: hotspot.kind.name);
+        expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+
+        await finger.up();
+        await _pumpSeconds(tester, 0.5);
+      }
+    },
+  );
+
+  testWidgets(
+    'the town shows a street with buildings, walking people and cars that drive with the clock',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+
+      expect(
+        game.world.children.whereType<FireStationTownScenery>(),
+        hasLength(1),
+      );
+      expect(fireStationBuildings.length, inInclusiveRange(2, 3));
+      final people = game.world.children.whereType<TownPersonComponent>();
+      final cars = game.world.children.whereType<TownCarComponent>();
+      expect(people, isNotEmpty);
+      expect(cars, isNotEmpty);
+
+      final carStarts = [for (final car in cars) car.position.clone()];
+      final personStarts = [for (final p in people) p.position.clone()];
+      for (var i = 0; i < 10; i++) {
+        clock.advance(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      for (final (i, car) in cars.indexed) {
+        expect(car.position, isNot(equals(carStarts[i])));
+        expect(car.position.x, equals(car.hotspot.position.dx));
+      }
+      for (final (i, person) in people.indexed) {
+        expect(person.position, isNot(equals(personStarts[i])));
+      }
+    },
+  );
+
+  testWidgets('the Fire Truck is drawn at its bigger size', (tester) async {
+    final game = await _enterFireStation(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    await _settleRiveSwap(tester, game);
+
+    expect(game.truckSlot.size.x, greaterThanOrEqualTo(260 * 1.5));
+    expect(game.truckSlot.size.y, greaterThanOrEqualTo(154 * 1.5));
+    expect(game.truckSlot.fallback.size, equals(game.truckSlot.size));
+  });
+
   testWidgets(
     'never more than two ground fires burn at once across extinguish and replacement cycles',
     (tester) async {
@@ -627,7 +795,7 @@ void main() {
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
       final game = await _enterFireStation(tester, audio: audio, clock: clock);
 
-      final palm = await tester.startGesture(const Offset(900, 180));
+      final palm = await tester.startGesture(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 20));
       await palm.moveBy(const Offset(10, 6));
       await tester.pump(const Duration(milliseconds: 20));

@@ -7,7 +7,11 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_station_town.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_town_components.dart';
+import 'package:playbox/flame/fire_station_town_scenery.dart';
+import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -93,6 +97,18 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       pivot: fireStationTreePivot,
     ),
   ];
+  late final FireStationTownScenery _scenery = FireStationTownScenery(
+    size: controller.viewportSize.toVector2(),
+    nightness: () => _fade.nightness,
+  );
+  late final List<HotspotComponent<TownHotspotKind>> _townComponents = [
+    for (final hotspot in controller.townHotspots)
+      if (hotspot.kind == TownHotspotKind.person)
+        TownPersonComponent(hotspot: hotspot, nightness: () => _fade.nightness),
+    for (final hotspot in controller.townHotspots)
+      if (hotspot.kind == TownHotspotKind.car)
+        TownCarComponent(hotspot: hotspot, nightness: () => _fade.nightness),
+  ];
   late stage.NightSkyComponent _nightSky;
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
@@ -137,6 +153,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _waterStreamArc = _WaterStreamArcComponent(controller: controller);
 
     world.add(_backdrop);
+    world.add(_scenery);
     world.addAll(_swayLayers);
     world.add(_nightSky);
     world.add(atmosphere);
@@ -147,6 +164,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       world.add(slot);
     }
 
+    world.addAll(_townComponents);
     world.add(truckSlot);
     world.add(_waterStreamArc);
 
@@ -178,6 +196,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
       for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
+      for (final component in _townComponents.whereType<SpriteLoader>())
+        component.ensureSpriteLoaded(),
     ];
     await Future.wait(futures);
   }
@@ -248,7 +268,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         );
         world.add(
           stage.createBurstParticles(
-            origin: event.position.translate(70, -56),
+            origin: event.position.translate(
+              controller.truckSize.width * 0.27,
+              -controller.truckSize.height * 0.36,
+            ),
             color: const Color(0xFFFFEB3B),
             count: event.subdued ? 4 : 8,
             lifespan: 0.45,
@@ -258,6 +281,15 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         _spawnWaveCelebration(event);
       case FireStationEffectType.sleepyZzz:
         world.add(stage.createSleepyZzzParticles(origin: event.position));
+      case FireStationEffectType.cloudPuff:
+        world.add(
+          stage.createBurstParticles(
+            origin: event.position,
+            color: const Color(0xFFFFFFFF),
+            count: event.subdued ? 6 : 12,
+            lifespan: 0.6,
+          ),
+        );
     }
   }
 
@@ -285,8 +317,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @override
   void update(double dt) {
     _fade.advance(dt);
-    super.update(dt);
     controller.tick();
+    super.update(dt);
   }
 
   @override
@@ -365,7 +397,7 @@ class FireSlotComponent extends PositionComponent
     : super(anchor: Anchor.center) {
     final slotPos = controller.fireSlots[slotIndex];
     position = Vector2(slotPos.dx, slotPos.dy);
-    size = Vector2(136, 146);
+    size = FireStationController.fireSlotSize.toVector2();
   }
 
   /// Index into [FireStationController.fireSlots].

@@ -26,6 +26,7 @@ import 'package:playbox/ui/playbox_app.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/storybook_fade.dart';
 
+import '../helpers/fire_station_points.dart';
 import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
@@ -736,7 +737,7 @@ void main() {
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
 
       audio.played.clear();
-      await tester.tapAt(const Offset(900, 170));
+      await tester.tapAt(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
 
