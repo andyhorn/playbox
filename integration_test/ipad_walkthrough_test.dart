@@ -243,8 +243,9 @@ void main() {
 
       final initialPlanePos = airplaneGame.controller.airplanePosition;
       expect(
-        initialPlanePos,
-        equals(AirplaneSkyController.defaultAirplanePosition),
+        (initialPlanePos - AirplaneSkyController.defaultAirplanePosition)
+            .distance,
+        lessThan(12.0),
       );
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
 

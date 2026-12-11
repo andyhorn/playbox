@@ -29,19 +29,39 @@ class BundledRiveActorPort implements RiveActorPort {
 
   /// Initializes the Rive runtime and returns a port backed by it, or a
   /// [NoRiveActorPort] when the runtime is unavailable.
-  static Future<RiveActorPort> create() async {
-    try {
-      final ready = await RiveNative.init().timeout(_initTimeout);
-      if (!ready) {
-        debugPrint('[rive] RiveNative.init returned false; using fallbacks.');
-        return const NoRiveActorPort();
+  static Future<RiveActorPort> create() {
+    final completer = Completer<RiveActorPort>();
+    void completeFallback(Object error) {
+      if (!completer.isCompleted) {
+        debugPrint('[rive] RiveNative.init failed ($error); using fallbacks.');
+        completer.complete(const NoRiveActorPort());
       }
-      _requireFlutterFactory();
-      return const BundledRiveActorPort._();
-    } on Object catch (error) {
-      debugPrint('[rive] RiveNative.init failed ($error); using fallbacks.');
-      return const NoRiveActorPort();
     }
+
+    runZonedGuarded(
+      () async {
+        try {
+          final ready = await RiveNative.init().timeout(_initTimeout);
+          if (!ready) {
+            debugPrint(
+              '[rive] RiveNative.init returned false; using fallbacks.',
+            );
+            if (!completer.isCompleted) {
+              completer.complete(const NoRiveActorPort());
+            }
+            return;
+          }
+          _requireFlutterFactory();
+          if (!completer.isCompleted) {
+            completer.complete(const BundledRiveActorPort._());
+          }
+        } on Object catch (error) {
+          completeFallback(error);
+        }
+      },
+      (error, _) => completeFallback(error),
+    );
+    return completer.future;
   }
 
   // init() can report true even when the native library is missing; the
