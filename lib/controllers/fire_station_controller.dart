@@ -169,6 +169,9 @@ enum RescuePhase {
   /// The rescuee cheers, the truck drives home, parks and celebrates, and
   /// the rescuee says goodbye.
   returnHome,
+
+  /// Wind-Down: the scene sleeps where it stopped and nothing advances.
+  night,
 }
 
 /// The places a Rescue can travel to.
@@ -289,7 +292,9 @@ class FireStationController extends ChangeNotifier {
     math.Random? random,
   }) : _parentSettings = parentSettings,
        _random = random ?? math.Random(),
-       _wasSleeping = parentSettings.windDownActive,
+       _isNight = parentSettings.windDownActive,
+       _sawWindDown = parentSettings.windDownActive,
+       _sawWindDownNow = parentSettings.windDownTriggeredImmediately,
        _lastTickAt = _clock.now() {
     _nextSite = _random.nextBool()
         ? RescueSiteKind.catTree
@@ -515,7 +520,10 @@ class FireStationController extends ChangeNotifier {
       StreamController<FireStationEffectEvent>.broadcast(sync: true);
 
   DateTime? _lastSprayAudioAt;
-  bool _wasSleeping;
+  bool _isNight;
+  bool _nightWaitsForRescue = false;
+  bool _sawWindDown;
+  bool _sawWindDownNow;
   bool _nextSleepCueIsChime = false;
   final Map<int, _TrackedPointer> _pointers = {};
   int? _streamPointer;
@@ -617,8 +625,9 @@ class FireStationController extends ChangeNotifier {
   /// the stream owns it, and lifting that finger ends the stream.
   Offset? get streamTarget => _streamTarget;
 
-  /// The current stage of the Rescue.
-  RescuePhase get rescuePhase => _phase;
+  /// The current stage of the Rescue, or [RescuePhase.night] during
+  /// Wind-Down.
+  RescuePhase get rescuePhase => _isNight ? RescuePhase.night : _phase;
 
   /// The Rescue Site of the Rescue under way, from Dispatch to the end of
   /// the Return, or null during Station Time.
@@ -637,12 +646,18 @@ class FireStationController extends ChangeNotifier {
 
   /// Whether the Fire Truck's siren and beacon lights are on.
   bool get isSirenOn =>
-      _phase == RescuePhase.dispatch || _phase == RescuePhase.journey;
+      !_isNight &&
+      (_phase == RescuePhase.dispatch || _phase == RescuePhase.journey);
+
+  /// Whether the station's alarm light flashes, which it does while the
+  /// alarm rings.
+  bool get isAlarmLightOn => !_isNight && _phase == RescuePhase.dispatch;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
   bool get isTruckDriving =>
-      (_phase == RescuePhase.journey && _roadStopHoldingTruck == null) ||
-      _isDrivingHome;
+      !_isNight &&
+      ((_phase == RescuePhase.journey && _roadStopHoldingTruck == null) ||
+          _isDrivingHome);
 
   bool get _isDrivingHome =>
       _phase == RescuePhase.returnHome && _returnStep == _ReturnStep.drive;
@@ -689,7 +704,9 @@ class FireStationController extends ChangeNotifier {
 
   ({RescueePose pose, Offset position})? get _rescueePlacement =>
       switch (_phase) {
-        RescuePhase.stationTime || RescuePhase.dispatch => null,
+        RescuePhase.stationTime ||
+        RescuePhase.dispatch ||
+        RescuePhase.night => null,
         RescuePhase.journey || RescuePhase.rescueSite => (
           pose: RescueePose.waiting,
           position: _waitingPosition,
@@ -738,8 +755,11 @@ class FireStationController extends ChangeNotifier {
     RescueSiteKind.catTree => RescueeKind.kitten,
   };
 
-  /// Whether Wind-Down sleep mode is currently active.
-  bool get isSleeping => _parentSettings.windDownActive;
+  /// Whether the scene sleeps, which it does only at Night.
+  ///
+  /// A timed Wind-Down that waits for a started Rescue to finish keeps the
+  /// scene awake until the rescuee's goodbye ends.
+  bool get isSleeping => _isNight;
 
   /// Whether Quiet Mode is currently enabled.
   bool get isQuietMode => _parentSettings.quietMode;
@@ -815,6 +835,7 @@ class FireStationController extends ChangeNotifier {
         _startJourney();
       case RescuePhase.rescueSite:
       case RescuePhase.returnHome:
+      case RescuePhase.night:
         break;
     }
   }
@@ -981,8 +1002,7 @@ class FireStationController extends ChangeNotifier {
 
   /// Advances the Rescue and ends timed reactions against [Clock.now].
   ///
-  /// While Wind-Down is on, nothing advances, and play carries on from
-  /// where it froze once Wind-Down ends.
+  /// Nothing advances at Night.
   void tick() {
     final now = _clock.now();
     final elapsed = now.difference(_lastTickAt);
@@ -1035,13 +1055,14 @@ class FireStationController extends ChangeNotifier {
 
   void _advanceRescue(Duration elapsed) {
     var remaining = elapsed;
-    while (remaining > Duration.zero) {
+    while (remaining > Duration.zero && !_isNight) {
       remaining = switch (_phase) {
         RescuePhase.stationTime => _advanceStationTime(remaining),
         RescuePhase.dispatch => _advanceDispatch(remaining),
         RescuePhase.journey => _advanceJourney(remaining),
         RescuePhase.rescueSite => _advanceRescueSite(remaining),
         RescuePhase.returnHome => _advanceReturn(remaining),
+        RescuePhase.night => Duration.zero,
       };
     }
   }
@@ -1407,6 +1428,10 @@ class FireStationController extends ChangeNotifier {
   void _startStationTime() {
     _enterPhase(RescuePhase.stationTime);
     _activeSite = null;
+    if (_nightWaitsForRescue) {
+      _enterNight();
+      return;
+    }
     final spread = betweenRescuesMaxWait - betweenRescuesMinWait;
     _stationWait = betweenRescuesMinWait + spread * _random.nextDouble();
     notifyListeners();
@@ -1482,20 +1507,70 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _handleParentSettingsChanged() {
-    final sleepingNow = isSleeping;
-    if (sleepingNow == _wasSleeping) return;
-    _wasSleeping = sleepingNow;
-    _lastTickAt = _clock.now();
+    final windDown = _parentSettings.windDownActive;
+    final windDownNow = _parentSettings.windDownTriggeredImmediately;
+    final changed = windDown != _sawWindDown || windDownNow != _sawWindDownNow;
+    _sawWindDown = windDown;
+    _sawWindDownNow = windDownNow;
+    if (!changed) return;
 
-    if (sleepingNow) {
-      _lastSprayAudioAt = null;
-      _pointers.clear();
-      _streamPointer = null;
-      _streamTarget = null;
-      for (final hotspot in _hotspots) {
-        hotspot.cancelReaction();
-      }
+    if (!windDown) {
+      _nightWaitsForRescue = false;
+      if (_isNight) _wakeUp();
+      return;
     }
+    if (_isNight) return;
+    if (windDownNow) {
+      _enterNight();
+      return;
+    }
+    switch (_phase) {
+      case RescuePhase.stationTime:
+        _enterNight();
+      case RescuePhase.dispatch:
+        _cancelDispatch();
+        _enterNight();
+      case RescuePhase.journey:
+      case RescuePhase.rescueSite:
+      case RescuePhase.returnHome:
+        _nightWaitsForRescue = true;
+      case RescuePhase.night:
+        break;
+    }
+  }
+
+  void _cancelDispatch() {
+    _enterPhase(RescuePhase.stationTime);
+    _activeSite = null;
+    _needBubble = null;
+  }
+
+  void _enterNight() {
+    _isNight = true;
+    _nightWaitsForRescue = false;
+    _lastSprayAudioAt = null;
+    _pointers.clear();
+    _streamPointer = null;
+    _streamTarget = null;
+    for (final hotspot in _hotspots) {
+      hotspot.cancelReaction();
+    }
+    notifyListeners();
+  }
+
+  void _wakeUp() {
+    _isNight = false;
+    _lastTickAt = _clock.now();
+    _enterPhase(RescuePhase.stationTime);
+    _stationWait = firstVisitAlarmDelay;
+    _activeSite = null;
+    _needBubble = null;
+    _truckX = defaultTruckPosition.dx;
+    _truckFacingRight = true;
+    _ladderLift = 0;
+    _houseFlames = const [];
+    _roadStops = const [];
+    _returnStep = _ReturnStep.cheer;
     notifyListeners();
   }
 
