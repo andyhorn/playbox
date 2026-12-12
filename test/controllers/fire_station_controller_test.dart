@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -894,6 +895,139 @@ void main() {
 
       expect(controller.truckDirt, equals(1.0));
     });
+
+    Hotspot<StationHotspotKind> hotspotOf(
+      FireStationController controller,
+      StationHotspotKind kind,
+    ) => controller.hotspots.singleWhere((hotspot) => hotspot.kind == kind);
+
+    test('a tap on the station dog makes it bark and wag, with no stream', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final dog = hotspotOf(controller, StationHotspotKind.stationDog);
+
+      controller.tapAt(dog.position);
+
+      expect(controller.streamTarget, isNull);
+      expect(dog.isReacting, isTrue);
+      expect(dog.reactionCount, equals(1));
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        equals([(SoundCue.dogBark, SoundIntensity.standard)]),
+      );
+    });
+
+    test('spraying the station dog makes it bark and wag', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final dog = hotspotOf(controller, StationHotspotKind.stationDog);
+
+      holdStreamOn(controller, dog.position);
+
+      expect(dog.isReacting, isTrue);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        contains(SoundCue.dogBark),
+      );
+    });
+
+    test('a tap on the bay door rolls it down, and the next tap rolls it up, each with the roll sound', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final door = hotspotOf(controller, StationHotspotKind.bayDoor);
+      expect(controller.isBayDoorOpen, isTrue);
+
+      controller.tapAt(door.position);
+      expect(controller.isBayDoorOpen, isFalse);
+      expect(door.isReacting, isTrue);
+      expect(controller.streamTarget, isNull);
+
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      controller.tapAt(door.position);
+      expect(controller.isBayDoorOpen, isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        equals([
+          (SoundCue.bayDoorRoll, SoundIntensity.standard),
+          (SoundCue.bayDoorRoll, SoundIntensity.standard),
+        ]),
+      );
+    });
+
+    test('spraying the bay door rolls it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final door = hotspotOf(controller, StationHotspotKind.bayDoor);
+
+      holdStreamOn(controller, door.position);
+
+      expect(controller.isBayDoorOpen, isFalse);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        contains(SoundCue.bayDoorRoll),
+      );
+    });
+
+    test('a tap on the bell swings it with the soft bell tap', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+
+      controller.tapAt(bell.position);
+
+      expect(bell.isReacting, isTrue);
+      expect(controller.streamTarget, isNull);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        equals([(SoundCue.stationBellTap, SoundIntensity.standard)]),
+      );
+    });
+
+    test('spraying the bell does not swing it or ring it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+      _runFor(subject.clock, controller, const Duration(seconds: 9));
+
+      holdStreamOn(controller, bell.position);
+      controller.handlePointerMove(8, bell.position + const Offset(4, 4));
+
+      expect(bell.isReacting, isFalse);
+      expect(bell.reactionCount, equals(0));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.stationBellTap)),
+      );
+    });
+
+    test(
+      'the dog bark, the roll and the bell tap play softened in Quiet Mode',
+      () {
+        final subject = createSubject(quietMode: true);
+        final controller = subject.controller;
+
+        for (final kind in [
+          StationHotspotKind.stationDog,
+          StationHotspotKind.bayDoor,
+          StationHotspotKind.bell,
+        ]) {
+          controller.tapAt(hotspotOf(controller, kind).position);
+        }
+
+        expect(
+          subject.audio.played.map((e) => e.cue),
+          equals([
+            SoundCue.dogBark,
+            SoundCue.bayDoorRoll,
+            SoundCue.stationBellTap,
+          ]),
+        );
+        for (final played in subject.audio.played) {
+          expect(played.volume, closeTo(RoutedAudioPort.quietModeScale, 0.001));
+        }
+      },
+    );
 
     test('the wash sparkle chime plays softened in Quiet Mode', () {
       final subject = createSubject(quietMode: true);

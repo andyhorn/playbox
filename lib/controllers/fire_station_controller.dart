@@ -290,6 +290,7 @@ class FireStationController extends ChangeNotifier {
   bool _truckParkedHome = true;
   double _truckDirt = 0;
   Duration _washSprayed = Duration.zero;
+  bool _isBayDoorOpen = true;
   List<HouseFlame> _houseFlames = const [];
   Duration _sinceHelp = Duration.zero;
   Duration _nextNudgeAt = helpNudgeDelay;
@@ -408,6 +409,9 @@ class FireStationController extends ChangeNotifier {
   /// on entering the World and parks dusty after every Rescue.
   double get truckDirt => _truckDirt;
 
+  /// Whether the station's bay door is rolled up.
+  bool get isBayDoorOpen => _isBayDoorOpen;
+
   /// Who rides in the Fire Truck's cab.
   TruckRider get truckRider => TruckRider.none;
 
@@ -505,6 +509,13 @@ class FireStationController extends ChangeNotifier {
             subdued: isQuietMode,
           ),
         );
+      case StationHotspotKind.stationDog:
+        _audio.play(SoundCue.dogBark, intensity: SoundIntensity.standard);
+      case StationHotspotKind.bayDoor:
+        _isBayDoorOpen = !_isBayDoorOpen;
+        _audio.play(SoundCue.bayDoorRoll, intensity: SoundIntensity.standard);
+      case StationHotspotKind.bell:
+        _audio.play(SoundCue.stationBellTap, intensity: SoundIntensity.standard);
     }
   }
 
@@ -546,6 +557,7 @@ class FireStationController extends ChangeNotifier {
     }
     final hotspot = _hotspotAt(position);
     if (hotspot == null ||
+        !hotspot.kind.reactsToSpray ||
         hotspot == tracked.sprayExempt ||
         hotspot.isReacting) {
       return;
