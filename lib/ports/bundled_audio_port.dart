@@ -45,6 +45,8 @@ class BundledAudioPort implements AudioPort {
     SoundCue.stationAlarmBell => 'assets/audio/station_alarm_bell.wav',
     SoundCue.fireCrackle => 'assets/audio/fire_crackle.wav',
     SoundCue.dogBark => 'assets/audio/dog_bark.wav',
+    SoundCue.bearCubVoice => 'assets/audio/bear_cub_voice.wav',
+    SoundCue.rescueeCheer => 'assets/audio/rescuee_cheer.wav',
     SoundCue.excavatorScoop => 'assets/audio/excavator_scoop.wav',
     SoundCue.dumpTruckLoad => 'assets/audio/dump_truck_load.wav',
     SoundCue.dumpTruckRumble => 'assets/audio/dump_truck_rumble.wav',

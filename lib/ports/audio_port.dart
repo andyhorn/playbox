@@ -60,6 +60,13 @@ enum SoundCue {
   /// A friendly dog bark, for the station dog and the road dog.
   dogBark,
 
+  /// The bear cub's happy voice, as it calls from the window and says
+  /// goodbye.
+  bearCubVoice,
+
+  /// A rescued character's cheer.
+  rescueeCheer,
+
   /// Dig Site Excavator scoop cue.
   excavatorScoop,
 

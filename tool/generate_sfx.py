@@ -376,6 +376,39 @@ def cue_dog_bark(rng):
     return out
 
 
+def cue_bear_cub_voice(rng):
+    def hum(seconds, low, high):
+        def f0(u):
+            return low + (high - low) * math.sin(math.pi * min(1.0, u * 1.3) / 2) - 60 * max(0.0, u - 0.7)
+
+        def formants(u):
+            return 620 + 220 * math.sin(math.pi * u), 1250 + 350 * math.sin(math.pi * u)
+
+        voice = formant_voice(seconds, f0, formants, 0.1, rng, q=6.0)
+        return shape(voice, swell(len(voice), 0.03, 0.12))
+
+    out = silence(0.62)
+    add(out, hum(0.2, 300, 380))
+    add(out, hum(0.3, 340, 470), 0.26, 0.95)
+    return out
+
+
+def cue_rescuee_cheer(rng):
+    out = silence(1.0)
+
+    def f0(u):
+        return 360 + 220 * math.sin(math.pi * min(1.0, u * 1.8) / 2) - 90 * max(0.0, u - 0.6)
+
+    def formants(u):
+        return 700 + 250 * math.sin(math.pi * u), 1400 + 400 * math.sin(math.pi * u)
+
+    yay = formant_voice(0.42, f0, formants, 0.08, rng, q=6.0)
+    add(out, shape(yay, swell(len(yay), 0.03, 0.2)), 0.0, 0.8)
+    for k, freq in enumerate((784, 988, 1175, 1568)):
+        add(out, tone(freq, 0.45, CELESTA, tau=0.12), 0.3 + 0.08 * k, 0.4)
+    return out
+
+
 def cue_excavator_scoop(rng):
     out = silence(0.42)
     scrape = shape(bandpass(noise(rng, 0.28), 450, 1300), swell(int(0.28 * RATE), 0.16, 0.12))
@@ -474,6 +507,7 @@ def cue_wind_down_yawn(rng):
 CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
+    "bear_cub_voice": (cue_bear_cub_voice, 13671, 0.200),
     "block_knock": (cue_block_knock, 7056, 0.124),
     "cat_meow": (cue_cat_meow, 10143, 0.236),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
@@ -494,6 +528,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
     "rainbow_ring_chime": (cue_rainbow_ring_chime, 14112, 0.214),
+    "rescuee_cheer": (cue_rescuee_cheer, 22050, 0.190),
     "shape_bounce_back": (cue_shape_bounce_back, 6174, 0.167),
     "shape_hint_pop": (cue_shape_hint_pop, 3969, 0.177),
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
@@ -510,6 +545,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
+    "bear_cub_voice": 2600,
     "cat_meow": 2600,
     "cloud_puff": 1800,
     "dog_bark": 2400,
