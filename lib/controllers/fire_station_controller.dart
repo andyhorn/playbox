@@ -1327,7 +1327,10 @@ class FireStationController extends ChangeNotifier {
         _startDriveHome,
       ),
       _ReturnStep.drive => _advanceDriveHome(elapsed),
-      _ReturnStep.celebrate => _advanceCelebration(elapsed),
+      _ReturnStep.celebrate => _advanceReturnStep(
+        parkingCelebrationDuration,
+        _startGoodbye,
+      ),
       _ReturnStep.wave => _advanceReturnStep(
         rescueeWaveDuration,
         () => _startReturnStep(_ReturnStep.walk),
@@ -1385,13 +1388,6 @@ class FireStationController extends ChangeNotifier {
     );
     _emit(FireStationEffectType.parkingCelebration, truckPosition);
     notifyListeners();
-  }
-
-  Duration _advanceCelebration(Duration elapsed) {
-    final overrun = _phaseElapsed - parkingCelebrationDuration;
-    if (overrun < Duration.zero) return Duration.zero;
-    _startGoodbye();
-    return overrun;
   }
 
   void _startStationTime() {
