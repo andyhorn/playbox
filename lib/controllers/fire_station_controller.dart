@@ -258,7 +258,7 @@ enum RescueePose {
   /// Walking home after the goodbye.
   walk,
 
-  /// Asleep during Wind-Down.
+  /// Asleep at Night.
   sleeping,
 }
 
@@ -693,7 +693,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   /// The rescuee standing in the World, or null when none shows, including
-  /// while it rides in the cab. It sleeps during Wind-Down.
+  /// while it rides in the cab. It sleeps at Night.
   Rescuee? get rescuee {
     final site = _activeSite;
     final placement = site == null ? null : _rescueePlacement;
@@ -778,7 +778,7 @@ class FireStationController extends ChangeNotifier {
   /// A touch on the Fire Truck or a Hotspot reacts at once and only starts
   /// spraying once it moves past [dragThreshold]. A touch anywhere else
   /// starts the held stream immediately with a spray cue, so a quick tap gives
-  /// a short burst. During Wind-Down, any touch plays sleepy yawns and chimes
+  /// a short burst. At Night, any touch plays sleepy yawns and chimes
   /// instead.
   void handlePointerDown(int pointer, Offset position) {
     if (isSleeping) {
