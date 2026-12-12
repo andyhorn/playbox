@@ -72,13 +72,18 @@ enum FireStationEffectType {
 
 /// One of the flames burning on the house at the house fire Rescue Site.
 class HouseFlame {
-  HouseFlame._(this.position);
+  /// Creates a flame burning at [position] that goes out once the stream has
+  /// covered it for [sprayToPutOut] in total.
+  HouseFlame(this.position, {required this.sprayToPutOut});
 
   /// Width and height of the area the stream must cover to spray a flame.
   static const Size hitSize = Size(150, 150);
 
   /// Centre of the flame in World space.
   final Offset position;
+
+  /// How long the stream must cover the flame, in total, to put it out.
+  final Duration sprayToPutOut;
 
   Duration _sprayed = Duration.zero;
 
@@ -90,15 +95,14 @@ class HouseFlame {
   );
 
   /// How big the flame still burns, from 1 (full) down to 0 (out).
-  double get strength => math.max(
-    0,
-    1 -
-        _sprayed.inMicroseconds /
-            FireStationController.flameSprayDuration.inMicroseconds,
-  );
+  double get strength =>
+      math.max(0, 1 - _sprayed.inMicroseconds / sprayToPutOut.inMicroseconds);
 
   /// Whether the flame has gone out.
   bool get isOut => strength == 0;
+
+  /// Counts [elapsed] more of the stream covering this flame.
+  void spray(Duration elapsed) => _sprayed += elapsed;
 }
 
 /// How far along a Road Stop is.
@@ -116,16 +120,21 @@ enum RoadStopState {
 /// A Hotspot on the road during a Rescue that blocks the Fire Truck until the
 /// child taps it. It never clears by itself.
 class RoadStop {
-  RoadStop._({
+  /// Creates a [kind] stop standing [lead] ahead of where the Fire Truck's
+  /// centre waits, at [truckWaitX]. It first nudges once the truck has
+  /// waited [firstNudgeAfter], then every [nudgeInterval]. [onReact] runs
+  /// when a tap clears it.
+  RoadStop({
     required this.kind,
     required this.truckWaitX,
+    required double lead,
+    required Duration firstNudgeAfter,
+    required this._nudgeInterval,
     required void Function(Hotspot<RoadStopKind> hotspot) onReact,
-  }) : hotspot = Hotspot(
+  }) : _nextNudgeAt = firstNudgeAfter,
+       hotspot = Hotspot(
          kind: kind,
-         position: roadStopArt(
-           kind,
-           truckWaitX + FireStationController.roadStopLead,
-         ).center,
+         position: roadStopArt(kind, truckWaitX + lead).center,
          size: roadStopHitSize(kind),
          reactionDuration: const Duration(milliseconds: 700),
          onReact: onReact,
@@ -140,9 +149,10 @@ class RoadStop {
   /// The shared Hotspot that takes this stop's tap.
   final Hotspot<RoadStopKind> hotspot;
 
+  final Duration _nudgeInterval;
   RoadStopState _state = RoadStopState.blocking;
   Duration _truckWaited = Duration.zero;
-  Duration _nextNudgeAt = FireStationController.helpNudgeDelay;
+  Duration _nextNudgeAt;
 
   /// How far along this stop is.
   RoadStopState get state => _state;
@@ -158,6 +168,19 @@ class RoadStop {
 
   /// Where the stop is drawn in World space.
   Rect get artRect => roadStopArt(kind, position.dx);
+
+  /// Marks this stop cleared by a tap.
+  void clear() => _state = RoadStopState.cleared;
+
+  /// Counts [elapsed] more of the truck waiting at this stop, and returns
+  /// whether the stop should nudge now.
+  bool holdTruckFor(Duration elapsed) {
+    _truckWaited += elapsed;
+    if (_truckWaited < _nextNudgeAt) return false;
+    _nextNudgeAt = _truckWaited + _nudgeInterval;
+    _state = RoadStopState.nudging;
+    return true;
+  }
 }
 
 /// The stages of a Rescue, owned by [FireStationController].
@@ -605,9 +628,8 @@ class FireStationController extends ChangeNotifier {
   static const double _wheelGroundArtY = 144;
 
   /// The World y where the Fire Truck's wheels touch the ground.
-  double get truckGroundY => _truckArtToWorld(
-    const Offset(0, _wheelGroundArtY),
-  ).dy;
+  double get truckGroundY =>
+      _truckArtToWorld(const Offset(0, _wheelGroundArtY)).dy;
 
   Offset _truckArtToWorld(Offset artPoint) {
     final artWidth = math.min(
@@ -1085,9 +1107,12 @@ class FireStationController extends ChangeNotifier {
     final unpicked = [...RoadStopKind.values];
     return [
       for (final waitX in roadStopTruckWaitXs)
-        RoadStop._(
+        RoadStop(
           kind: unpicked.removeAt(_random.nextInt(unpicked.length)),
           truckWaitX: waitX,
+          lead: roadStopLead,
+          firstNudgeAfter: helpNudgeDelay,
+          nudgeInterval: helpNudgeInterval,
           onReact: _clearRoadStop,
         ),
     ];
@@ -1102,7 +1127,7 @@ class FireStationController extends ChangeNotifier {
 
   void _clearRoadStop(Hotspot<RoadStopKind> hotspot) {
     final stop = _roadStops.singleWhere((stop) => stop.hotspot == hotspot);
-    stop._state = RoadStopState.cleared;
+    stop.clear();
     final (cue, reaction) = switch (stop.kind) {
       RoadStopKind.car => (
         SoundCue.carHorn,
@@ -1166,10 +1191,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _waitAtRoadStop(RoadStop stop, Duration elapsed) {
-    stop._truckWaited += elapsed;
-    if (stop._truckWaited < stop._nextNudgeAt) return;
-    stop._nextNudgeAt = stop._truckWaited + helpNudgeInterval;
-    stop._state = RoadStopState.nudging;
+    if (!stop.holdTruckFor(elapsed)) return;
     _audio.play(SoundCue.trafficConeBeep, intensity: SoundIntensity.standard);
     _emit(FireStationEffectType.roadStopNudge, stop.position);
   }
@@ -1191,7 +1213,8 @@ class FireStationController extends ChangeNotifier {
     switch (site) {
       case RescueSiteKind.houseFire:
         _houseFlames = [
-          for (final position in houseFlamePositions) HouseFlame._(position),
+          for (final position in houseFlamePositions)
+            HouseFlame(position, sprayToPutOut: flameSprayDuration),
         ];
         _showNeedBubble(houseNeedBubblePosition);
       case RescueSiteKind.catTree:
@@ -1235,7 +1258,7 @@ class FireStationController extends ChangeNotifier {
 
   void _sprayFlame(HouseFlame flame, Duration elapsed) {
     _restartHelpNudge();
-    flame._sprayed += elapsed;
+    flame.spray(elapsed);
     if (!flame.isOut) return;
     _emit(FireStationEffectType.flameOut, flame.position);
   }
