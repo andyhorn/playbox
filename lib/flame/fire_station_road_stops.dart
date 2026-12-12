@@ -33,7 +33,6 @@ class RoadStopComponent extends HotspotComponent<RoadStopKind>
   final double Function() nightness;
 
   static const double _clearSeconds = 0.8;
-  static const Offset _carPullAside = Offset(60, 150);
   static const Offset _dogTrotOff = Offset(320, 170);
 
   // Centres of the red, yellow and green lamps as fractions of the
@@ -72,7 +71,7 @@ class RoadStopComponent extends HotspotComponent<RoadStopKind>
   void render(Canvas canvas) {
     switch (stop.kind) {
       case RoadStopKind.car:
-        _renderMoved(canvas, _carPullAside, fade: false);
+        _renderMoved(canvas, roadStopCarPullAside, fade: false);
       case RoadStopKind.dog:
         _renderMoved(canvas, _dogTrotOff, fade: true);
       case RoadStopKind.redLight:

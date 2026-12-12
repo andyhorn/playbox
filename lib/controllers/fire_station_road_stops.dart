@@ -15,9 +15,13 @@ enum RoadStopKind {
   dog,
 }
 
-/// The top of the road surface the Road Stops stand on, at the height of the
-/// bottom of the Fire Truck's wheels.
-const double roadStopGroundY = 800;
+/// The line on the asphalt that the Road Stops stand on, level with where
+/// the Fire Truck's wheels touch the road.
+const double roadStopGroundY = 870;
+
+/// How far a cleared car moves as it pulls aside toward the near edge of
+/// the road.
+const Offset roadStopCarPullAside = Offset(60, 120);
 
 /// The drawn size of each Road Stop, keeping its Move & Go sprite's
 /// proportions.

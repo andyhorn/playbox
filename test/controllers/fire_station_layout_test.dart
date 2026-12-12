@@ -190,14 +190,10 @@ void main() {
     expect(controller.cameraView, equals(view));
   });
 
-  test('the Fire Truck parks in the open bay on the road, with its nozzle on '
-      'the truck', () {
+  test('the Fire Truck parks in the open bay with its wheels on the asphalt '
+      'and its nozzle on the truck', () {
     final bay = FireStationController.bayRect;
-    final truck = Rect.fromCenter(
-      center: controller.truckPosition,
-      width: controller.truckSize.width,
-      height: controller.truckSize.height,
-    );
+    final asphalt = FireStationController.roadAsphalt;
 
     expect(
       FireStationController.stationRect.expandToInclude(bay),
@@ -205,10 +201,19 @@ void main() {
     );
     expect(bay.contains(controller.truckPosition), isTrue);
     expect(
-      (truck.bottom - FireStationController.roadBand.top).abs(),
-      lessThanOrEqualTo(24),
+      controller.truckGroundY,
+      inInclusiveRange(asphalt.top + 16, asphalt.bottom),
     );
     expect(controller.truckHitRect.contains(controller.nozzlePosition), isTrue);
+  });
+
+  test('the road is pavement along its top edge and asphalt below it', () {
+    final road = FireStationController.roadBand;
+    final asphalt = FireStationController.roadAsphalt;
+
+    expect(road.expandToInclude(asphalt), equals(road));
+    expect(asphalt.bottom, equals(road.bottom));
+    expect(asphalt.top, greaterThan(road.top));
   });
 
   test('the Fire Truck is about 1.5 to 2 times its earlier 260x154 size', () {

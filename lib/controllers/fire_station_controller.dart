@@ -321,8 +321,12 @@ class FireStationController extends ChangeNotifier {
   /// The road, running from the station out to the far end of the World.
   static const Rect roadBand = Rect.fromLTRB(0, 800, 5464, 1024);
 
+  /// The asphalt the Fire Truck and the Road Stops drive and stand on, below
+  /// the strip of pavement along the top of [roadBand].
+  static const Rect roadAsphalt = Rect.fromLTRB(0, 836, 5464, 1024);
+
   /// Center of the Fire Truck Toy, parked in the station's open bay.
-  static const Offset defaultTruckPosition = Offset(500, 680);
+  static const Offset defaultTruckPosition = Offset(500, 763);
 
   /// The World point the camera centres on while it holds on the station.
   static const Offset stationCameraTarget = Offset(683, 512);
@@ -398,7 +402,7 @@ class FireStationController extends ChangeNotifier {
   static const Duration sirenRepeatInterval = Duration(seconds: 2);
 
   /// Where the Fire Truck stops at the Rescue Site.
-  static const Offset siteTruckPosition = Offset(3900, 680);
+  static const Offset siteTruckPosition = Offset(3900, 763);
 
   /// The burning house at the house fire Rescue Site.
   static const Rect houseRect = Rect.fromLTRB(4200, 470, 4760, 800);
@@ -415,21 +419,21 @@ class FireStationController extends ChangeNotifier {
 
   /// The branch the kitten waits on at the cat tree. The ladder's tip reaches
   /// it at full lift.
-  static const Rect catTreeBranchRect = Rect.fromLTRB(3900, 494, 4200, 524);
+  static const Rect catTreeBranchRect = Rect.fromLTRB(3900, 577, 4200, 607);
 
   /// The trunk of the cat tree, standing on the road's verge behind the
   /// truck.
-  static const Rect catTreeTrunkRect = Rect.fromLTRB(4170, 300, 4240, 800);
+  static const Rect catTreeTrunkRect = Rect.fromLTRB(4170, 383, 4240, 800);
 
   /// Where the kitten stands on the branch, at the ladder's tip.
-  static const Offset catTreeBranchRescueePosition = Offset(3950, 410);
+  static const Offset catTreeBranchRescueePosition = Offset(3950, 493);
 
   /// Where the need bubble shows over the kitten on the branch.
-  static const Offset catTreeNeedBubblePosition = Offset(3950, 215);
+  static const Offset catTreeNeedBubblePosition = Offset(3950, 298);
 
   /// Where the kitten stands once it has slid down the ladder, at the
   /// ladder's foot on the truck's roof.
-  static const Offset catTreeLadderFootRescueePosition = Offset(3745, 513);
+  static const Offset catTreeLadderFootRescueePosition = Offset(3745, 596);
 
   /// How many taps on the ladder raise it from down to the branch.
   static const int ladderSteps = 3;
@@ -590,6 +594,15 @@ class FireStationController extends ChangeNotifier {
   );
 
   static const Size _truckArtSize = Size(260, 154);
+
+  // Where the bottoms of the `WheelFront` and `WheelRear` circles touch the
+  // ground in the `FireTruck` artboard.
+  static const double _wheelGroundArtY = 144;
+
+  /// The World y where the Fire Truck's wheels touch the ground.
+  double get truckGroundY => _truckArtToWorld(
+    const Offset(0, _wheelGroundArtY),
+  ).dy;
 
   // Maps a point in the `FireTruck` artboard onto the truck art as it is
   // fitted into [truckSize], mirrored when the truck faces left.

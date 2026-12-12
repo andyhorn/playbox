@@ -575,8 +575,10 @@ void main() {
               ),
             );
             expect(
-              FireStationController.roadBand.top,
-              closeTo(stop.hitRect.bottom, stop.hitRect.height / 2),
+              FireStationController.roadAsphalt.contains(
+                stop.artRect.bottomCenter.translate(0, -1),
+              ),
+              isTrue,
             );
           }
         },
@@ -1220,6 +1222,84 @@ void main() {
         },
       );
     }
+  });
+
+  group('The road', () {
+    const asphaltMargin = 16.0;
+
+    void expectOnAsphalt(double groundY, String what) {
+      final asphalt = FireStationController.roadAsphalt;
+      expect(
+        groundY,
+        inInclusiveRange(asphalt.top + asphaltMargin, asphalt.bottom),
+        reason: '$what stands at y $groundY, off the asphalt $asphalt',
+      );
+    }
+
+    for (final site in RescueSiteKind.values) {
+      test(
+        'on the way to the ${site.name}, the truck and every Road Stop stand on the asphalt, level with each other',
+        () {
+          final subject = createSubject(firstSite: site);
+          final controller = subject.controller;
+          sendTruck(scene(subject));
+
+          for (var i = 0; i < 200; i++) {
+            if (controller.rescuePhase != RescuePhase.journey) break;
+            expectOnAsphalt(controller.truckGroundY, 'the driving truck');
+            for (final stop in controller.roadStops) {
+              expectOnAsphalt(stop.artRect.bottom, 'the ${stop.kind.name}');
+              expect(stop.artRect.bottom, closeTo(controller.truckGroundY, 2));
+            }
+            _runTappingRoadStops(
+              subject.clock,
+              controller,
+              const Duration(milliseconds: 100),
+            );
+          }
+
+          expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+          expectOnAsphalt(controller.truckGroundY, 'the truck at the site');
+        },
+      );
+
+      test(
+        'on the way home from the ${site.name}, the truck stands on the asphalt',
+        () {
+          final subject = createSubject(firstSite: site);
+          final controller = subject.controller;
+          finishRescueSite(scene(subject));
+
+          while (controller.isTruckDriving) {
+            expectOnAsphalt(controller.truckGroundY, 'the truck driving home');
+            _runFor(
+              subject.clock,
+              controller,
+              const Duration(milliseconds: 100),
+            );
+          }
+          expectOnAsphalt(controller.truckGroundY, 'the parked truck');
+        },
+      );
+    }
+
+    test(
+      'a cleared car pulls aside along the asphalt, short of the road\'s near edge',
+      () {
+        final cleared = roadStopArt(
+          RoadStopKind.car,
+          FireStationController.siteTruckPosition.dx,
+        ).shift(roadStopCarPullAside);
+
+        expectOnAsphalt(cleared.bottom, 'the pulled-aside car');
+        expect(
+          cleared.bottom,
+          lessThanOrEqualTo(
+            FireStationController.roadAsphalt.bottom - asphaltMargin,
+          ),
+        );
+      },
+    );
   });
 
   group('Station Time play', () {

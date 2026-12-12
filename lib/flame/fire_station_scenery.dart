@@ -246,19 +246,30 @@ class FireStationRoadComponent extends PositionComponent {
   static const Color _pavement = Color(0xFFCFC8BC);
   static const Color _asphalt = Color(0xFF5E6268);
   static const Color _lane = Color(0xFFF4E9B8);
-  static const double _pavementDepth = 36;
   static const double _dashLength = 70;
   static const double _dashGap = 60;
 
   @override
   void render(Canvas canvas) {
     final night = nightness();
+    final origin = FireStationController.roadBand.topLeft;
     final band = Offset.zero & size.toSize();
-    final pavement = Rect.fromLTWH(0, 0, band.width, _pavementDepth);
-    final asphalt = Rect.fromLTRB(0, _pavementDepth, band.width, band.height);
+    final asphalt = FireStationController.roadAsphalt.shift(-origin);
+    final pavement = Rect.fromLTRB(0, 0, band.width, asphalt.top);
+    final bay = FireStationController.bayRect;
+    // The bay opens onto the road, so the parked truck's wheels reach the
+    // asphalt across the pavement.
+    final driveway = Rect.fromLTRB(
+      bay.left - origin.dx,
+      0,
+      bay.right - origin.dx,
+      asphalt.top,
+    );
+    final asphaltPaint = Paint()..color = nightTintColor(_asphalt, night);
     canvas
       ..drawRect(pavement, Paint()..color = nightTintColor(_pavement, night))
-      ..drawRect(asphalt, Paint()..color = nightTintColor(_asphalt, night));
+      ..drawRect(asphalt, asphaltPaint)
+      ..drawRect(driveway, asphaltPaint);
 
     final lane = Paint()..color = nightTintColor(_lane, night);
     final laneY = asphalt.center.dy - 5;
