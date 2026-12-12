@@ -8,9 +8,6 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Fire Station Fire Truck Toy.
   static const String fireTruckSprite = 'fire_truck.png';
 
-  /// Filename relative to [imagePrefix] for the Fire Station pop-up fire Hotspot.
-  static const String popupFlamesSprite = 'popup_flames.png';
-
   /// Filename relative to [imagePrefix] for the Dig Site Excavator Toy.
   static const String excavatorSprite = 'excavator.png';
 
@@ -182,12 +179,7 @@ abstract final class WorldAssets {
   static const String skyRibbon = 'sky_ribbon.png';
 
   /// Active Flame sprite filenames loaded by the Fire Station World.
-  static const List<String> fireStationSpriteFiles = [
-    fireTruckSprite,
-    popupFlamesSprite,
-    moveObstacleCar,
-    moveObstaclePerson,
-  ];
+  static const List<String> fireStationSpriteFiles = [fireTruckSprite];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
   static const List<String> digSiteSpriteFiles = [

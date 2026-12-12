@@ -5,11 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
-import 'package:playbox/controllers/fire_station_town.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
-import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
@@ -56,7 +54,6 @@ void main() {
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
         'assets/images/fire_truck.png',
-        'assets/images/popup_flames.png',
         'assets/images/fire_station_backdrop.png',
         'assets/images/fire_station_tree.png',
         'assets/images/fire_station_cloud_1.png',
@@ -295,32 +292,9 @@ void main() {
           .whereType<RiveActorSlot<FireTruckComponent>>()
           .map((slot) => slot.fallback)
           .toList();
-      final fireSlots = fireGame.world.children
-          .whereType<FireSlotComponent>()
-          .toList();
       expect(trucks, hasLength(1));
-      expect(fireSlots, hasLength(6));
       expect(trucks.single.hasSprite, isTrue);
-      for (final slot in fireSlots) {
-        expect(
-          slot.hasSprite,
-          isTrue,
-          reason: 'fire slot ${slot.slotIndex} should load sprite',
-        );
-      }
-      final townSprites = fireGame.world.children
-          .whereType<HotspotComponent<TownHotspotKind>>()
-          .whereType<SpriteLoader>()
-          .toList();
-      expect(townSprites, isNotEmpty);
-      for (final town in townSprites) {
-        expect(town.hasSprite, isTrue, reason: town.spriteAssetFile);
-      }
-      final fireSpriteFiles = {
-        trucks.single.spriteAssetFile,
-        for (final slot in fireSlots) slot.spriteAssetFile,
-        for (final town in townSprites) town.spriteAssetFile,
-      };
+      final fireSpriteFiles = {trucks.single.spriteAssetFile};
       expect(
         fireSpriteFiles,
         unorderedEquals(WorldAssets.fireStationSpriteFiles),

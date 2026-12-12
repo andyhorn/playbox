@@ -123,7 +123,6 @@ void main() {
           .whereType<RiveActorSlot<FireTruckComponent>>();
       expect(truckSlots, hasLength(1));
       expect(truckSlots.single.fallback, isA<FireTruckComponent>());
-      expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
 
       final homeButton = find.byType(HomeButton);
       expect(homeButton, findsOneWidget);
