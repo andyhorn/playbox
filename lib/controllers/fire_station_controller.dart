@@ -25,6 +25,47 @@ enum FireStationEffectType {
 
   /// The hydrant splashes a little fountain.
   hydrantFountain,
+
+  /// The need bubble appears, at Dispatch over the bay door and again over
+  /// the Rescue Site.
+  needBubbleShow,
+}
+
+/// The stages of a Rescue, owned by [FireStationController].
+enum RescuePhase {
+  /// The truck is parked at the station between Rescues.
+  stationTime,
+
+  /// The station alarm is ringing and waits for a truck tap.
+  dispatch,
+
+  /// The truck drives itself down the road to the Rescue Site.
+  journey,
+
+  /// The truck has arrived and the child does the helping.
+  rescueSite,
+
+  /// The truck drives home, parks and celebrates.
+  returnHome,
+}
+
+/// The places a Rescue can travel to.
+enum RescueSiteKind {
+  /// A burning house with three flames to spray out.
+  houseFire,
+}
+
+/// The picture bubble that shows what needs help.
+@immutable
+class NeedBubble {
+  /// Creates a need bubble for [site] centred on [position] in World space.
+  const NeedBubble({required this.site, required this.position});
+
+  /// Which Rescue Site the bubble's picture shows.
+  final RescueSiteKind site;
+
+  /// Centre of the bubble in World space.
+  final Offset position;
 }
 
 /// Transient visual effect event emitted by [FireStationController].
@@ -65,12 +106,17 @@ enum TruckRider {
 /// Pure-Dart controller for the Fire Station World.
 class FireStationController extends ChangeNotifier {
   /// Creates a Fire Station controller backed by [audio], [clock], and [parentSettings].
+  ///
+  /// [random] picks the wait between Rescues.
   FireStationController({
     required this._audio,
     required this._clock,
     required ParentSettingsController parentSettings,
+    math.Random? random,
   }) : _parentSettings = parentSettings,
-       _wasSleeping = parentSettings.windDownActive {
+       _random = random ?? math.Random(),
+       _wasSleeping = parentSettings.windDownActive,
+       _lastTickAt = _clock.now() {
     _hotspots = buildStationHotspots(onReact: _reactToHotspot);
     _parentSettings.addListener(_handleParentSettingsChanged);
   }
@@ -114,9 +160,51 @@ class FireStationController extends ChangeNotifier {
   // The mouth of `NozzleTip` in the 260×154 `FireTruck` artboard.
   static const Offset _nozzleArtFraction = Offset(0.895, 0.071);
 
+  /// How long the first Station Time of a visit lasts before the alarm.
+  static const Duration firstVisitAlarmDelay = Duration(seconds: 10);
+
+  /// Shortest Station Time between Rescues.
+  static const Duration betweenRescuesMinWait = Duration(seconds: 20);
+
+  /// Longest Station Time between Rescues.
+  static const Duration betweenRescuesMaxWait = Duration(seconds: 40);
+
+  /// How often the alarm bell rings again while it waits for a truck tap.
+  static const Duration alarmRepeatInterval = Duration(seconds: 4);
+
+  /// Where the need bubble shows over the bay door at Dispatch.
+  static const Offset bayNeedBubblePosition = Offset(520, 330);
+
+  /// How long the truck drives on plain road from the bay to the Rescue
+  /// Site.
+  static const Duration journeyDriveDuration = Duration(seconds: 7);
+
+  /// How often the siren sounds again during the Journey.
+  static const Duration sirenRepeatInterval = Duration(seconds: 2);
+
+  /// Where the Fire Truck stops at the Rescue Site.
+  static const Offset siteTruckPosition = Offset(3900, 680);
+
+  /// The burning house at the house fire Rescue Site.
+  static const Rect houseRect = Rect.fromLTRB(4200, 470, 4760, 800);
+
+  /// How far right of the truck the camera centres, which keeps the truck
+  /// about a third of the way in from the left with the road ahead in view.
+  static const double cameraLeadX = 183;
+
   final AudioPort _audio;
   final Clock _clock;
   final ParentSettingsController _parentSettings;
+  final math.Random _random;
+
+  DateTime _lastTickAt;
+  RescuePhase _phase = RescuePhase.stationTime;
+  Duration _phaseElapsed = Duration.zero;
+  Duration _stationWait = firstVisitAlarmDelay;
+  Duration _nextRepeatCueAt = Duration.zero;
+  RescueSiteKind? _activeSite;
+  NeedBubble? _needBubble;
+  double _truckX = defaultTruckPosition.dx;
 
   final StreamController<FireStationEffectEvent> _effectsController =
       StreamController<FireStationEffectEvent>.broadcast(sync: true);
@@ -133,7 +221,18 @@ class FireStationController extends ChangeNotifier {
   Size get viewportSize => defaultViewportSize;
 
   /// The World point the camera centres on.
-  Offset get cameraTarget => stationCameraTarget;
+  ///
+  /// It stays on the station while the truck is parked, follows the truck
+  /// while it drives, and holds still on the Rescue Site while the truck is
+  /// stopped there.
+  Offset get cameraTarget {
+    final halfWidth = viewportSize.width / 2;
+    final followX = (_truckX + cameraLeadX).clamp(
+      halfWidth,
+      worldSize.width - halfWidth,
+    );
+    return Offset(followX, stationCameraTarget.dy);
+  }
 
   /// The part of the World the camera shows.
   Rect get cameraView => Rect.fromCenter(
@@ -142,8 +241,8 @@ class FireStationController extends ChangeNotifier {
     height: viewportSize.height,
   );
 
-  /// Anchored center coordinate for the Fire Truck Toy.
-  Offset get truckPosition => defaultTruckPosition;
+  /// Centre of the Fire Truck Toy in World space.
+  Offset get truckPosition => Offset(_truckX, defaultTruckPosition.dy);
 
   /// Display size for the anchored Fire Truck Toy.
   Size get truckSize => defaultTruckSize;
@@ -185,11 +284,22 @@ class FireStationController extends ChangeNotifier {
   /// the stream owns it, and lifting that finger ends the stream.
   Offset? get streamTarget => _streamTarget;
 
+  /// The current stage of the Rescue.
+  RescuePhase get rescuePhase => _phase;
+
+  /// The Rescue Site of the Rescue under way, from Dispatch to the end of
+  /// the Return, or null during Station Time.
+  RescueSiteKind? get activeSite => _activeSite;
+
+  /// The picture bubble showing what needs help, or null when none shows.
+  NeedBubble? get needBubble => _needBubble;
+
   /// Whether the Fire Truck's siren and beacon lights are on.
-  bool get isSirenOn => false;
+  bool get isSirenOn =>
+      _phase == RescuePhase.dispatch || _phase == RescuePhase.journey;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
-  bool get isTruckDriving => false;
+  bool get isTruckDriving => _phase == RescuePhase.journey;
 
   /// Whether the Fire Truck faces right; it faces left on the way home.
   bool get isTruckFacingRight => true;
@@ -232,7 +342,7 @@ class FireStationController extends ChangeNotifier {
     final now = _clock.now();
     if (isTruckHit(position)) {
       _pointers[pointer] = _TrackedPointer(downPosition: position);
-      _honk();
+      _reactToTruckTap();
       return;
     }
     final hotspot = _hotspotAt(position);
@@ -247,6 +357,19 @@ class FireStationController extends ChangeNotifier {
     }
     _pointers[pointer] = _TrackedPointer(downPosition: position);
     _startStream(pointer, position, now);
+  }
+
+  void _reactToTruckTap() {
+    switch (_phase) {
+      case RescuePhase.stationTime:
+      case RescuePhase.journey:
+        _honk();
+      case RescuePhase.dispatch:
+        _startJourney();
+      case RescuePhase.rescueSite:
+      case RescuePhase.returnHome:
+        break;
+    }
   }
 
   Hotspot<StationHotspotKind>? _hotspotAt(Offset position) {
@@ -385,13 +508,133 @@ class FireStationController extends ChangeNotifier {
     );
   }
 
-  /// Ends timed reactions against [Clock.now].
+  /// Advances the Rescue and ends timed reactions against [Clock.now].
+  ///
+  /// While Wind-Down is on, nothing advances, and play carries on from
+  /// where it froze once Wind-Down ends.
   void tick() {
-    if (isSleeping) return;
     final now = _clock.now();
+    final elapsed = now.difference(_lastTickAt);
+    _lastTickAt = now;
+    if (isSleeping) return;
     for (final hotspot in _hotspots) {
       hotspot.advance(Duration.zero, now);
     }
+    final cameraBefore = cameraTarget;
+    _advanceRescue(elapsed);
+    _keepStreamUnderFinger(cameraTarget - cameraBefore);
+  }
+
+  // A held finger stays still on the screen while the camera moves, so the
+  // World point it sprays at moves with the camera.
+  void _keepStreamUnderFinger(Offset cameraShift) {
+    final target = _streamTarget;
+    if (target == null || cameraShift == Offset.zero) return;
+    _streamTarget = target + cameraShift;
+    notifyListeners();
+  }
+
+  void _advanceRescue(Duration elapsed) {
+    var remaining = elapsed;
+    while (remaining > Duration.zero) {
+      remaining = switch (_phase) {
+        RescuePhase.stationTime => _advanceStationTime(remaining),
+        RescuePhase.dispatch => _advanceDispatch(remaining),
+        RescuePhase.journey => _advanceJourney(remaining),
+        RescuePhase.rescueSite => Duration.zero,
+        RescuePhase.returnHome => Duration.zero,
+      };
+    }
+  }
+
+  void _startJourney() {
+    _enterPhase(RescuePhase.journey);
+    _needBubble = null;
+    _soundSiren();
+    notifyListeners();
+  }
+
+  double get _journeySpeed =>
+      (siteTruckPosition.dx - defaultTruckPosition.dx) /
+      _seconds(journeyDriveDuration);
+
+  Duration _advanceJourney(Duration elapsed) {
+    _phaseElapsed += elapsed;
+    final remainingDistance = siteTruckPosition.dx - _truckX;
+    final step = _journeySpeed * _seconds(elapsed);
+    if (step < remainingDistance) {
+      _truckX += step;
+      if (_phaseElapsed >= _nextRepeatCueAt) _soundSiren();
+      notifyListeners();
+      return Duration.zero;
+    }
+    final usedSeconds = remainingDistance / _journeySpeed;
+    _truckX = siteTruckPosition.dx;
+    _arriveAtSite();
+    return elapsed - _duration(usedSeconds);
+  }
+
+  void _soundSiren() {
+    _nextRepeatCueAt = _phaseElapsed + sirenRepeatInterval;
+    _audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
+  }
+
+  void _arriveAtSite() {
+    _enterPhase(RescuePhase.rescueSite);
+    notifyListeners();
+  }
+
+  Duration _advanceStationTime(Duration elapsed) {
+    final untilAlarm = _stationWait - _phaseElapsed;
+    if (elapsed < untilAlarm) {
+      _phaseElapsed += elapsed;
+      return Duration.zero;
+    }
+    _startDispatch();
+    return elapsed - untilAlarm;
+  }
+
+  void _startDispatch() {
+    _enterPhase(RescuePhase.dispatch);
+    _activeSite = RescueSiteKind.houseFire;
+    _ringAlarm();
+    _showNeedBubble(bayNeedBubblePosition);
+    notifyListeners();
+  }
+
+  Duration _advanceDispatch(Duration elapsed) {
+    _phaseElapsed += elapsed;
+    if (_phaseElapsed >= _nextRepeatCueAt) {
+      _ringAlarm();
+    }
+    return Duration.zero;
+  }
+
+  void _ringAlarm() {
+    _nextRepeatCueAt = _phaseElapsed + alarmRepeatInterval;
+    _audio.play(SoundCue.stationAlarmBell, intensity: SoundIntensity.loudAlert);
+  }
+
+  void _showNeedBubble(Offset position) {
+    final site = _activeSite!;
+    _needBubble = NeedBubble(site: site, position: position);
+    _audio.play(_needCueFor(site), intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.needBubbleShow,
+        position: position,
+        subdued: isQuietMode,
+      ),
+    );
+  }
+
+  SoundCue _needCueFor(RescueSiteKind site) => switch (site) {
+    RescueSiteKind.houseFire => SoundCue.fireCrackle,
+  };
+
+  void _enterPhase(RescuePhase phase) {
+    _phase = phase;
+    _phaseElapsed = Duration.zero;
   }
 
   void _honk() {
@@ -408,6 +651,7 @@ class FireStationController extends ChangeNotifier {
     final sleepingNow = isSleeping;
     if (sleepingNow == _wasSleeping) return;
     _wasSleeping = sleepingNow;
+    _lastTickAt = _clock.now();
 
     if (sleepingNow) {
       _lastSprayAudioAt = null;
@@ -428,6 +672,12 @@ class FireStationController extends ChangeNotifier {
     super.dispose();
   }
 }
+
+double _seconds(Duration duration) =>
+    duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+Duration _duration(double seconds) =>
+    Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
 
 class _TrackedPointer {
   _TrackedPointer({required this.downPosition, this.hotspot})

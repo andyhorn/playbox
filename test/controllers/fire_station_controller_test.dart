@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -38,10 +39,40 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
+class _FixedRandom implements math.Random {
+  _FixedRandom(this.value);
+
+  double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => (value * max).floor().clamp(0, max - 1);
+
+  @override
+  bool nextBool() => value >= 0.5;
+}
+
 extension on FireStationController {
   void tapAt(Offset position) {
     handlePointerDown(1, position);
     handlePointerUp(1, position);
+  }
+}
+
+void _runFor(
+  _FakeClock clock,
+  FireStationController controller,
+  Duration duration, {
+  Duration step = const Duration(milliseconds: 100),
+}) {
+  var remaining = duration;
+  while (remaining > Duration.zero) {
+    final delta = remaining < step ? remaining : step;
+    clock.advance(delta);
+    controller.tick();
+    remaining -= delta;
   }
 }
 
@@ -56,6 +87,7 @@ void main() {
     bool quietMode = false,
     double masterVolume = 1.0,
     bool startSleeping = false,
+    double randomValue = 0.5,
   }) {
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final store = InMemorySettingsStore();
@@ -77,6 +109,7 @@ void main() {
       audio: routedAudio,
       clock: clock,
       parentSettings: parentSettings,
+      random: _FixedRandom(randomValue),
     );
     addTearDown(() {
       controller.dispose();
@@ -89,6 +122,269 @@ void main() {
       parentSettings: parentSettings,
     );
   }
+
+  group('Station Time and Dispatch', () {
+    test('the World opens in Station Time with no Rescue Site, and the first alarm rings about 10 s after entering', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(controller.activeSite, isNull);
+      expect(controller.needBubble, isNull);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 9900));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(subject.audio.played, isEmpty);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 100));
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(controller.activeSite, equals(RescueSiteKind.houseFire));
+    });
+
+    test('Dispatch rings the loud alarm bell, turns the siren on and shows the need bubble over the bay door with a softened crackle', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      _runFor(subject.clock, controller, const Duration(seconds: 10));
+
+      expect(controller.isSirenOn, isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        containsAll([
+          (SoundCue.stationAlarmBell, SoundIntensity.loudAlert),
+          (SoundCue.fireCrackle, SoundIntensity.standard),
+        ]),
+      );
+      final bubble = controller.needBubble!;
+      expect(bubble.site, equals(RescueSiteKind.houseFire));
+      final bay = FireStationController.bayRect;
+      expect(bubble.position.dx, inInclusiveRange(bay.left, bay.right));
+      expect(bubble.position.dy, lessThan(bay.top));
+      expect(
+        effects.map((e) => e.type),
+        contains(FireStationEffectType.needBubbleShow),
+      );
+    });
+
+    test(
+      'the alarm keeps waiting in Dispatch after a long time with no tap',
+      () {
+        final subject = createSubject();
+        final controller = subject.controller;
+
+        _runFor(subject.clock, controller, const Duration(seconds: 10));
+        _runFor(
+          subject.clock,
+          controller,
+          const Duration(minutes: 10),
+          step: const Duration(seconds: 1),
+        );
+
+        expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+        expect(controller.isSirenOn, isTrue);
+        expect(
+          controller.truckPosition,
+          equals(FireStationController.defaultTruckPosition),
+        );
+        expect(controller.needBubble, isNotNull);
+      },
+    );
+
+    test(
+      'in Quiet Mode the alarm bell is muted and the beacon lights still flash',
+      () {
+        final subject = createSubject(quietMode: true);
+        final controller = subject.controller;
+
+        _runFor(subject.clock, controller, const Duration(seconds: 10));
+
+        expect(controller.isSirenOn, isTrue);
+        expect(
+          subject.audio.played.map((e) => e.cue),
+          isNot(contains(SoundCue.stationAlarmBell)),
+        );
+        expect(
+          subject.audio.played.map((e) => e.cue),
+          contains(SoundCue.fireCrackle),
+        );
+      },
+    );
+  });
+
+  void ringAlarm(({FireStationController controller, _FakeClock clock}) s) {
+    _runFor(s.clock, s.controller, FireStationController.firstVisitAlarmDelay);
+    expect(s.controller.rescuePhase, equals(RescuePhase.dispatch));
+  }
+
+  void sendTruck(({FireStationController controller, _FakeClock clock}) s) {
+    ringAlarm(s);
+    s.controller.tapAt(s.controller.truckPosition);
+    expect(s.controller.rescuePhase, equals(RescuePhase.journey));
+  }
+
+  void driveToSite(({FireStationController controller, _FakeClock clock}) s) {
+    sendTruck(s);
+    _runFor(s.clock, s.controller, const Duration(seconds: 8));
+    expect(s.controller.rescuePhase, equals(RescuePhase.rescueSite));
+  }
+
+  ({FireStationController controller, _FakeClock clock}) scene(
+    ({
+      FireStationController controller,
+      _RecordingAudioPort audio,
+      _FakeClock clock,
+      ParentSettingsController parentSettings,
+    })
+    subject,
+  ) => (controller: subject.controller, clock: subject.clock);
+
+  group('Journey', () {
+    test(
+      'a truck tap during Station Time honks and does not send the truck',
+      () {
+        final subject = createSubject();
+        final controller = subject.controller;
+
+        controller.tapAt(controller.truckPosition);
+
+        expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+        expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
+      },
+    );
+
+    test('a truck tap during Dispatch sends the truck out without honking, with the siren on and the wheels spinning', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      ringAlarm(scene(subject));
+      subject.audio.played.clear();
+
+      controller.tapAt(controller.truckPosition);
+
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(controller.isSirenOn, isTrue);
+      expect(controller.isTruckDriving, isTrue);
+      expect(controller.isTruckFacingRight, isTrue);
+      expect(controller.needBubble, isNull);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckHorn)),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.fireTruckSiren, SoundIntensity.loudAlert)),
+      );
+      expect(
+        effects.map((e) => e.type),
+        isNot(contains(FireStationEffectType.fireTruckHonk)),
+      );
+    });
+
+    test('the truck drives itself right while the camera follows it about a third of the way in, and a truck tap honks', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      sendTruck(scene(subject));
+      final start = controller.truckPosition;
+
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+
+      final moved = controller.truckPosition;
+      expect(moved.dx, greaterThan(start.dx + 500));
+      expect(moved.dy, equals(start.dy));
+      final view = controller.cameraView;
+      final fromLeft = (moved.dx - view.left) / view.width;
+      expect(fromLeft, inInclusiveRange(0.3, 0.4));
+
+      subject.audio.played.clear();
+      controller.tapAt(controller.truckPosition);
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
+    });
+
+    test('after about 7 s of plain driving the truck reaches the house fire, and the siren turns off', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      sendTruck(scene(subject));
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 6800));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(controller.isSirenOn, isTrue);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 400));
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(controller.activeSite, equals(RescueSiteKind.houseFire));
+      expect(controller.isSirenOn, isFalse);
+      expect(controller.isTruckDriving, isFalse);
+      expect(
+        controller.truckPosition,
+        equals(FireStationController.siteTruckPosition),
+      );
+    });
+
+    test('the camera holds still on the Rescue Site, which shows the truck and the house', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveToSite(scene(subject));
+      final view = controller.cameraView;
+
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+
+      expect(controller.cameraView, equals(view));
+      expect(view.expandToInclude(controller.truckHitRect), equals(view));
+      expect(
+        view.expandToInclude(FireStationController.houseRect),
+        equals(view),
+      );
+      final world = Offset.zero & FireStationController.worldSize;
+      expect(world.expandToInclude(view), equals(world));
+    });
+
+    test(
+      'in Quiet Mode the siren is muted and the beacon lights still flash',
+      () {
+        final subject = createSubject(quietMode: true);
+        final controller = subject.controller;
+        sendTruck(scene(subject));
+        _runFor(subject.clock, controller, const Duration(seconds: 3));
+
+        expect(controller.isSirenOn, isTrue);
+        expect(
+          subject.audio.played.map((e) => e.cue),
+          isNot(contains(SoundCue.fireTruckSiren)),
+        );
+      },
+    );
+
+    test('the stream sprays from the nozzle on the moving truck', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      sendTruck(scene(subject));
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      final nozzleBefore = controller.nozzlePosition;
+      final sky = controller.cameraView.topLeft + const Offset(700, 150);
+
+      controller.handlePointerDown(4, sky);
+      final stream = effects.lastWhere(
+        (e) => e.type == FireStationEffectType.waterStream,
+      );
+      expect(stream.position, equals(nozzleBefore));
+      expect(stream.targetPosition, equals(sky));
+
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+      final cameraShift = controller.nozzlePosition.dx - nozzleBefore.dx;
+      expect(cameraShift, greaterThan(100));
+      expect(controller.streamTarget, equals(sky.translate(cameraShift, 0)));
+      controller.handlePointerUp(4, sky);
+    });
+  });
 
   test('tapping the parked Fire Truck honks once with the horn, softened but not muted in Quiet Mode', () {
     final subject = createSubject(masterVolume: 0.6);
