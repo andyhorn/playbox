@@ -780,6 +780,137 @@ void main() {
     }
   });
 
+  group('Station Time play', () {
+    void parkDusty(({FireStationController controller, _FakeClock clock}) s) {
+      putOutHouseFire(s);
+      s.controller.tapAt(fireStationEmptyGrass);
+      _runFor(
+        s.clock,
+        s.controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+      expect(s.controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(s.controller.truckDirt, equals(1.0));
+    }
+
+    void holdStreamOn(FireStationController controller, Offset target) {
+      controller.handlePointerDown(8, fireStationEmptyGrass);
+      controller.handlePointerMove(8, target);
+    }
+
+    test('spraying the parked, dusty truck washes it clean step by step, and the sparkle and chime fire once at 0', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      parkDusty(scene(subject));
+      subject.audio.played.clear();
+      effects.clear();
+      List<SoundCue> chimes() => [
+        for (final played in subject.audio.played)
+          if (played.cue == SoundCue.washSparkleChime) played.cue,
+      ];
+
+      holdStreamOn(controller, controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(milliseconds: 800));
+      expect(controller.truckDirt, equals(0.75));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 1500));
+      expect(controller.truckDirt, equals(0.25));
+      expect(chimes(), isEmpty);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 800));
+      expect(controller.truckDirt, equals(0.0));
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+      controller.handlePointerUp(8, controller.truckPosition);
+
+      expect(controller.truckDirt, equals(0.0));
+      expect(chimes(), hasLength(1));
+      expect(
+        subject.audio.played
+            .firstWhere((e) => e.cue == SoundCue.washSparkleChime)
+            .intensity,
+        equals(SoundIntensity.standard),
+      );
+      final sparkles = effects.where(
+        (e) => e.type == FireStationEffectType.washSparkle,
+      );
+      expect(sparkles, hasLength(1));
+      expect(sparkles.single.position, equals(controller.truckPosition));
+    });
+
+    test(
+      'spray elsewhere does not wash the truck, and washing is never required',
+      () {
+        final subject = createSubject();
+        final controller = subject.controller;
+        parkDusty(scene(subject));
+
+        holdStreamOn(controller, fireStationEmptySky);
+        _runFor(subject.clock, controller, const Duration(seconds: 5));
+        controller.handlePointerUp(8, fireStationEmptySky);
+        expect(controller.truckDirt, equals(1.0));
+
+        _runFor(subject.clock, controller, const Duration(seconds: 40));
+        expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      },
+    );
+
+    test('spraying the truck while it is already clean plays no sparkle', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      holdStreamOn(controller, controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(seconds: 4));
+
+      expect(controller.truckDirt, equals(0.0));
+      expect(
+        effects.map((e) => e.type),
+        isNot(contains(FireStationEffectType.washSparkle)),
+      );
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.washSparkleChime)),
+      );
+    });
+
+    test('the next Rescue parks the washed truck with its dirt at 1 again', () {
+      final subject = createSubject(randomValue: 0.0);
+      final controller = subject.controller;
+      parkDusty(scene(subject));
+      holdStreamOn(controller, controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      controller.handlePointerUp(8, controller.truckPosition);
+      expect(controller.truckDirt, equals(0.5));
+
+      _runFor(subject.clock, controller, const Duration(seconds: 20));
+      parkDusty(scene(subject));
+      holdStreamOn(controller, controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(milliseconds: 700));
+      controller.handlePointerUp(8, controller.truckPosition);
+
+      expect(controller.truckDirt, equals(1.0));
+    });
+
+    test('the wash sparkle chime plays softened in Quiet Mode', () {
+      final subject = createSubject(quietMode: true);
+      final controller = subject.controller;
+      parkDusty(scene(subject));
+      subject.audio.played.clear();
+
+      holdStreamOn(controller, controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(seconds: 4));
+
+      final chime = subject.audio.played.singleWhere(
+        (e) => e.cue == SoundCue.washSparkleChime,
+      );
+      expect(chime.volume, closeTo(RoutedAudioPort.quietModeScale, 0.001));
+    });
+  });
+
   group('Wind-Down freezes the Rescue', () {
     test('no alarm rings while Wind-Down is on, and the Station Time timer carries on from where it froze', () {
       final subject = createSubject();

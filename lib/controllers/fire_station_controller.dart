@@ -26,6 +26,9 @@ enum FireStationEffectType {
   /// The hydrant splashes a little fountain.
   hydrantFountain,
 
+  /// The washed Fire Truck sparkles clean.
+  washSparkle,
+
   /// The need bubble appears, at Dispatch over the bay door and again over
   /// the Rescue Site.
   needBubbleShow,
@@ -251,6 +254,15 @@ class FireStationController extends ChangeNotifier {
   /// How often the help nudge repeats once it has started.
   static const Duration helpNudgeInterval = Duration(seconds: 4);
 
+  /// How long the stream must cover the dusty truck to wash away one
+  /// [washDirtStep] of dust.
+  static const Duration washStepDuration = Duration(milliseconds: 750);
+
+  /// How much dust one [washStepDuration] of spray washes away. It matches
+  /// the truck art's dust steps, so the truck looks clean when the sparkle
+  /// plays.
+  static const double washDirtStep = 0.25;
+
   /// How long the truck takes to drive home from the Rescue Site.
   static const Duration returnDriveDuration = Duration(seconds: 7);
 
@@ -277,6 +289,7 @@ class FireStationController extends ChangeNotifier {
   bool _truckFacingRight = true;
   bool _truckParkedHome = true;
   double _truckDirt = 0;
+  Duration _washSprayed = Duration.zero;
   List<HouseFlame> _houseFlames = const [];
   Duration _sinceHelp = Duration.zero;
   Duration _nextNudgeAt = helpNudgeDelay;
@@ -616,6 +629,34 @@ class FireStationController extends ChangeNotifier {
     final cameraBefore = cameraTarget;
     _advanceRescue(elapsed);
     _keepStreamUnderFinger(cameraTarget - cameraBefore);
+    _washTruck(elapsed);
+  }
+
+  bool get _isTruckParkedForWashing =>
+      _phase == RescuePhase.stationTime || _phase == RescuePhase.dispatch;
+
+  void _washTruck(Duration elapsed) {
+    final target = _streamTarget;
+    if (target == null || _truckDirt == 0 || !_isTruckParkedForWashing) return;
+    if (!truckHitRect.contains(target)) return;
+    _washSprayed += elapsed;
+    while (_washSprayed >= washStepDuration && _truckDirt > 0) {
+      _washSprayed -= washStepDuration;
+      _truckDirt = math.max(0, _truckDirt - washDirtStep);
+    }
+    if (_truckDirt == 0) _sparkleClean();
+    notifyListeners();
+  }
+
+  void _sparkleClean() {
+    _audio.play(SoundCue.washSparkleChime, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.washSparkle,
+        position: truckPosition,
+        subdued: isQuietMode,
+      ),
+    );
   }
 
   // A held finger stays still on the screen while the camera moves, so the
@@ -773,6 +814,7 @@ class FireStationController extends ChangeNotifier {
     _truckFacingRight = true;
     _truckParkedHome = true;
     _truckDirt = 1;
+    _washSprayed = Duration.zero;
     _houseFlames = const [];
     _phaseElapsed = Duration.zero;
     _audio.play(

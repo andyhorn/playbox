@@ -275,6 +275,13 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.7,
           ),
         );
+      case FireStationEffectType.washSparkle:
+        world.add(
+          stage.createFloatingStarParticles(
+            origin: event.position,
+            count: event.subdued ? 4 : 9,
+          ),
+        );
       case FireStationEffectType.needBubbleShow:
         _needBubble.popIn();
       case FireStationEffectType.helpNudge:
