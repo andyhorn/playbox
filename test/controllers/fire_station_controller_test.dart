@@ -950,17 +950,36 @@ void main() {
     });
   });
 
-  void putOutHouseFire(
+  void finishRescueSite(
     ({FireStationController controller, _FakeClock clock}) s,
   ) {
     driveToSite(s);
-    final flames = s.controller.houseFlames.map((f) => f.position).toList();
-    for (final flame in flames) {
-      sprayFor(s, flame, const Duration(milliseconds: 1600));
+    switch (s.controller.activeSite!) {
+      case RescueSiteKind.houseFire:
+        final flames = s.controller.houseFlames.map((f) => f.position);
+        for (final flame in flames.toList()) {
+          sprayFor(s, flame, const Duration(milliseconds: 1600));
+        }
+      case RescueSiteKind.catTree:
+        for (var tap = 0; tap < FireStationController.ladderSteps; tap++) {
+          s.controller.tapAt(s.controller.ladderHitRect.center);
+        }
+        _runFor(
+          s.clock,
+          s.controller,
+          FireStationController.kittenClimbDownDuration,
+        );
     }
     expect(s.controller.rescuePhase, equals(RescuePhase.returnHome));
     _runFor(s.clock, s.controller, FireStationController.rescueeCheerDuration);
     expect(s.controller.isTruckDriving, isTrue);
+  }
+
+  void putOutHouseFire(
+    ({FireStationController controller, _FakeClock clock}) s,
+  ) {
+    finishRescueSite(s);
+    expect(s.controller.activeSite, equals(RescueSiteKind.houseFire));
   }
 
   group('Return', () {
@@ -1123,7 +1142,7 @@ void main() {
 
   group('Station Time play', () {
     void parkDusty(({FireStationController controller, _FakeClock clock}) s) {
-      putOutHouseFire(s);
+      finishRescueSite(s);
       s.controller.tapAt(fireStationEmptyGrass);
       _runFor(
         s.clock,
@@ -2250,5 +2269,428 @@ void main() {
       expect(controller.rescuee!.pose, equals(RescueePose.sleeping));
       expect(controller.rescuePhase, equals(RescuePhase.returnHome));
     });
+  });
+
+  group('Rescue Site: the cat tree', () {
+    var arrivalCues = <({SoundCue cue, SoundIntensity intensity, double volume})>[];
+
+    ({
+      FireStationController controller,
+      _RecordingAudioPort audio,
+      _FakeClock clock,
+      ParentSettingsController parentSettings,
+    })
+    arriveAtCatTree({bool quietMode = false}) {
+      final subject = createSubject(
+        firstSite: RescueSiteKind.catTree,
+        quietMode: quietMode,
+      );
+      sendTruck(scene(subject));
+      subject.audio.played.clear();
+      for (var i = 0; i < 100; i++) {
+        if (subject.controller.rescuePhase == RescuePhase.rescueSite) break;
+        _runTappingRoadStops(
+          subject.clock,
+          subject.controller,
+          const Duration(milliseconds: 100),
+        );
+      }
+      expect(subject.controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(subject.controller.activeSite, equals(RescueSiteKind.catTree));
+      arrivalCues = subject.audio.played
+          .where((e) => e.cue != SoundCue.fireTruckSiren)
+          .toList();
+      subject.audio.played.clear();
+      return subject;
+    }
+
+    test('at Dispatch the bubble over the bay door shows the cat tree and plays the meow, not the crackle', () {
+      final subject = createSubject(firstSite: RescueSiteKind.catTree);
+      final controller = subject.controller;
+
+      ringAlarm(scene(subject));
+
+      final bubble = controller.needBubble!;
+      expect(bubble.site, equals(RescueSiteKind.catTree));
+      expect(
+        bubble.position,
+        equals(FireStationController.bayNeedBubblePosition),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.catMeow, SoundIntensity.standard)),
+      );
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireCrackle)),
+      );
+    });
+
+    test('on arrival the kitten waits on the branch under the need bubble, which meows, with the ladder down and no flames', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+
+      final kitten = controller.rescuee!;
+      expect(kitten.kind, equals(RescueeKind.kitten));
+      expect(kitten.pose, equals(RescueePose.waiting));
+      expect(
+        kitten.position,
+        equals(FireStationController.catTreeBranchRescueePosition),
+      );
+      final branch = FireStationController.catTreeBranchRect;
+      expect(kitten.position.dy, lessThan(branch.top));
+      expect(
+        kitten.position.dx,
+        inInclusiveRange(branch.left, branch.right),
+      );
+      final bubble = controller.needBubble!;
+      expect(bubble.site, equals(RescueSiteKind.catTree));
+      expect(bubble.position.dx, closeTo(kitten.position.dx, 40));
+      expect(bubble.position.dy, lessThan(kitten.position.dy - 100));
+      expect(controller.cameraView.contains(bubble.position), isTrue);
+      expect(
+        arrivalCues.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.catMeow, SoundIntensity.standard)),
+      );
+      expect(
+        arrivalCues.map((e) => e.cue),
+        isNot(contains(SoundCue.bearCubVoice)),
+      );
+      expect(controller.ladderLift, equals(0.0));
+      expect(controller.houseFlames, isEmpty);
+    });
+
+    test('each tap on the ladder raises it one step with the ladder sound, and never sprays', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      final ladder = controller.ladderHitRect.center;
+
+      controller.tapAt(ladder);
+
+      expect(controller.ladderLift, closeTo(1 / 3, 1e-9));
+      expect(controller.streamTarget, isNull);
+      expect(
+        effects.map((e) => e.type),
+        isNot(contains(FireStationEffectType.waterStream)),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        equals([(SoundCue.fireTruckLadder, SoundIntensity.standard)]),
+      );
+
+      controller.tapAt(controller.ladderHitRect.center);
+      expect(controller.ladderLift, closeTo(2 / 3, 1e-9));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.fireTruckLadder, SoundCue.fireTruckLadder]),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(controller.needBubble, isNotNull);
+    });
+
+    test('about three taps reach the branch, and only then is the site done', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      expect(FireStationController.ladderSteps, equals(3));
+
+      for (var tap = 1; tap <= 2; tap++) {
+        controller.tapAt(controller.ladderHitRect.center);
+        _runFor(subject.clock, controller, const Duration(seconds: 1));
+        expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+        expect(
+          FireStationController.catTreeBranchRect.contains(
+            controller.ladderTip,
+          ),
+          isFalse,
+        );
+      }
+
+      controller.tapAt(controller.ladderHitRect.center);
+
+      expect(controller.ladderLift, equals(1.0));
+      expect(
+        FireStationController.catTreeBranchRect.contains(controller.ladderTip),
+        isTrue,
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+    });
+
+    test('a drag that starts on the ladder raises it with the finger, plays the ladder sound as it rises, and never sprays', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      final start = controller.ladderHitRect.center;
+      final travel = FireStationController.ladderDragTravel;
+
+      controller.handlePointerDown(3, start);
+      final afterTouch = controller.ladderLift;
+      controller.handlePointerMove(3, start.translate(0, -travel * 0.5));
+      expect(controller.ladderLift, closeTo(0.5, 1e-9));
+      expect(controller.ladderLift, greaterThan(afterTouch));
+      controller.handlePointerMove(3, start.translate(0, -travel * 0.4));
+      expect(controller.ladderLift, closeTo(0.5, 1e-9));
+      controller.handlePointerMove(3, start.translate(80, -travel * 0.9));
+      expect(controller.ladderLift, closeTo(0.9, 1e-9));
+      expect(controller.streamTarget, isNull);
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.fireTruckLadder, SoundCue.fireTruckLadder]),
+      );
+
+      controller.handlePointerMove(3, start.translate(0, -travel * 1.5));
+      controller.handlePointerUp(3, start.translate(0, -travel * 1.5));
+
+      expect(controller.ladderLift, equals(1.0));
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.waterSpray)),
+      );
+    });
+
+    test('a drag that starts off the ladder sprays as usual, from the sky or from the truck body', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      final sky = controller.cameraView.topLeft + const Offset(300, 150);
+
+      controller.tapAt(sky);
+      expect(subject.audio.played.last.cue, equals(SoundCue.waterSpray));
+
+      final body = controller.truckPosition.translate(0, 60);
+      expect(controller.ladderHitRect.contains(body), isFalse);
+      controller.handlePointerDown(4, body);
+      controller.handlePointerMove(4, body.translate(0, -60));
+      expect(controller.streamTarget, equals(body.translate(0, -60)));
+      controller.handlePointerUp(4, body.translate(0, -60));
+
+      expect(controller.ladderLift, equals(0.0));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckLadder)),
+      );
+    });
+
+    test('after about 5 s with no helping the bubble pulses with a meow and keeps repeating, raising the ladder resets it, and nothing finishes the job', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      int nudges() => effects
+          .where((e) => e.type == FireStationEffectType.helpNudge)
+          .length;
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 4800));
+      expect(nudges(), equals(0));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 400));
+      expect(nudges(), equals(1));
+      expect(
+        effects
+            .lastWhere((e) => e.type == FireStationEffectType.helpNudge)
+            .position,
+        equals(controller.needBubble!.position),
+      );
+      expect(subject.audio.played.last.cue, equals(SoundCue.catMeow));
+      _runFor(subject.clock, controller, const Duration(seconds: 12));
+      expect(nudges(), greaterThanOrEqualTo(3));
+
+      controller.tapAt(controller.ladderHitRect.center);
+      final afterHelp = nudges();
+      _runFor(subject.clock, controller, const Duration(milliseconds: 4800));
+      expect(nudges(), equals(afterHelp));
+
+      _runFor(
+        subject.clock,
+        controller,
+        const Duration(minutes: 5),
+        step: const Duration(seconds: 1),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(controller.ladderLift, closeTo(1 / 3, 1e-9));
+      expect(controller.needBubble, isNotNull);
+    });
+
+    test('at the house fire a touch where the ladder is does not raise it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveToSite(scene(subject));
+
+      controller.tapAt(controller.ladderHitRect.center);
+
+      expect(controller.ladderLift, equals(0.0));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckLadder)),
+      );
+    });
+
+    test('when the ladder touches the branch the kitten slides down it by itself, then the bubble pops and the kitten cheers with hearts, with no second job', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      final bubble = controller.needBubble!;
+
+      for (var tap = 0; tap < FireStationController.ladderSteps; tap++) {
+        controller.tapAt(controller.ladderHitRect.center);
+      }
+      subject.audio.played.clear();
+
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(controller.rescuee!.kind, equals(RescueeKind.kitten));
+      expect(
+        controller.rescuee!.position,
+        equals(FireStationController.catTreeBranchRescueePosition),
+      );
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.kittenClimbDownDuration ~/ 2,
+      );
+      final sliding = controller.rescuee!.position;
+      expect(
+        sliding.dx,
+        inExclusiveRange(
+          FireStationController.catTreeLadderFootRescueePosition.dx,
+          FireStationController.catTreeBranchRescueePosition.dx,
+        ),
+      );
+      expect(
+        sliding.dy,
+        inExclusiveRange(
+          FireStationController.catTreeBranchRescueePosition.dy,
+          FireStationController.catTreeLadderFootRescueePosition.dy,
+        ),
+      );
+      controller.tapAt(controller.ladderHitRect.center);
+      expect(controller.ladderLift, equals(1.0));
+      expect(controller.needBubble, isNotNull);
+      expect(subject.audio.played, isEmpty);
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.kittenClimbDownDuration ~/ 2,
+      );
+
+      final kitten = controller.rescuee!;
+      expect(kitten.pose, equals(RescueePose.cheer));
+      expect(
+        kitten.position,
+        equals(FireStationController.catTreeLadderFootRescueePosition),
+      );
+      expect(controller.needBubble, isNull);
+      final pop = effects.singleWhere(
+        (e) => e.type == FireStationEffectType.needBubblePop,
+      );
+      expect(pop.position, equals(bubble.position));
+      final hearts = effects.singleWhere(
+        (e) => e.type == FireStationEffectType.rescueeHearts,
+      );
+      expect(hearts.position, equals(kitten.position));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        containsAll([SoundCue.shapeHintPop, SoundCue.rescueeCheer]),
+      );
+      expect(
+        effects.map((e) => e.type),
+        isNot(contains(FireStationEffectType.helpNudge)),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(controller.isTruckDriving, isFalse);
+    });
+
+    test('after the cheer the kitten rides home as the kitten rider with the ladder lowered, then waves goodbye with a meow and walks home', () {
+      final subject = createSubject(firstSite: RescueSiteKind.catTree);
+      final controller = subject.controller;
+      final riders = <TruckRider>{};
+      controller.addListener(() => riders.add(controller.truckRider));
+
+      finishRescueSite(scene(subject));
+
+      expect(controller.truckRider, equals(TruckRider.kitten));
+      expect(controller.rescuee, isNull);
+      expect(controller.ladderLift, equals(0.0));
+      expect(controller.isTruckFacingRight, isFalse);
+
+      subject.audio.played.clear();
+      controller.tapAt(fireStationEmptyGrass);
+      expect(controller.truckRider, equals(TruckRider.kitten));
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+      final kitten = controller.rescuee!;
+      expect(kitten.kind, equals(RescueeKind.kitten));
+      expect(kitten.pose, equals(RescueePose.wave));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        contains(SoundCue.catMeow),
+      );
+      expect(controller.truckRider, equals(TruckRider.none));
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWaveDuration,
+      );
+      expect(controller.rescuee!.pose, equals(RescueePose.walk));
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWalkDuration,
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(riders, equals({TruckRider.none, TruckRider.kitten}));
+    });
+
+    test('during Wind-Down the kitten sleeps on the branch', () {
+      final subject = arriveAtCatTree();
+      final controller = subject.controller;
+
+      subject.parentSettings.triggerWindDownNow();
+
+      expect(controller.rescuee!.pose, equals(RescueePose.sleeping));
+      controller.tapAt(controller.ladderHitRect.center);
+      expect(controller.ladderLift, equals(0.0));
+    });
+  });
+
+  test('the Rescue Sites take turns through a visit', () {
+    final subject = createSubject(firstSite: RescueSiteKind.catTree);
+    final controller = subject.controller;
+    final sites = <RescueSiteKind>[];
+
+    for (var rescue = 0; rescue < 3; rescue++) {
+      finishRescueSite(scene(subject));
+      sites.add(controller.activeSite!);
+      controller.tapAt(fireStationEmptyGrass);
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration + _rescueeGoodbye,
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.betweenRescuesMaxWait -
+            FireStationController.firstVisitAlarmDelay,
+      );
+    }
+
+    expect(
+      sites,
+      equals([
+        RescueSiteKind.catTree,
+        RescueSiteKind.houseFire,
+        RescueSiteKind.catTree,
+      ]),
+    );
   });
 }

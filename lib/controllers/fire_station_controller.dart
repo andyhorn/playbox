@@ -337,6 +337,16 @@ class FireStationController extends ChangeNotifier {
   // The mouth of `NozzleTip` in the 260×154 `FireTruck` artboard.
   static const Offset _nozzleArtFraction = Offset(0.895, 0.071);
 
+  // The `Ladder` node's pivot and rail length in the `FireTruck` artboard,
+  // and its rotation in the `ladder6` pose at full lift.
+  static const Offset _ladderPivotArt = Offset(30, 28);
+  static const double _ladderLengthArt = 130;
+  static const double _ladderFullLiftRadians = 0.4537856055185257;
+
+  // Covers the ladder from down to fully raised, with room for a finger, and
+  // stops at the top of the truck's body.
+  static const Rect _ladderTouchArt = Rect.fromLTRB(14, -44, 168, 44);
+
   /// How long the first Station Time of a visit lasts before the alarm.
   static const Duration firstVisitAlarmDelay = Duration(seconds: 10);
 
@@ -394,6 +404,34 @@ class FireStationController extends ChangeNotifier {
 
   /// Where the need bubble shows over the house.
   static const Offset houseNeedBubblePosition = Offset(4480, 290);
+
+  /// The branch the kitten waits on at the cat tree. The ladder's tip reaches
+  /// it at full lift.
+  static const Rect catTreeBranchRect = Rect.fromLTRB(3900, 494, 4200, 524);
+
+  /// The trunk of the cat tree, standing on the road's verge behind the
+  /// truck.
+  static const Rect catTreeTrunkRect = Rect.fromLTRB(4170, 300, 4240, 800);
+
+  /// Where the kitten stands on the branch, at the ladder's tip.
+  static const Offset catTreeBranchRescueePosition = Offset(3950, 410);
+
+  /// Where the need bubble shows over the kitten on the branch.
+  static const Offset catTreeNeedBubblePosition = Offset(3950, 215);
+
+  /// Where the kitten stands once it has slid down the ladder, at the
+  /// ladder's foot on the truck's roof.
+  static const Offset catTreeLadderFootRescueePosition = Offset(3745, 513);
+
+  /// How many taps on the ladder raise it from down to the branch.
+  static const int ladderSteps = 3;
+
+  /// How far up, in World pixels, a drag on the ladder travels to raise it
+  /// from down to the branch.
+  static const double ladderDragTravel = 200;
+
+  /// How long the kitten takes to climb onto the ladder and slide down it.
+  static const Duration kittenClimbDownDuration = Duration(seconds: 2);
 
   /// How long the stream must cover a flame, in total, to put it out.
   static const Duration flameSprayDuration = Duration(milliseconds: 1500);
@@ -465,6 +503,7 @@ class FireStationController extends ChangeNotifier {
   bool _truckFacingRight = true;
   _ReturnStep _returnStep = _ReturnStep.cheer;
   double _truckDirt = 0;
+  double _ladderLift = 0;
   Duration _washSprayed = Duration.zero;
   bool _isBayDoorOpen = true;
   List<HouseFlame> _houseFlames = const [];
@@ -515,24 +554,49 @@ class FireStationController extends ChangeNotifier {
 
   /// Water nozzle on the Fire Truck roof, placed on the truck art as it is
   /// fitted into [truckSize] and mirrored when the truck faces left.
-  Offset get nozzlePosition {
+  Offset get nozzlePosition => _truckArtToWorld(
+    Offset(
+      _nozzleArtFraction.dx * _truckArtSize.width,
+      _nozzleArtFraction.dy * _truckArtSize.height,
+    ),
+  );
+
+  /// Where the tip of the Fire Truck's ladder is in World space at its
+  /// current lift.
+  Offset get ladderTip {
+    final angle = _ladderFullLiftRadians * _ladderLift;
+    final tipArt =
+        _ladderPivotArt +
+        Offset(math.cos(angle), -math.sin(angle)) * _ladderLengthArt;
+    return _truckArtToWorld(tipArt);
+  }
+
+  /// The ladder's touch area in World space, covering it from down to fully
+  /// raised. Only the cat tree's ladder answers a touch here.
+  Rect get ladderHitRect => Rect.fromPoints(
+    _truckArtToWorld(_ladderTouchArt.topLeft),
+    _truckArtToWorld(_ladderTouchArt.bottomRight),
+  );
+
+  static const Size _truckArtSize = Size(260, 154);
+
+  // Maps a point in the `FireTruck` artboard onto the truck art as it is
+  // fitted into [truckSize], mirrored when the truck faces left.
+  Offset _truckArtToWorld(Offset artPoint) {
     final artWidth = math.min(
       truckSize.width,
       truckSize.height * _truckArtAspect,
     );
-    final artHeight = artWidth / _truckArtAspect;
+    final scale = artWidth / _truckArtSize.width;
     final art = Rect.fromCenter(
       center: truckPosition,
       width: artWidth,
-      height: artHeight,
+      height: _truckArtSize.height * scale,
     );
     final fromLeft = _truckFacingRight
-        ? _nozzleArtFraction.dx
-        : 1 - _nozzleArtFraction.dx;
-    return Offset(
-      art.left + art.width * fromLeft,
-      art.top + art.height * _nozzleArtFraction.dy,
-    );
+        ? artPoint.dx
+        : _truckArtSize.width - artPoint.dx;
+    return Offset(art.left + fromLeft * scale, art.top + artPoint.dy * scale);
   }
 
   /// The Fire Truck's touch area: its display box plus a little padding.
@@ -587,7 +651,7 @@ class FireStationController extends ChangeNotifier {
   bool get isTruckFacingRight => _truckFacingRight;
 
   /// How far the Fire Truck's ladder is raised, from 0 (down) to 1 (up).
-  double get ladderLift => 0;
+  double get ladderLift => _ladderLift;
 
   /// How dusty the Fire Truck is, from 0 (clean) to 1 (dusty). It is clean
   /// on entering the World and parks dusty after every Rescue.
@@ -628,12 +692,20 @@ class FireStationController extends ChangeNotifier {
         RescuePhase.stationTime || RescuePhase.dispatch => null,
         RescuePhase.journey || RescuePhase.rescueSite => (
           pose: RescueePose.waiting,
-          position: houseWindowRescueePosition,
+          position: _waitingPosition,
         ),
         RescuePhase.returnHome => switch (_returnStep) {
+          _ReturnStep.climbDown => (
+            pose: RescueePose.walk,
+            position: Offset.lerp(
+              catTreeBranchRescueePosition,
+              catTreeLadderFootRescueePosition,
+              _seconds(_phaseElapsed) / _seconds(kittenClimbDownDuration),
+            )!,
+          ),
           _ReturnStep.cheer => (
             pose: RescueePose.cheer,
-            position: houseWindowRescueePosition,
+            position: _cheerPosition,
           ),
           _ReturnStep.drive || _ReturnStep.celebrate => null,
           _ReturnStep.wave => (
@@ -650,6 +722,16 @@ class FireStationController extends ChangeNotifier {
           ),
         },
       };
+
+  Offset get _waitingPosition => switch (_activeSite!) {
+    RescueSiteKind.houseFire => houseWindowRescueePosition,
+    RescueSiteKind.catTree => catTreeBranchRescueePosition,
+  };
+
+  Offset get _cheerPosition => switch (_activeSite!) {
+    RescueSiteKind.houseFire => houseWindowRescueePosition,
+    RescueSiteKind.catTree => catTreeLadderFootRescueePosition,
+  };
 
   RescueeKind _rescueeKindFor(RescueSiteKind site) => switch (site) {
     RescueSiteKind.houseFire => RescueeKind.bearCub,
@@ -690,6 +772,14 @@ class FireStationController extends ChangeNotifier {
       return;
     }
 
+    if (_isLadderLive && ladderHitRect.contains(position)) {
+      _pointers[pointer] = _TrackedPointer(
+        downPosition: position,
+        ladderLiftAtDown: _ladderLift,
+      );
+      _raiseLadderTo(_nextLadderStep);
+      return;
+    }
     final now = _clock.now();
     if (isTruckHit(position)) {
       _pointers[pointer] = _TrackedPointer(downPosition: position);
@@ -785,6 +875,13 @@ class FireStationController extends ChangeNotifier {
   void handlePointerMove(int pointer, Offset position) {
     final tracked = _pointers[pointer];
     if (tracked == null || tracked.consumed) return;
+    final ladderLiftAtDown = tracked.ladderLiftAtDown;
+    if (ladderLiftAtDown != null) {
+      final raisedBy =
+          (tracked.downPosition.dy - position.dy) / ladderDragTravel;
+      _raiseLadderTo(ladderLiftAtDown + raisedBy);
+      return;
+    }
     final now = _clock.now();
 
     if (!tracked.isStreaming) {
@@ -1070,15 +1167,30 @@ class FireStationController extends ChangeNotifier {
   void _arriveAtSite() {
     _enterPhase(RescuePhase.rescueSite);
     _roadStops = const [];
-    _houseFlames = [
-      for (final position in houseFlamePositions) HouseFlame._(position),
-    ];
     _sinceHelp = Duration.zero;
     _nextNudgeAt = helpNudgeDelay;
-    _showNeedBubble(houseNeedBubblePosition);
-    _audio.play(SoundCue.bearCubVoice, intensity: SoundIntensity.standard);
+    final site = _activeSite!;
+    switch (site) {
+      case RescueSiteKind.houseFire:
+        _houseFlames = [
+          for (final position in houseFlamePositions) HouseFlame._(position),
+        ];
+        _showNeedBubble(houseNeedBubblePosition);
+      case RescueSiteKind.catTree:
+        _showNeedBubble(catTreeNeedBubblePosition);
+    }
+    final voice = _rescueeVoiceFor(_rescueeKindFor(site));
+    // The kitten's voice is the cat tree's need meow, so one meow does both.
+    if (voice != _needCueFor(site)) {
+      _audio.play(voice, intensity: SoundIntensity.standard);
+    }
     notifyListeners();
   }
+
+  SoundCue _rescueeVoiceFor(RescueeKind kind) => switch (kind) {
+    RescueeKind.bearCub => SoundCue.bearCubVoice,
+    RescueeKind.kitten => SoundCue.catMeow,
+  };
 
   Duration _advanceRescueSite(Duration elapsed) {
     _phaseElapsed += elapsed;
@@ -1117,6 +1229,31 @@ class FireStationController extends ChangeNotifier {
     );
   }
 
+  bool get _isLadderLive =>
+      _phase == RescuePhase.rescueSite &&
+      _activeSite == RescueSiteKind.catTree;
+
+  // A small allowance keeps a lift that is exactly on a step, after floating
+  // point, counted as that step.
+  int _ladderStepOf(double lift) => (lift * ladderSteps + 1e-9).floor();
+
+  double get _nextLadderStep => (_ladderStepOf(_ladderLift) + 1) / ladderSteps;
+
+  void _raiseLadderTo(double lift) {
+    if (!_isLadderLive) return;
+    final raised = math.min(1.0, lift);
+    if (raised <= _ladderLift) return;
+    final crossesStep = _ladderStepOf(raised) > _ladderStepOf(_ladderLift);
+    _ladderLift = raised;
+    _sinceHelp = Duration.zero;
+    _nextNudgeAt = helpNudgeDelay;
+    if (crossesStep) {
+      _audio.play(SoundCue.fireTruckLadder, intensity: SoundIntensity.standard);
+    }
+    if (_ladderLift >= 1) _finishSite();
+    notifyListeners();
+  }
+
   void _nudge() {
     _nextNudgeAt = _sinceHelp + helpNudgeInterval;
     final bubble = _needBubble!;
@@ -1131,6 +1268,16 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _finishSite() {
+    _enterPhase(RescuePhase.returnHome);
+    switch (_activeSite!) {
+      case RescueSiteKind.houseFire:
+        _popBubbleAndCheer();
+      case RescueSiteKind.catTree:
+        _startReturnStep(_ReturnStep.climbDown);
+    }
+  }
+
+  void _popBubbleAndCheer() {
     final bubble = _needBubble!;
     _needBubble = null;
     _effectsController.add(
@@ -1141,7 +1288,6 @@ class FireStationController extends ChangeNotifier {
       ),
     );
     _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
-    _enterPhase(RescuePhase.returnHome);
     _startReturnStep(_ReturnStep.cheer);
     _audio.play(SoundCue.rescueeCheer, intensity: SoundIntensity.standard);
     _effectsController.add(
@@ -1168,6 +1314,7 @@ class FireStationController extends ChangeNotifier {
 
   void _startDriveHome() {
     _truckFacingRight = false;
+    _ladderLift = 0;
     _startReturnStep(_ReturnStep.drive);
   }
 
@@ -1178,6 +1325,7 @@ class FireStationController extends ChangeNotifier {
   Duration _advanceReturn(Duration elapsed) {
     _phaseElapsed += elapsed;
     return switch (_returnStep) {
+      _ReturnStep.climbDown => _advanceClimbDown(),
       _ReturnStep.cheer => _advanceReturnStep(
         rescueeCheerDuration,
         _startDriveHome,
@@ -1192,9 +1340,21 @@ class FireStationController extends ChangeNotifier {
     };
   }
 
+  Duration _advanceClimbDown() {
+    final overrun = _advanceReturnStep(
+      kittenClimbDownDuration,
+      _popBubbleAndCheer,
+    );
+    notifyListeners();
+    return overrun;
+  }
+
   void _startGoodbye() {
     _startReturnStep(_ReturnStep.wave);
-    _audio.play(SoundCue.bearCubVoice, intensity: SoundIntensity.standard);
+    _audio.play(
+      _rescueeVoiceFor(_rescueeKindFor(_activeSite!)),
+      intensity: SoundIntensity.standard,
+    );
   }
 
   Duration _advanceWalkHome() {
@@ -1353,16 +1513,21 @@ double _seconds(Duration duration) =>
 Duration _duration(double seconds) =>
     Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
 
-enum _ReturnStep { cheer, drive, celebrate, wave, walk }
+enum _ReturnStep { climbDown, cheer, drive, celebrate, wave, walk }
 
 class _TrackedPointer {
   _TrackedPointer({
     required this.downPosition,
     this.hotspot,
     this.consumed = false,
+    this.ladderLiftAtDown,
   }) : sprayExempt = hotspot;
 
   final Offset downPosition;
+
+  /// The ladder's lift when this touch landed on it, or null when it landed
+  /// elsewhere. A ladder touch only works the ladder and never sprays.
+  final double? ladderLiftAtDown;
 
   /// Whether this touch was used up by something else, such as skipping the
   /// drive home, so it never turns into a stream.
