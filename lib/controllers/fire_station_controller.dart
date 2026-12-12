@@ -245,7 +245,7 @@ enum RescueePose {
   /// Walking home after the goodbye.
   walk,
 
-  /// Asleep at Night.
+  /// Asleep during Wind-Down.
   sleeping,
 }
 

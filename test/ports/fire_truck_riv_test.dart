@@ -84,7 +84,13 @@ void main() {
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     expect(png!.lengthInBytes, greaterThan(500));
 
+    // Each rider gets its own freshly loaded truck advanced by the same time,
+    // so the idle bob cannot make the renders differ on its own.
     Future<List<int>> pixelsWithRider(TruckRider rider) async {
+      final loaded = await port.load(contract);
+      final binding = loaded!.binding;
+      final component = loaded.component;
+      addTearDown(binding.dispose);
       binding
         ..setBool('isSleeping', false)
         ..setBool('isSirenOn', false)

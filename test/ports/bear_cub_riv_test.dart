@@ -77,6 +77,38 @@ void main() {
       final image = await recorder.endRecording().toImage(150, 190);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       expect(png!.lengthInBytes, greaterThan(500));
+
+      // Each pose gets its own freshly loaded cub advanced by the same time,
+      // so only the pose can make the renders differ.
+      Future<List<int>> pixelsInPose(RescueePose pose) async {
+        final loaded = await port.load(contract);
+        final binding = loaded!.binding;
+        final component = loaded.component;
+        addTearDown(binding.dispose);
+        binding
+          ..setBool('isSleeping', false)
+          ..setString('pose', pose.name)
+          ..apply();
+        component.update(0.5);
+        final recorder = ui.PictureRecorder();
+        component.render(ui.Canvas(recorder));
+        final image = await recorder.endRecording().toImage(150, 190);
+        final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        return rgba!.buffer.asUint8List();
+      }
+
+      final renders = {
+        for (final pose in RescueePose.values) pose: await pixelsInPose(pose),
+      };
+      for (final a in RescueePose.values) {
+        for (final b in RescueePose.values.where((b) => b.index > a.index)) {
+          expect(
+            renders[a],
+            isNot(equals(renders[b])),
+            reason: 'pose ${a.name} and pose ${b.name} must look different',
+          );
+        }
+      }
     },
   );
 }

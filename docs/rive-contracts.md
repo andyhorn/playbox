@@ -115,7 +115,7 @@ How the poses play:
 How the bear cub file is laid out:
 - The `Pose` layer goes from Any State to each pose's looping timeline when `pose` equals that pose's name. A transition to the state that is already playing does not restart it.
 - The `Sleep` layer switches between `awake` and `asleep`, which key every fill, on `isSleeping`. `asleep` dims each fill by the `#7B8CA8` modulate.
-- At Night the controller sends both `pose` `sleeping` and `isSleeping` `true`.
+- During Wind-Down the controller sends both `pose` `sleeping` and `isSleeping` `true`.
 - The cub is front-facing, so it needs no `facingRight`.
 
 ### Excavator: wired, no file yet
