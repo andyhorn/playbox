@@ -875,22 +875,10 @@ class FireStationController extends ChangeNotifier {
     switch (hotspot.kind) {
       case StationHotspotKind.cloud:
         _playHotspotCue(SoundCue.cloudPuff);
-        _effectsController.add(
-          FireStationEffectEvent(
-            type: FireStationEffectType.cloudPuff,
-            position: hotspot.position,
-            subdued: isQuietMode,
-          ),
-        );
+        _emit(FireStationEffectType.cloudPuff, hotspot.position);
       case StationHotspotKind.hydrant:
         _playHotspotCue(SoundCue.hydrantSplash);
-        _effectsController.add(
-          FireStationEffectEvent(
-            type: FireStationEffectType.hydrantFountain,
-            position: hotspot.position,
-            subdued: isQuietMode,
-          ),
-        );
+        _emit(FireStationEffectType.hydrantFountain, hotspot.position);
       case StationHotspotKind.stationDog:
         _playHotspotCue(SoundCue.dogBark);
       case StationHotspotKind.bayDoor:
@@ -1059,13 +1047,7 @@ class FireStationController extends ChangeNotifier {
 
   void _sparkleClean() {
     _audio.play(SoundCue.washSparkleChime, intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.washSparkle,
-        position: truckPosition,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.washSparkle, truckPosition);
   }
 
   // A held finger stays still on the screen while the camera moves, so the
@@ -1135,13 +1117,7 @@ class FireStationController extends ChangeNotifier {
       ),
     };
     _audio.play(cue, intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: reaction,
-        position: stop.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(reaction, stop.position);
     notifyListeners();
   }
 
@@ -1194,13 +1170,7 @@ class FireStationController extends ChangeNotifier {
     stop._nextNudgeAt = stop._truckWaited + helpNudgeInterval;
     stop._state = RoadStopState.nudging;
     _audio.play(SoundCue.trafficConeBeep, intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.roadStopNudge,
-        position: stop.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.roadStopNudge, stop.position);
   }
 
   void _soundSiren() {
@@ -1211,8 +1181,7 @@ class FireStationController extends ChangeNotifier {
   void _arriveAtSite() {
     _enterPhase(_RescueStage.rescueSite);
     _roadStops = const [];
-    _sinceHelp = Duration.zero;
-    _nextNudgeAt = helpNudgeDelay;
+    _restartHelpNudge();
     final site = _activeSite!;
     _nextSite = switch (site) {
       RescueSiteKind.houseFire => RescueSiteKind.catTree,
@@ -1264,17 +1233,10 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _sprayFlame(HouseFlame flame, Duration elapsed) {
-    _sinceHelp = Duration.zero;
-    _nextNudgeAt = helpNudgeDelay;
+    _restartHelpNudge();
     flame._sprayed += elapsed;
     if (!flame.isOut) return;
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.flameOut,
-        position: flame.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.flameOut, flame.position);
   }
 
   bool get _isLadderLive =>
@@ -1293,8 +1255,7 @@ class FireStationController extends ChangeNotifier {
     if (raised <= _ladderLift) return;
     final crossesStep = _ladderStepOf(raised) > _ladderStepOf(_ladderLift);
     _ladderLift = raised;
-    _sinceHelp = Duration.zero;
-    _nextNudgeAt = helpNudgeDelay;
+    _restartHelpNudge();
     if (crossesStep) {
       _audio.play(SoundCue.fireTruckLadder, intensity: SoundIntensity.standard);
     }
@@ -1302,17 +1263,16 @@ class FireStationController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _restartHelpNudge() {
+    _sinceHelp = Duration.zero;
+    _nextNudgeAt = helpNudgeDelay;
+  }
+
   void _nudge() {
     _nextNudgeAt = _sinceHelp + helpNudgeInterval;
     final bubble = _needBubble!;
     _audio.play(_needCueFor(bubble.site), intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.helpNudge,
-        position: bubble.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.helpNudge, bubble.position);
   }
 
   void _finishSite() {
@@ -1328,23 +1288,11 @@ class FireStationController extends ChangeNotifier {
   void _popBubbleAndCheer() {
     final bubble = _needBubble!;
     _needBubble = null;
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.needBubblePop,
-        position: bubble.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.needBubblePop, bubble.position);
     _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
     _startReturnStep(_ReturnStep.cheer);
     _audio.play(SoundCue.rescueeCheer, intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.rescueeHearts,
-        position: rescuee!.position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.rescueeHearts, rescuee!.position);
   }
 
   void _startReturnStep(_ReturnStep step) {
@@ -1435,13 +1383,7 @@ class FireStationController extends ChangeNotifier {
       SoundCue.celebrationFanfare,
       intensity: SoundIntensity.standard,
     );
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.parkingCelebration,
-        position: truckPosition,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.parkingCelebration, truckPosition);
     notifyListeners();
   }
 
@@ -1500,32 +1442,30 @@ class FireStationController extends ChangeNotifier {
       return;
     }
     _audio.play(SoundCue.stationBellTap, intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.needBubblePulse,
-        position: _needBubble!.position,
-        subdued: true,
-      ),
-    );
+    _emit(FireStationEffectType.needBubblePulse, _needBubble!.position);
   }
 
   void _showNeedBubble(Offset position) {
     final site = _activeSite!;
     _needBubble = NeedBubble(site: site, position: position);
     _audio.play(_needCueFor(site), intensity: SoundIntensity.standard);
-    _effectsController.add(
-      FireStationEffectEvent(
-        type: FireStationEffectType.needBubbleShow,
-        position: position,
-        subdued: isQuietMode,
-      ),
-    );
+    _emit(FireStationEffectType.needBubbleShow, position);
   }
 
   SoundCue _needCueFor(RescueSiteKind site) => switch (site) {
     RescueSiteKind.houseFire => SoundCue.fireCrackle,
     RescueSiteKind.catTree => SoundCue.catMeow,
   };
+
+  void _emit(FireStationEffectType type, Offset position) {
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: type,
+        position: position,
+        subdued: isQuietMode,
+      ),
+    );
+  }
 
   void _enterPhase(_RescueStage phase) {
     _phase = phase;
