@@ -309,6 +309,20 @@ class FireStationController extends ChangeNotifier {
   /// the cab and the truck drives home.
   static const Duration rescueeCheerDuration = Duration(seconds: 2);
 
+  /// Where the rescuee stands to wave goodbye, just off the parked truck's
+  /// front bumper.
+  static const Offset rescueeGoodbyePosition = Offset(830, 705);
+
+  /// Where the rescuee's walk home ends, just past the right edge of the
+  /// station view.
+  static const Offset rescueeWalkEndPosition = Offset(1460, 705);
+
+  /// How long the rescuee waves goodbye beside the parked truck.
+  static const Duration rescueeWaveDuration = Duration(seconds: 2);
+
+  /// How long the rescuee takes to walk home off the screen.
+  static const Duration rescueeWalkDuration = Duration(seconds: 3);
+
   /// How long the truck takes to drive home from the Rescue Site.
   static const Duration returnDriveDuration = Duration(seconds: 7);
 
@@ -468,14 +482,14 @@ class FireStationController extends ChangeNotifier {
   }
 
   /// The rescuee standing in the World, or null when none shows, including
-  /// while it rides in the cab.
+  /// while it rides in the cab. It sleeps during Wind-Down.
   Rescuee? get rescuee {
     final site = _activeSite;
     final placement = site == null ? null : _rescueePlacement;
     if (site == null || placement == null) return null;
     return Rescuee(
       kind: _rescueeKindFor(site),
-      pose: placement.pose,
+      pose: isSleeping ? RescueePose.sleeping : placement.pose,
       position: placement.position,
     );
   }
@@ -493,6 +507,18 @@ class FireStationController extends ChangeNotifier {
             position: houseWindowRescueePosition,
           ),
           _ReturnStep.drive || _ReturnStep.celebrate => null,
+          _ReturnStep.wave => (
+            pose: RescueePose.wave,
+            position: rescueeGoodbyePosition,
+          ),
+          _ReturnStep.walk => (
+            pose: RescueePose.walk,
+            position: Offset.lerp(
+              rescueeGoodbyePosition,
+              rescueeWalkEndPosition,
+              _seconds(_phaseElapsed) / _seconds(rescueeWalkDuration),
+            )!,
+          ),
         },
       };
 
@@ -890,7 +916,23 @@ class FireStationController extends ChangeNotifier {
       ),
       _ReturnStep.drive => _advanceDriveHome(elapsed),
       _ReturnStep.celebrate => _advanceCelebration(elapsed),
+      _ReturnStep.wave => _advanceReturnStep(
+        rescueeWaveDuration,
+        () => _startReturnStep(_ReturnStep.walk),
+      ),
+      _ReturnStep.walk => _advanceWalkHome(),
     };
+  }
+
+  void _startGoodbye() {
+    _startReturnStep(_ReturnStep.wave);
+    _audio.play(SoundCue.bearCubVoice, intensity: SoundIntensity.standard);
+  }
+
+  Duration _advanceWalkHome() {
+    final overrun = _advanceReturnStep(rescueeWalkDuration, _startStationTime);
+    if (_phase == RescuePhase.returnHome) notifyListeners();
+    return overrun;
   }
 
   Duration _advanceDriveHome(Duration elapsed) {
@@ -929,7 +971,7 @@ class FireStationController extends ChangeNotifier {
   Duration _advanceCelebration(Duration elapsed) {
     final overrun = _phaseElapsed - parkingCelebrationDuration;
     if (overrun < Duration.zero) return Duration.zero;
-    _startStationTime();
+    _startGoodbye();
     return overrun;
   }
 
@@ -1036,7 +1078,7 @@ double _seconds(Duration duration) =>
 Duration _duration(double seconds) =>
     Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
 
-enum _ReturnStep { cheer, drive, celebrate }
+enum _ReturnStep { cheer, drive, celebrate, wave, walk }
 
 class _TrackedPointer {
   _TrackedPointer({

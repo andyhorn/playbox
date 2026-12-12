@@ -76,6 +76,10 @@ void _runFor(
   }
 }
 
+final Duration _rescueeGoodbye =
+    FireStationController.rescueeWaveDuration +
+    FireStationController.rescueeWalkDuration;
+
 void main() {
   ({
     FireStationController controller,
@@ -684,7 +688,7 @@ void main() {
       _runFor(
         subject.clock,
         controller,
-        FireStationController.parkingCelebrationDuration,
+        FireStationController.parkingCelebrationDuration + _rescueeGoodbye,
       );
       expect(controller.rescuePhase, equals(RescuePhase.stationTime));
       expect(controller.activeSite, isNull);
@@ -750,8 +754,9 @@ void main() {
             const Duration(milliseconds: 100),
       );
       expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(controller.rescuee, isNull);
       _runFor(subject.clock, controller, const Duration(milliseconds: 100));
-      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(controller.rescuee!.pose, equals(RescueePose.wave));
     });
 
     for (final (randomValue, wait) in [(0.0, 20), (0.5, 30), (0.99, 40)]) {
@@ -765,7 +770,7 @@ void main() {
           _runFor(
             subject.clock,
             controller,
-            FireStationController.parkingCelebrationDuration,
+            FireStationController.parkingCelebrationDuration + _rescueeGoodbye,
           );
           expect(controller.rescuePhase, equals(RescuePhase.stationTime));
 
@@ -884,6 +889,7 @@ void main() {
 
     putOutHouseFire(scene(subject));
     _runFor(subject.clock, controller, const Duration(seconds: 12));
+    _runFor(subject.clock, controller, _rescueeGoodbye);
     _runFor(subject.clock, controller, const Duration(seconds: 20));
 
     expect(
@@ -1356,6 +1362,159 @@ void main() {
             .subdued,
         isTrue,
       );
+    });
+
+    void parkAndCelebrateFromSite(
+      ({FireStationController controller, _FakeClock clock}) s,
+    ) {
+      final flames = s.controller.houseFlames.map((f) => f.position).toList();
+      for (final flame in flames) {
+        sprayFor(s, flame, const Duration(milliseconds: 1600));
+      }
+      _runFor(
+        s.clock,
+        s.controller,
+        FireStationController.rescueeCheerDuration,
+      );
+      _runFor(s.clock, s.controller, FireStationController.returnDriveDuration);
+      expect(s.controller.isTruckDriving, isFalse);
+      expect(s.controller.truckRider, equals(TruckRider.bearCub));
+      expect(s.controller.rescuee, isNull);
+      _runFor(
+        s.clock,
+        s.controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+    }
+
+    void parkAndCelebrate(
+      ({FireStationController controller, _FakeClock clock}) s,
+    ) {
+      driveToSite(s);
+      parkAndCelebrateFromSite(s);
+    }
+
+    test('after the parking celebration the cub hops off beside the truck and waves goodbye with its voice', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      putOutHouseFire(scene(subject));
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.returnDriveDuration,
+      );
+      subject.audio.played.clear();
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+
+      final cub = controller.rescuee!;
+      expect(cub.pose, equals(RescueePose.wave));
+      expect(controller.truckRider, equals(TruckRider.none));
+      expect(cub.position.dx, greaterThan(controller.truckHitRect.right));
+      expect(controller.cameraView.contains(cub.position), isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        equals([(SoundCue.bearCubVoice, SoundIntensity.standard)]),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+    });
+
+    test('after waving the cub walks home off the screen, and only then Station Time and its 20–40 s timer start', () {
+      final subject = createSubject(randomValue: 0.0);
+      final controller = subject.controller;
+      parkAndCelebrate(scene(subject));
+      final waveSpot = controller.rescuee!.position;
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWaveDuration,
+      );
+      expect(controller.rescuee!.pose, equals(RescueePose.walk));
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+      final walking = controller.rescuee!;
+      expect(walking.pose, equals(RescueePose.walk));
+      expect(walking.position.dx, greaterThan(waveSpot.dx));
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWalkDuration -
+            const Duration(seconds: 1) -
+            const Duration(milliseconds: 300),
+      );
+      final lastStep = controller.rescuee!;
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 300));
+
+      expect(
+        lastStep.position.dx - FireStationController.rescueeSize.width / 2,
+        greaterThan(controller.cameraView.right - 60),
+      );
+      expect(controller.rescuee, isNull);
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.betweenRescuesMinWait -
+            const Duration(milliseconds: 500),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+    });
+
+    test('after a Return skip the goodbye still plays in full', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      putOutHouseFire(scene(subject));
+      controller.tapAt(fireStationEmptyGrass);
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+      expect(controller.rescuee!.pose, equals(RescueePose.wave));
+
+      controller.tapAt(fireStationEmptyGrass);
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWaveDuration,
+      );
+      expect(controller.rescuee!.pose, equals(RescueePose.walk));
+      controller.tapAt(fireStationEmptyGrass);
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.rescueeWalkDuration -
+            const Duration(milliseconds: 100),
+      );
+      expect(controller.rescuee!.pose, equals(RescueePose.walk));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 100));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+    });
+
+    test('during Wind-Down the cub sleeps, in the window and at its goodbye, and wakes back to its pose', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveToSite(scene(subject));
+
+      subject.parentSettings.triggerWindDownNow();
+      expect(controller.rescuee!.pose, equals(RescueePose.sleeping));
+      subject.parentSettings.wakeUp();
+      expect(controller.rescuee!.pose, equals(RescueePose.waiting));
+
+      parkAndCelebrateFromSite(scene(subject));
+      expect(controller.rescuee!.pose, equals(RescueePose.wave));
+      subject.parentSettings.triggerWindDownNow();
+      _runFor(subject.clock, controller, const Duration(seconds: 30));
+      expect(controller.rescuee!.pose, equals(RescueePose.sleeping));
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
     });
   });
 }
