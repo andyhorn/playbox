@@ -8,9 +8,11 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/fire_station_rescue.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
+import 'package:playbox/flame/fire_station_station_play.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
@@ -81,6 +83,18 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     hotspot: controller.hotspots.singleWhere(
       (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
     ),
+    nightness: () => _fade.nightness,
+  );
+  late final StationDogComponent _stationDog = StationDogComponent(
+    hotspot: _stationHotspot(StationHotspotKind.stationDog),
+    nightness: () => _fade.nightness,
+  );
+  late final StationBellComponent _bell = StationBellComponent(
+    hotspot: _stationHotspot(StationHotspotKind.bell),
+    nightness: () => _fade.nightness,
+  );
+  late final BayDoorComponent _bayDoor = BayDoorComponent(
+    isOpen: () => controller.isBayDoorOpen,
     nightness: () => _fade.nightness,
   );
   RiveActorSlot<PositionComponent>? _truckSlot;
@@ -154,6 +168,9 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       RescueHouseComponent(nightness: nightness),
       ..._cloudLayers,
       _hydrant,
+      _bayDoor,
+      _stationDog,
+      _bell,
       truckSlot,
       _waterStreamArc,
       _needBubble,
@@ -163,6 +180,9 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     controller.addListener(_syncSleepState);
     unawaited(preloadSprites());
   }
+
+  Hotspot<StationHotspotKind> _stationHotspot(StationHotspotKind kind) =>
+      controller.hotspots.singleWhere((hotspot) => hotspot.kind == kind);
 
   /// The slot drawing the Fire Truck, for tests. The truck is Rive-only, so
   /// its fallback is an empty placeholder.
@@ -281,6 +301,13 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             color: const Color(0xFF81D4FA),
             count: event.subdued ? 8 : 16,
             lifespan: 0.7,
+          ),
+        );
+      case FireStationEffectType.washSparkle:
+        world.add(
+          stage.createFloatingStarParticles(
+            origin: event.position,
+            count: event.subdued ? 4 : 9,
           ),
         );
       case FireStationEffectType.needBubbleShow:

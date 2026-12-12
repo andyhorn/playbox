@@ -66,6 +66,14 @@ enum SoundCue {
 
   /// A rescued character's cheer.
   rescueeCheer,
+  /// The soft tap of the station bell, swung by a tap.
+  stationBellTap,
+
+  /// The station's bay door rolling up or down.
+  bayDoorRoll,
+
+  /// The sparkle-clean chime when the washed Fire Truck reaches clean.
+  washSparkleChime,
 
   /// Dig Site Excavator scoop cue.
   excavatorScoop,

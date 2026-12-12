@@ -11,6 +11,7 @@ import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/fire_station_rescue.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
+import 'package:playbox/flame/fire_station_station_play.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
@@ -182,7 +183,7 @@ void main() {
   );
 
   testWidgets(
-    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, clouds, hydrant, truck, water arc, then need bubble',
+    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -225,7 +226,10 @@ void main() {
           layer.imageFile,
       ], equals(WorldAssets.fireStationClouds));
       expect(hydrant, equals(lastSway + 1));
-      expect(truck, equals(hydrant + 1));
+      expect(indexOfType<BayDoorComponent>(), equals(hydrant + 1));
+      expect(indexOfType<StationDogComponent>(), equals(hydrant + 2));
+      expect(indexOfType<StationBellComponent>(), equals(hydrant + 3));
+      expect(truck, equals(hydrant + 4));
       expect(indexOfType<NeedBubbleComponent>(), equals(truck + 2));
       expect(layers, hasLength(truck + 3));
     },
@@ -840,6 +844,58 @@ void main() {
       expect(hydrant.children.whereType<ScaleEffect>(), isNotEmpty);
       expect(particleCount(), greaterThan(particlesBefore));
       expect(game.isStreamVisible, isFalse);
+    },
+  );
+
+  testWidgets(
+    'a tap on the station dog wags it and a tap on the bell swings it',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      audio.played.clear();
+      final dog = game.world.children.whereType<StationDogComponent>().single;
+      final bell = game.world.children.whereType<StationBellComponent>().single;
+
+      await tester.tapAt(_onScreen(game, dog.hotspot.position));
+      await tester.tapAt(_onScreen(game, bell.hotspot.position));
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.dogBark, SoundCue.stationBellTap]),
+      );
+      expect(dog.isWagging, isTrue);
+      expect(bell.children.whereType<RotateEffect>(), isNotEmpty);
+      expect(game.isStreamVisible, isFalse);
+
+      await _pumpSeconds(tester, 2);
+      expect(dog.isWagging, isFalse);
+      expect(bell.angle, closeTo(0, 0.001));
+    },
+  );
+
+  testWidgets(
+    'a tap on the bay door rolls its slats down over the doorway, and another rolls them up',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      final door = game.world.children.whereType<BayDoorComponent>().single;
+      final target = _onScreen(game, fireStationBayDoorTarget.center);
+      expect(door.closedFraction, equals(0));
+
+      await tester.tapAt(target);
+      await _playFor(tester, clock, const Duration(seconds: 2));
+      expect(game.controller.isBayDoorOpen, isFalse);
+      expect(door.closedFraction, equals(1));
+
+      await tester.tapAt(target);
+      await _playFor(tester, clock, const Duration(milliseconds: 300));
+      expect(door.closedFraction, inExclusiveRange(0, 1));
+      await _playFor(tester, clock, const Duration(seconds: 2));
+      expect(door.closedFraction, equals(0));
     },
   );
 

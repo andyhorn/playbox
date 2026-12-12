@@ -26,6 +26,9 @@ enum FireStationEffectType {
   /// The hydrant splashes a little fountain.
   hydrantFountain,
 
+  /// The washed Fire Truck sparkles clean.
+  washSparkle,
+
   /// The need bubble appears, at Dispatch over the bay door and again over
   /// the Rescue Site.
   needBubbleShow,
@@ -260,6 +263,14 @@ class FireStationController extends ChangeNotifier {
   /// Longest Station Time between Rescues.
   static const Duration betweenRescuesMaxWait = Duration(seconds: 40);
 
+  /// How long Station Time must have run before a bell tap calls the alarm
+  /// early.
+  static const Duration bellLockout = Duration(seconds: 8);
+
+  /// The volume Hotspot sounds play at while the alarm rings, so they duck
+  /// under it.
+  static const double alarmDuckVolume = 0.5;
+
   /// How often the alarm bell rings again while it waits for a truck tap.
   static const Duration alarmRepeatInterval = Duration(seconds: 4);
 
@@ -323,6 +334,15 @@ class FireStationController extends ChangeNotifier {
   /// How long the rescuee takes to walk home off the screen.
   static const Duration rescueeWalkDuration = Duration(seconds: 3);
 
+  /// How long the stream must cover the dusty truck to wash away one
+  /// [washDirtStep] of dust.
+  static const Duration washStepDuration = Duration(milliseconds: 750);
+
+  /// How much dust one [washStepDuration] of spray washes away. It matches
+  /// the truck art's dust steps, so the truck looks clean when the sparkle
+  /// plays.
+  static const double washDirtStep = 0.25;
+
   /// How long the truck takes to drive home from the Rescue Site.
   static const Duration returnDriveDuration = Duration(seconds: 7);
 
@@ -349,6 +369,8 @@ class FireStationController extends ChangeNotifier {
   bool _truckFacingRight = true;
   _ReturnStep _returnStep = _ReturnStep.cheer;
   double _truckDirt = 0;
+  Duration _washSprayed = Duration.zero;
+  bool _isBayDoorOpen = true;
   List<HouseFlame> _houseFlames = const [];
   Duration _sinceHelp = Duration.zero;
   Duration _nextNudgeAt = helpNudgeDelay;
@@ -467,6 +489,9 @@ class FireStationController extends ChangeNotifier {
   /// How dusty the Fire Truck is, from 0 (clean) to 1 (dusty). It is clean
   /// on entering the World and parks dusty after every Rescue.
   double get truckDirt => _truckDirt;
+
+  /// Whether the station's bay door is rolled up.
+  bool get isBayDoorOpen => _isBayDoorOpen;
 
   /// Who rides in the Fire Truck's cab.
   TruckRider get truckRider {
@@ -603,7 +628,7 @@ class FireStationController extends ChangeNotifier {
   void _reactToHotspot(Hotspot<StationHotspotKind> hotspot) {
     switch (hotspot.kind) {
       case StationHotspotKind.cloud:
-        _audio.play(SoundCue.cloudPuff, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.cloudPuff);
         _effectsController.add(
           FireStationEffectEvent(
             type: FireStationEffectType.cloudPuff,
@@ -612,7 +637,7 @@ class FireStationController extends ChangeNotifier {
           ),
         );
       case StationHotspotKind.hydrant:
-        _audio.play(SoundCue.hydrantSplash, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.hydrantSplash);
         _effectsController.add(
           FireStationEffectEvent(
             type: FireStationEffectType.hydrantFountain,
@@ -620,7 +645,23 @@ class FireStationController extends ChangeNotifier {
             subdued: isQuietMode,
           ),
         );
+      case StationHotspotKind.stationDog:
+        _playHotspotCue(SoundCue.dogBark);
+      case StationHotspotKind.bayDoor:
+        _isBayDoorOpen = !_isBayDoorOpen;
+        _playHotspotCue(SoundCue.bayDoorRoll);
+      case StationHotspotKind.bell:
+        _playHotspotCue(SoundCue.stationBellTap);
+        if (_canBellCallAlarm) _startDispatch();
     }
+  }
+
+  bool get _canBellCallAlarm =>
+      _phase == RescuePhase.stationTime && _phaseElapsed >= bellLockout;
+
+  void _playHotspotCue(SoundCue cue) {
+    final volume = _phase == RescuePhase.dispatch ? alarmDuckVolume : 1.0;
+    _audio.play(cue, intensity: SoundIntensity.standard, volume: volume);
   }
 
   /// Handles a raw canvas pointer move at [position] in World space.
@@ -661,6 +702,7 @@ class FireStationController extends ChangeNotifier {
     }
     final hotspot = _hotspotAt(position);
     if (hotspot == null ||
+        !hotspot.kind.reactsToSpray ||
         hotspot == tracked.sprayExempt ||
         hotspot.isReacting) {
       return;
@@ -744,6 +786,34 @@ class FireStationController extends ChangeNotifier {
     final cameraBefore = cameraTarget;
     _advanceRescue(elapsed);
     _keepStreamUnderFinger(cameraTarget - cameraBefore);
+    _washTruck(elapsed);
+  }
+
+  bool get _isTruckParkedForWashing =>
+      _phase == RescuePhase.stationTime || _phase == RescuePhase.dispatch;
+
+  void _washTruck(Duration elapsed) {
+    final target = _streamTarget;
+    if (target == null || _truckDirt == 0 || !_isTruckParkedForWashing) return;
+    if (!truckHitRect.contains(target)) return;
+    _washSprayed += elapsed;
+    while (_washSprayed >= washStepDuration && _truckDirt > 0) {
+      _washSprayed -= washStepDuration;
+      _truckDirt = math.max(0, _truckDirt - washDirtStep);
+    }
+    if (_truckDirt == 0) _sparkleClean();
+    notifyListeners();
+  }
+
+  void _sparkleClean() {
+    _audio.play(SoundCue.washSparkleChime, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.washSparkle,
+        position: truckPosition,
+        subdued: isQuietMode,
+      ),
+    );
   }
 
   // A held finger stays still on the screen while the camera moves, so the
@@ -952,6 +1022,7 @@ class FireStationController extends ChangeNotifier {
     _truckX = defaultTruckPosition.dx;
     _truckFacingRight = true;
     _truckDirt = 1;
+    _washSprayed = Duration.zero;
     _houseFlames = const [];
     _startReturnStep(_ReturnStep.celebrate);
     _audio.play(
