@@ -326,6 +326,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       case FireStationEffectType.needBubbleShow:
         _needBubble.popIn();
       case FireStationEffectType.helpNudge:
+      case FireStationEffectType.needBubblePulse:
         _needBubble.pulse();
       case FireStationEffectType.needBubblePop:
         world.add(

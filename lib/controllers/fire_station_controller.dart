@@ -37,6 +37,9 @@ enum FireStationEffectType {
   /// The need bubble pops because the Rescue Site's job is done.
   needBubblePop,
 
+  /// The need bubble pulses with each ring of a Quiet Mode alarm.
+  needBubblePulse,
+
   /// A gentle pulse over the need bubble when the child has stopped helping.
   helpNudge,
 
@@ -1455,8 +1458,8 @@ class FireStationController extends ChangeNotifier {
       RescueSiteKind.houseFire => RescueSiteKind.catTree,
       RescueSiteKind.catTree => RescueSiteKind.houseFire,
     };
-    _ringAlarm();
     _showNeedBubble(bayNeedBubblePosition);
+    _ringAlarm();
     notifyListeners();
   }
 
@@ -1470,7 +1473,21 @@ class FireStationController extends ChangeNotifier {
 
   void _ringAlarm() {
     _nextRepeatCueAt = _phaseElapsed + alarmRepeatInterval;
-    _audio.play(SoundCue.stationAlarmBell, intensity: SoundIntensity.loudAlert);
+    if (!isQuietMode) {
+      _audio.play(
+        SoundCue.stationAlarmBell,
+        intensity: SoundIntensity.loudAlert,
+      );
+      return;
+    }
+    _audio.play(SoundCue.stationBellTap, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.needBubblePulse,
+        position: _needBubble!.position,
+        subdued: true,
+      ),
+    );
   }
 
   void _showNeedBubble(Offset position) {

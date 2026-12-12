@@ -11,6 +11,7 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/routed_audio_port.dart';
 import 'package:playbox/ports/settings_store.dart';
+import 'package:playbox/worlds/world_definition.dart';
 
 import '../helpers/fire_station_points.dart';
 
@@ -246,6 +247,87 @@ void main() {
         );
       },
     );
+
+    test('a Quiet Mode Dispatch rings the soft bell tap instead of the alarm bell, pulses the bubble with each ring, and flashes the alarm light', () {
+      final subject = createSubject(quietMode: true);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      List<FireStationEffectType> bubbleCues() => [
+        for (final e in effects)
+          if (e.type == FireStationEffectType.needBubbleShow ||
+              e.type == FireStationEffectType.needBubblePulse)
+            e.type,
+      ];
+      Iterable<(SoundCue, SoundIntensity)> bells() => subject.audio.played
+          .map((e) => (e.cue, e.intensity))
+          .where(
+            (e) =>
+                e.$1 == SoundCue.stationBellTap ||
+                e.$1 == SoundCue.stationAlarmBell,
+          );
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.firstVisitAlarmDelay,
+      );
+
+      expect(controller.isAlarmLightOn, isTrue);
+      expect(controller.isSirenOn, isTrue);
+      expect(
+        bells(),
+        equals([(SoundCue.stationBellTap, SoundIntensity.standard)]),
+      );
+      expect(
+        bubbleCues(),
+        equals([
+          FireStationEffectType.needBubbleShow,
+          FireStationEffectType.needBubblePulse,
+        ]),
+      );
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.alarmRepeatInterval,
+      );
+      expect(bells(), hasLength(2));
+      expect(
+        bubbleCues().where((t) => t == FireStationEffectType.needBubblePulse),
+        hasLength(2),
+      );
+    });
+
+    test('a Dispatch outside Quiet Mode flashes the alarm light and does not pulse the bubble', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      expect(controller.isAlarmLightOn, isFalse);
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.firstVisitAlarmDelay,
+      );
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.alarmRepeatInterval,
+      );
+
+      expect(controller.isAlarmLightOn, isTrue);
+      expect(
+        effects.map((e) => e.type),
+        isNot(contains(FireStationEffectType.needBubblePulse)),
+      );
+
+      controller.tapAt(controller.truckPosition);
+      expect(controller.isAlarmLightOn, isFalse);
+    });
   });
 
   group('Rescue Site order', () {
@@ -2934,6 +3016,56 @@ void main() {
       controller.tapAt(controller.ladderHitRect.center);
       expect(controller.ladderLift, equals(0.0));
     });
+  });
+
+  for (final site in RescueSiteKind.values) {
+    test(
+      'among the cues of a whole Rescue to the ${site.name}, only the siren and the station alarm bell are loud alerts',
+      () {
+        final subject = createSubject(firstSite: site);
+        final controller = subject.controller;
+        controller.tapAt(controller.truckPosition);
+        controller.tapAt(fireStationEmptySky);
+
+        finishRescueSite(scene(subject));
+        _runFor(
+          subject.clock,
+          controller,
+          FireStationController.returnDriveDuration +
+              FireStationController.parkingCelebrationDuration +
+              _rescueeGoodbye,
+        );
+        expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+
+        final loudCues = {
+          for (final played in subject.audio.played)
+            if (played.intensity == SoundIntensity.loudAlert) played.cue,
+        };
+        final cues = subject.audio.played.map((e) => e.cue).toSet();
+        expect(
+          loudCues,
+          equals({SoundCue.fireTruckSiren, SoundCue.stationAlarmBell}),
+        );
+        expect(
+          cues,
+          containsAll([
+            SoundCue.fireTruckHorn,
+            SoundCue.waterSpray,
+            SoundCue.celebrationFanfare,
+            SoundCue.rescueeCheer,
+          ]),
+        );
+      },
+    );
+  }
+
+  test('the World entry sound keeps its loud-alert tag', () {
+    final fireStation = WorldRegistry.allWorlds.singleWhere(
+      (world) => world.id == WorldId.fireStation,
+    );
+
+    expect(fireStation.entrySound, equals(SoundCue.fireStationEntry));
+    expect(fireStation.entrySoundIntensity, equals(SoundIntensity.loudAlert));
   });
 
   test('the Rescue Sites take turns through a visit', () {
