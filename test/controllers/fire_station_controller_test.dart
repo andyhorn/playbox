@@ -780,6 +780,96 @@ void main() {
     }
   });
 
+  group('Wind-Down freezes the Rescue', () {
+    test('no alarm rings while Wind-Down is on, and the Station Time timer carries on from where it froze', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      _runFor(subject.clock, controller, const Duration(seconds: 6));
+
+      subject.parentSettings.triggerWindDownNow();
+      _runFor(subject.clock, controller, const Duration(minutes: 2));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(subject.audio.played, isEmpty);
+
+      subject.parentSettings.wakeUp();
+      _runFor(subject.clock, controller, const Duration(milliseconds: 3900));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 200));
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+    });
+
+    test('the alarm stops repeating and the truck stops moving, and taps give the yawn or chime and the Zzz', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      sendTruck(scene(subject));
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      final frozenAt = controller.truckPosition;
+
+      subject.parentSettings.triggerWindDownNow();
+      subject.audio.played.clear();
+      effects.clear();
+      _runFor(subject.clock, controller, const Duration(seconds: 30));
+
+      expect(controller.truckPosition, equals(frozenAt));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(subject.audio.played, isEmpty);
+
+      controller.tapAt(controller.truckPosition);
+      controller.tapAt(fireStationEmptySky);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.windDownYawn, SoundCue.windDownChime]),
+      );
+      expect(
+        effects.map((e) => e.type),
+        equals([
+          FireStationEffectType.sleepyZzz,
+          FireStationEffectType.sleepyZzz,
+        ]),
+      );
+
+      subject.parentSettings.wakeUp();
+      _runFor(subject.clock, controller, const Duration(milliseconds: 500));
+      expect(controller.truckPosition.dx, greaterThan(frozenAt.dx));
+      expect(controller.truckPosition.dx - frozenAt.dx, lessThan(400));
+    });
+
+    test('flames and help nudges hold still while Wind-Down is on', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveToSite(scene(subject));
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+      effects.clear();
+
+      subject.parentSettings.triggerWindDownNow();
+      _runFor(subject.clock, controller, const Duration(minutes: 1));
+      expect(
+        effects.where((e) => e.type == FireStationEffectType.helpNudge),
+        isEmpty,
+      );
+      expect(controller.houseFlames.every((f) => f.strength == 1.0), isTrue);
+      expect(controller.needBubble, isNotNull);
+
+      subject.parentSettings.wakeUp();
+      _runFor(subject.clock, controller, const Duration(milliseconds: 1800));
+      expect(
+        effects.where((e) => e.type == FireStationEffectType.helpNudge),
+        isEmpty,
+      );
+      _runFor(subject.clock, controller, const Duration(milliseconds: 200));
+      expect(
+        effects.where((e) => e.type == FireStationEffectType.helpNudge),
+        hasLength(1),
+      );
+    });
+  });
+
   test('a whole Rescue runs Station Time, Dispatch, Journey, house fire, Return and back to Station Time', () {
     final subject = createSubject(randomValue: 0.0);
     final controller = subject.controller;
