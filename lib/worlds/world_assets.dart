@@ -40,16 +40,6 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
-  /// Filename relative to [imagePrefix] for the painted Fire Station backdrop.
-  static const String fireStationBackdrop = 'fire_station_backdrop.png';
-
-  /// Flutter asset path for the painted Fire Station backdrop.
-  static const String fireStationBackdropAsset =
-      '$imagePrefix$fireStationBackdrop';
-
-  /// Filename relative to [imagePrefix] for the swaying Fire Station tree layer.
-  static const String fireStationTree = 'fire_station_tree.png';
-
   /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
   static const String fireStationCloud1 = 'fire_station_cloud_1.png';
 
@@ -233,11 +223,8 @@ abstract final class WorldAssets {
     paperGrainAsset,
   ];
 
-  /// Bundled Fire Station image asset paths: sprites, the painted backdrop and
-  /// its sway layers.
+  /// Bundled Fire Station image asset paths: sprites and the drifting clouds.
   static List<String> get fireStationImageAssetPaths => [
-    fireStationBackdropAsset,
-    imageAssetPath(fireStationTree),
     for (final file in fireStationClouds) imageAssetPath(file),
     for (final file in fireStationSpriteFiles) imageAssetPath(file),
   ];

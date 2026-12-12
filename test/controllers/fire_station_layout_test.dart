@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/world_stage_primitives.dart'
     show cloudDriftPixels;
 import 'package:playbox/ports/audio_port.dart';

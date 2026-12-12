@@ -7,7 +7,7 @@ import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
@@ -118,7 +118,10 @@ void main() {
             find.byType(GameWidget<FireStationGame>),
           )
           .game!;
-      expect(game.world.children.whereType<FireStationBackdrop>(), isNotEmpty);
+      expect(
+        game.world.children.whereType<FireStationBuildingComponent>(),
+        isNotEmpty,
+      );
       final truckSlots = game.world.children
           .whereType<RiveActorSlot<FireTruckComponent>>();
       expect(truckSlots, hasLength(1));

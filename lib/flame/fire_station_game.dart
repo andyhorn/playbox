@@ -8,8 +8,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -35,7 +35,8 @@ final List<Offset> _nightStarPositions = stage.stageFractions(const [
 
 const Offset _nightMoonCenter = Offset(0.55, 0.11);
 
-/// Flame 2D canvas rendering the simplified Fire Station World.
+/// Flame 2D canvas onto the Fire Station World: a camera that looks at part of
+/// a World wider than the screen, over still and scrolling sky layers.
 class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Creates a Flame canvas driven by [controller] at the fixed virtual landscape resolution.
   FireStationGame({
@@ -57,8 +58,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Pure-Dart Fire Station simulation controller.
   final FireStationController controller;
 
-  /// Daytime colour behind the painted backdrop: the letterbox fill, and the
-  /// stage fill until the backdrop decodes.
+  /// Daytime colour of the letterbox around the stage.
   final Color skyColor;
 
   /// Supplies Rive files for Actors; the default shows every sprite fallback.
@@ -66,11 +66,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   StreamSubscription<FireStationEffectEvent>? _effectsSubscription;
   final WindDownFade _fade;
-  late final FireStationBackdrop _backdrop = FireStationBackdrop(
-    size: controller.viewportSize,
-    nightness: () => _fade.nightness,
-  );
-  late final List<stage.AmbientSwayComponent> _swayLayers = [
+  Offset? _cameraOverride;
+  late final List<stage.AmbientSwayComponent> _cloudLayers = [
     for (final cloud in fireStationCloudLayers)
       stage.AmbientSwayComponent(
         imageFile: cloud.imageFile,
@@ -81,15 +78,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         phase: cloud.phase,
         driftPixels: stage.cloudDriftPixels,
       ),
-    stage.AmbientSwayComponent(
-      imageFile: WorldAssets.fireStationTree,
-      offset: fireStationTreeOffset,
-      nightness: () => _fade.nightness,
-      tint: fireStationNightTint,
-      period: stage.treeSwaySeconds,
-      swayRadians: stage.treeSwayRadians,
-      pivot: fireStationTreePivot,
-    ),
   ];
   late final StationHydrantComponent _hydrant = StationHydrantComponent(
     hotspot: controller.hotspots.singleWhere(
@@ -97,7 +85,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     ),
     nightness: () => _fade.nightness,
   );
-  late stage.NightSkyComponent _nightSky;
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
 
@@ -107,22 +94,14 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    _followCamera();
     final size = controller.viewportSize;
+    double nightness() => _fade.nightness;
+    double cameraLeft() => camera.visibleWorldRect.left;
 
-    _nightSky = stage.NightSkyComponent(
-      viewportSize: size,
-      opacity: () => _fade.nightness,
-      starPositions: _nightStarPositions,
-      moonCenter: _nightMoonCenter,
-    );
-    final atmosphere = stage.SleepAtmosphereComponent(
-      viewportSize: size,
-      nightness: () => _fade.nightness,
-      starlightRegion: fireStationOpenSky.deflate(12),
-    );
     final truck = FireTruckComponent(
       controller: controller,
-      nightness: () => _fade.nightness,
+      nightness: nightness,
     );
     final truckSlot = RiveActorSlot<FireTruckComponent>(
       port: riveActors,
@@ -139,13 +118,40 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _truckSlot = truckSlot;
     _waterStreamArc = _WaterStreamArcComponent(controller: controller);
 
-    world.add(_backdrop);
-    world.addAll(_swayLayers);
-    world.add(_nightSky);
-    world.add(atmosphere);
-    world.add(_hydrant);
-    world.add(truckSlot);
-    world.add(_waterStreamArc);
+    camera.backdrop.addAll([
+      FireStationSky(size: size, cameraLeft: cameraLeft, nightness: nightness),
+      stage.NightSkyComponent(
+        viewportSize: size,
+        opacity: nightness,
+        starPositions: _nightStarPositions,
+        moonCenter: _nightMoonCenter,
+      ),
+      FireStationFarStrip(
+        size: size,
+        cameraLeft: cameraLeft,
+        nightness: nightness,
+      ),
+      FireStationNearStrip(
+        size: size,
+        cameraLeft: cameraLeft,
+        nightness: nightness,
+      ),
+    ]);
+    camera.viewport.add(
+      stage.SleepAtmosphereComponent(
+        viewportSize: size,
+        nightness: nightness,
+        starlightRegion: fireStationOpenSky.deflate(12),
+      ),
+    );
+    world.addAll([
+      FireStationRoadComponent(nightness: nightness),
+      FireStationBuildingComponent(nightness: nightness),
+      ..._cloudLayers,
+      _hydrant,
+      truckSlot,
+      _waterStreamArc,
+    ]);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
     controller.addListener(_syncSleepState);
@@ -168,11 +174,27 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @visibleForTesting
   Offset? get streamTarget => _waterStreamArc.target;
 
+  /// Centres the camera on World point [target] instead of the controller's
+  /// camera target, so a test can move the camera.
+  @visibleForTesting
+  void moveCameraTo(Offset target) {
+    _cameraOverride = target;
+    _followCamera();
+  }
+
+  void _followCamera() {
+    final target = _cameraOverride ?? controller.cameraTarget;
+    final viewport = controller.viewportSize;
+    camera.viewfinder.position = Vector2(
+      target.dx - viewport.width / 2,
+      target.dy - viewport.height / 2,
+    );
+  }
+
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
-      _backdrop.ensureSpriteLoaded(),
-      for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
+      for (final layer in _cloudLayers) layer.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
       _hydrant.ensureSpriteLoaded(),
     ];
@@ -266,6 +288,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   void update(double dt) {
     _fade.advance(dt);
     controller.tick();
+    _followCamera();
     super.update(dt);
   }
 

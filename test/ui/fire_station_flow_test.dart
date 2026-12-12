@@ -6,10 +6,11 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -120,7 +121,7 @@ Future<void> _settleRiveSwap(WidgetTester tester, FireStationGame game) async {
 
 void main() {
   testWidgets(
-    'entering Fire Station shows the stage with backdrop, Fire Truck, and bundled sprites',
+    'entering Fire Station shows the painted station, road, hydrant, Fire Truck and bundled sprites, with no single-screen backdrop',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -132,12 +133,22 @@ void main() {
       expect(find.byType(HomeButton), findsOneWidget);
 
       expect(
-        game.world.children.whereType<FireStationBackdrop>(),
+        game.world.children.whereType<FireStationBuildingComponent>(),
+        hasLength(1),
+      );
+      expect(
+        game.world.children.whereType<FireStationRoadComponent>(),
         hasLength(1),
       );
       expect(
         game.world.children.whereType<RiveActorSlot<FireTruckComponent>>(),
         hasLength(1),
+      );
+      expect(
+        game.descendants().whereType<SpriteLoader>().map(
+          (loader) => loader.spriteAssetFile,
+        ),
+        isNot(contains('fire_station_backdrop.png')),
       );
 
       await tester.runAsync(() => game.preloadSprites());
@@ -146,7 +157,7 @@ void main() {
       final truck = game.truckSlot.fallback;
       expect(truck.hasSprite, isTrue);
       final swayLayers = game.world.children.whereType<AmbientSwayComponent>();
-      expect(swayLayers, hasLength(5));
+      expect(swayLayers, hasLength(4));
       for (final layer in swayLayers) {
         expect(layer.hasSprite, isTrue, reason: layer.imageFile);
       }
@@ -154,7 +165,7 @@ void main() {
   );
 
   testWidgets(
-    'World layers stack backdrop, sway layers, night sky, atmosphere, hydrant, truck, then water arc',
+    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, clouds, hydrant, truck, then water arc',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -163,65 +174,153 @@ void main() {
       );
       await _settleRiveSwap(tester, game);
 
+      expect(
+        game.camera.backdrop.children.map((layer) => layer.runtimeType),
+        equals([
+          FireStationSky,
+          NightSkyComponent,
+          FireStationFarStrip,
+          FireStationNearStrip,
+        ]),
+      );
+      expect(
+        game.camera.viewport.children.whereType<SleepAtmosphereComponent>(),
+        hasLength(1),
+      );
+
       final layers = game.world.children.toList();
       int indexOfType<T>() => layers.indexWhere((layer) => layer is T);
-      final backdrop = indexOfType<FireStationBackdrop>();
+      final road = indexOfType<FireStationRoadComponent>();
+      final station = indexOfType<FireStationBuildingComponent>();
       final firstSway = indexOfType<AmbientSwayComponent>();
       final lastSway = layers.lastIndexWhere((l) => l is AmbientSwayComponent);
-      final nightSky = indexOfType<NightSkyComponent>();
-      final atmosphere = indexOfType<SleepAtmosphereComponent>();
       final hydrant = indexOfType<StationHydrantComponent>();
       final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
 
-      expect(backdrop, equals(0));
-      expect(firstSway, equals(backdrop + 1));
-      expect(lastSway, equals(firstSway + 4));
-      expect(
-        [
-          for (final layer in layers.whereType<AmbientSwayComponent>())
-            layer.imageFile,
-        ],
-        equals([...WorldAssets.fireStationClouds, WorldAssets.fireStationTree]),
-      );
-      expect(nightSky, equals(lastSway + 1));
-      expect(atmosphere, equals(nightSky + 1));
-      expect(hydrant, equals(atmosphere + 1));
+      expect(road, equals(0));
+      expect(station, equals(road + 1));
+      expect(firstSway, equals(station + 1));
+      expect(lastSway, equals(firstSway + 3));
+      expect([
+        for (final layer in layers.whereType<AmbientSwayComponent>())
+          layer.imageFile,
+      ], equals(WorldAssets.fireStationClouds));
+      expect(hydrant, equals(lastSway + 1));
       expect(truck, equals(hydrant + 1));
       expect(layers, hasLength(truck + 2));
     },
   );
 
+  testWidgets('night stars and moon sit entirely inside the open sky', (
+    tester,
+  ) async {
+    final game = await _enterFireStation(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+    );
+    final nightSky = game.camera.backdrop.children
+        .whereType<NightSkyComponent>()
+        .single;
+
+    expect(nightSky.starCenters, hasLength(10));
+    for (var i = 0; i < nightSky.starCenters.length; i++) {
+      final disk = Rect.fromCircle(
+        center: nightSky.starCenters[i],
+        radius: 4.5,
+      );
+      expect(
+        fireStationOpenSky.contains(disk.topLeft) &&
+            fireStationOpenSky.contains(disk.bottomRight),
+        isTrue,
+        reason: 'star $i at ${nightSky.starCenters[i]} leaves the open sky',
+      );
+    }
+    final moon = Rect.fromCircle(
+      center: nightSky.moonCenterPixels,
+      radius: nightSky.moonRadius,
+    );
+    expect(fireStationOpenSky.contains(moon.topLeft), isTrue);
+    expect(fireStationOpenSky.contains(moon.bottomRight), isTrue);
+  });
+
+  testWidgets('the camera holds still on the station while time passes', (
+    tester,
+  ) async {
+    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+    final game = await _enterFireStation(
+      tester,
+      audio: _FakeAudioPort(),
+      clock: clock,
+    );
+    final station = game.controller.cameraView;
+
+    expect(game.camera.visibleWorldRect, equals(station));
+    for (var i = 0; i < 20; i++) {
+      clock.advance(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(game.camera.visibleWorldRect, equals(station));
+  });
+
   testWidgets(
-    'night stars and moon sit entirely inside the open sky of the backdrop',
+    'when the camera moves, the sky stays still and the far and near strips scroll at two speeds, both slower than the road',
     (tester) async {
       final game = await _enterFireStation(
         tester,
         audio: _FakeAudioPort(),
         clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
       );
-      final nightSky = game.world.children
-          .whereType<NightSkyComponent>()
-          .single;
+      final backdrop = game.camera.backdrop.children;
+      final sky = backdrop.whereType<FireStationSky>().single;
+      final far = backdrop.whereType<FireStationFarStrip>().single;
+      final near = backdrop.whereType<FireStationNearStrip>().single;
+      final roadPoint = Vector2(1200, game.controller.cameraTarget.dy);
+      double roadScreenX() => game.camera.localToGlobal(roadPoint).x;
+      final skyBefore = sky.screenShift;
+      final farBefore = far.screenShift;
+      final nearBefore = near.screenShift;
+      final roadBefore = roadScreenX();
 
-      expect(nightSky.starCenters, hasLength(10));
-      for (var i = 0; i < nightSky.starCenters.length; i++) {
-        final disk = Rect.fromCircle(
-          center: nightSky.starCenters[i],
-          radius: 4.5,
-        );
-        expect(
-          fireStationOpenSky.contains(disk.topLeft) &&
-              fireStationOpenSky.contains(disk.bottomRight),
-          isTrue,
-          reason: 'star $i at ${nightSky.starCenters[i]} leaves the open sky',
-        );
-      }
-      final moon = Rect.fromCircle(
-        center: nightSky.moonCenterPixels,
-        radius: nightSky.moonRadius,
+      game.moveCameraTo(game.controller.cameraTarget + const Offset(600, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final skyMoved = sky.screenShift - skyBefore;
+      final farMoved = far.screenShift - farBefore;
+      final nearMoved = near.screenShift - nearBefore;
+      final roadMoved = roadBefore - roadScreenX();
+      expect(roadMoved, closeTo(600, 0.01));
+      expect(skyMoved, equals(0));
+      expect(farMoved, greaterThan(0));
+      expect(nearMoved, greaterThan(farMoved));
+      expect(roadMoved, greaterThan(nearMoved));
+    },
+  );
+
+  testWidgets(
+    'a real tap on the screen reaches the controller in World coordinates once the camera has moved',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: audio,
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
       );
-      expect(fireStationOpenSky.contains(moon.topLeft), isTrue);
-      expect(fireStationOpenSky.contains(moon.bottomRight), isTrue);
+      const cameraShift = Offset(600, 0);
+      game.moveCameraTo(game.controller.cameraTarget + cameraShift);
+      await tester.pump(const Duration(milliseconds: 16));
+      audio.played.clear();
+      final hydrant = game.controller.hotspots.singleWhere(
+        (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+      );
+      final onScreen = hydrant.position - cameraShift;
+
+      await tester.tapAt(onScreen);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(hydrant.isReacting, isTrue);
+      expect(audio.played.single.cue, equals(SoundCue.hydrantSplash));
+      expect(game.isStreamVisible, isFalse);
     },
   );
 
@@ -234,7 +333,7 @@ void main() {
         audio: _FakeAudioPort(),
         clock: clock,
       );
-      final nightSky = game.world.children
+      final nightSky = game.camera.backdrop.children
           .whereType<NightSkyComponent>()
           .single;
       expect(game.fade.nightness, equals(0));
@@ -251,15 +350,38 @@ void main() {
       await tester.pump();
 
       await _pumpSeconds(tester, 1.25);
-      expect(game.fade.nightness, inExclusiveRange(0, 1));
-      expect(nightSky.opacity!(), equals(game.fade.nightness));
-      final backdrop = game.world.children
-          .whereType<FireStationBackdrop>()
-          .single;
-      expect(backdrop.nightness(), equals(game.fade.nightness));
+      final nightness = game.fade.nightness;
+      expect(nightness, inExclusiveRange(0, 1));
+      expect(nightSky.opacity!(), equals(nightness));
+      for (final layer
+          in game.camera.backdrop.children
+              .whereType<FireStationParallaxLayer>()) {
+        expect(layer.nightness(), equals(nightness));
+      }
+      expect(
+        game.world.children
+            .whereType<FireStationRoadComponent>()
+            .single
+            .nightness(),
+        equals(nightness),
+      );
+      expect(
+        game.world.children
+            .whereType<FireStationBuildingComponent>()
+            .single
+            .nightness(),
+        equals(nightness),
+      );
+      expect(
+        game.world.children
+            .whereType<StationHydrantComponent>()
+            .single
+            .nightness(),
+        equals(nightness),
+      );
       for (final layer
           in game.world.children.whereType<AmbientSwayComponent>()) {
-        expect(layer.nightness(), equals(game.fade.nightness));
+        expect(layer.nightness(), equals(nightness));
       }
 
       await _pumpSeconds(tester, 3);

@@ -56,8 +56,6 @@ void main() {
         'assets/images/home_move_and_go.png',
         'assets/images/fire_truck.png',
         'assets/images/fire_hydrant.png',
-        'assets/images/fire_station_backdrop.png',
-        'assets/images/fire_station_tree.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
         'assets/images/fire_station_cloud_3.png',
@@ -142,7 +140,6 @@ void main() {
 
   test('World backdrops match the 1366x1024 virtual stage', () async {
     for (final backdrop in [
-      WorldAssets.fireStationBackdropAsset,
       WorldAssets.digSiteBackdropAsset,
       WorldAssets.airplaneSkyBackdropAsset,
     ]) {
@@ -311,7 +308,7 @@ void main() {
       final swayLayers = fireGame.world.children
           .whereType<AmbientSwayComponent>()
           .toList();
-      expect(swayLayers, hasLength(5));
+      expect(swayLayers, hasLength(4));
       for (final layer in swayLayers) {
         expect(
           layer.hasSprite,
@@ -320,9 +317,7 @@ void main() {
         );
       }
       final swayLayerFiles = {for (final layer in swayLayers) layer.imageFile};
-      final backdrops = [
-        fireGame.world.children.whereType<PaintedBackdrop>().single,
-      ];
+      final backdrops = <PaintedBackdrop>[];
 
       await tester.pumpWidget(
         PlayboxApp(
