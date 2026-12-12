@@ -83,5 +83,31 @@ void main() {
     final image = await recorder.endRecording().toImage(260, 154);
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     expect(png!.lengthInBytes, greaterThan(500));
+
+    Future<List<int>> pixelsWithRider(TruckRider rider) async {
+      binding
+        ..setBool('isSleeping', false)
+        ..setBool('isSirenOn', false)
+        ..setBool('isDriving', false)
+        ..setBool('facingRight', true)
+        ..setNumber('ladderLift', 0)
+        ..setNumber('dirt', 0)
+        ..setString('rider', rider.name)
+        ..apply();
+      component.update(0.5);
+      final recorder = ui.PictureRecorder();
+      component.render(ui.Canvas(recorder));
+      final image = await recorder.endRecording().toImage(260, 154);
+      final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      return rgba!.buffer.asUint8List();
+    }
+
+    final emptyCab = await pixelsWithRider(TruckRider.none);
+    final bearCubInCab = await pixelsWithRider(TruckRider.bearCub);
+    expect(
+      bearCubInCab,
+      isNot(equals(emptyCab)),
+      reason: 'rider bearCub must draw the bear cub in the cab window',
+    );
   });
 }

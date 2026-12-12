@@ -4,7 +4,7 @@ An **Actor** is any animated figure that can have a Rive slot: the World Toys pl
 
 - When `assets/rive/<actor>.riv` loads and matches its contract, the slot shows the Rive file.
 - Otherwise the slot shows the Actor's existing Flame component: a PNG sprite for the vehicles, and procedural drawing for the runner.
-- The Fire Truck is the exception. It is Rive-only, so its fallback is an empty placeholder and a broken file shows no truck. Its `.riv` contract test runs in `tool/verify.sh` to catch that.
+- The Fire Truck and the rescuees are the exception. They are Rive-only, so their fallback is an empty placeholder and a broken file shows nothing. Their `.riv` contract tests run in `tool/verify.sh` to catch that.
 
 This document is the authoring contract for those files. The code mirrors it in the `RiveActorContract` type (`lib/ports/rive_actor_port.dart`) and the `RiveActorContracts` catalog (`lib/ports/rive_actor_contracts.dart`).
 
@@ -78,7 +78,45 @@ The truck of the Fire Station Rescue loop (#47). It has no PNG fallback. The sou
 How the file reads the numbers:
 - `ladderLift` picks one of seven ladder poses, at steps of 1/6, so a third of the lift is exactly two poses. Each pose eases into the next over 200 ms, so a jump of several poses plays as one smooth rise.
 - `dirt` picks one of five dust levels (0, 0.25, 0.5, 0.75 and 1), and each level fades into the next over 250 ms.
-- The riders `RiderKitten` and `RiderBearCub` are empty groups in the cab window until the rescuee tickets copy the characters in.
+- `RiderBearCub` holds a head-and-shoulders copy of the bear cub in the cab window. Its fills are keyed in `idle` and `sleeping`, so it dims and closes its eyes with the truck's `isSleeping`.
+- `RiderKitten` is an empty group until the kitten ticket copies the kitten in.
+
+### Rescuees: wired, Rive-only
+
+The characters a Rescue saves (#47): the bear cub at the house fire, and the kitten at the cat tree. Like the Fire Truck they have no fallback: the slot's fallback is an empty placeholder, and each file's `.riv` contract test runs in `tool/verify.sh`.
+
+Every rescuee shares one contract. Only the names change, and they follow the naming rules above.
+
+| Item | Value |
+|---|---|
+| Artboard | `<Rescuee>`, 150×190, the same for every rescuee (`RiveActorContracts.rescueeArtboardSize`). The World draws it at that size. |
+| State machine | `<Rescuee>Machine` |
+| View model | `<Rescuee> Data` |
+
+| Property | Type | Source |
+|---|---|---|
+| `isSleeping` | boolean | `FireStationController.isSleeping`. The Wind-Down look. |
+| `pose` | string | `FireStationController.rescuee.pose`, sent as its `RescueePose` name. It is one of: `waiting`, `cheer`, `wave`, `walk`, `sleeping`. |
+
+The shared property list is `RiveActorContracts.rescueeProperties`.
+
+| Rescuee | Asset | Artboard | State machine | View model | Source project |
+|---|---|---|---|---|---|
+| Bear cub | `assets/rive/bear_cub.riv` | `BearCub` | `BearCubMachine` | `BearCub Data` | OpenRive `playbox-bear-cub` |
+| Kitten | `assets/rive/kitten.riv` | `Kitten` | `KittenMachine` | `Kitten Data` | Not built yet |
+
+How the poses play:
+- `waiting`: calls for help with one arm waving overhead.
+- `cheer`: jumps with both arms up.
+- `wave`: waves goodbye, smiling.
+- `walk`: walks on the spot; the controller moves it across the World.
+- `sleeping`: eyes closed, head nodding, with a Zzz.
+
+How the bear cub file is laid out:
+- The `Pose` layer goes from Any State to each pose's looping timeline when `pose` equals that pose's name. A transition to the state that is already playing does not restart it.
+- The `Sleep` layer switches between `awake` and `asleep`, which key every fill, on `isSleeping`. `asleep` dims each fill by the `#7B8CA8` modulate.
+- At Night the controller sends both `pose` `sleeping` and `isSleeping` `true`.
+- The cub is front-facing, so it needs no `facingRight`.
 
 ### Excavator: wired, no file yet
 
