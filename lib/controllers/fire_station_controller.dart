@@ -45,6 +45,15 @@ enum FireStationEffectType {
 
   /// A gentle pulse on a Road Stop the truck has waited at for a while.
   roadStopNudge,
+
+  /// A tapped Road Stop car honks and pulls aside.
+  carPullAside,
+
+  /// A tapped Road Stop red light turns green.
+  redLightGreen,
+
+  /// A tapped Road Stop dog barks and trots off.
+  dogTrotOff,
 }
 
 /// One of the flames burning on the house at the house fire Rescue Site.
@@ -756,6 +765,28 @@ class FireStationController extends ChangeNotifier {
   void _clearRoadStop(Hotspot<RoadStopKind> hotspot) {
     final stop = _roadStops.singleWhere((stop) => stop.hotspot == hotspot);
     stop._state = RoadStopState.cleared;
+    final (cue, reaction) = switch (stop.kind) {
+      RoadStopKind.car => (
+        SoundCue.carHorn,
+        FireStationEffectType.carPullAside,
+      ),
+      RoadStopKind.redLight => (
+        SoundCue.lightChangeDing,
+        FireStationEffectType.redLightGreen,
+      ),
+      RoadStopKind.dog => (
+        SoundCue.roadDogBark,
+        FireStationEffectType.dogTrotOff,
+      ),
+    };
+    _audio.play(cue, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: reaction,
+        position: stop.position,
+        subdued: isQuietMode,
+      ),
+    );
     notifyListeners();
   }
 

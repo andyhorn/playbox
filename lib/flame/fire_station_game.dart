@@ -303,6 +303,17 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         );
       case FireStationEffectType.roadStopNudge:
         _roadStopComponentAt(event.position)?.pulse();
+      case FireStationEffectType.carPullAside:
+      case FireStationEffectType.redLightGreen:
+      case FireStationEffectType.dogTrotOff:
+        world.add(
+          stage.createBurstParticles(
+            origin: event.position,
+            color: const Color(0xFFFFFFFF),
+            count: event.subdued ? 5 : 10,
+            lifespan: 0.5,
+          ),
+        );
       case FireStationEffectType.parkingCelebration:
         world.add(
           stage.createFloatingStarParticles(

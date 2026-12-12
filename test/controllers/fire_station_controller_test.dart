@@ -517,6 +517,103 @@ void main() {
     expect(s.controller.isTruckDriving, isFalse);
   }
 
+  group('Clearing a Road Stop', () {
+    for (final quietMode in [false, true]) {
+      for (final (randomValue, kind, cue, reaction) in [
+        (
+          0.0,
+          RoadStopKind.car,
+          SoundCue.carHorn,
+          FireStationEffectType.carPullAside,
+        ),
+        (
+          0.5,
+          RoadStopKind.redLight,
+          SoundCue.lightChangeDing,
+          FireStationEffectType.redLightGreen,
+        ),
+        (
+          0.99,
+          RoadStopKind.dog,
+          SoundCue.roadDogBark,
+          FireStationEffectType.dogTrotOff,
+        ),
+      ]) {
+        test(
+          'a tap on the ${kind.name} plays its own reaction and the ${cue.name}${quietMode ? ', softened but not muted in Quiet Mode' : ''}',
+          () {
+            final subject = createSubject(
+              randomValue: randomValue,
+              quietMode: quietMode,
+              masterVolume: 0.6,
+            );
+            final controller = subject.controller;
+            final effects = <FireStationEffectEvent>[];
+            final sub = controller.effects.listen(effects.add);
+            addTearDown(sub.cancel);
+            driveUpToFirstRoadStop(scene(subject));
+            final stop = controller.roadStops.first;
+            expect(stop.kind, equals(kind));
+            subject.audio.played.clear();
+            effects.clear();
+
+            controller.tapAt(stop.position);
+
+            expect(stop.state, equals(RoadStopState.cleared));
+            final played = subject.audio.played.single;
+            expect(played.cue, equals(cue));
+            expect(played.intensity, equals(SoundIntensity.standard));
+            final quietScale = quietMode ? RoutedAudioPort.quietModeScale : 1.0;
+            expect(played.volume, closeTo(0.6 * quietScale, 0.001));
+            final effect = effects.single;
+            expect(effect.type, equals(reaction));
+            expect(effect.position, equals(stop.position));
+            expect(effect.subdued, equals(quietMode));
+
+            controller.tapAt(stop.position);
+            expect(
+              subject.audio.played.map((e) => e.cue),
+              equals([cue, SoundCue.waterSpray]),
+            );
+          },
+        );
+      }
+    }
+
+    test('a truck tap while the truck waits at a stop honks and leaves the stop blocking', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveUpToFirstRoadStop(scene(subject));
+      final stop = controller.roadStops.first;
+      subject.audio.played.clear();
+
+      controller.tapAt(controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+
+      expect(subject.audio.played.first.cue, equals(SoundCue.fireTruckHorn));
+      expect(stop.state, equals(RoadStopState.blocking));
+      expect(controller.isTruckDriving, isFalse);
+    });
+
+    test('a touch on a stop clears it at once, and a drag from it past 12 px still sprays', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveUpToFirstRoadStop(scene(subject));
+      final stop = controller.roadStops.first;
+
+      controller.handlePointerDown(2, stop.position);
+      expect(stop.state, equals(RoadStopState.cleared));
+      controller.handlePointerMove(2, stop.position + const Offset(12, 0));
+      expect(controller.streamTarget, isNull);
+      controller.handlePointerMove(2, stop.position + const Offset(13, 0));
+      expect(
+        controller.streamTarget,
+        equals(stop.position + const Offset(13, 0)),
+      );
+      controller.handlePointerUp(2, stop.position);
+    });
+  });
+
   group('Road Stop nudges', () {
     test('a stop the truck waits at nudges about 5 s later with a pulse and the cone beep, keeps nudging, and never clears itself', () {
       final subject = createSubject();
