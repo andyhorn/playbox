@@ -171,6 +171,9 @@ abstract final class WorldAssets {
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireHydrantSprite,
+    moveObstacleCar,
+    moveObstacleTrafficLight,
+    moveObstaclePet,
   ];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.

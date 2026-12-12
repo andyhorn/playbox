@@ -507,6 +507,90 @@ void main() {
     });
   });
 
+  void driveUpToFirstRoadStop(
+    ({FireStationController controller, _FakeClock clock}) s,
+  ) {
+    sendTruck(s);
+    for (var i = 0; i < 100 && s.controller.isTruckDriving; i++) {
+      _runFor(s.clock, s.controller, const Duration(milliseconds: 100));
+    }
+    expect(s.controller.isTruckDriving, isFalse);
+  }
+
+  group('Road Stop nudges', () {
+    test('a stop the truck waits at nudges about 5 s later with a pulse and the cone beep, keeps nudging, and never clears itself', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveUpToFirstRoadStop(scene(subject));
+      final stop = controller.roadStops.first;
+      final waitingAt = controller.truckPosition;
+      subject.audio.played.clear();
+      effects.clear();
+      Iterable<FireStationEffectEvent> nudges() =>
+          effects.where((e) => e.type == FireStationEffectType.roadStopNudge);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 4800));
+      expect(nudges(), isEmpty);
+      expect(stop.state, equals(RoadStopState.blocking));
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 400));
+      expect(nudges(), hasLength(1));
+      expect(nudges().single.position, equals(stop.position));
+      expect(stop.state, equals(RoadStopState.nudging));
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.trafficConeBeep, SoundIntensity.standard)),
+      );
+
+      _runFor(
+        subject.clock,
+        controller,
+        const Duration(minutes: 5),
+        step: const Duration(seconds: 1),
+      );
+      expect(nudges().length, greaterThanOrEqualTo(3));
+      expect(stop.state, equals(RoadStopState.nudging));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(controller.truckPosition, equals(waitingAt));
+
+      controller.tapAt(stop.position);
+      expect(stop.state, equals(RoadStopState.cleared));
+      final nudgesBeforeClear = nudges().length;
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      expect(nudges(), hasLength(nudgesBeforeClear));
+    });
+
+    test('while Wind-Down is on a waiting stop does not nudge, and a tap on it gives the yawn instead of clearing it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveUpToFirstRoadStop(scene(subject));
+      final stop = controller.roadStops.first;
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+
+      subject.parentSettings.triggerWindDownNow();
+      subject.audio.played.clear();
+      effects.clear();
+      _runFor(subject.clock, controller, const Duration(minutes: 1));
+      controller.tapAt(stop.position);
+
+      expect(stop.state, equals(RoadStopState.blocking));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.windDownYawn]),
+      );
+      expect(
+        effects.map((e) => e.type),
+        equals([FireStationEffectType.sleepyZzz]),
+      );
+    });
+  });
+
   void sprayFor(
     ({FireStationController controller, _FakeClock clock}) s,
     Offset target,

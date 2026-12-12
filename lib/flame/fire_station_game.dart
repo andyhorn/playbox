@@ -8,8 +8,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/fire_station_road_stops.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/fire_station_rescue.dart';
+import 'package:playbox/flame/fire_station_road_stops.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -89,6 +91,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     bubble: () => controller.needBubble,
   );
   List<HouseFlameComponent> _flameComponents = const [];
+  List<RoadStopComponent> _roadStopComponents = const [];
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -205,6 +208,9 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     final futures = <Future<void>>[
       for (final layer in _cloudLayers) layer.ensureSpriteLoaded(),
       _hydrant.ensureSpriteLoaded(),
+      images.loadAll([
+        for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
+      ]),
     ];
     await Future.wait(futures);
   }
@@ -295,6 +301,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             count: event.subdued ? 5 : 10,
           ),
         );
+      case FireStationEffectType.roadStopNudge:
+        _roadStopComponentAt(event.position)?.pulse();
       case FireStationEffectType.parkingCelebration:
         world.add(
           stage.createFloatingStarParticles(
@@ -312,7 +320,27 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _followCamera();
     _truckSlot?.position = controller.truckPosition.toVector2();
     _syncFlames();
+    _syncRoadStops();
     super.update(dt);
+  }
+
+  void _syncRoadStops() {
+    final stops = controller.roadStops;
+    final drawn = [for (final component in _roadStopComponents) component.stop];
+    if (listEquals(stops, drawn)) return;
+    world.removeAll(_roadStopComponents);
+    _roadStopComponents = [
+      for (final stop in stops)
+        RoadStopComponent(stop: stop, nightness: () => _fade.nightness),
+    ];
+    world.addAll(_roadStopComponents);
+  }
+
+  RoadStopComponent? _roadStopComponentAt(Offset position) {
+    for (final component in _roadStopComponents) {
+      if (component.stop.position == position) return component;
+    }
+    return null;
   }
 
   void _syncFlames() {

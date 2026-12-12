@@ -10,6 +10,7 @@ import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/fire_station_rescue.dart';
+import 'package:playbox/flame/fire_station_road_stops.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/sprite_loader.dart';
@@ -428,6 +429,58 @@ void main() {
       expect(reentered.controller.rescuePhase, RescuePhase.stationTime);
       await _playFor(tester, clock, const Duration(milliseconds: 400));
       expect(reentered.controller.rescuePhase, RescuePhase.dispatch);
+    },
+  );
+
+  testWidgets(
+    'the Road Stops are drawn on the road with their Move & Go sprites, a waiting stop pulses when it nudges, and a real tap clears it',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final controller = game.controller;
+      expect(game.world.children.whereType<RoadStopComponent>(), isEmpty);
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await _playFor(tester, clock, const Duration(seconds: 3));
+      await tester.runAsync(() => game.preloadSprites());
+
+      final drawn = game.world.children.whereType<RoadStopComponent>().toList();
+      expect(
+        drawn.map((c) => c.stop),
+        orderedEquals(controller.roadStops),
+      );
+      final first = drawn.first;
+      expect(
+        first.spriteAssetFile,
+        isIn([
+          WorldAssets.moveObstacleCar,
+          WorldAssets.moveObstacleTrafficLight,
+          WorldAssets.moveObstaclePet,
+        ]),
+      );
+      expect(controller.isTruckDriving, isFalse);
+      expect(first.children.whereType<ScaleEffect>(), isEmpty);
+
+      var nudged = false;
+      final sub = controller.effects.listen((event) {
+        if (event.type == FireStationEffectType.roadStopNudge) nudged = true;
+      });
+      addTearDown(sub.cancel);
+      for (var i = 0; i < 80 && !nudged; i++) {
+        await _playFor(tester, clock, const Duration(milliseconds: 100));
+      }
+      expect(nudged, isTrue);
+      expect(first.children.whereType<ScaleEffect>(), isNotEmpty);
+
+      await tester.tapAt(_onScreen(game, first.stop.position));
+      await _playFor(tester, clock, const Duration(seconds: 1));
+      expect(first.stop.isCleared, isTrue);
+      expect(first.clearProgress, equals(1.0));
+      expect(controller.isTruckDriving, isTrue);
     },
   );
 

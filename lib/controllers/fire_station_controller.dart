@@ -42,6 +42,9 @@ enum FireStationEffectType {
 
   /// The truck has parked back at the station after a Rescue.
   parkingCelebration,
+
+  /// A gentle pulse on a Road Stop the truck has waited at for a while.
+  roadStopNudge,
 }
 
 /// One of the flames burning on the house at the house fire Rescue Site.
@@ -115,6 +118,8 @@ class RoadStop {
   final Hotspot<RoadStopKind> hotspot;
 
   RoadStopState _state = RoadStopState.blocking;
+  Duration _truckWaited = Duration.zero;
+  Duration _nextNudgeAt = FireStationController.helpNudgeDelay;
 
   /// How far along this stop is.
   RoadStopState get state => _state;
@@ -790,9 +795,26 @@ class FireStationController extends ChangeNotifier {
         return remaining;
       }
     }
+    final holding = _roadStopHoldingTruck;
+    if (holding != null) _waitAtRoadStop(holding, remaining);
     if (_phaseElapsed >= _nextRepeatCueAt) _soundSiren();
     notifyListeners();
     return Duration.zero;
+  }
+
+  void _waitAtRoadStop(RoadStop stop, Duration elapsed) {
+    stop._truckWaited += elapsed;
+    if (stop._truckWaited < stop._nextNudgeAt) return;
+    stop._nextNudgeAt = stop._truckWaited + helpNudgeInterval;
+    stop._state = RoadStopState.nudging;
+    _audio.play(SoundCue.trafficConeBeep, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.roadStopNudge,
+        position: stop.position,
+        subdued: isQuietMode,
+      ),
+    );
   }
 
   void _soundSiren() {
