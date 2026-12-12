@@ -408,6 +408,33 @@ def cue_light_change_ding(rng):
     return out
 
 
+def cue_station_bell_tap(rng):
+    out = silence(0.7)
+    add(out, tone(1047, 0.65, CELESTA, tau=0.18, attack=0.002))
+    add(out, tone(1568, 0.4, CELESTA, tau=0.1, attack=0.002), 0.0, 0.25)
+    return out
+
+
+def cue_bay_door_roll(rng):
+    seconds = 0.9
+    out = silence(seconds)
+    rumble = shape(bandpass(noise(rng, 0.8), 120, 600), swell(int(0.8 * RATE), 0.1, 0.3))
+    add(out, rumble, 0.0, 0.5)
+    for k in range(10):
+        add(out, knock(420 + 15 * (k % 3), 0.06), 0.07 * k, 0.55)
+    return out
+
+
+def cue_wash_sparkle_chime(rng):
+    out = silence(0.9)
+    for k, freq in enumerate((1319, 1568, 1976, 2637)):
+        add(out, tone(freq, 0.5, CELESTA, tau=0.12), 0.08 * k, 0.8)
+    for _ in range(6):
+        start = rng.uniform(0.1, 0.6)
+        add(out, tone(rng.uniform(3000, 4200), 0.12, CELESTA, tau=0.03), start, 0.2)
+    return out
+
+
 def cue_excavator_scoop(rng):
     out = silence(0.42)
     scrape = shape(bandpass(noise(rng, 0.28), 450, 1300), swell(int(0.28 * RATE), 0.16, 0.12))
@@ -506,6 +533,7 @@ def cue_wind_down_yawn(rng):
 CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
+    "bay_door_roll": (cue_bay_door_roll, 19845, 0.150),
     "block_knock": (cue_block_knock, 7056, 0.124),
     "car_horn": (cue_car_horn, 8820, 0.220),
     "cat_meow": (cue_cat_meow, 10143, 0.236),
@@ -535,7 +563,9 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "shape_sorter_entry": (cue_shape_sorter_entry, 12789, 0.224),
     "sky_star_chime": (cue_sky_star_chime, 12127, 0.210),
     "station_alarm_bell": (cue_station_alarm_bell, 26460, 0.260),
+    "station_bell_tap": (cue_station_bell_tap, 15435, 0.180),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
+    "wash_sparkle_chime": (cue_wash_sparkle_chime, 19845, 0.200),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
     "wind_down_yawn": (cue_wind_down_yawn, 14332, 0.220),
@@ -545,6 +575,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
+    "bay_door_roll": 2000,
     "cat_meow": 2600,
     "cloud_puff": 1800,
     "dog_bark": 2400,
