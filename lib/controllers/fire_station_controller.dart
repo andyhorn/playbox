@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/controllers/fire_station_rescue_model.dart';
 import 'package:playbox/controllers/fire_station_road_stops.dart';
+import 'package:playbox/controllers/fire_truck_geometry.dart';
 import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -73,23 +74,6 @@ class FireStationController extends ChangeNotifier {
   /// Distance a touch must travel from where it landed before a Hotspot
   /// touch becomes a water stream.
   static const double dragThreshold = 12.0;
-
-  static const double _truckHitPadding = 20.0;
-
-  static const double _truckArtAspect = 260 / 154;
-
-  // The mouth of `NozzleTip` in the 260×154 `FireTruck` artboard.
-  static const Offset _nozzleArtFraction = Offset(0.895, 0.071);
-
-  // The `Ladder` node's pivot and rail length in the `FireTruck` artboard,
-  // and its rotation in the `ladder6` pose at full lift.
-  static const Offset _ladderPivotArt = Offset(30, 28);
-  static const double _ladderLengthArt = 130;
-  static const double _ladderFullLiftRadians = 0.4537856055185257;
-
-  // Covers the ladder from down to fully raised, with room for a finger, and
-  // stops at the top of the truck's body.
-  static const Rect _ladderTouchArt = Rect.fromLTRB(14, -44, 168, 44);
 
   /// How long the first Station Time of a visit lasts before the alarm.
   static const Duration firstVisitAlarmDelay = Duration(seconds: 10);
@@ -299,65 +283,29 @@ class FireStationController extends ChangeNotifier {
   /// Display size for the anchored Fire Truck Toy.
   Size get truckSize => defaultTruckSize;
 
+  FireTruckGeometry get _truck => FireTruckGeometry(
+    center: truckPosition,
+    size: truckSize,
+    facingRight: _truckFacingRight,
+  );
+
   /// Water nozzle on the Fire Truck roof, placed on the truck art as it is
   /// fitted into [truckSize] and mirrored when the truck faces left.
-  Offset get nozzlePosition => _truckArtToWorld(
-    Offset(
-      _nozzleArtFraction.dx * _truckArtSize.width,
-      _nozzleArtFraction.dy * _truckArtSize.height,
-    ),
-  );
+  Offset get nozzlePosition => _truck.nozzle;
 
   /// Where the tip of the Fire Truck's ladder is in World space at its
   /// current lift.
-  Offset get ladderTip {
-    final angle = _ladderFullLiftRadians * _ladderLift;
-    final tipArt =
-        _ladderPivotArt +
-        Offset(math.cos(angle), -math.sin(angle)) * _ladderLengthArt;
-    return _truckArtToWorld(tipArt);
-  }
+  Offset get ladderTip => _truck.ladderTip(_ladderLift);
 
   /// The ladder's touch area in World space, covering it from down to fully
   /// raised. Only the cat tree's ladder answers a touch here.
-  Rect get ladderHitRect => Rect.fromPoints(
-    _truckArtToWorld(_ladderTouchArt.topLeft),
-    _truckArtToWorld(_ladderTouchArt.bottomRight),
-  );
-
-  static const Size _truckArtSize = Size(260, 154);
-
-  // Where the bottoms of the `WheelFront` and `WheelRear` circles touch the
-  // ground in the `FireTruck` artboard.
-  static const double _wheelGroundArtY = 144;
+  Rect get ladderHitRect => _truck.ladderHitRect;
 
   /// The World y where the Fire Truck's wheels touch the ground.
-  double get truckGroundY =>
-      _truckArtToWorld(const Offset(0, _wheelGroundArtY)).dy;
-
-  Offset _truckArtToWorld(Offset artPoint) {
-    final artWidth = math.min(
-      truckSize.width,
-      truckSize.height * _truckArtAspect,
-    );
-    final scale = artWidth / _truckArtSize.width;
-    final art = Rect.fromCenter(
-      center: truckPosition,
-      width: artWidth,
-      height: _truckArtSize.height * scale,
-    );
-    final fromLeft = _truckFacingRight
-        ? artPoint.dx
-        : _truckArtSize.width - artPoint.dx;
-    return Offset(art.left + fromLeft * scale, art.top + artPoint.dy * scale);
-  }
+  double get truckGroundY => _truck.groundY;
 
   /// The Fire Truck's touch area: its display box plus a little padding.
-  Rect get truckHitRect => Rect.fromCenter(
-    center: truckPosition,
-    width: truckSize.width + _truckHitPadding * 2,
-    height: truckSize.height + _truckHitPadding * 2,
-  );
+  Rect get truckHitRect => _truck.hitRect;
 
   /// The Fire Station's Hotspots.
   List<Hotspot<StationHotspotKind>> get hotspots =>
