@@ -508,7 +508,7 @@ class FireStationController extends ChangeNotifier {
   final math.Random _random;
 
   DateTime _lastTickAt;
-  RescuePhase _phase = RescuePhase.stationTime;
+  _RescueStage _phase = _RescueStage.stationTime;
   Duration _phaseElapsed = Duration.zero;
   Duration _stationWait = firstVisitAlarmDelay;
   Duration _nextRepeatCueAt = Duration.zero;
@@ -645,7 +645,16 @@ class FireStationController extends ChangeNotifier {
 
   /// The current stage of the Rescue, or [RescuePhase.night] during
   /// Wind-Down.
-  RescuePhase get rescuePhase => _isNight ? RescuePhase.night : _phase;
+  RescuePhase get rescuePhase {
+    if (_isNight) return RescuePhase.night;
+    return switch (_phase) {
+      _RescueStage.stationTime => RescuePhase.stationTime,
+      _RescueStage.dispatch => RescuePhase.dispatch,
+      _RescueStage.journey => RescuePhase.journey,
+      _RescueStage.rescueSite => RescuePhase.rescueSite,
+      _RescueStage.returnHome => RescuePhase.returnHome,
+    };
+  }
 
   /// The Rescue Site of the Rescue under way, from Dispatch to the end of
   /// the Return, or null during Station Time.
@@ -665,20 +674,20 @@ class FireStationController extends ChangeNotifier {
   /// Whether the Fire Truck's siren and beacon lights are on.
   bool get isSirenOn =>
       !_isNight &&
-      (_phase == RescuePhase.dispatch || _phase == RescuePhase.journey);
+      (_phase == _RescueStage.dispatch || _phase == _RescueStage.journey);
 
   /// Whether the station's alarm light flashes, which it does while the
   /// alarm rings.
-  bool get isAlarmLightOn => !_isNight && _phase == RescuePhase.dispatch;
+  bool get isAlarmLightOn => !_isNight && _phase == _RescueStage.dispatch;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
   bool get isTruckDriving =>
       !_isNight &&
-      ((_phase == RescuePhase.journey && _roadStopHoldingTruck == null) ||
+      ((_phase == _RescueStage.journey && _roadStopHoldingTruck == null) ||
           _isDrivingHome);
 
   bool get _isDrivingHome =>
-      _phase == RescuePhase.returnHome && _returnStep == _ReturnStep.drive;
+      _phase == _RescueStage.returnHome && _returnStep == _ReturnStep.drive;
 
   /// Whether the Fire Truck faces right; it faces left on the way home.
   bool get isTruckFacingRight => _truckFacingRight;
@@ -697,7 +706,7 @@ class FireStationController extends ChangeNotifier {
   TruckRider get truckRider {
     final site = _activeSite;
     final riding =
-        _phase == RescuePhase.returnHome &&
+        _phase == _RescueStage.returnHome &&
         (_returnStep == _ReturnStep.drive ||
             _returnStep == _ReturnStep.celebrate);
     if (site == null || !riding) return TruckRider.none;
@@ -722,14 +731,12 @@ class FireStationController extends ChangeNotifier {
 
   ({RescueePose pose, Offset position})? get _rescueePlacement =>
       switch (_phase) {
-        RescuePhase.stationTime ||
-        RescuePhase.dispatch ||
-        RescuePhase.night => null,
-        RescuePhase.journey || RescuePhase.rescueSite => (
+        _RescueStage.stationTime || _RescueStage.dispatch => null,
+        _RescueStage.journey || _RescueStage.rescueSite => (
           pose: RescueePose.waiting,
           position: _waitingPosition,
         ),
-        RescuePhase.returnHome => switch (_returnStep) {
+        _RescueStage.returnHome => switch (_returnStep) {
           _ReturnStep.climbDown => (
             pose: RescueePose.walk,
             position: Offset.lerp(
@@ -846,14 +853,13 @@ class FireStationController extends ChangeNotifier {
 
   void _reactToTruckTap() {
     switch (_phase) {
-      case RescuePhase.stationTime:
-      case RescuePhase.journey:
+      case _RescueStage.stationTime:
+      case _RescueStage.journey:
         _honk();
-      case RescuePhase.dispatch:
+      case _RescueStage.dispatch:
         _startJourney();
-      case RescuePhase.rescueSite:
-      case RescuePhase.returnHome:
-      case RescuePhase.night:
+      case _RescueStage.rescueSite:
+      case _RescueStage.returnHome:
         break;
     }
   }
@@ -897,10 +903,10 @@ class FireStationController extends ChangeNotifier {
   }
 
   bool get _canBellCallAlarm =>
-      _phase == RescuePhase.stationTime && _phaseElapsed >= bellLockout;
+      _phase == _RescueStage.stationTime && _phaseElapsed >= bellLockout;
 
   void _playHotspotCue(SoundCue cue) {
-    final volume = _phase == RescuePhase.dispatch ? alarmDuckVolume : 1.0;
+    final volume = _phase == _RescueStage.dispatch ? alarmDuckVolume : 1.0;
     _audio.play(cue, intensity: SoundIntensity.standard, volume: volume);
   }
 
@@ -1036,7 +1042,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   bool get _isTruckParkedForWashing =>
-      _phase == RescuePhase.stationTime || _phase == RescuePhase.dispatch;
+      _phase == _RescueStage.stationTime || _phase == _RescueStage.dispatch;
 
   void _washTruck(Duration elapsed) {
     final target = _streamTarget;
@@ -1075,18 +1081,17 @@ class FireStationController extends ChangeNotifier {
     var remaining = elapsed;
     while (remaining > Duration.zero && !_isNight) {
       remaining = switch (_phase) {
-        RescuePhase.stationTime => _advanceStationTime(remaining),
-        RescuePhase.dispatch => _advanceDispatch(remaining),
-        RescuePhase.journey => _advanceJourney(remaining),
-        RescuePhase.rescueSite => _advanceRescueSite(remaining),
-        RescuePhase.returnHome => _advanceReturn(remaining),
-        RescuePhase.night => Duration.zero,
+        _RescueStage.stationTime => _advanceStationTime(remaining),
+        _RescueStage.dispatch => _advanceDispatch(remaining),
+        _RescueStage.journey => _advanceJourney(remaining),
+        _RescueStage.rescueSite => _advanceRescueSite(remaining),
+        _RescueStage.returnHome => _advanceReturn(remaining),
       };
     }
   }
 
   void _startJourney() {
-    _enterPhase(RescuePhase.journey);
+    _enterPhase(_RescueStage.journey);
     _needBubble = null;
     _roadStops = _pickRoadStops();
     _soundSiren();
@@ -1204,7 +1209,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _arriveAtSite() {
-    _enterPhase(RescuePhase.rescueSite);
+    _enterPhase(_RescueStage.rescueSite);
     _roadStops = const [];
     _sinceHelp = Duration.zero;
     _nextNudgeAt = helpNudgeDelay;
@@ -1273,7 +1278,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   bool get _isLadderLive =>
-      _phase == RescuePhase.rescueSite &&
+      _phase == _RescueStage.rescueSite &&
       _activeSite == RescueSiteKind.catTree;
 
   // A small allowance keeps a lift that is exactly on a step, after floating
@@ -1311,7 +1316,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _finishSite() {
-    _enterPhase(RescuePhase.returnHome);
+    _enterPhase(_RescueStage.returnHome);
     switch (_activeSite!) {
       case RescueSiteKind.houseFire:
         _popBubbleAndCheer();
@@ -1402,7 +1407,7 @@ class FireStationController extends ChangeNotifier {
 
   Duration _advanceWalkHome() {
     final overrun = _advanceReturnStep(rescueeWalkDuration, _startStationTime);
-    if (_phase == RescuePhase.returnHome) notifyListeners();
+    if (_phase == _RescueStage.returnHome) notifyListeners();
     return overrun;
   }
 
@@ -1448,7 +1453,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _startStationTime() {
-    _enterPhase(RescuePhase.stationTime);
+    _enterPhase(_RescueStage.stationTime);
     _activeSite = null;
     if (_nightWaitsForRescue) {
       _enterNight();
@@ -1470,7 +1475,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _startDispatch() {
-    _enterPhase(RescuePhase.dispatch);
+    _enterPhase(_RescueStage.dispatch);
     _activeSite = _nextSite;
     _showNeedBubble(bayNeedBubblePosition);
     _ringAlarm();
@@ -1522,7 +1527,7 @@ class FireStationController extends ChangeNotifier {
     RescueSiteKind.catTree => SoundCue.catMeow,
   };
 
-  void _enterPhase(RescuePhase phase) {
+  void _enterPhase(_RescueStage phase) {
     _phase = phase;
     _phaseElapsed = Duration.zero;
   }
@@ -1556,22 +1561,20 @@ class FireStationController extends ChangeNotifier {
       return;
     }
     switch (_phase) {
-      case RescuePhase.stationTime:
+      case _RescueStage.stationTime:
         _enterNight();
-      case RescuePhase.dispatch:
+      case _RescueStage.dispatch:
         _cancelDispatch();
         _enterNight();
-      case RescuePhase.journey:
-      case RescuePhase.rescueSite:
-      case RescuePhase.returnHome:
+      case _RescueStage.journey:
+      case _RescueStage.rescueSite:
+      case _RescueStage.returnHome:
         _nightWaitsForRescue = true;
-      case RescuePhase.night:
-        break;
     }
   }
 
   void _cancelDispatch() {
-    _enterPhase(RescuePhase.stationTime);
+    _enterPhase(_RescueStage.stationTime);
     _activeSite = null;
     _needBubble = null;
   }
@@ -1592,7 +1595,7 @@ class FireStationController extends ChangeNotifier {
   void _wakeUp() {
     _isNight = false;
     _lastTickAt = _clock.now();
-    _enterPhase(RescuePhase.stationTime);
+    _enterPhase(_RescueStage.stationTime);
     _stationWait = firstVisitAlarmDelay;
     _activeSite = null;
     _needBubble = null;
@@ -1618,6 +1621,10 @@ double _seconds(Duration duration) =>
 
 Duration _duration(double seconds) =>
     Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+
+// Night is kept apart in `_isNight`, because a Rescue keeps its stage while
+// the World sleeps.
+enum _RescueStage { stationTime, dispatch, journey, rescueSite, returnHome }
 
 enum _ReturnStep { climbDown, cheer, drive, celebrate, wave, walk }
 
