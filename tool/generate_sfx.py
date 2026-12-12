@@ -376,6 +376,38 @@ def cue_dog_bark(rng):
     return out
 
 
+def pitch_up(x: Signal, ratio: float) -> Signal:
+    """Plays `x` back `ratio` times faster, raising its pitch."""
+    count = int(len(x) / ratio)
+    out = []
+    for i in range(count):
+        pos = i * ratio
+        j = int(pos)
+        frac = pos - j
+        nxt = x[j + 1] if j + 1 < len(x) else 0.0
+        out.append(x[j] * (1 - frac) + nxt * frac)
+    return out
+
+
+def cue_road_dog_bark(rng):
+    return pitch_up(cue_dog_bark(random.Random("playbox-sfx-dog_bark")), 1.35)
+
+
+def cue_car_horn(rng):
+    out = silence(0.4)
+    for start in (0.0, 0.18):
+        for freq in (523, 659):
+            add(out, beep(freq, 0.14), start, 0.5)
+    return lowpass(out, 2400)
+
+
+def cue_light_change_ding(rng):
+    out = silence(0.7)
+    add(out, tone(1175, 0.7, CELESTA, tau=0.2))
+    add(out, tone(1568, 0.5, CELESTA, tau=0.14), 0.02, 0.3)
+    return out
+
+
 def cue_excavator_scoop(rng):
     out = silence(0.42)
     scrape = shape(bandpass(noise(rng, 0.28), 450, 1300), swell(int(0.28 * RATE), 0.16, 0.12))
@@ -475,6 +507,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
     "block_knock": (cue_block_knock, 7056, 0.124),
+    "car_horn": (cue_car_horn, 8820, 0.220),
     "cat_meow": (cue_cat_meow, 10143, 0.236),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
@@ -490,10 +523,12 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "fire_truck_ladder": (cue_fire_truck_ladder, 13671, 0.180),
     "fire_truck_siren": (cue_fire_truck_siren, 14332, 0.305),
     "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
+    "light_change_ding": (cue_light_change_ding, 15435, 0.220),
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
     "rainbow_ring_chime": (cue_rainbow_ring_chime, 14112, 0.214),
+    "road_dog_bark": (cue_road_dog_bark, 8166, 0.200),
     "shape_bounce_back": (cue_shape_bounce_back, 6174, 0.167),
     "shape_hint_pop": (cue_shape_hint_pop, 3969, 0.177),
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
@@ -515,6 +550,7 @@ WARMTH = {
     "dog_bark": 2400,
     "dump_truck_load": 1500,
     "fire_crackle": 2200,
+    "road_dog_bark": 3200,
     "excavator_scoop": 2000,
     "hydrant_splash": 1800,
     "water_spray": 2000,
