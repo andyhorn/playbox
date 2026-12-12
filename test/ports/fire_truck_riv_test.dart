@@ -110,10 +110,21 @@ void main() {
 
     final emptyCab = await pixelsWithRider(TruckRider.none);
     final bearCubInCab = await pixelsWithRider(TruckRider.bearCub);
+    final kittenInCab = await pixelsWithRider(TruckRider.kitten);
     expect(
       bearCubInCab,
       isNot(equals(emptyCab)),
       reason: 'rider bearCub must draw the bear cub in the cab window',
+    );
+    expect(
+      kittenInCab,
+      isNot(equals(emptyCab)),
+      reason: 'rider kitten must draw the kitten in the cab window',
+    );
+    expect(
+      kittenInCab,
+      isNot(equals(bearCubInCab)),
+      reason: 'the kitten and the bear cub must look different in the cab',
     );
   });
 }

@@ -77,9 +77,11 @@ The truck of the Fire Station Rescue loop (#47). It has no PNG fallback. The sou
 
 How the file reads the numbers:
 - `ladderLift` picks one of seven ladder poses, at steps of 1/6, so a third of the lift is exactly two poses. Each pose eases into the next over 200 ms, so a jump of several poses plays as one smooth rise.
+  - At the cat tree each tap raises the lift one step of 1/3 (`FireStationController.ladderSteps`), so the three taps land on poses 2, 4 and 6.
+  - The controller mirrors the rig to find the ladder's tip: the `Ladder` node pivots at (30, 28) in the artboard, its rails reach 130 px, and `ladder6` turns it by 0.4538 rad. The cat tree's branch sits where the tip is at full lift.
 - `dirt` picks one of five dust levels (0, 0.25, 0.5, 0.75 and 1), and each level fades into the next over 250 ms.
 - `RiderBearCub` holds a head-and-shoulders copy of the bear cub in the cab window. Its fills are keyed in `idle` and `sleeping`, so it dims and closes its eyes with the truck's `isSleeping`.
-- `RiderKitten` is an empty group until the kitten ticket copies the kitten in.
+- `RiderKitten` holds a head-and-shoulders copy of the kitten, built the same way as `RiderBearCub`: its fills and eyes are keyed in `idle` and `sleeping`.
 
 ### Rescuees: wired, Rive-only
 
@@ -103,7 +105,7 @@ The shared property list is `RiveActorContracts.rescueeProperties`.
 | Rescuee | Asset | Artboard | State machine | View model | Source project |
 |---|---|---|---|---|---|
 | Bear cub | `assets/rive/bear_cub.riv` | `BearCub` | `BearCubMachine` | `BearCub Data` | OpenRive `playbox-bear-cub` |
-| Kitten | `assets/rive/kitten.riv` | `Kitten` | `KittenMachine` | `Kitten Data` | Not built yet |
+| Kitten | `assets/rive/kitten.riv` | `Kitten` | `KittenMachine` | `Kitten Data` | OpenRive `playbox-kitten` |
 
 How the poses play:
 - `waiting`: calls for help with one arm waving overhead.
@@ -112,11 +114,12 @@ How the poses play:
 - `walk`: walks on the spot; the controller moves it across the World.
 - `sleeping`: eyes closed, head nodding, with a Zzz.
 
-How the bear cub file is laid out:
+How the rescuee files are laid out (the kitten was built from a copy of the bear cub, so both share this layout):
 - The `Pose` layer goes from Any State to each pose's looping timeline when `pose` equals that pose's name. A transition to the state that is already playing does not restart it.
-- The `Sleep` layer switches between `awake` and `asleep`, which key every fill, on `isSleeping`. `asleep` dims each fill by the `#7B8CA8` modulate.
+- The `Sleep` layer switches between `awake` and `asleep`, which key every fill (and the kitten's tail strokes), on `isSleeping`. `asleep` dims each fill by the `#7B8CA8` modulate.
 - During Wind-Down the controller sends both `pose` `sleeping` and `isSleeping` `true`.
-- The cub is front-facing, so it needs no `facingRight`.
+- Each rescuee is front-facing, so it needs no `facingRight`.
+- At the cat tree the kitten slides down the ladder in its `walk` pose; the controller moves it.
 
 ### Excavator: wired, no file yet
 
