@@ -81,7 +81,11 @@ void main() {
   }
 
   void expectLayoutHolds(String moment) {
-    final targets = interactiveTargets();
+    final onScreen = -controller.cameraView.topLeft;
+    final targets = [
+      for (final target in interactiveTargets())
+        (name: target.name, rect: target.rect.shift(onScreen)),
+    ];
     for (final target in targets) {
       expect(
         target.rect.width >= _minTarget - _rounding &&
@@ -152,6 +156,60 @@ void main() {
       }
     },
   );
+
+  test('the World is wider than the viewport, with the station at its left '
+      'end and the road running out past it to the far end', () {
+    final world = Offset.zero & FireStationController.worldSize;
+    final station = FireStationController.stationRect;
+    final road = FireStationController.roadBand;
+
+    expect(world.width, greaterThan(controller.viewportSize.width * 2));
+    expect(world.height, equals(controller.viewportSize.height));
+    expect(station.left, inInclusiveRange(0, 300));
+    expect(road.left, lessThanOrEqualTo(station.left));
+    expect(road.right, equals(world.right));
+    expect(
+      road.right,
+      greaterThan(station.right + controller.viewportSize.width),
+    );
+    expect((station.bottom - road.top).abs(), lessThanOrEqualTo(1));
+  });
+
+  test('the camera holds still on the station, inside the World', () {
+    final view = controller.cameraView;
+    final world = Offset.zero & FireStationController.worldSize;
+
+    expect(view.size, equals(controller.viewportSize));
+    expect(view.left, greaterThanOrEqualTo(0));
+    expect(world.expandToInclude(view), equals(world));
+    expect(view.expandToInclude(FireStationController.stationRect), view);
+    for (var i = 0; i < 20; i++) {
+      clock.advance(const Duration(seconds: 1));
+      controller.tick();
+    }
+    expect(controller.cameraView, equals(view));
+  });
+
+  test('the Fire Truck parks in the open bay on the road, with its nozzle on '
+      'the truck', () {
+    final bay = FireStationController.bayRect;
+    final truck = Rect.fromCenter(
+      center: controller.truckPosition,
+      width: controller.truckSize.width,
+      height: controller.truckSize.height,
+    );
+
+    expect(
+      FireStationController.stationRect.expandToInclude(bay),
+      FireStationController.stationRect,
+    );
+    expect(bay.contains(controller.truckPosition), isTrue);
+    expect(
+      (truck.bottom - FireStationController.roadBand.top).abs(),
+      lessThanOrEqualTo(24),
+    );
+    expect(controller.truckHitRect.contains(controller.nozzlePosition), isTrue);
+  });
 
   test('the Fire Truck is about 1.5 to 2 times its earlier 260x154 size', () {
     expect(controller.truckSize.width / 260, inInclusiveRange(1.5, 2));

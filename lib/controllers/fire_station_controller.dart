@@ -58,12 +58,26 @@ class FireStationController extends ChangeNotifier {
     _parentSettings.addListener(_handleParentSettingsChanged);
   }
 
-  /// Fixed virtual landscape viewport size for the Fire Station canvas.
+  /// Virtual size of the camera's view onto the World.
   static const Size defaultViewportSize = Size(1366, 1024);
 
-  /// Center of the Fire Truck Toy, parked beside the station's bay door on
-  /// the upper half of the street.
-  static const Offset defaultTruckPosition = Offset(720, 734);
+  /// The whole horizontal World, several viewports wide.
+  static const Size worldSize = Size(5464, 1024);
+
+  /// The fire station building at the left end of the World.
+  static const Rect stationRect = Rect.fromLTRB(140, 420, 900, 800);
+
+  /// The station's open bay, where the Fire Truck parks.
+  static const Rect bayRect = Rect.fromLTRB(260, 540, 780, 800);
+
+  /// The road, running from the station out to the far end of the World.
+  static const Rect roadBand = Rect.fromLTRB(0, 800, 5464, 1024);
+
+  /// Center of the Fire Truck Toy, parked in the station's open bay.
+  static const Offset defaultTruckPosition = Offset(500, 680);
+
+  /// The World point the camera centres on while it holds on the station.
+  static const Offset stationCameraTarget = Offset(683, 512);
 
   /// Display dimensions for the Fire Truck Toy, about 1.6 times its first
   /// size with the same proportions.
@@ -102,8 +116,18 @@ class FireStationController extends ChangeNotifier {
   Offset? _streamTarget;
   late final List<Hotspot<StationHotspotKind>> _hotspots;
 
-  /// Fixed virtual landscape viewport size for the World canvas.
+  /// Virtual size of the camera's view onto the World.
   Size get viewportSize => defaultViewportSize;
+
+  /// The World point the camera centres on.
+  Offset get cameraTarget => stationCameraTarget;
+
+  /// The part of the World the camera shows.
+  Rect get cameraView => Rect.fromCenter(
+    center: cameraTarget,
+    width: viewportSize.width,
+    height: viewportSize.height,
+  );
 
   /// Anchored center coordinate for the Fire Truck Toy.
   Offset get truckPosition => defaultTruckPosition;
