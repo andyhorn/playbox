@@ -363,7 +363,7 @@ class NeedBubbleComponent extends PositionComponent {
   }
 }
 
-/// Hearts that burst up from a rescued character and fade out.
+/// Hearts that burst up from a rescuee and fade out.
 class RescueeHeartParticles extends ParticleSystemComponent {
   /// Creates a burst of hearts rising from [origin]; Quiet Mode's [subdued]
   /// burst has fewer, fainter hearts.

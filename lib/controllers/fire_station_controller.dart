@@ -15,10 +15,14 @@ enum FireStationEffectType {
   /// Fires once when a touch starts spraying, so even a tap that lifts before
   /// the next frame shows its stream.
   waterStream,
+
+  /// The stream splashes where it lands.
   waterSplash,
 
   /// The Fire Truck honks: it squashes, puffs and flashes its headlights.
   fireTruckHonk,
+
+  /// A Zzz floats up where the child touches at Night.
   sleepyZzz,
 
   /// A tapped cloud puffs.
@@ -49,7 +53,7 @@ enum FireStationEffectType {
   /// The truck has parked back at the station after a Rescue.
   parkingCelebration,
 
-  /// The rescued character bursts into hearts as it cheers.
+  /// The rescuee bursts into hearts as it cheers.
   rescueeHearts,
 
   /// A gentle pulse on a Road Stop the truck has waited at for a while.
@@ -234,7 +238,7 @@ enum TruckRider {
   bearCub,
 }
 
-/// The characters a Rescue saves.
+/// The rescuees a Rescue saves.
 enum RescueeKind {
   /// The bear cub in overalls, waiting in the burning house's window.
   bearCub,
@@ -262,7 +266,7 @@ enum RescueePose {
   sleeping,
 }
 
-/// The rescued character the canvas draws, standing in the World.
+/// The rescuee the canvas draws, standing in the World.
 @immutable
 class Rescuee {
   /// Creates a [kind] rescuee in [pose], centred on [position] in World space.
@@ -272,13 +276,13 @@ class Rescuee {
     required this.position,
   });
 
-  /// Which character this is.
+  /// Which rescuee this is.
   final RescueeKind kind;
 
-  /// What the character is doing.
+  /// What the rescuee is doing.
   final RescueePose pose;
 
-  /// Centre of the character in World space.
+  /// Centre of the rescuee in World space.
   final Offset position;
 }
 
@@ -604,8 +608,6 @@ class FireStationController extends ChangeNotifier {
     const Offset(0, _wheelGroundArtY),
   ).dy;
 
-  // Maps a point in the `FireTruck` artboard onto the truck art as it is
-  // fitted into [truckSize], mirrored when the truck faces left.
   Offset _truckArtToWorld(Offset artPoint) {
     final artWidth = math.min(
       truckSize.width,

@@ -85,7 +85,7 @@ How the file reads the numbers:
 
 ### Rescuees: wired, Rive-only
 
-The characters a Rescue saves (#47): the bear cub at the house fire, and the kitten at the cat tree. Like the Fire Truck they have no fallback: the slot's fallback is an empty placeholder, and each file's `.riv` contract test runs in `tool/verify.sh`.
+The Actors a Rescue saves (#47): the bear cub at the house fire, and the kitten at the cat tree. Like the Fire Truck they have no fallback: the slot's fallback is an empty placeholder, and each file's `.riv` contract test runs in `tool/verify.sh`.
 
 Every rescuee shares one contract. Only the names change, and they follow the naming rules above.
 
@@ -137,7 +137,7 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 | `isSleeping` | boolean | `ConstructionController.isSleeping` |
 | `facingRight` | boolean | `ConstructionController.facingRight` |
 | `isDriving` | boolean | `ConstructionController.isDriving` |
-| `bounce` | trigger | Tap bounce, as for the Fire Truck |
+| `bounce` | trigger | Tap bounce |
 | `scoop` | trigger | `ConstructionEffectType.excavatorScoop`, or `excavatorMoundBurst` when the scoop hits a mound |
 
 ### Dump Truck: wired, no file yet

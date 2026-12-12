@@ -73,7 +73,7 @@ enum SoundCue {
   /// goodbye.
   bearCubVoice,
 
-  /// A rescued character's cheer.
+  /// A rescuee's cheer.
   rescueeCheer,
   /// The soft tap of the station bell, swung by a tap.
   stationBellTap,

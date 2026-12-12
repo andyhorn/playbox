@@ -29,7 +29,7 @@ A primary interactive object inside a World (such as a fire truck, excavator, du
 _Avoid_: Sprite, entity, widget, character.
 
 **Actor**:
-Any animated figure that can have a Rive slot: the World Toys plus the Move & Go runner.
+Any animated figure that can have a Rive slot: the World Toys, the Rescuees and the Move & Go runner.
 _Avoid_: Character, sprite, hero.
 
 **Hotspot**:
@@ -59,6 +59,14 @@ _Avoid_: Scene, level, emergency, location.
 **Station Time**:
 The calm play at the fire station between Rescues, before the next Dispatch.
 _Avoid_: Idle, lull, quiet stretch, downtime.
+
+**Rescuee**:
+The Actor a Rescue saves (such as the bear cub at the house fire or the kitten in the tree). It waits at the Rescue Site, cheers once helped, rides home in the fire truck, and waves goodbye and walks home at the station.
+_Avoid_: Character, victim, pet, passenger.
+
+**Need bubble**:
+The picture bubble that shows, without words, what needs help on a Rescue. It appears over the station at Dispatch and again over the Rescue Site, and it pops when the job there is done.
+_Avoid_: Speech bubble, hint, prompt, icon.
 
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.
