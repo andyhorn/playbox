@@ -201,7 +201,7 @@ enum RescuePhase {
   /// the rescuee says goodbye.
   returnHome,
 
-  /// Wind-Down: the scene sleeps where it stopped and nothing advances.
+  /// Wind-Down: the World sleeps where it stopped and nothing advances.
   night,
 }
 
@@ -803,10 +803,10 @@ class FireStationController extends ChangeNotifier {
     RescueSiteKind.catTree => RescueeKind.kitten,
   };
 
-  /// Whether the scene sleeps, which it does only at Night.
+  /// Whether the World sleeps, which it does only at Night.
   ///
   /// A timed Wind-Down that waits for a started Rescue to finish keeps the
-  /// scene awake until the rescuee's goodbye ends.
+  /// World awake until the rescuee's goodbye ends.
   bool get isSleeping => _isNight;
 
   /// Whether Quiet Mode is currently enabled.

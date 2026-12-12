@@ -10,7 +10,7 @@ import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/night_tint.dart';
 
 /// The station dog, a Flame-painted placeholder until the art pass. It wags
-/// its tail each time it reacts, and shows a Zzz while the scene sleeps.
+/// its tail each time it reacts, and shows a Zzz while the World sleeps.
 class StationDogComponent extends HotspotComponent<StationHotspotKind> {
   /// Creates the dog drawn for [hotspot], dimmed by [nightness], with a Zzz
   /// while [isAsleep].
@@ -23,7 +23,7 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
 
-  /// Returns whether the scene sleeps at Night.
+  /// Returns whether the World sleeps at Night.
   final bool Function() isAsleep;
 
   static const Color _zzz = Color(0xFFFFF59D);

@@ -376,7 +376,7 @@ void main() {
     expect(s.controller.rescuePhase, equals(RescuePhase.rescueSite));
   }
 
-  ({FireStationController controller, _FakeClock clock}) scene(
+  ({FireStationController controller, _FakeClock clock}) controllerAndClock(
     ({
       FireStationController controller,
       _RecordingAudioPort audio,
@@ -406,7 +406,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      ringAlarm(scene(subject));
+      ringAlarm(controllerAndClock(subject));
       subject.audio.played.clear();
 
       controller.tapAt(controller.truckPosition);
@@ -433,7 +433,7 @@ void main() {
     test('the truck drives itself right while the camera follows it about a third of the way in, and a truck tap honks', () {
       final subject = createSubject();
       final controller = subject.controller;
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       final start = controller.truckPosition;
 
       _runFor(subject.clock, controller, const Duration(seconds: 3));
@@ -454,7 +454,7 @@ void main() {
     test('with each Road Stop tapped as soon as it is on screen, the truck never stops and reaches the house fire after about 7 s of plain driving, and the siren turns off', () {
       final subject = createSubject();
       final controller = subject.controller;
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       var lastX = controller.truckPosition.dx;
       for (var t = 0; t < 68; t++) {
         _runTappingRoadStops(
@@ -487,7 +487,7 @@ void main() {
     test('the camera holds still on the Rescue Site, which shows the truck and the house', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       final view = controller.cameraView;
 
       _runFor(subject.clock, controller, const Duration(seconds: 3));
@@ -507,7 +507,7 @@ void main() {
       () {
         final subject = createSubject(quietMode: true);
         final controller = subject.controller;
-        sendTruck(scene(subject));
+        sendTruck(controllerAndClock(subject));
         _runFor(subject.clock, controller, const Duration(seconds: 3));
 
         expect(controller.isSirenOn, isTrue);
@@ -524,7 +524,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       _runFor(subject.clock, controller, const Duration(seconds: 2));
       final nozzleBefore = controller.nozzlePosition;
       final sky = controller.cameraView.topLeft + const Offset(700, 150);
@@ -557,7 +557,7 @@ void main() {
           final controller = subject.controller;
           expect(controller.roadStops, isEmpty);
 
-          sendTruck(scene(subject));
+          sendTruck(controllerAndClock(subject));
 
           final stops = controller.roadStops;
           expect(stops.map((s) => s.kind), equals(kinds));
@@ -590,7 +590,7 @@ void main() {
     test('the truck drives itself up to an uncleared stop and waits there with the siren on, then drives on once a tap clears it', () {
       final subject = createSubject();
       final controller = subject.controller;
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       final first = controller.roadStops.first;
       final second = controller.roadStops.last;
 
@@ -670,7 +670,7 @@ void main() {
             final effects = <FireStationEffectEvent>[];
             final sub = controller.effects.listen(effects.add);
             addTearDown(sub.cancel);
-            driveUpToFirstRoadStop(scene(subject));
+            driveUpToFirstRoadStop(controllerAndClock(subject));
             final stop = controller.roadStops.first;
             expect(stop.kind, equals(kind));
             subject.audio.played.clear();
@@ -702,7 +702,7 @@ void main() {
     test('a truck tap while the truck waits at a stop honks and leaves the stop blocking', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
       final stop = controller.roadStops.first;
       subject.audio.played.clear();
 
@@ -717,7 +717,7 @@ void main() {
     test('a touch on a stop clears it at once, and a drag from it past 12 px still sprays', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
       final stop = controller.roadStops.first;
 
       controller.handlePointerDown(2, stop.position);
@@ -740,7 +740,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
       final stop = controller.roadStops.first;
       final waitingAt = controller.truckPosition;
       subject.audio.played.clear();
@@ -785,7 +785,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
       final stop = controller.roadStops.first;
       _runFor(subject.clock, controller, const Duration(seconds: 3));
 
@@ -824,7 +824,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       subject.audio.played.clear();
       effects.clear();
 
@@ -863,7 +863,7 @@ void main() {
     test('there are no flames before the truck reaches the house', () {
       final subject = createSubject();
       expect(subject.controller.houseFlames, isEmpty);
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       expect(subject.controller.houseFlames, isEmpty);
     });
 
@@ -873,11 +873,11 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       final flame = controller.houseFlames.first;
 
       sprayFor(
-        scene(subject),
+        controllerAndClock(subject),
         flame.position,
         const Duration(milliseconds: 700),
       );
@@ -888,14 +888,14 @@ void main() {
       expect(controller.houseFlames.first.strength, equals(halfway));
 
       sprayFor(
-        scene(subject),
+        controllerAndClock(subject),
         flame.position,
         const Duration(milliseconds: 700),
       );
       expect(controller.houseFlames.first.isOut, isFalse);
 
       sprayFor(
-        scene(subject),
+        controllerAndClock(subject),
         flame.position,
         const Duration(milliseconds: 200),
       );
@@ -914,7 +914,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       subject.audio.played.clear();
       effects.clear();
       int nudges() => effects
@@ -940,7 +940,7 @@ void main() {
       expect(nudges(), greaterThanOrEqualTo(3));
 
       sprayFor(
-        scene(subject),
+        controllerAndClock(subject),
         controller.houseFlames.first.position,
         const Duration(milliseconds: 300),
       );
@@ -952,7 +952,7 @@ void main() {
     test('nothing finishes the job by itself', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
 
       _runFor(
         subject.clock,
@@ -969,7 +969,7 @@ void main() {
     test('a truck tap at the Rescue Site does not honk, and a drag from the truck still sprays past 12 px', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       subject.audio.played.clear();
       final truck = controller.truckPosition;
 
@@ -994,7 +994,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       final sky = controller.cameraView.topLeft + const Offset(500, 150);
 
       controller.tapAt(sky);
@@ -1013,17 +1013,17 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       final bubble = controller.needBubble!;
       final flames = controller.houseFlames.map((f) => f.position).toList();
 
       for (final flame in flames.take(2)) {
-        sprayFor(scene(subject), flame, const Duration(milliseconds: 1600));
+        sprayFor(controllerAndClock(subject), flame, const Duration(milliseconds: 1600));
       }
       expect(controller.needBubble, isNotNull);
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
 
-      sprayFor(scene(subject), flames.last, const Duration(milliseconds: 1600));
+      sprayFor(controllerAndClock(subject), flames.last, const Duration(milliseconds: 1600));
 
       expect(controller.needBubble, isNull);
       final pop = effects.singleWhere(
@@ -1070,7 +1070,7 @@ void main() {
     test('the truck faces left and drives itself home with the siren off, the nozzle mirrored and the camera following', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       final truck = controller.truckPosition;
 
       expect(controller.isTruckFacingRight, isFalse);
@@ -1092,7 +1092,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       subject.audio.played.clear();
 
       _runFor(subject.clock, controller, const Duration(seconds: 5));
@@ -1138,7 +1138,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       _runFor(subject.clock, controller, const Duration(seconds: 1));
       subject.audio.played.clear();
       effects.clear();
@@ -1167,7 +1167,7 @@ void main() {
     test('a truck tap skips the drive without honking, and the celebration cannot be skipped', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       subject.audio.played.clear();
 
       controller.tapAt(controller.truckPosition);
@@ -1202,7 +1202,7 @@ void main() {
         () {
           final subject = createSubject(randomValue: randomValue);
           final controller = subject.controller;
-          putOutHouseFire(scene(subject));
+          putOutHouseFire(controllerAndClock(subject));
           controller.tapAt(fireStationEmptyGrass);
           _runFor(
             subject.clock,
@@ -1242,7 +1242,7 @@ void main() {
         () {
           final subject = createSubject(firstSite: site);
           final controller = subject.controller;
-          sendTruck(scene(subject));
+          sendTruck(controllerAndClock(subject));
 
           for (var i = 0; i < 200; i++) {
             if (controller.rescuePhase != RescuePhase.journey) break;
@@ -1268,7 +1268,7 @@ void main() {
         () {
           final subject = createSubject(firstSite: site);
           final controller = subject.controller;
-          finishRescueSite(scene(subject));
+          finishRescueSite(controllerAndClock(subject));
 
           while (controller.isTruckDriving) {
             expectOnAsphalt(controller.truckGroundY, 'the truck driving home');
@@ -1326,7 +1326,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      parkDusty(scene(subject));
+      parkDusty(controllerAndClock(subject));
       subject.audio.played.clear();
       effects.clear();
       List<SoundCue> chimes() => [
@@ -1366,7 +1366,7 @@ void main() {
       () {
         final subject = createSubject();
         final controller = subject.controller;
-        parkDusty(scene(subject));
+        parkDusty(controllerAndClock(subject));
 
         holdStreamOn(controller, fireStationEmptySky);
         _runFor(subject.clock, controller, const Duration(seconds: 5));
@@ -1402,14 +1402,14 @@ void main() {
     test('the next Rescue parks the washed truck with its dirt at 1 again', () {
       final subject = createSubject(randomValue: 0.0);
       final controller = subject.controller;
-      parkDusty(scene(subject));
+      parkDusty(controllerAndClock(subject));
       holdStreamOn(controller, controller.truckPosition);
       _runFor(subject.clock, controller, const Duration(seconds: 2));
       controller.handlePointerUp(8, controller.truckPosition);
       expect(controller.truckDirt, equals(0.5));
 
       _runFor(subject.clock, controller, const Duration(seconds: 20));
-      parkDusty(scene(subject));
+      parkDusty(controllerAndClock(subject));
       holdStreamOn(controller, controller.truckPosition);
       _runFor(subject.clock, controller, const Duration(milliseconds: 700));
       controller.handlePointerUp(8, controller.truckPosition);
@@ -1592,7 +1592,7 @@ void main() {
       final subject = createSubject(randomValue: 0.99);
       final controller = subject.controller;
       final bell = hotspotOf(controller, StationHotspotKind.bell);
-      parkDusty(scene(subject));
+      parkDusty(controllerAndClock(subject));
 
       _runFor(subject.clock, controller, const Duration(milliseconds: 7900));
       controller.tapAt(bell.position);
@@ -1607,7 +1607,7 @@ void main() {
       final subject = createSubject();
       final controller = subject.controller;
       final bell = hotspotOf(controller, StationHotspotKind.bell);
-      ringAlarm(scene(subject));
+      ringAlarm(controllerAndClock(subject));
       subject.audio.played.clear();
 
       controller.tapAt(bell.position);
@@ -1634,7 +1634,7 @@ void main() {
       controller.tapAt(dog.position);
       expect(subject.audio.played.single.volume, equals(1.0));
 
-      ringAlarm(scene(subject));
+      ringAlarm(controllerAndClock(subject));
       subject.audio.played.clear();
       _runFor(subject.clock, controller, const Duration(seconds: 1));
       controller.tapAt(dog.position);
@@ -1689,7 +1689,7 @@ void main() {
     test('the wash sparkle chime plays softened in Quiet Mode', () {
       final subject = createSubject(quietMode: true);
       final controller = subject.controller;
-      parkDusty(scene(subject));
+      parkDusty(controllerAndClock(subject));
       subject.audio.played.clear();
 
       holdStreamOn(controller, controller.truckPosition);
@@ -1745,7 +1745,7 @@ void main() {
     test('a timed Wind-Down during Dispatch stops the alarm, removes the bubble and goes to Night', () {
       final subject = createSubject();
       final controller = subject.controller;
-      ringAlarm(scene(subject));
+      ringAlarm(controllerAndClock(subject));
       expect(controller.isAlarmLightOn, isTrue);
 
       startTimedWindDown(subject);
@@ -1768,10 +1768,10 @@ void main() {
       );
     });
 
-    test('a timed Wind-Down during a started Rescue plays on with no time cap, keeps the scene awake through the Return and the goodbye, and only then goes to Night', () {
+    test('a timed Wind-Down during a started Rescue plays on with no time cap, keeps the World awake through the Return and the goodbye, and only then goes to Night', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
 
       startTimedWindDown(subject);
       _runFor(
@@ -1794,7 +1794,7 @@ void main() {
       }
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
       for (final flame in controller.houseFlames.map((f) => f.position)) {
-        sprayFor(scene(subject), flame, const Duration(milliseconds: 1600));
+        sprayFor(controllerAndClock(subject), flame, const Duration(milliseconds: 1600));
       }
       expect(controller.rescuePhase, equals(RescuePhase.returnHome));
       expect(controller.isSleeping, isFalse);
@@ -1828,7 +1828,7 @@ void main() {
       final subject = createSubject();
       final controller = subject.controller;
       final bell = hotspotOf(controller, StationHotspotKind.bell);
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       startTimedWindDown(subject);
       controller.tapAt(fireStationEmptyGrass);
       _runFor(
@@ -1863,7 +1863,7 @@ void main() {
     test('a timed Wind-Down that a parent cancels with Wake Up while it waits lets the Rescue end in Station Time', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       startTimedWindDown(subject);
 
       subject.parentSettings.wakeUp();
@@ -1881,7 +1881,7 @@ void main() {
     test('"Wind-Down now" during the Journey goes to Night in place: the truck stops where it is, its siren and wheels stop, and nothing advances', () {
       final subject = createSubject();
       final controller = subject.controller;
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       _runFor(subject.clock, controller, const Duration(seconds: 1));
       final stoppedAt = controller.truckPosition;
       final stops = controller.roadStops;
@@ -1902,7 +1902,7 @@ void main() {
     test('"Wind-Down now" while a timed Wind-Down waits for the Rescue goes to Night in place', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       startTimedWindDown(subject);
       expect(controller.isSleeping, isFalse);
 
@@ -1922,7 +1922,7 @@ void main() {
     test('"Wind-Down now" on the drive home keeps the rider asleep in the cab where the truck stopped, and taps do not skip the drive', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       _runFor(subject.clock, controller, const Duration(seconds: 1));
       final stoppedAt = controller.truckPosition;
 
@@ -1939,9 +1939,9 @@ void main() {
     test('Wake Up from Night drops the Rescue and returns to Station Time at the station, with the first-visit wait', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
       sprayFor(
-        scene(subject),
+        controllerAndClock(subject),
         controller.houseFlames.first.position,
         const Duration(milliseconds: 600),
       );
@@ -1988,7 +1988,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      driveUpToFirstRoadStop(scene(subject));
+      driveUpToFirstRoadStop(controllerAndClock(subject));
       final stop = controller.roadStops.first;
       final hotspots = controller.hotspots;
       final doorOpen = controller.isBayDoorOpen;
@@ -2034,7 +2034,7 @@ void main() {
     test('a finger held on the stream when the goodbye ends stops spraying at Night', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       startTimedWindDown(subject);
       controller.tapAt(fireStationEmptyGrass);
       _runFor(
@@ -2067,7 +2067,7 @@ void main() {
       }
     });
 
-    putOutHouseFire(scene(subject));
+    putOutHouseFire(controllerAndClock(subject));
     _runFor(subject.clock, controller, const Duration(seconds: 12));
     _runFor(subject.clock, controller, _rescueeGoodbye);
     _runFor(subject.clock, controller, const Duration(seconds: 20));
@@ -2427,7 +2427,7 @@ void main() {
       final controller = subject.controller;
       expect(controller.rescuee, isNull);
 
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
 
       final cub = controller.rescuee!;
       expect(cub.kind, equals(RescueeKind.bearCub));
@@ -2463,7 +2463,7 @@ void main() {
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
 
-      sprayOutLastFlame(scene(subject));
+      sprayOutLastFlame(controllerAndClock(subject));
 
       final cub = controller.rescuee!;
       expect(cub.pose, equals(RescueePose.cheer));
@@ -2498,7 +2498,7 @@ void main() {
       () {
         final subject = createSubject();
         final controller = subject.controller;
-        sprayOutLastFlame(scene(subject));
+        sprayOutLastFlame(controllerAndClock(subject));
 
         _runFor(
           subject.clock,
@@ -2524,7 +2524,7 @@ void main() {
       final effects = <FireStationEffectEvent>[];
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
-      sprayOutLastFlame(scene(subject));
+      sprayOutLastFlame(controllerAndClock(subject));
       subject.audio.played.clear();
 
       controller.tapAt(controller.truckPosition);
@@ -2577,7 +2577,7 @@ void main() {
     test('after the parking celebration the cub hops off beside the truck and waves goodbye with its voice', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       _runFor(
         subject.clock,
         controller,
@@ -2605,7 +2605,7 @@ void main() {
     test('after waving the cub walks home off the screen, and only then Station Time and its 20–40 s timer start', () {
       final subject = createSubject(randomValue: 0.0);
       final controller = subject.controller;
-      parkAndCelebrate(scene(subject));
+      parkAndCelebrate(controllerAndClock(subject));
       final waveSpot = controller.rescuee!.position;
 
       _runFor(
@@ -2651,7 +2651,7 @@ void main() {
     test('after a Return skip the goodbye still plays in full', () {
       final subject = createSubject();
       final controller = subject.controller;
-      putOutHouseFire(scene(subject));
+      putOutHouseFire(controllerAndClock(subject));
       controller.tapAt(fireStationEmptyGrass);
       _runFor(
         subject.clock,
@@ -2683,15 +2683,15 @@ void main() {
       'at Night the cub sleeps in the window, or at its goodbye where it stood',
       () {
         final atWindow = createSubject();
-        driveToSite(scene(atWindow));
+        driveToSite(controllerAndClock(atWindow));
 
         atWindow.parentSettings.triggerWindDownNow();
         expect(atWindow.controller.rescuee!.pose, equals(RescueePose.sleeping));
 
         final atGoodbye = createSubject();
         final controller = atGoodbye.controller;
-        driveToSite(scene(atGoodbye));
-        parkAndCelebrateFromSite(scene(atGoodbye));
+        driveToSite(controllerAndClock(atGoodbye));
+        parkAndCelebrateFromSite(controllerAndClock(atGoodbye));
         expect(controller.rescuee!.pose, equals(RescueePose.wave));
         atGoodbye.parentSettings.triggerWindDownNow();
         _runFor(atGoodbye.clock, controller, const Duration(seconds: 30));
@@ -2720,7 +2720,7 @@ void main() {
         firstSite: RescueSiteKind.catTree,
         quietMode: quietMode,
       );
-      sendTruck(scene(subject));
+      sendTruck(controllerAndClock(subject));
       subject.audio.played.clear();
       for (var i = 0; i < 100; i++) {
         if (subject.controller.rescuePhase == RescuePhase.rescueSite) break;
@@ -2743,7 +2743,7 @@ void main() {
       final subject = createSubject(firstSite: RescueSiteKind.catTree);
       final controller = subject.controller;
 
-      ringAlarm(scene(subject));
+      ringAlarm(controllerAndClock(subject));
 
       final bubble = controller.needBubble!;
       expect(bubble.site, equals(RescueSiteKind.catTree));
@@ -2953,7 +2953,7 @@ void main() {
     test('at the house fire a touch where the ladder is does not raise it', () {
       final subject = createSubject();
       final controller = subject.controller;
-      driveToSite(scene(subject));
+      driveToSite(controllerAndClock(subject));
 
       controller.tapAt(controller.ladderHitRect.center);
 
@@ -3047,7 +3047,7 @@ void main() {
       final riders = <TruckRider>{};
       controller.addListener(() => riders.add(controller.truckRider));
 
-      finishRescueSite(scene(subject));
+      finishRescueSite(controllerAndClock(subject));
 
       expect(controller.truckRider, equals(TruckRider.kitten));
       expect(controller.rescuee, isNull);
@@ -3107,7 +3107,7 @@ void main() {
         controller.tapAt(controller.truckPosition);
         controller.tapAt(fireStationEmptySky);
 
-        finishRescueSite(scene(subject));
+        finishRescueSite(controllerAndClock(subject));
         _runFor(
           subject.clock,
           controller,
@@ -3154,7 +3154,7 @@ void main() {
     final sites = <RescueSiteKind>[];
 
     for (var rescue = 0; rescue < 3; rescue++) {
-      finishRescueSite(scene(subject));
+      finishRescueSite(controllerAndClock(subject));
       sites.add(controller.activeSite!);
       controller.tapAt(fireStationEmptyGrass);
       _runFor(
@@ -3184,13 +3184,13 @@ void main() {
   test('a Dispatch that a timed Wind-Down cancels keeps its turn, so the same Rescue Site comes up after Wake Up', () {
     final subject = createSubject(firstSite: RescueSiteKind.catTree);
     final controller = subject.controller;
-    ringAlarm(scene(subject));
+    ringAlarm(controllerAndClock(subject));
     expect(controller.activeSite, equals(RescueSiteKind.catTree));
 
     startTimedWindDown(subject);
     expect(controller.rescuePhase, equals(RescuePhase.night));
     subject.parentSettings.wakeUp();
-    ringAlarm(scene(subject));
+    ringAlarm(controllerAndClock(subject));
 
     expect(controller.activeSite, equals(RescueSiteKind.catTree));
   });
@@ -3198,11 +3198,11 @@ void main() {
   test('a Rescue that reached its site has had its turn, even when Wind-Down now ends it there', () {
     final subject = createSubject(firstSite: RescueSiteKind.catTree);
     final controller = subject.controller;
-    driveToSite(scene(subject));
+    driveToSite(controllerAndClock(subject));
 
     subject.parentSettings.triggerWindDownNow();
     subject.parentSettings.wakeUp();
-    ringAlarm(scene(subject));
+    ringAlarm(controllerAndClock(subject));
 
     expect(controller.activeSite, equals(RescueSiteKind.houseFire));
   });
