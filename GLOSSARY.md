@@ -41,8 +41,24 @@ A sequence in which a Toy travels to a target in its World and does something th
 _Avoid_: Task, quest, mission.
 
 **Rescue**:
-A Job in the Fire Station World in which the fire truck helps something in trouble (such as a cat stuck in a tree) and always completes, with no fail state.
-_Avoid_: Mission, emergency, level.
+A Job in the Fire Station World in which the fire truck is dispatched from the station, travels to a Rescue Site, helps something in trouble there (such as a cat stuck in a tree or a fire), and returns to the station. A Rescue always completes, with no fail state.
+_Avoid_: Mission, emergency, level, callout.
+
+**Dispatch**:
+The start of a Rescue: the station alarm rings and shows a picture of what needs help, then the child sends the fire truck out.
+_Avoid_: Callout, alert, launch.
+
+**Road Stop**:
+A Hotspot on the road during a Rescue that blocks the fire truck on its way to the Rescue Site until the child taps it (such as a car in the way, a red light, or a dog). A Road Stop never clears by itself.
+_Avoid_: Obstacle, checkpoint, gate, roadblock.
+
+**Rescue Site**:
+The place a Rescue travels to, where the child does the helping (such as spraying water or raising the ladder).
+_Avoid_: Scene, level, emergency, location.
+
+**Station Time**:
+The calm play at the fire station between Rescues, before the next Dispatch.
+_Avoid_: Idle, lull, quiet stretch, downtime.
 
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.
