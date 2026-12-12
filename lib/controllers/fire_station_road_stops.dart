@@ -15,7 +15,7 @@ enum RoadStopKind {
   dog,
 }
 
-/// The top of the road surface the Road Stops stand on, level with the
+/// The top of the road surface the Road Stops stand on, at the height of the
 /// bottom of the Fire Truck's wheels.
 const double roadStopGroundY = 800;
 
