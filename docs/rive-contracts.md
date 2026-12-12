@@ -4,6 +4,7 @@ An **Actor** is any animated figure that can have a Rive slot: the World Toys pl
 
 - When `assets/rive/<actor>.riv` loads and matches its contract, the slot shows the Rive file.
 - Otherwise the slot shows the Actor's existing Flame component: a PNG sprite for the vehicles, and procedural drawing for the runner.
+- The Fire Truck is the exception. It is Rive-only, so its fallback is an empty placeholder and a broken file shows no truck. Its `.riv` contract test runs in `tool/verify.sh` to catch that.
 
 This document is the authoring contract for those files. The code mirrors it in the `RiveActorContract` type (`lib/ports/rive_actor_port.dart`) and the `RiveActorContracts` catalog (`lib/ports/rive_actor_contracts.dart`).
 
@@ -40,7 +41,7 @@ Every game that hosts a `RiveActorSlot` must mix in `RiveSlotOwner` (`lib/flame/
 - **Triggers fire once.**
   - A trigger fires on a controller event, or on a false-to-true change of controller state.
   - It is never re-fired every frame.
-- **Quiet Mode has no property.** Quiet Mode changes sound, not Actor motion. For example, `fireTruckBounce` is never sent subdued (`fire_station_controller.dart:390-394`), so files need no quiet variant.
+- **Quiet Mode has no property.** Quiet Mode changes sound, not Actor motion. For example, `fireTruckHonk` is never sent subdued, so files need no quiet variant.
 - **All or nothing.** A file that misses any listed artboard, state machine, view model or property, has a property of the wrong type, or has an artboard that isn't exactly the listed size, is rejected as a whole, and the slot shows the fallback. The reason is printed with `debugPrint` as a `[rive]` line in the `flutter run` log. A successful load prints `[rive] <asset>: showing Rive.`
 
 ## Actors
@@ -52,20 +53,32 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 - **Ticket 05:** that ticket wires the slot and may add properties.
 - **Getter:** the controller getter or effect event that will drive the property. All listed getters and events exist today.
 
-### Fire Truck: wired
+### Fire Truck: wired, Rive-only
+
+The truck of the Fire Station Rescue loop (#47). It has no PNG fallback. The source is the OpenRive project `playbox-fire-truck`.
 
 | Item | Value |
 |---|---|
-| Asset | `assets/rive/fire_truck.riv` (shipped proof file) |
-| Artboard | `FireTruck`, 260×154 (`fire_station_controller.dart:86`) |
+| Asset | `assets/rive/fire_truck.riv` |
+| Artboard | `FireTruck`, 260×154 |
 | State machine | `FireTruckMachine` |
 | View model | `FireTruck Data` |
 
 | Property | Type | Source |
 |---|---|---|
-| `isSleeping` | boolean | `FireStationController.isSleeping` |
-| `isReacting` | boolean | `FireStationController.isTruckReacting`. Drives the beacon flash. |
-| `bounce` | trigger | `FireStationEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
+| `isSleeping` | boolean | `FireStationController.isSleeping`. The Wind-Down look, with a Zzz. The cab riders sleep with it. |
+| `isSirenOn` | boolean | `FireStationController.isSirenOn`. The looping beacon lights. |
+| `honk` | trigger | `FireStationEffectType.fireTruckHonk`. A squash, the honk puffs and a headlight flash. |
+| `isDriving` | boolean | `FireStationController.isTruckDriving`. Spinning wheel spokes. |
+| `facingRight` | boolean | `FireStationController.isTruckFacingRight`. The file flips itself to face left. |
+| `ladderLift` | number, 0–1 | `FireStationController.ladderLift`. 0 is down, 1 is fully raised. |
+| `dirt` | number, 0–1 | `FireStationController.truckDirt`. 1 is dusty, 0 is clean. |
+| `rider` | string | `FireStationController.truckRider`, sent as its name: `none`, `kitten` or `bearCub`. |
+
+How the file reads the numbers:
+- `ladderLift` picks one of seven ladder poses, at steps of 1/6, so a third of the lift is exactly two poses. Each pose eases into the next over 200 ms, so a jump of several poses plays as one smooth rise.
+- `dirt` picks one of five dust levels (0, 0.25, 0.5, 0.75 and 1), and each level fades into the next over 250 ms.
+- The riders `RiderKitten` and `RiderBearCub` are empty groups in the cab window until the rescuee tickets copy the characters in.
 
 ### Excavator: wired, no file yet
 
@@ -180,4 +193,4 @@ A file can stop its own propeller from `isSleeping`, so there is no propeller pr
    - This route does not relay `debugPrint`, so the check is visual. The Actor must show the Rive art, not the sprite, and must look right in every state.
    - To read the `[rive]` fallback lines, use `fvm flutter run --profile` instead, when it can attach.
 
-To remove a Rive Actor, delete its `.riv`. The slot falls back to the Flame component with no code change.
+To remove a Rive Actor, delete its `.riv`. The slot falls back to the Flame component with no code change. This does not apply to the Fire Truck, which has no fallback.
