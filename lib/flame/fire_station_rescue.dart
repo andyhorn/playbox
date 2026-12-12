@@ -4,15 +4,31 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
+import 'package:playbox/worlds/world_assets.dart';
 
-/// The house at the house fire Rescue Site, a Flame-painted placeholder until
-/// the art pass. The rescuee stands in its tall window.
-class RescueHouseComponent extends PositionComponent with HasVisibility {
+/// Draw priority of the room behind the house's window.
+const int fireStationHouseRoomPriority = -2;
+
+/// Draw priority of a rescuee waiting behind the house's window: above the
+/// room, below the house front.
+const int fireStationRescueeInWindowPriority = -1;
+
+/// The house at the house fire Rescue Site. The rescuee waits behind its
+/// window, which is cut out of the sprite.
+class RescueHouseComponent extends PositionComponent
+    with
+        HasVisibility,
+        HasGameReference<FlameGame>,
+        SpriteLoader,
+        BundledSprite {
   /// Creates the house over [FireStationController.houseRect], dimmed by
   /// [nightness]. It hides while [activeSite] is another Rescue Site.
   RescueHouseComponent({required this.nightness, required this.activeSite})
@@ -28,52 +44,54 @@ class RescueHouseComponent extends PositionComponent with HasVisibility {
   final RescueSiteKind? Function() activeSite;
 
   @override
+  String get spriteAssetFile => WorldAssets.fireStationHouse;
+
+  @override
   void update(double dt) {
     super.update(dt);
-    final site = activeSite();
-    isVisible = site == null || site == RescueSiteKind.houseFire;
+    isVisible = _isHouseSiteShowing(activeSite());
   }
-
-  static const Color _wall = Color(0xFFF2D7A6);
-  static const Color _roof = Color(0xFF9C4F3C);
-  static const Color _door = Color(0xFF7A4E33);
-  static const Color _window = Color(0xFF3E3A44);
-  static const Color _frame = Color(0xFFFFF6E4);
-  static const double _roofHeight = 120;
-
-  // Wide enough to frame the standing rescuee.
-  static const double _windowWidth = 180;
 
   @override
   void render(Canvas canvas) {
-    final night = nightness();
-    final body = Rect.fromLTRB(0, _roofHeight, size.x, size.y);
-    final roof = Path()
-      ..moveTo(-20, _roofHeight)
-      ..lineTo(size.x / 2, 0)
-      ..lineTo(size.x + 20, _roofHeight)
-      ..close();
-    final door = Rect.fromLTWH(size.x - 130, size.y - 130, 90, 130);
-    final windowCenterX =
-        FireStationController.houseWindowRescueePosition.dx - position.x;
-    final window = Rect.fromLTRB(
-      windowCenterX - _windowWidth / 2,
-      _roofHeight + 20,
-      windowCenterX + _windowWidth / 2,
-      size.y - 8,
-    );
-
-    canvas
-      ..drawRect(body, Paint()..color = nightTintColor(_wall, night))
-      ..drawPath(roof, Paint()..color = nightTintColor(_roof, night))
-      ..drawRect(door, Paint()..color = nightTintColor(_door, night))
-      ..drawRect(
-        window.inflate(8),
-        Paint()..color = nightTintColor(_frame, night),
-      )
-      ..drawRect(window, Paint()..color = nightTintColor(_window, night));
+    renderSpriteOrFallback(canvas, nightness: nightness());
   }
 }
+
+/// The dim room seen through the house's window, behind the rescuee.
+class RescueHouseRoomComponent extends PositionComponent with HasVisibility {
+  /// Creates the room behind [FireStationController.houseWindowRect], dimmed
+  /// by [nightness]. It hides while [activeSite] is another Rescue Site.
+  RescueHouseRoomComponent({required this.nightness, required this.activeSite})
+    : super(
+        position: FireStationController.houseWindowRect.topLeft.toVector2(),
+        size: FireStationController.houseWindowRect.size.toVector2(),
+        priority: fireStationHouseRoomPriority,
+      );
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// Returns the Rescue Site of the Rescue under way, or null.
+  final RescueSiteKind? Function() activeSite;
+
+  static const Color _room = Color(0xFF5A4A44);
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    isVisible = _isHouseSiteShowing(activeSite());
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final room = (Offset.zero & size.toSize()).inflate(4);
+    canvas.drawRect(room, Paint()..color = nightTintColor(_room, nightness()));
+  }
+}
+
+bool _isHouseSiteShowing(RescueSiteKind? site) =>
+    site == null || site == RescueSiteKind.houseFire;
 
 /// The tree at the cat tree Rescue Site, a Flame-painted placeholder until the
 /// art pass. The kitten waits on its branch, where the ladder's tip reaches
@@ -104,12 +122,10 @@ class CatTreeComponent extends PositionComponent with HasVisibility {
     FireStationController.catTreeTrunkRect.top + 40,
   );
 
-  static final Rect _bounds = Rect.fromCircle(
-    center: _canopyCenter,
-    radius: _canopyRadius,
-  )
-      .expandToInclude(FireStationController.catTreeTrunkRect)
-      .expandToInclude(FireStationController.catTreeBranchRect);
+  static final Rect _bounds =
+      Rect.fromCircle(center: _canopyCenter, radius: _canopyRadius)
+          .expandToInclude(FireStationController.catTreeTrunkRect)
+          .expandToInclude(FireStationController.catTreeBranchRect);
 
   @override
   void update(double dt) {

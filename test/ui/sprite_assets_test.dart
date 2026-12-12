@@ -10,7 +10,9 @@ import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_rescue.dart';
 import 'package:playbox/flame/fire_station_road_stops.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -55,6 +57,8 @@ void main() {
         'assets/images/home_airplane_sky.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
+        'assets/images/fire_station_building.png',
+        'assets/images/fire_station_house.png',
         'assets/images/fire_hydrant.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
@@ -292,7 +296,17 @@ void main() {
           .whereType<StationHydrantComponent>()
           .single;
       expect(hydrant.hasSprite, isTrue);
+      final station = fireGame.world.children
+          .whereType<FireStationBuildingComponent>()
+          .single;
+      final house = fireGame.world.children
+          .whereType<RescueHouseComponent>()
+          .single;
+      expect(station.hasSprite, isTrue);
+      expect(house.hasSprite, isTrue);
       final fireSpriteFiles = {
+        station.spriteAssetFile,
+        house.spriteAssetFile,
         hydrant.spriteAssetFile,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       };

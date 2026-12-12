@@ -223,7 +223,7 @@ void main() {
   );
 
   testWidgets(
-    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, alarm light, house, cat tree, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
+    'the sky, night sky and parallax strips sit behind the World, which stacks the room behind the house window, road, station, alarm light, house, cat tree, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -248,6 +248,7 @@ void main() {
 
       final layers = game.world.children.toList();
       int indexOfType<T>() => layers.indexWhere((layer) => layer is T);
+      final room = indexOfType<RescueHouseRoomComponent>();
       final road = indexOfType<FireStationRoadComponent>();
       final station = indexOfType<FireStationBuildingComponent>();
       final house = indexOfType<RescueHouseComponent>();
@@ -257,7 +258,8 @@ void main() {
       final hydrant = indexOfType<StationHydrantComponent>();
       final truck = indexOfType<RiveActorSlot<PositionComponent>>();
 
-      expect(road, equals(0));
+      expect(room, equals(0));
+      expect(road, equals(room + 1));
       expect(station, equals(road + 1));
       expect(indexOfType<StationAlarmLightComponent>(), equals(station + 1));
       expect(house, equals(station + 2));

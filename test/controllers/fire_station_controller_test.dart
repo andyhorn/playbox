@@ -2433,6 +2433,12 @@ void main() {
       expect(cub.kind, equals(RescueeKind.bearCub));
       expect(cub.pose, equals(RescueePose.waiting));
       expect(FireStationController.houseRect.contains(cub.position), isTrue);
+      final cubHead = Offset(
+        cub.position.dx,
+        cub.position.dy - FireStationController.rescueeSize.height / 2,
+      );
+      expect(FireStationController.houseWindowRect.contains(cubHead), isTrue);
+      expect(controller.isRescueeInHouseWindow, isTrue);
       expect(
         subject.audio.played.map((e) => (e.cue, e.intensity)),
         contains((SoundCue.bearCubVoice, SoundIntensity.standard)),
@@ -2775,6 +2781,7 @@ void main() {
       final branch = FireStationController.catTreeBranchRect;
       expect(kitten.position.dy, lessThan(branch.top));
       expect(kitten.position.dx, inInclusiveRange(branch.left, branch.right));
+      expect(controller.isRescueeInHouseWindow, isFalse);
       final bubble = controller.needBubble!;
       expect(bubble.site, equals(RescueSiteKind.catTree));
       expect(bubble.position.dx, closeTo(kitten.position.dx, 40));

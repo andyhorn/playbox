@@ -122,17 +122,22 @@ class FireStationController extends ChangeNotifier {
   static const Offset siteTruckPosition = Offset(3900, 763);
 
   /// The burning house at the house fire Rescue Site.
-  static const Rect houseRect = Rect.fromLTRB(4200, 470, 4760, 800);
+  static const Rect houseRect = Rect.fromLTRB(4130, 462, 4750, 800);
 
-  /// Where the flames burn on the house.
+  /// The glass of the house's window, matching the house sprite. The
+  /// rescuee waits behind it.
+  static const Rect houseWindowRect = Rect.fromLTRB(4368, 659, 4513, 735);
+
+  /// Where the flames burn on the house: the left wall, the roof peak and
+  /// the right wall.
   static const List<Offset> houseFlamePositions = [
-    Offset(4300, 610),
-    Offset(4480, 450),
-    Offset(4660, 610),
+    Offset(4244, 649),
+    Offset(4440, 513),
+    Offset(4637, 649),
   ];
 
   /// Where the need bubble shows over the house.
-  static const Offset houseNeedBubblePosition = Offset(4480, 290);
+  static const Offset houseNeedBubblePosition = Offset(4440, 290);
 
   /// The branch the kitten waits on at the cat tree. The ladder's tip reaches
   /// it at full lift.
@@ -175,8 +180,9 @@ class FireStationController extends ChangeNotifier {
   /// Display size of a standing rescuee in World space.
   static const Size rescueeSize = RiveActorContracts.rescueeArtboardSize;
 
-  /// Where the rescuee stands in the burning house's window.
-  static const Offset houseWindowRescueePosition = Offset(4480, 705);
+  /// Where the rescuee stands behind the burning house's window, so its head
+  /// and shoulders fill the glass.
+  static const Offset houseWindowRescueePosition = Offset(4440, 760);
 
   /// How long the rescuee cheers at the Rescue Site before it climbs into
   /// the cab and the truck drives home.
@@ -391,6 +397,11 @@ class FireStationController extends ChangeNotifier {
       RescueeKind.kitten => TruckRider.kitten,
     };
   }
+
+  /// Whether the rescuee waits or cheers behind the burning house's window,
+  /// where the house front hides all but its head and shoulders.
+  bool get isRescueeInHouseWindow =>
+      rescuee?.position == houseWindowRescueePosition;
 
   /// The rescuee standing in the World, or null when none shows, including
   /// while it rides in the cab. It sleeps at Night.

@@ -16,6 +16,7 @@ import 'package:playbox/flame/fire_station_road_stops.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/fire_station_station_play.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
@@ -174,6 +175,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         isOn: () => controller.isAlarmLightOn,
         nightness: nightness,
       ),
+      RescueHouseRoomComponent(
+        nightness: nightness,
+        activeSite: () => controller.activeSite,
+      ),
       RescueHouseComponent(
         nightness: nightness,
         activeSite: () => controller.activeSite,
@@ -247,8 +252,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
-      for (final layer in _cloudLayers) layer.ensureSpriteLoaded(),
-      _hydrant.ensureSpriteLoaded(),
+      for (final component in world.children.whereType<SpriteLoader>())
+        component.ensureSpriteLoaded(),
       images.loadAll([
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       ]),
@@ -400,7 +405,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         : _replaceRescueeSlot(contract);
     slot
       ..isVisible = true
-      ..position = rescuee.position.toVector2();
+      ..position = rescuee.position.toVector2()
+      ..priority = controller.isRescueeInHouseWindow
+          ? fireStationRescueeInWindowPriority
+          : 0;
   }
 
   RiveActorSlot<PositionComponent> _replaceRescueeSlot(

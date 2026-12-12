@@ -41,6 +41,10 @@ abstract final class WorldAssets {
   /// its open bay.
   static const String fireStationBuilding = 'fire_station_building.png';
 
+  /// Filename relative to [imagePrefix] for the house at the house fire
+  /// Rescue Site. Its window glass is cut out so the rescuee shows through.
+  static const String fireStationHouse = 'fire_station_house.png';
+
   /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
   static const String fireStationCloud1 = 'fire_station_cloud_1.png';
 
@@ -175,6 +179,7 @@ abstract final class WorldAssets {
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireStationBuilding,
+    fireStationHouse,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,
