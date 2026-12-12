@@ -157,8 +157,8 @@ class StationBellComponent extends HotspotComponent<StationHotspotKind> {
 }
 
 /// The station's bay door: Flame-painted slats that roll down over the
-/// doorway, behind the parked Fire Truck, and back up into the roller above
-/// it.
+/// doorway, behind the parked Fire Truck, and back up into the roller
+/// housing above it, which is where a tap rolls the door.
 class BayDoorComponent extends PositionComponent {
   /// Creates the door over [FireStationController.bayRect], following
   /// [isOpen] and dimmed by [nightness].
@@ -214,9 +214,25 @@ class BayDoorComponent extends PositionComponent {
         canvas.drawLine(Offset(0, y), Offset(size.x, y), seam);
       }
     }
-    canvas.drawRect(
-      Rect.fromLTWH(0, -_rollerHeight, size.x, _rollerHeight),
-      Paint()..color = nightTintColor(_roller, night),
+    final roller = Paint()..color = nightTintColor(_roller, night);
+    final housing = fireStationBayDoorTarget.shift(
+      -FireStationController.bayRect.topLeft,
     );
+    canvas
+      ..drawRect(
+        Rect.fromLTWH(0, -_rollerHeight, size.x, _rollerHeight),
+        roller,
+      )
+      ..drawRRect(
+        RRect.fromRectAndRadius(housing, const Radius.circular(18)),
+        roller,
+      );
+    for (var y = housing.top + _slatHeight; y < housing.bottom; y += _slatHeight) {
+      canvas.drawLine(
+        Offset(housing.left + 12, y),
+        Offset(housing.right - 12, y),
+        seam,
+      );
+    }
   }
 }
