@@ -396,8 +396,8 @@ class _ActiveWindDownBanner extends StatelessWidget {
 
   final VoidCallback onWakeUp;
 
-  // Null once the World is already asleep. While a timed Wind-Down waits for
-  // a started Rescue, it lets a parent end a Rescue the child has stalled.
+  // A timed Wind-Down waits for a started Rescue with no time cap, so a
+  // parent needs Sleep Now to end a stalled wait. Null after Sleep Now.
   final VoidCallback? onSleepNow;
 
   @override
