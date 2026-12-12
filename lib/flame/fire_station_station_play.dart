@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -9,14 +10,34 @@ import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/night_tint.dart';
 
 /// The station dog, a Flame-painted placeholder until the art pass. It wags
-/// its tail each time it reacts.
+/// its tail each time it reacts, and shows a Zzz while the scene sleeps.
 class StationDogComponent extends HotspotComponent<StationHotspotKind> {
-  /// Creates the dog drawn for [hotspot], dimmed by [nightness].
-  StationDogComponent({required super.hotspot, required this.nightness})
-    : super(size: fireStationDogArt.size.toVector2());
+  /// Creates the dog drawn for [hotspot], dimmed by [nightness], with a Zzz
+  /// while [isAsleep].
+  StationDogComponent({
+    required super.hotspot,
+    required this.nightness,
+    required this.isAsleep,
+  }) : super(size: fireStationDogArt.size.toVector2());
 
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
+
+  /// Returns whether the scene sleeps at Night.
+  final bool Function() isAsleep;
+
+  static const Color _zzz = Color(0xFFFFF59D);
+
+  double _time = 0;
+
+  /// Whether the dog shows its Zzz.
+  bool get isShowingZzz => isAsleep();
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _time += dt;
+  }
 
   static const Color _coat = Color(0xFFC08A55);
   static const Color _ear = Color(0xFF7A5232);
@@ -87,6 +108,28 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
         ear,
       )
       ..drawCircle(Offset(size.x * 0.92, size.y * 0.38), 5, nose);
+    if (isShowingZzz) _paintZzz(canvas);
+  }
+
+  void _paintZzz(Canvas canvas) {
+    final head = Offset(size.x * 0.8, size.y * 0.05);
+    final bob = math.sin(_time * 2) * 4;
+    final stroke = Paint()
+      ..color = _zzz
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (var i = 0; i < 3; i++) {
+      final letterSize = 12.0 + i * 5;
+      final topLeft = head.translate(i * 16.0, -i * 20.0 + bob);
+      final letter = Path()
+        ..moveTo(topLeft.dx, topLeft.dy)
+        ..lineTo(topLeft.dx + letterSize, topLeft.dy)
+        ..lineTo(topLeft.dx, topLeft.dy + letterSize)
+        ..lineTo(topLeft.dx + letterSize, topLeft.dy + letterSize);
+      canvas.drawPath(letter, stroke);
+    }
   }
 }
 
@@ -234,5 +277,63 @@ class BayDoorComponent extends PositionComponent {
         seam,
       );
     }
+  }
+}
+
+/// The station's alarm light, painted over the station sprite. It flashes
+/// while the alarm rings, so a Quiet Mode Dispatch still shows the alarm.
+class StationAlarmLightComponent extends PositionComponent {
+  /// Creates the light, flashing while [isOn] and dimmed by [nightness].
+  StationAlarmLightComponent({required this.isOn, required this.nightness})
+    : super(
+        position: _center.toVector2(),
+        size: Vector2.all(_diameter),
+        anchor: Anchor.center,
+      );
+
+  /// Returns whether the controller has the alarm light on.
+  final bool Function() isOn;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// How long the light stays lit, and then dark, in each flash, in seconds.
+  static const double flashSeconds = 0.25;
+
+  // On the station's sign, clear of the bay door's roller housing and the
+  // bell.
+  static const Offset _center = Offset(270, 470);
+  static const double _diameter = 56;
+  static const Color _lit = Color(0xFFFF3B30);
+  static const Color _dark = Color(0xFF7A2A26);
+  static const Color _glow = Color(0x66FF6B5E);
+
+  double _onFor = 0;
+
+  /// Whether the light is lit right now, flashing while it is on.
+  bool get isLit => isOn() && (_onFor / flashSeconds).floor().isEven;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _onFor = isOn() ? _onFor + dt : 0;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final center = Offset(size.x / 2, size.y / 2);
+    final radius = size.x / 2;
+    final lit = isLit;
+    if (lit) {
+      canvas.drawCircle(
+        center,
+        radius * 1.6,
+        Paint()
+          ..color = _glow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    }
+    final lamp = nightTintColor(lit ? _lit : _dark, nightness());
+    canvas.drawCircle(center, radius, Paint()..color = lamp);
   }
 }

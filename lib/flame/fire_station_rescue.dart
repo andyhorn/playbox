@@ -8,6 +8,7 @@ import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 
 /// The house at the house fire Rescue Site, a Flame-painted placeholder until
 /// the art pass. The rescuee stands in its tall window.
@@ -147,8 +148,8 @@ class CatTreeComponent extends PositionComponent with HasVisibility {
 /// One flame on the house, a Flame-painted placeholder that shrinks with the
 /// flame's strength and disappears once it is out.
 class HouseFlameComponent extends PositionComponent {
-  /// Creates the drawing of [flame].
-  HouseFlameComponent({required this.flame})
+  /// Creates the drawing of [flame], dimmed by [nightness].
+  HouseFlameComponent({required this.flame, required this.nightness})
     : super(
         position: flame.position.toVector2(),
         size: HouseFlame.hitSize.toVector2(),
@@ -157,6 +158,9 @@ class HouseFlameComponent extends PositionComponent {
 
   /// The controller's flame this component draws.
   final HouseFlame flame;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
 
   static const Color _outer = Color(0xFFF26B2A);
   static const Color _inner = Color(0xFFFFD54F);
@@ -178,12 +182,16 @@ class HouseFlameComponent extends PositionComponent {
     final base = Offset(size.x / 2, size.y * 0.9);
     final height = size.y * 0.85 * grow * flicker;
     final width = size.x * 0.6 * grow;
+    final night = nightness();
 
     canvas
-      ..drawPath(_teardrop(base, width, height), Paint()..color = _outer)
+      ..drawPath(
+        _teardrop(base, width, height),
+        Paint()..color = nightTintColor(_outer, night),
+      )
       ..drawPath(
         _teardrop(base, width * 0.55, height * 0.6),
-        Paint()..color = _inner,
+        Paint()..color = nightTintColor(_inner, night),
       );
   }
 
@@ -211,12 +219,16 @@ class HouseFlameComponent extends PositionComponent {
 /// The picture bubble showing what needs help, with a Flame-painted icon
 /// placeholder until the art pass.
 class NeedBubbleComponent extends PositionComponent {
-  /// Creates a bubble that follows [bubble], hidden while it returns null.
-  NeedBubbleComponent({required this.bubble})
+  /// Creates a bubble that follows [bubble], hidden while it returns null,
+  /// and dimmed by [nightness].
+  NeedBubbleComponent({required this.bubble, required this.nightness})
     : super(size: Vector2.all(_diameter), anchor: Anchor.center);
 
   /// Returns the controller's need bubble, or null when none shows.
   final NeedBubble? Function() bubble;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
 
   static const double _diameter = 150;
   static const Color _fill = Color(0xFFFFFFFF);
@@ -263,6 +275,8 @@ class NeedBubbleComponent extends PositionComponent {
   void render(Canvas canvas) {
     final current = bubble();
     if (current == null) return;
+    final night = nightness();
+    Paint paintOf(Color day) => Paint()..color = nightTintColor(day, night);
     final center = Offset(size.x / 2, size.y / 2);
     final radius = size.x / 2;
     final tail = Path()
@@ -270,24 +284,27 @@ class NeedBubbleComponent extends PositionComponent {
       ..lineTo(center.dx, size.y + 24)
       ..lineTo(center.dx + 18, size.y - 12)
       ..close();
-    final outline = Paint()
-      ..color = _outline
+    final outline = paintOf(_outline)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5;
 
     canvas
-      ..drawPath(tail, Paint()..color = _fill)
-      ..drawCircle(center, radius, Paint()..color = _fill)
+      ..drawPath(tail, paintOf(_fill))
+      ..drawCircle(center, radius, paintOf(_fill))
       ..drawCircle(center, radius, outline);
     switch (current.site) {
       case RescueSiteKind.houseFire:
-        _drawBurningHouse(canvas, center);
+        _drawBurningHouse(canvas, center, paintOf);
       case RescueSiteKind.catTree:
-        _drawCatInTree(canvas, center);
+        _drawCatInTree(canvas, center, paintOf);
     }
   }
 
-  void _drawCatInTree(Canvas canvas, Offset center) {
+  void _drawCatInTree(
+    Canvas canvas,
+    Offset center,
+    Paint Function(Color day) paintOf,
+  ) {
     final trunk = Rect.fromCenter(
       center: center.translate(22, 26),
       width: 16,
@@ -303,17 +320,21 @@ class NeedBubbleComponent extends PositionComponent {
       ..lineTo(cat.dx + 9, cat.dy - 20)
       ..lineTo(cat.dx + 2, cat.dy - 10)
       ..close();
-    final catPaint = Paint()..color = _catFur;
+    final catPaint = paintOf(_catFur);
 
     canvas
-      ..drawCircle(center.translate(24, -18), 34, Paint()..color = _leaves)
-      ..drawRect(trunk, Paint()..color = _bark)
-      ..drawRect(branch, Paint()..color = _bark)
+      ..drawCircle(center.translate(24, -18), 34, paintOf(_leaves))
+      ..drawRect(trunk, paintOf(_bark))
+      ..drawRect(branch, paintOf(_bark))
       ..drawPath(ears, catPaint)
       ..drawCircle(cat, 13, catPaint);
   }
 
-  void _drawBurningHouse(Canvas canvas, Offset center) {
+  void _drawBurningHouse(
+    Canvas canvas,
+    Offset center,
+    Paint Function(Color day) paintOf,
+  ) {
     final wall = Rect.fromCenter(
       center: center.translate(0, 20),
       width: 64,
@@ -336,9 +357,9 @@ class NeedBubbleComponent extends PositionComponent {
       ..close();
 
     canvas
-      ..drawRect(wall, Paint()..color = _wall)
-      ..drawPath(roof, Paint()..color = _roof)
-      ..drawPath(flame, Paint()..color = _flame);
+      ..drawRect(wall, paintOf(_wall))
+      ..drawPath(roof, paintOf(_roof))
+      ..drawPath(flame, paintOf(_flame));
   }
 }
 
@@ -358,9 +379,8 @@ class RescueeHeartParticles extends ParticleSystemComponent {
   /// Hearts in a Quiet Mode burst.
   static const int subduedCount = 5;
 
-  /// How opaque Quiet Mode hearts are, matching the Shape Sorter's Quiet Mode
-  /// factor.
-  static const double subduedOpacity = 0.55;
+  /// How opaque Quiet Mode hearts are.
+  static const double subduedOpacity = stage.quietModeCelebrationOpacity;
 
   static const List<Color> _colors = [
     Color(0xFFF0627E),

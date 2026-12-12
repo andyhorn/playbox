@@ -90,6 +90,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   late final StationDogComponent _stationDog = StationDogComponent(
     hotspot: _stationHotspot(StationHotspotKind.stationDog),
     nightness: () => _fade.nightness,
+    isAsleep: () => controller.isSleeping,
   );
   late final StationBellComponent _bell = StationBellComponent(
     hotspot: _stationHotspot(StationHotspotKind.bell),
@@ -105,6 +106,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   late _WaterStreamArcComponent _waterStreamArc;
   late final NeedBubbleComponent _needBubble = NeedBubbleComponent(
     bubble: () => controller.needBubble,
+    nightness: () => _fade.nightness,
   );
   List<HouseFlameComponent> _flameComponents = const [];
   List<RoadStopComponent> _roadStopComponents = const [];
@@ -168,6 +170,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     world.addAll([
       FireStationRoadComponent(nightness: nightness),
       FireStationBuildingComponent(nightness: nightness),
+      StationAlarmLightComponent(
+        isOn: () => controller.isAlarmLightOn,
+        nightness: nightness,
+      ),
       RescueHouseComponent(
         nightness: nightness,
         activeSite: () => controller.activeSite,
@@ -317,12 +323,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
           ),
         );
       case FireStationEffectType.washSparkle:
-        world.add(
-          stage.createFloatingStarParticles(
-            origin: event.position,
-            count: event.subdued ? 4 : 9,
-          ),
-        );
+        world.add(_celebrationStars(event));
       case FireStationEffectType.needBubbleShow:
         _needBubble.popIn();
       case FireStationEffectType.helpNudge:
@@ -358,18 +359,20 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
           ),
         );
       case FireStationEffectType.parkingCelebration:
-        world.add(
-          stage.createFloatingStarParticles(
-            origin: event.position,
-            count: event.subdued ? 4 : 9,
-          ),
-        );
+        world.add(_celebrationStars(event));
       case FireStationEffectType.rescueeHearts:
         world.add(
           RescueeHeartParticles(origin: event.position, subdued: event.subdued),
         );
     }
   }
+
+  stage.FloatingStarParticles _celebrationStars(FireStationEffectEvent event) =>
+      stage.createFloatingStarParticles(
+        origin: event.position,
+        count: event.subdued ? 4 : 9,
+        opacity: event.subdued ? stage.quietModeCelebrationOpacity : 1,
+      );
 
   @override
   void update(double dt) {
@@ -451,7 +454,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     if (listEquals(flames, drawn)) return;
     world.removeAll(_flameComponents);
     _flameComponents = [
-      for (final flame in flames) HouseFlameComponent(flame: flame),
+      for (final flame in flames)
+        HouseFlameComponent(flame: flame, nightness: () => _fade.nightness),
     ];
     world.addAll(_flameComponents);
   }

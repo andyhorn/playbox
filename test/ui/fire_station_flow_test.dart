@@ -5,10 +5,12 @@ import 'package:flame/components.dart'
 import 'package:flame/effects.dart';
 import 'package:flame/extensions.dart' show OffsetExtension;
 import 'package:flame/game.dart';
+import 'package:flame/particles.dart' show ComposedParticle;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/fire_station_rescue.dart';
@@ -221,7 +223,7 @@ void main() {
   );
 
   testWidgets(
-    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, cat tree, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
+    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, alarm light, house, cat tree, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -257,7 +259,8 @@ void main() {
 
       expect(road, equals(0));
       expect(station, equals(road + 1));
-      expect(house, equals(station + 1));
+      expect(indexOfType<StationAlarmLightComponent>(), equals(station + 1));
+      expect(house, equals(station + 2));
       expect(tree, equals(house + 1));
       expect(firstSway, equals(tree + 1));
       expect(lastSway, equals(firstSway + 3));
@@ -1353,7 +1356,9 @@ void main() {
             (binding) => binding.contract == RiveActorContracts.fireTruck,
           )
           .calls;
-      final house = game.world.children.whereType<RescueHouseComponent>().single;
+      final house = game.world.children
+          .whereType<RescueHouseComponent>()
+          .single;
       final tree = game.world.children.whereType<CatTreeComponent>().single;
 
       await _playFor(tester, clock, const Duration(seconds: 10));
@@ -1416,6 +1421,138 @@ void main() {
       expect(controller.truckRider, equals(TruckRider.kitten));
       expect(truck, contains('string:rider:kitten'));
       expect(kitten.isVisible, isFalse);
+    },
+  );
+
+  testWidgets(
+    'the station alarm light flashes over the station while the alarm rings, and is dark otherwise',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final light = game.world.children
+          .whereType<StationAlarmLightComponent>()
+          .single;
+      final station = game.world.children
+          .whereType<FireStationBuildingComponent>()
+          .single;
+      final children = game.world.children.toList();
+      expect(children.indexOf(light), greaterThan(children.indexOf(station)));
+      expect(
+        FireStationController.stationRect.contains(
+          Offset(light.position.x, light.position.y),
+        ),
+        isTrue,
+      );
+      expect(light.isLit, isFalse);
+
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      expect(game.controller.isAlarmLightOn, isTrue);
+      final seen = <bool>{};
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        seen.add(light.isLit);
+      }
+      expect(seen, equals({true, false}));
+
+      await tester.tapAt(_onScreen(game, game.controller.truckPosition));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(light.isLit, isFalse);
+    },
+  );
+
+  testWidgets(
+    'at Night the station dog shows a Zzz, and the flames and the need bubble dim with the scene',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final controller = game.controller;
+      final dog = game.world.children.whereType<StationDogComponent>().single;
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await _playTappingRoadStops(
+        tester,
+        game,
+        clock,
+        const Duration(seconds: 8),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(dog.isShowingZzz, isFalse);
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+      await _pumpSeconds(tester, 1.25);
+
+      final nightness = game.fade.nightness;
+      expect(nightness, inExclusiveRange(0, 1));
+      expect(dog.isShowingZzz, isTrue);
+      expect(dog.nightness(), equals(nightness));
+      expect(game.needBubble.nightness(), equals(nightness));
+      final flames = game.world.children.whereType<HouseFlameComponent>();
+      expect(flames, hasLength(3));
+      for (final flame in flames) {
+        expect(flame.nightness(), equals(nightness));
+      }
+    },
+  );
+
+  testWidgets(
+    'in Quiet Mode the parking celebration floats fewer, fainter stars',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+        settings: InMemorySettingsStore()
+          ..setBool(ParentSettingsKeys.quietMode, true),
+      );
+      final controller = game.controller;
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await _playTappingRoadStops(
+        tester,
+        game,
+        clock,
+        const Duration(seconds: 8),
+      );
+      for (final flame in controller.houseFlames.toList()) {
+        final finger = await tester.startGesture(
+          _onScreen(game, flame.position),
+        );
+        await _playFor(tester, clock, const Duration(milliseconds: 1600));
+        await finger.up();
+        await tester.pump();
+      }
+      await _playFor(tester, clock, FireStationController.rescueeCheerDuration);
+      expect(controller.isTruckDriving, isTrue);
+
+      await tester.tapAt(const Offset(683, 200));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final stars = game.world.children
+          .whereType<FloatingStarParticles>()
+          .single;
+      expect(stars.opacity, equals(quietModeCelebrationOpacity));
+      expect(
+        (stars.particle! as ComposedParticle).children.length,
+        lessThan(9),
+      );
     },
   );
 }
