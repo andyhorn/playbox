@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/extensions.dart';
+import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -221,5 +222,89 @@ class NeedBubbleComponent extends PositionComponent {
       ..drawRect(wall, Paint()..color = _wall)
       ..drawPath(roof, Paint()..color = _roof)
       ..drawPath(flame, Paint()..color = _flame);
+  }
+}
+
+/// Hearts that burst up from a rescued character and fade out.
+class RescueeHeartParticles extends ParticleSystemComponent {
+  /// Creates a burst of hearts rising from [origin]; Quiet Mode's [subdued]
+  /// burst has fewer, fainter hearts.
+  RescueeHeartParticles({required Offset origin, required bool subdued})
+    : super(
+        position: origin.toVector2(),
+        particle: _hearts(subdued: subdued, random: math.Random()),
+      );
+
+  /// Hearts in a full burst.
+  static const int fullCount = 10;
+
+  /// Hearts in a Quiet Mode burst.
+  static const int subduedCount = 5;
+
+  /// How opaque Quiet Mode hearts are, matching the Shape Sorter's Quiet Mode
+  /// factor.
+  static const double subduedOpacity = 0.55;
+
+  static const List<Color> _colors = [
+    Color(0xFFF0627E),
+    Color(0xFFFF8FA3),
+    Color(0xFFE94B6A),
+  ];
+
+  static Particle _hearts({
+    required bool subdued,
+    required math.Random random,
+  }) {
+    final opacity = subdued ? subduedOpacity : 1.0;
+    return Particle.generate(
+      count: subdued ? subduedCount : fullCount,
+      lifespan: 1.6,
+      generator: (_) {
+        final heart = _heartPath(10 + random.nextDouble() * 8);
+        final color = _colors[random.nextInt(_colors.length)];
+        final paint = Paint();
+        final start = Vector2((random.nextDouble() - 0.5) * 40, -40);
+        final end = Vector2(
+          (random.nextDouble() - 0.5) * 220,
+          -150 - random.nextDouble() * 120,
+        );
+        return MovingParticle(
+          from: start,
+          to: end,
+          curve: Curves.easeOut,
+          child: ComputedParticle(
+            renderer: (canvas, particle) {
+              final fade = 1 - particle.progress;
+              paint.color = color.withValues(alpha: opacity * fade);
+              canvas.drawPath(heart, paint);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  static Path _heartPath(double radius) {
+    final top = -radius * 0.34;
+    final bottom = radius * 0.96;
+    return Path()
+      ..moveTo(0, bottom)
+      ..cubicTo(
+        -radius * 1.25,
+        radius * 0.28,
+        -radius * 1.15,
+        -radius * 0.96,
+        0,
+        top,
+      )
+      ..cubicTo(
+        radius * 1.15,
+        -radius * 0.96,
+        radius * 1.25,
+        radius * 0.28,
+        0,
+        bottom,
+      )
+      ..close();
   }
 }

@@ -41,6 +41,9 @@ enum FireStationEffectType {
 
   /// The truck has parked back at the station after a Rescue.
   parkingCelebration,
+
+  /// The rescued character bursts into hearts as it cheers.
+  rescueeHearts,
 }
 
 /// One of the flames burning on the house at the house fire Rescue Site.
@@ -88,7 +91,8 @@ enum RescuePhase {
   /// The truck has arrived and the child does the helping.
   rescueSite,
 
-  /// The truck drives home, parks and celebrates.
+  /// The rescuee cheers, the truck drives home, parks and celebrates, and
+  /// the rescuee says goodbye.
   returnHome,
 }
 
@@ -144,6 +148,50 @@ enum TruckRider {
 
   /// The rescued bear cub rides home.
   bearCub,
+}
+
+/// The characters a Rescue saves.
+enum RescueeKind {
+  /// The bear cub in overalls, waiting in the burning house's window.
+  bearCub,
+}
+
+/// What a rescuee is doing; sent to Rive as the value's name.
+enum RescueePose {
+  /// Calling for help at the Rescue Site.
+  waiting,
+
+  /// Jumping and cheering once it is rescued.
+  cheer,
+
+  /// Waving goodbye beside the parked truck.
+  wave,
+
+  /// Walking home after the goodbye.
+  walk,
+
+  /// Asleep at Night.
+  sleeping,
+}
+
+/// The rescued character the canvas draws, standing in the World.
+@immutable
+class Rescuee {
+  /// Creates a [kind] rescuee in [pose], centred on [position] in World space.
+  const Rescuee({
+    required this.kind,
+    required this.pose,
+    required this.position,
+  });
+
+  /// Which character this is.
+  final RescueeKind kind;
+
+  /// What the character is doing.
+  final RescueePose pose;
+
+  /// Centre of the character in World space.
+  final Offset position;
 }
 
 /// Pure-Dart controller for the Fire Station World.
@@ -251,6 +299,16 @@ class FireStationController extends ChangeNotifier {
   /// How often the help nudge repeats once it has started.
   static const Duration helpNudgeInterval = Duration(seconds: 4);
 
+  /// Display size of a standing rescuee in World space.
+  static const Size rescueeSize = Size(150, 190);
+
+  /// Where the rescuee stands in the burning house's window.
+  static const Offset houseWindowRescueePosition = Offset(4480, 705);
+
+  /// How long the rescuee cheers at the Rescue Site before it climbs into
+  /// the cab and the truck drives home.
+  static const Duration rescueeCheerDuration = Duration(seconds: 2);
+
   /// How long the truck takes to drive home from the Rescue Site.
   static const Duration returnDriveDuration = Duration(seconds: 7);
 
@@ -275,7 +333,7 @@ class FireStationController extends ChangeNotifier {
   NeedBubble? _needBubble;
   double _truckX = defaultTruckPosition.dx;
   bool _truckFacingRight = true;
-  bool _truckParkedHome = true;
+  _ReturnStep _returnStep = _ReturnStep.cheer;
   double _truckDirt = 0;
   List<HouseFlame> _houseFlames = const [];
   Duration _sinceHelp = Duration.zero;
@@ -381,9 +439,10 @@ class FireStationController extends ChangeNotifier {
       _phase == RescuePhase.dispatch || _phase == RescuePhase.journey;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
-  bool get isTruckDriving =>
-      _phase == RescuePhase.journey ||
-      (_phase == RescuePhase.returnHome && !_truckParkedHome);
+  bool get isTruckDriving => _phase == RescuePhase.journey || _isDrivingHome;
+
+  bool get _isDrivingHome =>
+      _phase == RescuePhase.returnHome && _returnStep == _ReturnStep.drive;
 
   /// Whether the Fire Truck faces right; it faces left on the way home.
   bool get isTruckFacingRight => _truckFacingRight;
@@ -396,7 +455,50 @@ class FireStationController extends ChangeNotifier {
   double get truckDirt => _truckDirt;
 
   /// Who rides in the Fire Truck's cab.
-  TruckRider get truckRider => TruckRider.none;
+  TruckRider get truckRider {
+    final site = _activeSite;
+    final riding =
+        _phase == RescuePhase.returnHome &&
+        (_returnStep == _ReturnStep.drive ||
+            _returnStep == _ReturnStep.celebrate);
+    if (site == null || !riding) return TruckRider.none;
+    return switch (_rescueeKindFor(site)) {
+      RescueeKind.bearCub => TruckRider.bearCub,
+    };
+  }
+
+  /// The rescuee standing in the World, or null when none shows, including
+  /// while it rides in the cab.
+  Rescuee? get rescuee {
+    final site = _activeSite;
+    final placement = site == null ? null : _rescueePlacement;
+    if (site == null || placement == null) return null;
+    return Rescuee(
+      kind: _rescueeKindFor(site),
+      pose: placement.pose,
+      position: placement.position,
+    );
+  }
+
+  ({RescueePose pose, Offset position})? get _rescueePlacement =>
+      switch (_phase) {
+        RescuePhase.stationTime || RescuePhase.dispatch => null,
+        RescuePhase.journey || RescuePhase.rescueSite => (
+          pose: RescueePose.waiting,
+          position: houseWindowRescueePosition,
+        ),
+        RescuePhase.returnHome => switch (_returnStep) {
+          _ReturnStep.cheer => (
+            pose: RescueePose.cheer,
+            position: houseWindowRescueePosition,
+          ),
+          _ReturnStep.drive || _ReturnStep.celebrate => null,
+        },
+      };
+
+  RescueeKind _rescueeKindFor(RescueSiteKind site) => switch (site) {
+    RescueSiteKind.houseFire => RescueeKind.bearCub,
+  };
 
   /// Whether Wind-Down sleep mode is currently active.
   bool get isSleeping => _parentSettings.windDownActive;
@@ -423,7 +525,7 @@ class FireStationController extends ChangeNotifier {
       return;
     }
     if (_pointers.containsKey(pointer)) return;
-    if (_phase == RescuePhase.returnHome && !_truckParkedHome) {
+    if (_isDrivingHome) {
       _pointers[pointer] = _TrackedPointer(
         downPosition: position,
         consumed: true,
@@ -680,6 +782,7 @@ class FireStationController extends ChangeNotifier {
     _sinceHelp = Duration.zero;
     _nextNudgeAt = helpNudgeDelay;
     _showNeedBubble(houseNeedBubblePosition);
+    _audio.play(SoundCue.bearCubVoice, intensity: SoundIntensity.standard);
     notifyListeners();
   }
 
@@ -745,8 +848,33 @@ class FireStationController extends ChangeNotifier {
     );
     _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
     _enterPhase(RescuePhase.returnHome);
+    _startReturnStep(_ReturnStep.cheer);
+    _audio.play(SoundCue.rescueeCheer, intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.rescueeHearts,
+        position: rescuee!.position,
+        subdued: isQuietMode,
+      ),
+    );
+  }
+
+  void _startReturnStep(_ReturnStep step) {
+    _returnStep = step;
+    _phaseElapsed = Duration.zero;
+    notifyListeners();
+  }
+
+  Duration _advanceReturnStep(Duration duration, void Function() next) {
+    final overrun = _phaseElapsed - duration;
+    if (overrun < Duration.zero) return Duration.zero;
+    next();
+    return overrun;
+  }
+
+  void _startDriveHome() {
     _truckFacingRight = false;
-    _truckParkedHome = false;
+    _startReturnStep(_ReturnStep.drive);
   }
 
   double get _returnSpeed =>
@@ -755,7 +883,17 @@ class FireStationController extends ChangeNotifier {
 
   Duration _advanceReturn(Duration elapsed) {
     _phaseElapsed += elapsed;
-    if (_truckParkedHome) return _advanceCelebration(elapsed);
+    return switch (_returnStep) {
+      _ReturnStep.cheer => _advanceReturnStep(
+        rescueeCheerDuration,
+        _startDriveHome,
+      ),
+      _ReturnStep.drive => _advanceDriveHome(elapsed),
+      _ReturnStep.celebrate => _advanceCelebration(elapsed),
+    };
+  }
+
+  Duration _advanceDriveHome(Duration elapsed) {
     final remainingDistance = _truckX - defaultTruckPosition.dx;
     final step = _returnSpeed * _seconds(elapsed);
     if (step < remainingDistance) {
@@ -771,10 +909,9 @@ class FireStationController extends ChangeNotifier {
   void _parkAtStation() {
     _truckX = defaultTruckPosition.dx;
     _truckFacingRight = true;
-    _truckParkedHome = true;
     _truckDirt = 1;
     _houseFlames = const [];
-    _phaseElapsed = Duration.zero;
+    _startReturnStep(_ReturnStep.celebrate);
     _audio.play(
       SoundCue.celebrationFanfare,
       intensity: SoundIntensity.standard,
@@ -898,6 +1035,8 @@ double _seconds(Duration duration) =>
 
 Duration _duration(double seconds) =>
     Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+
+enum _ReturnStep { cheer, drive, celebrate }
 
 class _TrackedPointer {
   _TrackedPointer({

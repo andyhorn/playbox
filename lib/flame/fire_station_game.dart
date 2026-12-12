@@ -302,6 +302,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             count: event.subdued ? 4 : 9,
           ),
         );
+      case FireStationEffectType.rescueeHearts:
+        world.add(
+          RescueeHeartParticles(origin: event.position, subdued: event.subdued),
+        );
     }
   }
 

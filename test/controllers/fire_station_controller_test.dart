@@ -621,6 +621,8 @@ void main() {
       sprayFor(s, flame, const Duration(milliseconds: 1600));
     }
     expect(s.controller.rescuePhase, equals(RescuePhase.returnHome));
+    _runFor(s.clock, s.controller, FireStationController.rescueeCheerDuration);
+    expect(s.controller.isTruckDriving, isTrue);
   }
 
   group('Return', () {
@@ -1231,5 +1233,129 @@ void main() {
     );
     expect(effects.first.position, equals(controller.truckPosition));
     expect(effects.last.position, equals(const Offset(700, 500)));
+  });
+
+  group('The bear cub rescuee', () {
+    test('the bear cub waits in the house window at the house fire, and calls with its voice when the truck arrives', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      expect(controller.rescuee, isNull);
+
+      driveToSite(scene(subject));
+
+      final cub = controller.rescuee!;
+      expect(cub.kind, equals(RescueeKind.bearCub));
+      expect(cub.pose, equals(RescueePose.waiting));
+      expect(FireStationController.houseRect.contains(cub.position), isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.bearCubVoice, SoundIntensity.standard)),
+      );
+    });
+
+    void sprayOutLastFlame(
+      ({FireStationController controller, _FakeClock clock}) s,
+    ) {
+      driveToSite(s);
+      final flames = s.controller.houseFlames.map((f) => f.position).toList();
+      for (final flame in flames.take(2)) {
+        sprayFor(s, flame, const Duration(milliseconds: 1600));
+      }
+      s.controller.handlePointerDown(7, flames.last);
+      for (var i = 0; i < 20; i++) {
+        if (s.controller.rescuePhase == RescuePhase.returnHome) break;
+        _runFor(s.clock, s.controller, const Duration(milliseconds: 100));
+      }
+      s.controller.handlePointerUp(7, flames.last);
+      expect(s.controller.rescuePhase, equals(RescuePhase.returnHome));
+    }
+
+    test('when the last flame goes out the cub cheers in the window with the cheer sound and a burst of hearts, while the truck waits', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      sprayOutLastFlame(scene(subject));
+
+      final cub = controller.rescuee!;
+      expect(cub.pose, equals(RescueePose.cheer));
+      expect(
+        cub.position,
+        equals(FireStationController.houseWindowRescueePosition),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.rescueeCheer, SoundIntensity.standard)),
+      );
+      final hearts = effects.singleWhere(
+        (e) => e.type == FireStationEffectType.rescueeHearts,
+      );
+      expect(hearts.position, equals(cub.position));
+      expect(hearts.subdued, isFalse);
+      expect(controller.isTruckDriving, isFalse);
+      expect(controller.truckRider, equals(TruckRider.none));
+      expect(
+        controller.truckPosition,
+        equals(
+          Offset(
+            FireStationController.siteTruckPosition.dx,
+            controller.truckPosition.dy,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'after the cheer the cub rides home in the cab as the truck drives off',
+      () {
+        final subject = createSubject();
+        final controller = subject.controller;
+        sprayOutLastFlame(scene(subject));
+
+        _runFor(
+          subject.clock,
+          controller,
+          FireStationController.rescueeCheerDuration,
+        );
+
+        expect(controller.rescuee, isNull);
+        expect(controller.truckRider, equals(TruckRider.bearCub));
+        expect(controller.isTruckDriving, isTrue);
+        _runFor(subject.clock, controller, const Duration(seconds: 1));
+        expect(
+          controller.truckPosition.dx,
+          lessThan(FireStationController.siteTruckPosition.dx),
+        );
+        expect(controller.truckRider, equals(TruckRider.bearCub));
+      },
+    );
+
+    test('a tap during the cheer neither skips it nor honks, and the hearts are fainter in Quiet Mode', () {
+      final subject = createSubject(quietMode: true);
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      sprayOutLastFlame(scene(subject));
+      subject.audio.played.clear();
+
+      controller.tapAt(controller.truckPosition);
+      controller.tapAt(controller.cameraView.topLeft + const Offset(700, 150));
+
+      expect(controller.rescuee!.pose, equals(RescueePose.cheer));
+      expect(controller.isTruckDriving, isFalse);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckHorn)),
+      );
+      expect(
+        effects
+            .singleWhere((e) => e.type == FireStationEffectType.rescueeHearts)
+            .subdued,
+        isTrue,
+      );
+    });
   });
 }
