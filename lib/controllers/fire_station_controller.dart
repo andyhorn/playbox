@@ -258,7 +258,9 @@ class FireStationController extends ChangeNotifier {
   ///
   /// A streaming pointer bends the stream to follow the finger. A pointer that
   /// began on a Hotspot turns into a stream once it moves past
-  /// [dragThreshold], cancelling that Hotspot's reaction.
+  /// [dragThreshold], cancelling that Hotspot's reaction. A stream that lands
+  /// on a Hotspot that is not already reacting makes it react, except the
+  /// Hotspot the touch began on, until the stream has left it.
   void handlePointerMove(int pointer, Offset position) {
     final tracked = _pointers[pointer];
     if (tracked == null) return;
@@ -284,7 +286,22 @@ class FireStationController extends ChangeNotifier {
         now.difference(_lastSprayAudioAt!) >= dragSprayAudioInterval) {
       _playWaterSpray(now);
     }
+    _sprayHotspotAt(tracked, position, now);
     notifyListeners();
+  }
+
+  void _sprayHotspotAt(_TrackedPointer tracked, Offset position, DateTime now) {
+    final touchStart = tracked.sprayExempt;
+    if (touchStart != null && !touchStart.contains(position)) {
+      tracked.sprayExempt = null;
+    }
+    final hotspot = _hotspotAt(position);
+    if (hotspot == null ||
+        hotspot == tracked.sprayExempt ||
+        hotspot.isReacting) {
+      return;
+    }
+    hotspot.react(now);
   }
 
   /// Handles a raw canvas pointer lift at [position] in World space, ending
@@ -299,7 +316,7 @@ class FireStationController extends ChangeNotifier {
   }
 
   void _startStream(int pointer, Offset position, DateTime now) {
-    _pointers[pointer]!.isStreaming = true;
+    final tracked = _pointers[pointer]!..isStreaming = true;
     _streamPointer = pointer;
     _streamTarget = position;
     _playWaterSpray(now);
@@ -317,6 +334,7 @@ class FireStationController extends ChangeNotifier {
           position: position,
         ),
       );
+    _sprayHotspotAt(tracked, position, now);
     notifyListeners();
   }
 
@@ -417,9 +435,11 @@ class FireStationController extends ChangeNotifier {
 }
 
 class _TrackedPointer {
-  _TrackedPointer({required this.downPosition, this.hotspot});
+  _TrackedPointer({required this.downPosition, this.hotspot})
+    : sprayExempt = hotspot;
 
   final Offset downPosition;
   final Hotspot<StationHotspotKind>? hotspot;
+  Hotspot<StationHotspotKind>? sprayExempt;
   bool isStreaming = false;
 }

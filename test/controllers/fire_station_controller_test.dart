@@ -7,6 +7,8 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/routed_audio_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 
+import '../helpers/fire_station_points.dart';
+
 class _RecordingAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
       [];
@@ -155,22 +157,22 @@ void main() {
       final sub = controller.effects.listen(effects.add);
       addTearDown(sub.cancel);
 
-      controller.handlePointerDown(1, const Offset(600, 220));
+      controller.handlePointerDown(1, const Offset(600, 380));
       expect(subject.audio.played.length, equals(1));
 
       subject.clock.advance(const Duration(milliseconds: 100));
-      controller.handlePointerMove(1, const Offset(700, 240));
-      expect(controller.streamTarget, equals(const Offset(700, 240)));
+      controller.handlePointerMove(1, const Offset(700, 380));
+      expect(controller.streamTarget, equals(const Offset(700, 380)));
       expect(subject.audio.played.length, equals(1));
 
       subject.clock.advance(const Duration(milliseconds: 100));
-      controller.handlePointerMove(1, const Offset(800, 250));
-      expect(controller.streamTarget, equals(const Offset(800, 250)));
+      controller.handlePointerMove(1, const Offset(800, 380));
+      expect(controller.streamTarget, equals(const Offset(800, 380)));
       expect(subject.audio.played.length, equals(1));
 
       subject.clock.advance(const Duration(milliseconds: 50));
-      controller.handlePointerMove(1, const Offset(850, 260));
-      controller.handlePointerUp(1, const Offset(850, 260));
+      controller.handlePointerMove(1, const Offset(850, 380));
+      controller.handlePointerUp(1, const Offset(850, 380));
       expect(controller.streamTarget, isNull);
       expect(subject.audio.played.length, equals(2));
       expect(
@@ -253,6 +255,85 @@ void main() {
     expect(controller.streamTarget, equals(pastThreshold));
     expect(hydrant.isReacting, isFalse);
     expect(subject.audio.played.last.cue, equals(SoundCue.waterSpray));
+  });
+
+  test('spraying the hydrant and a cloud makes each react once while the stream stays on it', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final effects = <FireStationEffectEvent>[];
+    final sub = controller.effects.listen(effects.add);
+    addTearDown(sub.cancel);
+    final hydrant = controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    );
+    final cloud = controller.hotspots.firstWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.cloud,
+    );
+    List<SoundCue> hotspotCues() => [
+      for (final played in subject.audio.played)
+        if (played.cue != SoundCue.waterSpray) played.cue,
+    ];
+
+    controller.handlePointerDown(1, fireStationEmptySky);
+    controller.handlePointerMove(1, hydrant.position);
+    controller.handlePointerMove(1, hydrant.position + const Offset(4, 4));
+
+    expect(controller.streamTarget, isNotNull);
+    expect(hydrant.isReacting, isTrue);
+    expect(hotspotCues(), equals([SoundCue.hydrantSplash]));
+
+    controller.handlePointerMove(1, cloud.position);
+    expect(cloud.isReacting, isTrue);
+    expect(hotspotCues(), equals([SoundCue.hydrantSplash, SoundCue.cloudPuff]));
+    expect(
+      effects.map((e) => e.type),
+      containsAllInOrder([
+        FireStationEffectType.hydrantFountain,
+        FireStationEffectType.cloudPuff,
+      ]),
+    );
+  });
+
+  test('a cloud held under the stream reacts again once its reaction ends', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final cloud = controller.hotspots.firstWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.cloud,
+    );
+    int puffs() => subject.audio.played
+        .where((played) => played.cue == SoundCue.cloudPuff)
+        .length;
+
+    controller.handlePointerDown(1, fireStationEmptySky);
+    controller.handlePointerMove(1, cloud.position);
+    expect(puffs(), equals(1));
+
+    subject.clock.advance(const Duration(seconds: 1));
+    controller.tick();
+    expect(cloud.isReacting, isFalse);
+    controller.handlePointerMove(1, cloud.position + const Offset(2, 0));
+    expect(puffs(), equals(2));
+  });
+
+  test('a drag that starts on a Hotspot does not spray that Hotspot until the stream leaves it', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final hydrant = controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    );
+    int splashes() => subject.audio.played
+        .where((played) => played.cue == SoundCue.hydrantSplash)
+        .length;
+
+    controller.handlePointerDown(1, hydrant.position);
+    controller.handlePointerMove(1, hydrant.position + const Offset(0, 30));
+    expect(hydrant.isReacting, isFalse);
+    expect(splashes(), equals(1));
+
+    controller.handlePointerMove(1, fireStationEmptyGrass);
+    controller.handlePointerMove(1, hydrant.position);
+    expect(hydrant.isReacting, isTrue);
+    expect(splashes(), equals(2));
   });
 
   test('the finger that last started or bent the stream owns it, and lifting another finger keeps it', () {
