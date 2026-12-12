@@ -10,7 +10,7 @@ import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/night_tint.dart';
 
 /// The house at the house fire Rescue Site, a Flame-painted placeholder until
-/// the art pass. Its window stays empty until the rescuee arrives.
+/// the art pass. The rescuee stands in its tall window.
 class RescueHouseComponent extends PositionComponent {
   /// Creates the house over [FireStationController.houseRect], dimmed by
   /// [nightness].
@@ -30,6 +30,9 @@ class RescueHouseComponent extends PositionComponent {
   static const Color _frame = Color(0xFFFFF6E4);
   static const double _roofHeight = 120;
 
+  // Wide enough to frame the standing rescuee.
+  static const double _windowWidth = 180;
+
   @override
   void render(Canvas canvas) {
     final night = nightness();
@@ -39,11 +42,14 @@ class RescueHouseComponent extends PositionComponent {
       ..lineTo(size.x / 2, 0)
       ..lineTo(size.x + 20, _roofHeight)
       ..close();
-    final door = Rect.fromLTWH(size.x / 2 - 45, size.y - 130, 90, 130);
-    final window = Rect.fromCenter(
-      center: Offset(size.x / 2, _roofHeight + 70),
-      width: 110,
-      height: 80,
+    final door = Rect.fromLTWH(size.x - 130, size.y - 130, 90, 130);
+    final windowCenterX =
+        FireStationController.houseWindowRescueePosition.dx - position.x;
+    final window = Rect.fromLTRB(
+      windowCenterX - _windowWidth / 2,
+      _roofHeight + 20,
+      windowCenterX + _windowWidth / 2,
+      size.y - 8,
     );
 
     canvas

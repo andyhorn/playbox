@@ -16,6 +16,7 @@ import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
@@ -1106,6 +1107,70 @@ void main() {
       expect(rive.bindings, hasLength(2));
       expect(rive.bindings.last.disposeCount, equals(0));
       expect(reentered.truckSlot.isShowingRive, isTrue);
+    },
+  );
+
+  testWidgets(
+    'the Rive bear cub slot receives pose and isSleeping and stands where the controller puts it',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+        riveActors: rive,
+      );
+      final controller = game.controller;
+      await _settleRiveSwap(tester, game);
+      expect(game.rescueeSlot, isNull);
+
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await tester.pump(const Duration(milliseconds: 20));
+      await _playFor(tester, clock, const Duration(seconds: 8));
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      await _settleRiveSwap(tester, game);
+
+      final slot = game.rescueeSlot!;
+      expect(slot.contract, equals(RiveActorContracts.bearCub));
+      expect(slot.isShowingRive, isTrue);
+      expect(slot.isVisible, isTrue);
+      expect(
+        Offset(slot.position.x, slot.position.y),
+        equals(controller.rescuee!.position),
+      );
+      final calls = rive.bindings
+          .singleWhere(
+            (binding) => binding.contract == RiveActorContracts.bearCub,
+          )
+          .calls;
+      expect(
+        calls,
+        containsAllInOrder([
+          'bool:isSleeping:false',
+          'string:pose:waiting',
+          'apply',
+        ]),
+      );
+
+      final gateHold = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Parent Gate')),
+      );
+      await tester.pump();
+      clock.advance(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gateHold.up();
+      await tester.pump();
+
+      calls.clear();
+      await tester.tap(find.text('Sleep Now'));
+      expect(controller.isSleeping, isTrue);
+      await tester.pump();
+      expect(
+        calls,
+        containsAll(['bool:isSleeping:true', 'string:pose:sleeping']),
+      );
     },
   );
 }

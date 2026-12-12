@@ -84,6 +84,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     nightness: () => _fade.nightness,
   );
   RiveActorSlot<PositionComponent>? _truckSlot;
+  RiveActorSlot<PositionComponent>? _rescueeSlot;
+  Rescuee? _shownRescuee;
   late _WaterStreamArcComponent _waterStreamArc;
   late final NeedBubbleComponent _needBubble = NeedBubbleComponent(
     bubble: () => controller.needBubble,
@@ -166,6 +168,12 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// its fallback is an empty placeholder.
   @visibleForTesting
   RiveActorSlot<PositionComponent> get truckSlot => _truckSlot!;
+
+  /// The slot drawing the rescuee, for tests; null until a Rescue first
+  /// shows one. Rescuees are Rive-only, so its fallback is an empty
+  /// placeholder.
+  @visibleForTesting
+  RiveActorSlot<PositionComponent>? get rescueeSlot => _rescueeSlot;
 
   /// The need bubble's drawing, for tests.
   @visibleForTesting
@@ -316,8 +324,51 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _followCamera();
     _truckSlot?.position = controller.truckPosition.toVector2();
     _syncFlames();
+    _syncRescuee();
     super.update(dt);
   }
+
+  void _syncRescuee() {
+    final rescuee = controller.rescuee;
+    final shown = _rescueeSlot;
+    if (rescuee == null) {
+      shown?.isVisible = false;
+      return;
+    }
+    _shownRescuee = rescuee;
+    final contract = _rescueeContractFor(rescuee.kind);
+    final slot = shown != null && shown.contract == contract
+        ? shown
+        : _replaceRescueeSlot(contract);
+    slot
+      ..isVisible = true
+      ..position = rescuee.position.toVector2();
+  }
+
+  RiveActorSlot<PositionComponent> _replaceRescueeSlot(
+    RiveActorContract contract,
+  ) {
+    _rescueeSlot?.removeFromParent();
+    final size = FireStationController.rescueeSize.toVector2();
+    final slot = RiveActorSlot<PositionComponent>(
+      port: riveActors,
+      contract: contract,
+      fallback: PositionComponent(size: size),
+      syncs: [
+        RiveBoolSync('isSleeping', () => controller.isSleeping),
+        RiveEnumSync('pose', () => _shownRescuee!.pose),
+      ],
+      position: _shownRescuee!.position.toVector2(),
+      size: size,
+    );
+    _rescueeSlot = slot;
+    world.add(slot);
+    return slot;
+  }
+
+  RiveActorContract _rescueeContractFor(RescueeKind kind) => switch (kind) {
+    RescueeKind.bearCub => RiveActorContracts.bearCub,
+  };
 
   void _syncFlames() {
     final flames = controller.houseFlames;

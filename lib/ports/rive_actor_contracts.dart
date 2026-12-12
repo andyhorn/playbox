@@ -23,6 +23,27 @@ abstract final class RiveActorContracts {
     ],
   );
 
+  /// The artboard size every rescuee shares, which is also its display size
+  /// in the Fire Station World.
+  static const rescueeArtboardSize = Size(150, 190);
+
+  /// The view-model properties every rescuee shares. `pose` is sent as a
+  /// `RescueePose` value's name.
+  static const rescueeProperties = [
+    RivePropertySpec('isSleeping', RivePropertyType.boolean),
+    RivePropertySpec('pose', RivePropertyType.string),
+  ];
+
+  /// The bear cub rescued from the house fire.
+  static const bearCub = RiveActorContract(
+    assetPath: 'assets/rive/bear_cub.riv',
+    artboard: 'BearCub',
+    artboardSize: rescueeArtboardSize,
+    stateMachine: 'BearCubMachine',
+    viewModel: 'BearCub Data',
+    properties: rescueeProperties,
+  );
+
   /// Move & Go rear-facing runner Actor.
   static const moveRunner = RiveActorContract(
     assetPath: 'assets/rive/move_runner.riv',
