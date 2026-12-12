@@ -60,6 +60,15 @@ enum SoundCue {
   /// A friendly dog bark, for the station dog and the road dog.
   dogBark,
 
+  /// The soft tap of the station bell, swung by a tap.
+  stationBellTap,
+
+  /// The station's bay door rolling up or down.
+  bayDoorRoll,
+
+  /// The sparkle-clean chime when the washed Fire Truck reaches clean.
+  washSparkleChime,
+
   /// Dig Site Excavator scoop cue.
   excavatorScoop,
 
