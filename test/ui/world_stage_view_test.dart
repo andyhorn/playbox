@@ -1,3 +1,4 @@
+import 'package:flame/components.dart' show PositionComponent;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,7 @@ import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
@@ -118,12 +119,13 @@ void main() {
             find.byType(GameWidget<FireStationGame>),
           )
           .game!;
-      expect(game.world.children.whereType<FireStationBackdrop>(), isNotEmpty);
+      expect(
+        game.world.children.whereType<FireStationBuildingComponent>(),
+        isNotEmpty,
+      );
       final truckSlots = game.world.children
-          .whereType<RiveActorSlot<FireTruckComponent>>();
+          .whereType<RiveActorSlot<PositionComponent>>();
       expect(truckSlots, hasLength(1));
-      expect(truckSlots.single.fallback, isA<FireTruckComponent>());
-      expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
 
       final homeButton = find.byType(HomeButton);
       expect(homeButton, findsOneWidget);

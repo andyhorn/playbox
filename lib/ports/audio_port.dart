@@ -36,6 +36,21 @@ enum SoundCue {
   /// Fire Truck siren cue.
   fireTruckSiren,
 
+  /// Fire Truck horn honk cue, played when the cab is tapped.
+  fireTruckHorn,
+
+  /// Fire Truck ladder cue, played as the ladder raises.
+  fireTruckLadder,
+
+  /// A small car's friendly horn, as a Road Stop car pulls aside.
+  carHorn,
+
+  /// A bright ding as a Road Stop red light turns green.
+  lightChangeDing,
+
+  /// The dog bark pitched up, as a Road Stop dog trots off.
+  roadDogBark,
+
   /// Fire Station water spray cue.
   waterSpray,
 
@@ -44,6 +59,30 @@ enum SoundCue {
 
   /// Fire Station hydrant splash cue.
   hydrantSplash,
+
+  /// Fire Station alarm bell, rung at Dispatch.
+  stationAlarmBell,
+
+  /// Crackling fire, the need sound of the house fire Rescue Site.
+  fireCrackle,
+
+  /// A friendly dog bark, for the station dog and the road dog.
+  dogBark,
+
+  /// The bear cub's happy voice, as it calls from the window and says
+  /// goodbye.
+  bearCubVoice,
+
+  /// A rescuee's cheer.
+  rescueeCheer,
+  /// The soft tap of the station bell, swung by a tap.
+  stationBellTap,
+
+  /// The station's bay door rolling up or down.
+  bayDoorRoll,
+
+  /// The sparkle-clean chime when the washed Fire Truck reaches clean.
+  washSparkleChime,
 
   /// Dig Site Excavator scoop cue.
   excavatorScoop,

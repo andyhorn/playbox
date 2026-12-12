@@ -11,7 +11,7 @@ import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the simplified Fire Station Flame canvas with raw multi-touch pointer input.
+/// Hosts the Fire Station Flame canvas with raw multi-touch pointer input.
 class FireStationStage extends StatefulWidget {
   /// Creates a Fire Station stage widget backed by [world] and shared shell ports.
   const FireStationStage({
@@ -20,27 +20,28 @@ class FireStationStage extends StatefulWidget {
     required this.clock,
     required this.parentSettings,
     required this.audio,
-    this.random,
     this.riveActors = const NoRiveActorPort(),
+    this.random,
   });
 
   /// Fire Station metadata supplying the daytime sky color.
   final WorldDefinition world;
 
-  /// Clock used for spawn delays, audio throttling, and wave celebration timing.
+  /// Clock used for reaction timing and audio throttling.
   final Clock clock;
 
   /// App-wide parent settings controlling Quiet Mode and Wind-Down sleep.
   final ParentSettingsController parentSettings;
 
-  /// Routed audio port for water spray, siren, celebration, and sleep cues.
+  /// Routed audio port for water spray, siren, Hotspot and sleep cues.
   final AudioPort audio;
-
-  /// Optional seeded random generator for deterministic fire-slot selection.
-  final math.Random? random;
 
   /// Supplies Rive files for the Fire Truck Actor.
   final RiveActorPort riveActors;
+
+  /// Optional seeded random for deterministic Rescue Sites, Road Stops and
+  /// waits.
+  final math.Random? random;
 
   @override
   State<FireStationStage> createState() => _FireStationStageState();
@@ -63,8 +64,8 @@ class _FireStationStageState extends State<FireStationStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
-        oldWidget.random != widget.random ||
-        oldWidget.riveActors != widget.riveActors) {
+        oldWidget.riveActors != widget.riveActors ||
+        oldWidget.random != widget.random) {
       _controller.dispose();
       _initGame();
     }
@@ -98,8 +99,10 @@ class _FireStationStageState extends State<FireStationStage> {
           _game.handlePointerDown(event.pointer, event.localPosition),
       onPointerMove: (event) =>
           _game.handlePointerMove(event.pointer, event.localPosition),
-      onPointerUp: (event) => _game.handlePointerUp(event.pointer),
-      onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
+      onPointerUp: (event) =>
+          _game.handlePointerUp(event.pointer, event.localPosition),
+      onPointerCancel: (event) =>
+          _game.handlePointerCancel(event.pointer, event.localPosition),
       child: Stack(
         children: [
           Positioned.fill(child: GameWidget<FireStationGame>(game: _game)),

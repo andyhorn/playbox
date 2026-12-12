@@ -329,7 +329,12 @@ class _WindDownSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (settings.windDownActive)
-          _ActiveWindDownBanner(onWakeUp: settings.wakeUp)
+          _ActiveWindDownBanner(
+            onWakeUp: settings.wakeUp,
+            onSleepNow: settings.windDownTriggeredImmediately
+                ? null
+                : settings.triggerWindDownNow,
+          )
         else ...[
           Wrap(
             spacing: 10,
@@ -387,9 +392,13 @@ class _WindDownSection extends StatelessWidget {
 }
 
 class _ActiveWindDownBanner extends StatelessWidget {
-  const _ActiveWindDownBanner({required this.onWakeUp});
+  const _ActiveWindDownBanner({required this.onWakeUp, this.onSleepNow});
 
   final VoidCallback onWakeUp;
+
+  // A timed Wind-Down waits for a started Rescue with no time cap, so a
+  // parent needs Sleep Now to end a stalled wait. Null after Sleep Now.
+  final VoidCallback? onSleepNow;
 
   @override
   Widget build(BuildContext context) {
@@ -418,6 +427,13 @@ class _ActiveWindDownBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (onSleepNow case final sleepNow?) ...[
+            FilledButton.tonal(
+              onPressed: sleepNow,
+              child: const Text('Sleep Now'),
+            ),
+            const SizedBox(width: 8),
+          ],
           FilledButton(onPressed: onWakeUp, child: const Text('Wake Up')),
         ],
       ),
