@@ -51,6 +51,15 @@ enum SoundCue {
   /// Fire Station hydrant splash cue.
   hydrantSplash,
 
+  /// Fire Station alarm bell, rung at Dispatch.
+  stationAlarmBell,
+
+  /// Crackling fire, the need sound of the house fire Rescue Site.
+  fireCrackle,
+
+  /// A friendly dog bark, for the station dog and the road dog.
+  dogBark,
+
   /// Dig Site Excavator scoop cue.
   excavatorScoop,
 

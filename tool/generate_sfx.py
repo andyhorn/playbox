@@ -340,6 +340,42 @@ def cue_hydrant_splash(rng):
     return splash
 
 
+def cue_station_alarm_bell(rng):
+    out = silence(1.2)
+    for k in range(6):
+        add(out, tone(1047, 0.5, CELESTA, tau=0.12, attack=0.001), 0.16 * k, 0.9)
+        add(out, tone(1568, 0.3, CELESTA, tau=0.06, attack=0.001), 0.16 * k, 0.3)
+    return out
+
+
+def cue_fire_crackle(rng):
+    seconds = 0.7
+    bed = shape(bandpass(noise(rng, seconds), 200, 900), swell(int(seconds * RATE), 0.08, 0.4))
+    out = [v * 0.35 for v in bed]
+    for _ in range(18):
+        start = rng.uniform(0.0, seconds - 0.03)
+        snap = shape(highpass(noise(rng, 0.02), 1200), swell(int(0.02 * RATE), 0.0005, 0.004))
+        add(out, snap, start, rng.uniform(0.5, 1.0))
+    return out
+
+
+def cue_dog_bark(rng):
+    def bark(seconds):
+        def f0(u):
+            return 330 + 160 * math.sin(math.pi * min(1.0, u * 2.2)) - 120 * u
+
+        def formants(u):
+            return 700 + 200 * math.sin(math.pi * u), 1400 + 300 * math.sin(math.pi * u)
+
+        voice = formant_voice(seconds, f0, formants, 0.4, rng, q=5.0)
+        return shape(voice, swell(len(voice), 0.01, 0.06))
+
+    out = silence(0.5)
+    add(out, bark(0.16))
+    add(out, bark(0.14), 0.22, 0.85)
+    return out
+
+
 def cue_excavator_scoop(rng):
     out = silence(0.42)
     scrape = shape(bandpass(noise(rng, 0.28), 450, 1300), swell(int(0.28 * RATE), 0.16, 0.12))
@@ -444,9 +480,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
     "dig_site_entry": (cue_dig_site_entry, 12347, 0.280),
+    "dog_bark": (cue_dog_bark, 11025, 0.200),
     "dump_truck_load": (cue_dump_truck_load, 6174, 0.249),
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
+    "fire_crackle": (cue_fire_crackle, 15435, 0.120),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
     "fire_truck_horn": (cue_fire_truck_horn, 11025, 0.240),
     "fire_truck_ladder": (cue_fire_truck_ladder, 13671, 0.180),
@@ -461,6 +499,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
     "shape_sorter_entry": (cue_shape_sorter_entry, 12789, 0.224),
     "sky_star_chime": (cue_sky_star_chime, 12127, 0.210),
+    "station_alarm_bell": (cue_station_alarm_bell, 26460, 0.260),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
@@ -473,7 +512,9 @@ WARMTH = {
     "airplane_barrel_roll": 1800,
     "cat_meow": 2600,
     "cloud_puff": 1800,
+    "dog_bark": 2400,
     "dump_truck_load": 1500,
+    "fire_crackle": 2200,
     "excavator_scoop": 2000,
     "hydrant_splash": 1800,
     "water_spray": 2000,
