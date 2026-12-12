@@ -40,7 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('every SoundCue maps to a bundled offline RIFF/WAVE asset with non-empty PCM data chunk', () async {
-    expect(SoundCue.values, hasLength(66));
+    expect(SoundCue.values, hasLength(69));
 
     final seenPaths = <String>{};
     for (final cue in SoundCue.values) {

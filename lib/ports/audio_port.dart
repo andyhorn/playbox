@@ -42,6 +42,15 @@ enum SoundCue {
   /// Fire Truck ladder cue, played as the ladder raises.
   fireTruckLadder,
 
+  /// A small car's friendly horn, as a Road Stop car pulls aside.
+  carHorn,
+
+  /// A bright ding as a Road Stop red light turns green.
+  lightChangeDing,
+
+  /// The dog bark pitched up, as a Road Stop dog trots off.
+  roadDogBark,
+
   /// Fire Station water spray cue.
   waterSpray,
 

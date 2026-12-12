@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
+import 'package:playbox/controllers/fire_station_road_stops.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_road_stops.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -292,7 +294,11 @@ void main() {
       expect(hydrant.hasSprite, isTrue);
       final fireSpriteFiles = {
         hydrant.spriteAssetFile,
+        for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       };
+      for (final file in fireSpriteFiles) {
+        expect(fireGame.images.containsKey(file), isTrue, reason: file);
+      }
       expect(
         fireSpriteFiles,
         unorderedEquals(WorldAssets.fireStationSpriteFiles),
