@@ -93,6 +93,24 @@ Offset _onScreen(FireStationGame game, Offset worldPoint) {
   return Offset(screen.x, screen.y);
 }
 
+Future<void> _playTappingRoadStops(
+  WidgetTester tester,
+  FireStationGame game,
+  _FakeClock clock,
+  Duration duration,
+) async {
+  const step = Duration(milliseconds: 100);
+  for (var t = Duration.zero; t < duration; t += step) {
+    final controller = game.controller;
+    for (final stop in controller.roadStops) {
+      if (!stop.isCleared && controller.cameraView.contains(stop.position)) {
+        await tester.tapAt(_onScreen(game, stop.position));
+      }
+    }
+    await _playFor(tester, clock, step);
+  }
+}
+
 Future<FireStationGame> _enterFireStation(
   WidgetTester tester, {
   required _FakeAudioPort audio,
@@ -324,7 +342,12 @@ void main() {
         expect(truckOnScreen.dx / 1366, inInclusiveRange(0.3, 0.4));
       }
 
-      await _playFor(tester, clock, const Duration(seconds: 3));
+      await _playTappingRoadStops(
+        tester,
+        game,
+        clock,
+        const Duration(seconds: 8),
+      );
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
       final site = game.camera.visibleWorldRect;
       expect(site.contains(FireStationController.houseRect.center), isTrue);
@@ -351,7 +374,12 @@ void main() {
       final controller = game.controller;
       await _playFor(tester, clock, const Duration(seconds: 10));
       await tester.tapAt(_onScreen(game, controller.truckPosition));
-      await _playFor(tester, clock, const Duration(seconds: 8));
+      await _playTappingRoadStops(
+        tester,
+        game,
+        clock,
+        const Duration(seconds: 8),
+      );
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
 
       final flames = game.world.children

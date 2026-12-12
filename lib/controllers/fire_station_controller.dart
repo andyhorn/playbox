@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/fire_station_road_stops.dart';
 import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -72,6 +73,63 @@ class HouseFlame {
 
   /// Whether the flame has gone out.
   bool get isOut => strength == 0;
+}
+
+/// How far along a Road Stop is.
+enum RoadStopState {
+  /// It blocks the road and waits for a tap.
+  blocking,
+
+  /// The truck has waited at it long enough that it pulses with a sound.
+  nudging,
+
+  /// A tap has cleared it out of the way.
+  cleared,
+}
+
+/// A Hotspot on the road during a Rescue that blocks the Fire Truck until the
+/// child taps it. It never clears by itself.
+class RoadStop {
+  RoadStop._({
+    required this.kind,
+    required this.truckWaitX,
+    required void Function(Hotspot<RoadStopKind> hotspot) onReact,
+  }) : hotspot = Hotspot(
+         kind: kind,
+         position: roadStopArt(
+           kind,
+           truckWaitX + FireStationController.roadStopLead,
+         ).center,
+         size: roadStopHitSize(kind),
+         reactionDuration: const Duration(milliseconds: 700),
+         onReact: onReact,
+       );
+
+  /// What this Road Stop is.
+  final RoadStopKind kind;
+
+  /// Where the Fire Truck's centre waits while this stop blocks the road.
+  final double truckWaitX;
+
+  /// The shared Hotspot that takes this stop's tap.
+  final Hotspot<RoadStopKind> hotspot;
+
+  RoadStopState _state = RoadStopState.blocking;
+
+  /// How far along this stop is.
+  RoadStopState get state => _state;
+
+  /// Whether a tap has cleared this stop.
+  bool get isCleared => _state == RoadStopState.cleared;
+
+  /// Centre of the stop in World space.
+  Offset get position => hotspot.position;
+
+  /// The stop's touch area in World space.
+  Rect get hitRect => hotspot.hitRect;
+
+  /// Where the stop is drawn in World space.
+  Rect get artRect => roadStopArt(kind, position.dx);
 }
 
 /// The stages of a Rescue, owned by [FireStationController].
@@ -222,6 +280,18 @@ class FireStationController extends ChangeNotifier {
   /// Site.
   static const Duration journeyDriveDuration = Duration(seconds: 7);
 
+  /// How far ahead of the waiting Fire Truck's centre a Road Stop stands,
+  /// far enough that a truck tap never lands on the stop.
+  static const double roadStopLead = 420;
+
+  /// Where the Fire Truck's centre waits before each Road Stop. The stops
+  /// split the plain drive into equal legs.
+  static final List<double> roadStopTruckWaitXs = [
+    for (var leg = 1; leg <= 2; leg++)
+      defaultTruckPosition.dx +
+          (siteTruckPosition.dx - defaultTruckPosition.dx) * leg / 3,
+  ];
+
   /// How often the siren sounds again during the Journey.
   static const Duration sirenRepeatInterval = Duration(seconds: 2);
 
@@ -278,6 +348,7 @@ class FireStationController extends ChangeNotifier {
   bool _truckParkedHome = true;
   double _truckDirt = 0;
   List<HouseFlame> _houseFlames = const [];
+  List<RoadStop> _roadStops = const [];
   Duration _sinceHelp = Duration.zero;
   Duration _nextNudgeAt = helpNudgeDelay;
 
@@ -376,13 +447,17 @@ class FireStationController extends ChangeNotifier {
   /// included; empty anywhere else.
   List<HouseFlame> get houseFlames => List.unmodifiable(_houseFlames);
 
+  /// The Road Stops on the road during the Journey, in the order the truck
+  /// meets them, cleared ones included; empty anywhere else.
+  List<RoadStop> get roadStops => List.unmodifiable(_roadStops);
+
   /// Whether the Fire Truck's siren and beacon lights are on.
   bool get isSirenOn =>
       _phase == RescuePhase.dispatch || _phase == RescuePhase.journey;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
   bool get isTruckDriving =>
-      _phase == RescuePhase.journey ||
+      (_phase == RescuePhase.journey && _roadStopHoldingTruck == null) ||
       (_phase == RescuePhase.returnHome && !_truckParkedHome);
 
   /// Whether the Fire Truck faces right; it faces left on the way home.
@@ -436,6 +511,12 @@ class FireStationController extends ChangeNotifier {
     if (isTruckHit(position)) {
       _pointers[pointer] = _TrackedPointer(downPosition: position);
       _reactToTruckTap();
+      return;
+    }
+    final roadStop = _roadStopAt(position);
+    if (roadStop != null) {
+      _pointers[pointer] = _TrackedPointer(downPosition: position);
+      roadStop.hotspot.react(now);
       return;
     }
     final hotspot = _hotspotAt(position);
@@ -643,8 +724,46 @@ class FireStationController extends ChangeNotifier {
   void _startJourney() {
     _enterPhase(RescuePhase.journey);
     _needBubble = null;
+    _roadStops = _pickRoadStops();
     _soundSiren();
     notifyListeners();
+  }
+
+  List<RoadStop> _pickRoadStops() {
+    final unpicked = [...RoadStopKind.values];
+    return [
+      for (final waitX in roadStopTruckWaitXs)
+        RoadStop._(
+          kind: unpicked.removeAt(_random.nextInt(unpicked.length)),
+          truckWaitX: waitX,
+          onReact: _clearRoadStop,
+        ),
+    ];
+  }
+
+  RoadStop? _roadStopAt(Offset position) {
+    for (final stop in _roadStops) {
+      if (!stop.isCleared && stop.hotspot.contains(position)) return stop;
+    }
+    return null;
+  }
+
+  void _clearRoadStop(Hotspot<RoadStopKind> hotspot) {
+    final stop = _roadStops.singleWhere((stop) => stop.hotspot == hotspot);
+    stop._state = RoadStopState.cleared;
+    notifyListeners();
+  }
+
+  RoadStop? get _nextBlockingRoadStop {
+    for (final stop in _roadStops) {
+      if (!stop.isCleared && stop.truckWaitX >= _truckX) return stop;
+    }
+    return null;
+  }
+
+  RoadStop? get _roadStopHoldingTruck {
+    final next = _nextBlockingRoadStop;
+    return next != null && next.truckWaitX == _truckX ? next : null;
   }
 
   double get _journeySpeed =>
@@ -653,18 +772,27 @@ class FireStationController extends ChangeNotifier {
 
   Duration _advanceJourney(Duration elapsed) {
     _phaseElapsed += elapsed;
-    final remainingDistance = siteTruckPosition.dx - _truckX;
-    final step = _journeySpeed * _seconds(elapsed);
-    if (step < remainingDistance) {
-      _truckX += step;
-      if (_phaseElapsed >= _nextRepeatCueAt) _soundSiren();
-      notifyListeners();
-      return Duration.zero;
+    var remaining = elapsed;
+    while (remaining > Duration.zero && _roadStopHoldingTruck == null) {
+      final blocking = _nextBlockingRoadStop;
+      final destinationX = blocking?.truckWaitX ?? siteTruckPosition.dx;
+      final remainingDistance = destinationX - _truckX;
+      final step = _journeySpeed * _seconds(remaining);
+      if (step < remainingDistance) {
+        _truckX += step;
+        remaining = Duration.zero;
+        break;
+      }
+      _truckX = destinationX;
+      remaining -= _duration(remainingDistance / _journeySpeed);
+      if (blocking == null) {
+        _arriveAtSite();
+        return remaining;
+      }
     }
-    final usedSeconds = remainingDistance / _journeySpeed;
-    _truckX = siteTruckPosition.dx;
-    _arriveAtSite();
-    return elapsed - _duration(usedSeconds);
+    if (_phaseElapsed >= _nextRepeatCueAt) _soundSiren();
+    notifyListeners();
+    return Duration.zero;
   }
 
   void _soundSiren() {
@@ -674,6 +802,7 @@ class FireStationController extends ChangeNotifier {
 
   void _arriveAtSite() {
     _enterPhase(RescuePhase.rescueSite);
+    _roadStops = const [];
     _houseFlames = [
       for (final position in houseFlamePositions) HouseFlame._(position),
     ];

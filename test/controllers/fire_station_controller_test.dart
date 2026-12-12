@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/controllers/fire_station_road_stops.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -58,6 +59,26 @@ extension on FireStationController {
   void tapAt(Offset position) {
     handlePointerDown(1, position);
     handlePointerUp(1, position);
+  }
+
+  void tapRoadStopsOnScreen() {
+    for (final stop in roadStops) {
+      if (!stop.isCleared && cameraView.contains(stop.position)) {
+        tapAt(stop.position);
+      }
+    }
+  }
+}
+
+void _runTappingRoadStops(
+  _FakeClock clock,
+  FireStationController controller,
+  Duration duration,
+) {
+  const step = Duration(milliseconds: 100);
+  for (var t = Duration.zero; t < duration; t += step) {
+    controller.tapRoadStopsOnScreen();
+    _runFor(clock, controller, step);
   }
 }
 
@@ -229,7 +250,11 @@ void main() {
     sendTruck(s);
     for (var i = 0; i < 100; i++) {
       if (s.controller.rescuePhase == RescuePhase.rescueSite) break;
-      _runFor(s.clock, s.controller, const Duration(milliseconds: 100));
+      _runTappingRoadStops(
+        s.clock,
+        s.controller,
+        const Duration(milliseconds: 100),
+      );
     }
     expect(s.controller.rescuePhase, equals(RescuePhase.rescueSite));
   }
@@ -309,12 +334,25 @@ void main() {
       expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
     });
 
-    test('after about 7 s of plain driving the truck reaches the house fire, and the siren turns off', () {
+    test('with each Road Stop tapped as soon as it is on screen, the truck never stops and reaches the house fire after about 7 s of plain driving, and the siren turns off', () {
       final subject = createSubject();
       final controller = subject.controller;
       sendTruck(scene(subject));
-
-      _runFor(subject.clock, controller, const Duration(milliseconds: 6800));
+      var lastX = controller.truckPosition.dx;
+      for (var t = 0; t < 68; t++) {
+        _runTappingRoadStops(
+          subject.clock,
+          controller,
+          const Duration(milliseconds: 100),
+        );
+        expect(controller.isTruckDriving, isTrue);
+        expect(controller.truckPosition.dx, greaterThan(lastX));
+        lastX = controller.truckPosition.dx;
+      }
+      expect(
+        controller.roadStops.map((s) => s.state),
+        everyElement(RoadStopState.cleared),
+      );
       expect(controller.rescuePhase, equals(RescuePhase.journey));
       expect(controller.isSirenOn, isTrue);
 
@@ -389,6 +427,86 @@ void main() {
     });
   });
 
+  group('Road Stops', () {
+    for (final (randomValue, kinds) in [
+      (0.0, [RoadStopKind.car, RoadStopKind.redLight]),
+      (0.5, [RoadStopKind.redLight, RoadStopKind.dog]),
+      (0.99, [RoadStopKind.dog, RoadStopKind.redLight]),
+    ]) {
+      test(
+        'the Journey puts 2 of the 3 Road Stops on the road between the station and the house, in the order ${kinds.map((k) => k.name).join(', ')} picked by the injected random',
+        () {
+          final subject = createSubject(randomValue: randomValue);
+          final controller = subject.controller;
+          expect(controller.roadStops, isEmpty);
+
+          sendTruck(scene(subject));
+
+          final stops = controller.roadStops;
+          expect(stops.map((s) => s.kind), equals(kinds));
+          expect(
+            stops.map((s) => s.state),
+            everyElement(RoadStopState.blocking),
+          );
+          expect(stops.first.position.dx, lessThan(stops.last.position.dx));
+          for (final stop in stops) {
+            expect(
+              stop.position.dx,
+              inExclusiveRange(
+                controller.cameraView.right,
+                FireStationController.siteTruckPosition.dx,
+              ),
+            );
+            expect(
+              FireStationController.roadBand.top,
+              closeTo(stop.hitRect.bottom, stop.hitRect.height / 2),
+            );
+          }
+        },
+      );
+    }
+  });
+
+  group('Road Stops hold the truck', () {
+    test('the truck drives itself up to an uncleared stop and waits there with the siren on, then drives on once a tap clears it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      sendTruck(scene(subject));
+      final first = controller.roadStops.first;
+      final second = controller.roadStops.last;
+
+      _runFor(subject.clock, controller, const Duration(seconds: 4));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(controller.isTruckDriving, isFalse);
+      expect(controller.isSirenOn, isTrue);
+      expect(controller.truckHitRect.right, lessThan(first.hitRect.left));
+      expect(
+        controller.cameraView.expandToInclude(first.hitRect),
+        equals(controller.cameraView),
+      );
+      final waitingAt = controller.truckPosition;
+
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+      expect(controller.truckPosition, equals(waitingAt));
+
+      controller.tapAt(first.position);
+      expect(first.state, equals(RoadStopState.cleared));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 300));
+      expect(controller.isTruckDriving, isTrue);
+      expect(controller.truckPosition.dx, greaterThan(waitingAt.dx));
+
+      _runFor(subject.clock, controller, const Duration(seconds: 4));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(controller.isTruckDriving, isFalse);
+      expect(controller.truckHitRect.right, lessThan(second.hitRect.left));
+
+      controller.tapAt(second.position);
+      _runFor(subject.clock, controller, const Duration(seconds: 3));
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(controller.roadStops, isEmpty);
+    });
+  });
+
   void sprayFor(
     ({FireStationController controller, _FakeClock clock}) s,
     Offset target,
@@ -410,7 +528,11 @@ void main() {
       subject.audio.played.clear();
       effects.clear();
 
-      _runFor(subject.clock, controller, const Duration(seconds: 8));
+      _runTappingRoadStops(
+        subject.clock,
+        controller,
+        const Duration(seconds: 8),
+      );
 
       final house = FireStationController.houseRect;
       final bubble = controller.needBubble!;
