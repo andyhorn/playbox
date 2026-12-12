@@ -1,6 +1,6 @@
 # Rive Actor contracts
 
-An **Actor** is any animated figure that can have a Rive slot: the World Toys plus the Move & Go runner. Each Actor is drawn by a `RiveActorSlot` (`lib/flame/rive_actor_slot.dart`).
+An **Actor** is any animated figure that can have a Rive slot: the World Toys, the Move & Go runner and the Fire Station rescuees. Each Actor is drawn by a `RiveActorSlot` (`lib/flame/rive_actor_slot.dart`).
 
 - When `assets/rive/<actor>.riv` loads and matches its contract, the slot shows the Rive file.
 - Otherwise the slot shows the Actor's existing Flame component: a PNG sprite for the vehicles, and procedural drawing for the runner.
@@ -50,8 +50,7 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 
 - **Wired:** the Actor's slot is wired in code today.
 - **Wired, no file yet:** the slot is wired and shows the sprite. The Dig Site's files wait for its redesign (`.scratch/playbox-backlog/issues/04-dig-site-redesign.md`), which may change their contracts. No file is planned for the Airplane.
-- **Ticket 05:** that ticket wires the slot and may add properties.
-- **Getter:** the controller getter or effect event that will drive the property. All listed getters and events exist today.
+- **Source:** the controller getter or effect event that drives the property.
 
 ### Fire Truck: wired, Rive-only
 

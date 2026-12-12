@@ -257,7 +257,6 @@ void main() {
         timeout: const Duration(seconds: 10),
       );
 
-      // House fire with the bear cub.
       await rescue.dispatchAndSendTruck(RescueSiteKind.houseFire);
       await rescue.clearRoadStops(RescueSiteKind.houseFire);
       await rescue.waitForRescueeRive('assets/rive/bear_cub.riv');
@@ -277,7 +276,6 @@ void main() {
       await rescue.shot('stationTime-dusty-truck');
       expect(controller.truckDirt, equals(1));
 
-      // Cat tree with the ladder and the kitten, called early by the bell.
       final bell = controller.hotspots.firstWhere(
         (hotspot) => hotspot.kind == StationHotspotKind.bell,
       );
