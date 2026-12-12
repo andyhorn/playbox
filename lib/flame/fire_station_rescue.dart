@@ -161,9 +161,10 @@ class CatTreeComponent extends PositionComponent with HasVisibility {
   }
 }
 
-/// One flame on the house, a Flame-painted placeholder that shrinks with the
-/// flame's strength and disappears once it is out.
-class HouseFlameComponent extends PositionComponent {
+/// One flame on the house. It flickers, shrinks with the flame's strength
+/// and disappears once it is out.
+class HouseFlameComponent extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the drawing of [flame], dimmed by [nightness].
   HouseFlameComponent({required this.flame, required this.nightness})
     : super(
@@ -178,11 +179,12 @@ class HouseFlameComponent extends PositionComponent {
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
 
-  static const Color _outer = Color(0xFFF26B2A);
-  static const Color _inner = Color(0xFFFFD54F);
   static const double _smallestScale = 0.3;
 
   double _time = 0;
+
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationFlame;
 
   @override
   void update(double dt) {
@@ -192,43 +194,19 @@ class HouseFlameComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    if (flame.isOut) return;
+    if (flame.isOut || !hasSprite) return;
     final grow = _smallestScale + (1 - _smallestScale) * flame.strength;
     final flicker = 1 + 0.06 * math.sin(_time * 11);
-    final base = Offset(size.x / 2, size.y * 0.9);
-    final height = size.y * 0.85 * grow * flicker;
     final width = size.x * 0.6 * grow;
-    final night = nightness();
-
-    canvas
-      ..drawPath(
-        _teardrop(base, width, height),
-        Paint()..color = nightTintColor(_outer, night),
-      )
-      ..drawPath(
-        _teardrop(base, width * 0.55, height * 0.6),
-        Paint()..color = nightTintColor(_inner, night),
-      );
-  }
-
-  Path _teardrop(Offset base, double width, double height) {
-    final top = base.translate(0, -height);
-    final halfWidth = width / 2;
-    return Path()
-      ..moveTo(top.dx, top.dy)
-      ..quadraticBezierTo(
-        base.dx + halfWidth * 1.3,
-        base.dy - height * 0.45,
-        base.dx,
-        base.dy,
-      )
-      ..quadraticBezierTo(
-        base.dx - halfWidth * 1.3,
-        base.dy - height * 0.45,
-        top.dx,
-        top.dy,
-      )
-      ..close();
+    final height = size.y * 0.85 * grow * flicker;
+    final baseY = size.y * 0.9;
+    renderSpriteOrFallback(
+      canvas,
+      nightness: nightness(),
+      position: Vector2((size.x - width) / 2, baseY - height),
+      renderSize: Vector2(width, height),
+      keepAspect: true,
+    );
   }
 }
 

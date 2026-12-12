@@ -22,6 +22,7 @@ import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
 final List<Offset> _nightStarPositions = stage.stageFractions(const [
   (90.0, 60.0),
@@ -255,6 +256,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       for (final component in world.children.whereType<SpriteLoader>())
         component.ensureSpriteLoaded(),
       images.loadAll([
+        WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       ]),
     ];

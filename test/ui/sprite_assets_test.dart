@@ -59,6 +59,7 @@ void main() {
         'assets/images/home_move_and_go.png',
         'assets/images/fire_station_building.png',
         'assets/images/fire_station_house.png',
+        'assets/images/fire_station_flame.png',
         'assets/images/fire_hydrant.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
@@ -308,6 +309,7 @@ void main() {
         station.spriteAssetFile,
         house.spriteAssetFile,
         hydrant.spriteAssetFile,
+        WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       };
       for (final file in fireSpriteFiles) {
