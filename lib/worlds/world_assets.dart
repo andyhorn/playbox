@@ -49,7 +49,7 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the wide middle Fire Station cloud.
   static const String fireStationCloud3 = 'fire_station_cloud_3.png';
 
-  /// Filename relative to [imagePrefix] for the Fire Station cloud by the tree.
+  /// Filename relative to [imagePrefix] for the small low Fire Station cloud.
   static const String fireStationCloud4 = 'fire_station_cloud_4.png';
 
   /// Filenames relative to [imagePrefix] for the four drifting Fire Station
