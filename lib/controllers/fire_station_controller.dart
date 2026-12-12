@@ -9,6 +9,7 @@ import 'package:playbox/controllers/hotspot.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ports/rive_actor_contracts.dart';
 
 /// Visual effect types emitted by [FireStationController] for the Flame canvas.
 enum FireStationEffectType {
@@ -460,7 +461,7 @@ class FireStationController extends ChangeNotifier {
   static const Duration helpNudgeInterval = Duration(seconds: 4);
 
   /// Display size of a standing rescuee in World space.
-  static const Size rescueeSize = Size(150, 190);
+  static const Size rescueeSize = RiveActorContracts.rescueeArtboardSize;
 
   /// Where the rescuee stands in the burning house's window.
   static const Offset houseWindowRescueePosition = Offset(4480, 705);
