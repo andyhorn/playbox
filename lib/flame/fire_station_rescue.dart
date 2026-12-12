@@ -1,0 +1,225 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
+import 'package:flame/extensions.dart';
+import 'package:flutter/animation.dart' show Curves;
+import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/flame/night_tint.dart';
+
+/// The house at the house fire Rescue Site, a Flame-painted placeholder until
+/// the art pass. Its window stays empty until the rescuee arrives.
+class RescueHouseComponent extends PositionComponent {
+  /// Creates the house over [FireStationController.houseRect], dimmed by
+  /// [nightness].
+  RescueHouseComponent({required this.nightness})
+    : super(
+        position: FireStationController.houseRect.topLeft.toVector2(),
+        size: FireStationController.houseRect.size.toVector2(),
+      );
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  static const Color _wall = Color(0xFFF2D7A6);
+  static const Color _roof = Color(0xFF9C4F3C);
+  static const Color _door = Color(0xFF7A4E33);
+  static const Color _window = Color(0xFF3E3A44);
+  static const Color _frame = Color(0xFFFFF6E4);
+  static const double _roofHeight = 120;
+
+  @override
+  void render(Canvas canvas) {
+    final night = nightness();
+    final body = Rect.fromLTRB(0, _roofHeight, size.x, size.y);
+    final roof = Path()
+      ..moveTo(-20, _roofHeight)
+      ..lineTo(size.x / 2, 0)
+      ..lineTo(size.x + 20, _roofHeight)
+      ..close();
+    final door = Rect.fromLTWH(size.x / 2 - 45, size.y - 130, 90, 130);
+    final window = Rect.fromCenter(
+      center: Offset(size.x / 2, _roofHeight + 70),
+      width: 110,
+      height: 80,
+    );
+
+    canvas
+      ..drawRect(body, Paint()..color = nightTintColor(_wall, night))
+      ..drawPath(roof, Paint()..color = nightTintColor(_roof, night))
+      ..drawRect(door, Paint()..color = nightTintColor(_door, night))
+      ..drawRect(
+        window.inflate(8),
+        Paint()..color = nightTintColor(_frame, night),
+      )
+      ..drawRect(window, Paint()..color = nightTintColor(_window, night));
+  }
+}
+
+/// One flame on the house, a Flame-painted placeholder that shrinks with the
+/// flame's strength and disappears once it is out.
+class HouseFlameComponent extends PositionComponent {
+  /// Creates the drawing of [flame].
+  HouseFlameComponent({required this.flame})
+    : super(
+        position: flame.position.toVector2(),
+        size: HouseFlame.hitSize.toVector2(),
+        anchor: Anchor.center,
+      );
+
+  /// The controller's flame this component draws.
+  final HouseFlame flame;
+
+  static const Color _outer = Color(0xFFF26B2A);
+  static const Color _inner = Color(0xFFFFD54F);
+  static const double _smallestScale = 0.3;
+
+  double _time = 0;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _time += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (flame.isOut) return;
+    final grow = _smallestScale + (1 - _smallestScale) * flame.strength;
+    final flicker = 1 + 0.06 * math.sin(_time * 11);
+    final base = Offset(size.x / 2, size.y * 0.9);
+    final height = size.y * 0.85 * grow * flicker;
+    final width = size.x * 0.6 * grow;
+
+    canvas
+      ..drawPath(_teardrop(base, width, height), Paint()..color = _outer)
+      ..drawPath(
+        _teardrop(base, width * 0.55, height * 0.6),
+        Paint()..color = _inner,
+      );
+  }
+
+  Path _teardrop(Offset base, double width, double height) {
+    final top = base.translate(0, -height);
+    final halfWidth = width / 2;
+    return Path()
+      ..moveTo(top.dx, top.dy)
+      ..quadraticBezierTo(
+        base.dx + halfWidth * 1.3,
+        base.dy - height * 0.45,
+        base.dx,
+        base.dy,
+      )
+      ..quadraticBezierTo(
+        base.dx - halfWidth * 1.3,
+        base.dy - height * 0.45,
+        top.dx,
+        top.dy,
+      )
+      ..close();
+  }
+}
+
+/// The picture bubble showing what needs help, with a Flame-painted icon
+/// placeholder until the art pass.
+class NeedBubbleComponent extends PositionComponent {
+  /// Creates a bubble that follows [bubble], hidden while it returns null.
+  NeedBubbleComponent({required this.bubble})
+    : super(size: Vector2.all(_diameter), anchor: Anchor.center);
+
+  /// Returns the controller's need bubble, or null when none shows.
+  final NeedBubble? Function() bubble;
+
+  static const double _diameter = 150;
+  static const Color _fill = Color(0xFFFFFFFF);
+  static const Color _outline = Color(0xFF5B6C8F);
+  static const Color _wall = Color(0xFFF2D7A6);
+  static const Color _roof = Color(0xFF9C4F3C);
+  static const Color _flame = Color(0xFFF26B2A);
+
+  /// Whether the bubble is showing.
+  bool get isVisible => bubble() != null;
+
+  /// Bounces the bubble in as it appears.
+  void popIn() {
+    scale = Vector2.all(0.6);
+    add(
+      ScaleEffect.to(
+        Vector2.all(1),
+        EffectController(duration: 0.25, curve: Curves.easeOutBack),
+      ),
+    );
+  }
+
+  /// Pulses the bubble once, for a help nudge.
+  void pulse() {
+    add(
+      ScaleEffect.by(
+        Vector2.all(1.15),
+        EffectController(duration: 0.18, reverseDuration: 0.18),
+      ),
+    );
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final current = bubble();
+    if (current != null) position = current.position.toVector2();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final current = bubble();
+    if (current == null) return;
+    final center = Offset(size.x / 2, size.y / 2);
+    final radius = size.x / 2;
+    final tail = Path()
+      ..moveTo(center.dx - 18, size.y - 12)
+      ..lineTo(center.dx, size.y + 24)
+      ..lineTo(center.dx + 18, size.y - 12)
+      ..close();
+    final outline = Paint()
+      ..color = _outline
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+
+    canvas
+      ..drawPath(tail, Paint()..color = _fill)
+      ..drawCircle(center, radius, Paint()..color = _fill)
+      ..drawCircle(center, radius, outline);
+    switch (current.site) {
+      case RescueSiteKind.houseFire:
+        _drawBurningHouse(canvas, center);
+    }
+  }
+
+  void _drawBurningHouse(Canvas canvas, Offset center) {
+    final wall = Rect.fromCenter(
+      center: center.translate(0, 20),
+      width: 64,
+      height: 48,
+    );
+    final roof = Path()
+      ..moveTo(wall.left - 10, wall.top)
+      ..lineTo(wall.center.dx, wall.top - 34)
+      ..lineTo(wall.right + 10, wall.top)
+      ..close();
+    final flame = Path()
+      ..moveTo(wall.right - 4, wall.top - 62)
+      ..quadraticBezierTo(wall.right + 26, wall.top - 20, wall.right, wall.top)
+      ..quadraticBezierTo(
+        wall.right - 26,
+        wall.top - 20,
+        wall.right - 4,
+        wall.top - 62,
+      )
+      ..close();
+
+    canvas
+      ..drawRect(wall, Paint()..color = _wall)
+      ..drawPath(roof, Paint()..color = _roof)
+      ..drawPath(flame, Paint()..color = _flame);
+  }
+}

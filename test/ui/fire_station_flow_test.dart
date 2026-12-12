@@ -1,13 +1,15 @@
-
 import 'package:flame/components.dart'
     show ParticleSystemComponent, PositionComponent, Vector2;
 import 'package:flame/effects.dart';
+import 'package:flame/extensions.dart' show OffsetExtension;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_rescue.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/sprite_loader.dart';
@@ -72,6 +74,23 @@ Future<void> _pumpSeconds(WidgetTester tester, double seconds) async {
   for (var i = 0; i < steps; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+Future<void> _playFor(
+  WidgetTester tester,
+  _FakeClock clock,
+  Duration duration,
+) async {
+  const step = Duration(milliseconds: 100);
+  for (var t = Duration.zero; t < duration; t += step) {
+    clock.advance(step);
+    await tester.pump(step);
+  }
+}
+
+Offset _onScreen(FireStationGame game, Offset worldPoint) {
+  final screen = game.camera.localToGlobal(worldPoint.toVector2());
+  return Offset(screen.x, screen.y);
 }
 
 Future<FireStationGame> _enterFireStation(
@@ -162,7 +181,7 @@ void main() {
   );
 
   testWidgets(
-    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, clouds, hydrant, truck, then water arc',
+    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, clouds, hydrant, truck, water arc, then need bubble',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -189,6 +208,7 @@ void main() {
       int indexOfType<T>() => layers.indexWhere((layer) => layer is T);
       final road = indexOfType<FireStationRoadComponent>();
       final station = indexOfType<FireStationBuildingComponent>();
+      final house = indexOfType<RescueHouseComponent>();
       final firstSway = indexOfType<AmbientSwayComponent>();
       final lastSway = layers.lastIndexWhere((l) => l is AmbientSwayComponent);
       final hydrant = indexOfType<StationHydrantComponent>();
@@ -196,7 +216,8 @@ void main() {
 
       expect(road, equals(0));
       expect(station, equals(road + 1));
-      expect(firstSway, equals(station + 1));
+      expect(house, equals(station + 1));
+      expect(firstSway, equals(house + 1));
       expect(lastSway, equals(firstSway + 3));
       expect([
         for (final layer in layers.whereType<AmbientSwayComponent>())
@@ -204,7 +225,8 @@ void main() {
       ], equals(WorldAssets.fireStationClouds));
       expect(hydrant, equals(lastSway + 1));
       expect(truck, equals(hydrant + 1));
-      expect(layers, hasLength(truck + 2));
+      expect(indexOfType<NeedBubbleComponent>(), equals(truck + 2));
+      expect(layers, hasLength(truck + 3));
     },
   );
 
@@ -259,6 +281,149 @@ void main() {
     }
     expect(game.camera.visibleWorldRect, equals(station));
   });
+
+  testWidgets(
+    'a Rescue: the camera holds on the station through Station Time, follows the truck on the Journey and holds still on the house fire',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final controller = game.controller;
+      final station = game.camera.visibleWorldRect;
+
+      await _playFor(tester, clock, const Duration(seconds: 9));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(game.camera.visibleWorldRect, equals(station));
+
+      await _playFor(tester, clock, const Duration(seconds: 1));
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(game.camera.visibleWorldRect, equals(station));
+      expect(game.needBubble.isVisible, isTrue);
+
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+
+      final truckOnScreenAtStart = _onScreen(game, controller.truckPosition);
+      for (var second = 1; second <= 5; second++) {
+        await _playFor(tester, clock, const Duration(seconds: 1));
+        expect(game.camera.visibleWorldRect, isNot(equals(station)));
+        expect(
+          game.camera.visibleWorldRect.center.dx,
+          closeTo(controller.cameraTarget.dx, 0.01),
+        );
+        expect(
+          game.truckSlot.position.x,
+          closeTo(controller.truckPosition.dx, 0.01),
+        );
+        final truckOnScreen = _onScreen(game, controller.truckPosition);
+        expect(truckOnScreen.dx, closeTo(truckOnScreenAtStart.dx, 1));
+        expect(truckOnScreen.dx / 1366, inInclusiveRange(0.3, 0.4));
+      }
+
+      await _playFor(tester, clock, const Duration(seconds: 3));
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      final site = game.camera.visibleWorldRect;
+      expect(site.contains(FireStationController.houseRect.center), isTrue);
+      expect(game.needBubble.isVisible, isTrue);
+      expect(
+        game.world.children.whereType<HouseFlameComponent>(),
+        hasLength(3),
+      );
+
+      await _playFor(tester, clock, const Duration(seconds: 3));
+      expect(game.camera.visibleWorldRect, equals(site));
+    },
+  );
+
+  testWidgets(
+    'spraying the flames on screen puts out the house fire and the truck drives home',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      final controller = game.controller;
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await _playFor(tester, clock, const Duration(seconds: 8));
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+
+      final flames = game.world.children
+          .whereType<HouseFlameComponent>()
+          .toList();
+      for (final flame in flames) {
+        final finger = await tester.startGesture(
+          _onScreen(game, flame.flame.position),
+        );
+        await _playFor(tester, clock, const Duration(milliseconds: 1600));
+        await finger.up();
+        await tester.pump();
+        expect(flame.flame.isOut, isTrue);
+      }
+
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(game.needBubble.isVisible, isFalse);
+    },
+  );
+
+  testWidgets(
+    'leaving mid-Rescue and coming back starts at the first-visit Station Time',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+      );
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      await tester.tapAt(_onScreen(game, game.controller.truckPosition));
+      await _playFor(tester, clock, const Duration(seconds: 2));
+      expect(game.controller.rescuePhase, equals(RescuePhase.journey));
+
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      final reentered = await _openFireStation(tester);
+
+      expect(reentered.controller.rescuePhase, RescuePhase.stationTime);
+      expect(
+        reentered.controller.truckPosition,
+        equals(FireStationController.defaultTruckPosition),
+      );
+      expect(reentered.controller.truckDirt, equals(0.0));
+      await _playFor(tester, clock, const Duration(milliseconds: 9800));
+      expect(reentered.controller.rescuePhase, RescuePhase.stationTime);
+      await _playFor(tester, clock, const Duration(milliseconds: 400));
+      expect(reentered.controller.rescuePhase, RescuePhase.dispatch);
+    },
+  );
+
+  testWidgets(
+    'the Rive truck gets the siren and driving state on the Journey',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+        riveActors: rive,
+      );
+      await _settleRiveSwap(tester, game);
+      final calls = rive.bindings.single.calls;
+
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      expect(calls, contains('bool:isSirenOn:true'));
+      await tester.tapAt(_onScreen(game, game.controller.truckPosition));
+      await _playFor(tester, clock, const Duration(milliseconds: 200));
+      expect(calls, contains('bool:isDriving:true'));
+    },
+  );
 
   testWidgets(
     'when the camera moves, the sky stays still and the far and near strips scroll at two speeds, both slower than the road',

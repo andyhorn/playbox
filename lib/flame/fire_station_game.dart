@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_rescue.dart';
 import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -84,6 +85,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   );
   RiveActorSlot<PositionComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
+  late final NeedBubbleComponent _needBubble = NeedBubbleComponent(
+    bubble: () => controller.needBubble,
+  );
+  List<HouseFlameComponent> _flameComponents = const [];
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -144,10 +149,12 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     world.addAll([
       FireStationRoadComponent(nightness: nightness),
       FireStationBuildingComponent(nightness: nightness),
+      RescueHouseComponent(nightness: nightness),
       ..._cloudLayers,
       _hydrant,
       truckSlot,
       _waterStreamArc,
+      _needBubble,
     ]);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
@@ -159,6 +166,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// its fallback is an empty placeholder.
   @visibleForTesting
   RiveActorSlot<PositionComponent> get truckSlot => _truckSlot!;
+
+  /// The need bubble's drawing, for tests.
+  @visibleForTesting
+  NeedBubbleComponent get needBubble => _needBubble;
 
   /// The Wind-Down fade driving this World's dimming, for tests.
   @visibleForTesting
@@ -264,6 +275,33 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.7,
           ),
         );
+      case FireStationEffectType.needBubbleShow:
+        _needBubble.popIn();
+      case FireStationEffectType.helpNudge:
+        _needBubble.pulse();
+      case FireStationEffectType.needBubblePop:
+        world.add(
+          stage.createBurstParticles(
+            origin: event.position,
+            color: const Color(0xFFFFFFFF),
+            count: event.subdued ? 8 : 16,
+          ),
+        );
+      case FireStationEffectType.flameOut:
+        world.add(
+          stage.createRisingParticles(
+            origin: event.position,
+            color: const Color(0xFFE3E8EE),
+            count: event.subdued ? 5 : 10,
+          ),
+        );
+      case FireStationEffectType.parkingCelebration:
+        world.add(
+          stage.createFloatingStarParticles(
+            origin: event.position,
+            count: event.subdued ? 4 : 9,
+          ),
+        );
     }
   }
 
@@ -272,7 +310,20 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _fade.advance(dt);
     controller.tick();
     _followCamera();
+    _truckSlot?.position = controller.truckPosition.toVector2();
+    _syncFlames();
     super.update(dt);
+  }
+
+  void _syncFlames() {
+    final flames = controller.houseFlames;
+    final drawn = [for (final component in _flameComponents) component.flame];
+    if (listEquals(flames, drawn)) return;
+    world.removeAll(_flameComponents);
+    _flameComponents = [
+      for (final flame in flames) HouseFlameComponent(flame: flame),
+    ];
+    world.addAll(_flameComponents);
   }
 
   @override
