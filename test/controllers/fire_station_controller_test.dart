@@ -227,7 +227,10 @@ void main() {
 
   void driveToSite(({FireStationController controller, _FakeClock clock}) s) {
     sendTruck(s);
-    _runFor(s.clock, s.controller, const Duration(seconds: 8));
+    for (var i = 0; i < 100; i++) {
+      if (s.controller.rescuePhase == RescuePhase.rescueSite) break;
+      _runFor(s.clock, s.controller, const Duration(milliseconds: 100));
+    }
     expect(s.controller.rescuePhase, equals(RescuePhase.rescueSite));
   }
 
@@ -383,6 +386,229 @@ void main() {
       expect(cameraShift, greaterThan(100));
       expect(controller.streamTarget, equals(sky.translate(cameraShift, 0)));
       controller.handlePointerUp(4, sky);
+    });
+  });
+
+  void sprayFor(
+    ({FireStationController controller, _FakeClock clock}) s,
+    Offset target,
+    Duration duration,
+  ) {
+    s.controller.handlePointerDown(7, target);
+    _runFor(s.clock, s.controller, duration);
+    s.controller.handlePointerUp(7, target);
+  }
+
+  group('Rescue Site: the house fire', () {
+    test('on arrival the need bubble shows over the house with a crackle, and three flames burn on the house', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      sendTruck(scene(subject));
+      subject.audio.played.clear();
+      effects.clear();
+
+      _runFor(subject.clock, controller, const Duration(seconds: 8));
+
+      final house = FireStationController.houseRect;
+      final bubble = controller.needBubble!;
+      expect(bubble.site, equals(RescueSiteKind.houseFire));
+      expect(bubble.position.dx, inInclusiveRange(house.left, house.right));
+      expect(bubble.position.dy, lessThan(house.top));
+      expect(
+        effects.map((e) => e.type),
+        contains(FireStationEffectType.needBubbleShow),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.fireCrackle, SoundIntensity.standard)),
+      );
+      expect(controller.houseFlames, hasLength(3));
+      for (final flame in controller.houseFlames) {
+        expect(flame.strength, equals(1.0));
+        expect(flame.isOut, isFalse);
+        expect(
+          house.inflate(80).contains(flame.position),
+          isTrue,
+          reason: '${flame.position} is off the house',
+        );
+        expect(controller.cameraView.contains(flame.position), isTrue);
+      }
+    });
+
+    test('there are no flames before the truck reaches the house', () {
+      final subject = createSubject();
+      expect(subject.controller.houseFlames, isEmpty);
+      sendTruck(scene(subject));
+      expect(subject.controller.houseFlames, isEmpty);
+    });
+
+    test('a flame shrinks while the stream covers it and goes out after about 1.5 s of spraying in total', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveToSite(scene(subject));
+      final flame = controller.houseFlames.first;
+
+      sprayFor(
+        scene(subject),
+        flame.position,
+        const Duration(milliseconds: 700),
+      );
+      final halfway = controller.houseFlames.first.strength;
+      expect(halfway, inExclusiveRange(0.4, 0.6));
+
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      expect(controller.houseFlames.first.strength, equals(halfway));
+
+      sprayFor(
+        scene(subject),
+        flame.position,
+        const Duration(milliseconds: 700),
+      );
+      expect(controller.houseFlames.first.isOut, isFalse);
+
+      sprayFor(
+        scene(subject),
+        flame.position,
+        const Duration(milliseconds: 200),
+      );
+      expect(controller.houseFlames.first.isOut, isTrue);
+      expect(controller.houseFlames.first.strength, equals(0.0));
+      expect(
+        effects.where((e) => e.type == FireStationEffectType.flameOut),
+        hasLength(1),
+      );
+      expect(controller.houseFlames.skip(1).every((f) => !f.isOut), isTrue);
+    });
+
+    test('after about 5 s with no helping a gentle nudge pulses with a sound and keeps repeating, and spraying resets it', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveToSite(scene(subject));
+      subject.audio.played.clear();
+      effects.clear();
+      int nudges() => effects
+          .where((e) => e.type == FireStationEffectType.helpNudge)
+          .length;
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 4800));
+      expect(nudges(), equals(0));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 400));
+      expect(nudges(), equals(1));
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.fireCrackle, SoundIntensity.standard)),
+      );
+      expect(
+        effects
+            .lastWhere((e) => e.type == FireStationEffectType.helpNudge)
+            .position,
+        equals(controller.needBubble!.position),
+      );
+
+      _runFor(subject.clock, controller, const Duration(seconds: 12));
+      expect(nudges(), greaterThanOrEqualTo(3));
+
+      sprayFor(
+        scene(subject),
+        controller.houseFlames.first.position,
+        const Duration(milliseconds: 300),
+      );
+      final afterHelp = nudges();
+      _runFor(subject.clock, controller, const Duration(milliseconds: 4800));
+      expect(nudges(), equals(afterHelp));
+    });
+
+    test('nothing finishes the job by itself', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveToSite(scene(subject));
+
+      _runFor(
+        subject.clock,
+        controller,
+        const Duration(minutes: 5),
+        step: const Duration(seconds: 1),
+      );
+
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(controller.houseFlames.every((f) => f.strength == 1.0), isTrue);
+      expect(controller.needBubble, isNotNull);
+    });
+
+    test('a truck tap at the Rescue Site does not honk, and a drag from the truck still sprays past 12 px', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      driveToSite(scene(subject));
+      subject.audio.played.clear();
+      final truck = controller.truckPosition;
+
+      controller.handlePointerDown(1, truck);
+      expect(subject.audio.played, isEmpty);
+      controller.handlePointerMove(1, truck + const Offset(12, 0));
+      expect(controller.streamTarget, isNull);
+      controller.handlePointerMove(1, truck + const Offset(13, 0));
+      expect(controller.streamTarget, equals(truck + const Offset(13, 0)));
+      controller.handlePointerUp(1, truck + const Offset(13, 0));
+
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckHorn)),
+      );
+    });
+
+    test('a tap on empty sky at the Rescue Site sprays from the nozzle, as at the station', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveToSite(scene(subject));
+      final sky = controller.cameraView.topLeft + const Offset(500, 150);
+
+      controller.tapAt(sky);
+
+      final stream = effects.lastWhere(
+        (e) => e.type == FireStationEffectType.waterStream,
+      );
+      expect(stream.position, equals(controller.nozzlePosition));
+      expect(stream.targetPosition, equals(sky));
+      expect(subject.audio.played.last.cue, equals(SoundCue.waterSpray));
+    });
+
+    test('when the last flame goes out the bubble pops and the truck turns for home', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      driveToSite(scene(subject));
+      final bubble = controller.needBubble!;
+      final flames = controller.houseFlames.map((f) => f.position).toList();
+
+      for (final flame in flames.take(2)) {
+        sprayFor(scene(subject), flame, const Duration(milliseconds: 1600));
+      }
+      expect(controller.needBubble, isNotNull);
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+
+      sprayFor(scene(subject), flames.last, const Duration(milliseconds: 1600));
+
+      expect(controller.needBubble, isNull);
+      final pop = effects.singleWhere(
+        (e) => e.type == FireStationEffectType.needBubblePop,
+      );
+      expect(pop.position, equals(bubble.position));
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
     });
   });
 

@@ -29,6 +29,46 @@ enum FireStationEffectType {
   /// The need bubble appears, at Dispatch over the bay door and again over
   /// the Rescue Site.
   needBubbleShow,
+
+  /// The need bubble pops because the Rescue Site's job is done.
+  needBubblePop,
+
+  /// A gentle pulse over the need bubble when the child has stopped helping.
+  helpNudge,
+
+  /// A house fire flame goes out in a puff of steam.
+  flameOut,
+}
+
+/// One of the flames burning on the house at the house fire Rescue Site.
+class HouseFlame {
+  HouseFlame._(this.position);
+
+  /// Width and height of the area the stream must cover to spray a flame.
+  static const Size hitSize = Size(150, 150);
+
+  /// Centre of the flame in World space.
+  final Offset position;
+
+  Duration _sprayed = Duration.zero;
+
+  /// The area the stream must cover to spray this flame.
+  Rect get hitRect => Rect.fromCenter(
+    center: position,
+    width: hitSize.width,
+    height: hitSize.height,
+  );
+
+  /// How big the flame still burns, from 1 (full) down to 0 (out).
+  double get strength => math.max(
+    0,
+    1 -
+        _sprayed.inMicroseconds /
+            FireStationController.flameSprayDuration.inMicroseconds,
+  );
+
+  /// Whether the flame has gone out.
+  bool get isOut => strength == 0;
 }
 
 /// The stages of a Rescue, owned by [FireStationController].
@@ -188,6 +228,26 @@ class FireStationController extends ChangeNotifier {
   /// The burning house at the house fire Rescue Site.
   static const Rect houseRect = Rect.fromLTRB(4200, 470, 4760, 800);
 
+  /// Where the flames burn on the house.
+  static const List<Offset> houseFlamePositions = [
+    Offset(4300, 610),
+    Offset(4480, 450),
+    Offset(4660, 610),
+  ];
+
+  /// Where the need bubble shows over the house.
+  static const Offset houseNeedBubblePosition = Offset(4480, 290);
+
+  /// How long the stream must cover a flame, in total, to put it out.
+  static const Duration flameSprayDuration = Duration(milliseconds: 1500);
+
+  /// How long the child may go without helping at a Rescue Site before the
+  /// help nudge starts.
+  static const Duration helpNudgeDelay = Duration(seconds: 5);
+
+  /// How often the help nudge repeats once it has started.
+  static const Duration helpNudgeInterval = Duration(seconds: 4);
+
   /// How far right of the truck the camera centres, which keeps the truck
   /// about a third of the way in from the left with the road ahead in view.
   static const double cameraLeadX = 183;
@@ -205,6 +265,9 @@ class FireStationController extends ChangeNotifier {
   RescueSiteKind? _activeSite;
   NeedBubble? _needBubble;
   double _truckX = defaultTruckPosition.dx;
+  List<HouseFlame> _houseFlames = const [];
+  Duration _sinceHelp = Duration.zero;
+  Duration _nextNudgeAt = helpNudgeDelay;
 
   final StreamController<FireStationEffectEvent> _effectsController =
       StreamController<FireStationEffectEvent>.broadcast(sync: true);
@@ -293,6 +356,10 @@ class FireStationController extends ChangeNotifier {
 
   /// The picture bubble showing what needs help, or null when none shows.
   NeedBubble? get needBubble => _needBubble;
+
+  /// The flames on the house while the truck is at the house fire, out ones
+  /// included; empty anywhere else.
+  List<HouseFlame> get houseFlames => List.unmodifiable(_houseFlames);
 
   /// Whether the Fire Truck's siren and beacon lights are on.
   bool get isSirenOn =>
@@ -541,7 +608,7 @@ class FireStationController extends ChangeNotifier {
         RescuePhase.stationTime => _advanceStationTime(remaining),
         RescuePhase.dispatch => _advanceDispatch(remaining),
         RescuePhase.journey => _advanceJourney(remaining),
-        RescuePhase.rescueSite => Duration.zero,
+        RescuePhase.rescueSite => _advanceRescueSite(remaining),
         RescuePhase.returnHome => Duration.zero,
       };
     }
@@ -581,7 +648,77 @@ class FireStationController extends ChangeNotifier {
 
   void _arriveAtSite() {
     _enterPhase(RescuePhase.rescueSite);
+    _houseFlames = [
+      for (final position in houseFlamePositions) HouseFlame._(position),
+    ];
+    _sinceHelp = Duration.zero;
+    _nextNudgeAt = helpNudgeDelay;
+    _showNeedBubble(houseNeedBubblePosition);
     notifyListeners();
+  }
+
+  Duration _advanceRescueSite(Duration elapsed) {
+    _phaseElapsed += elapsed;
+    final sprayed = _sprayedFlame();
+    if (sprayed != null) {
+      _sprayFlame(sprayed, elapsed);
+      if (_houseFlames.every((flame) => flame.isOut)) _finishSite();
+      notifyListeners();
+      return Duration.zero;
+    }
+    _sinceHelp += elapsed;
+    if (_sinceHelp >= _nextNudgeAt) _nudge();
+    return Duration.zero;
+  }
+
+  HouseFlame? _sprayedFlame() {
+    final target = _streamTarget;
+    if (target == null) return null;
+    for (final flame in _houseFlames) {
+      if (!flame.isOut && flame.hitRect.contains(target)) return flame;
+    }
+    return null;
+  }
+
+  void _sprayFlame(HouseFlame flame, Duration elapsed) {
+    _sinceHelp = Duration.zero;
+    _nextNudgeAt = helpNudgeDelay;
+    flame._sprayed += elapsed;
+    if (!flame.isOut) return;
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.flameOut,
+        position: flame.position,
+        subdued: isQuietMode,
+      ),
+    );
+  }
+
+  void _nudge() {
+    _nextNudgeAt = _sinceHelp + helpNudgeInterval;
+    final bubble = _needBubble!;
+    _audio.play(_needCueFor(bubble.site), intensity: SoundIntensity.standard);
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.helpNudge,
+        position: bubble.position,
+        subdued: isQuietMode,
+      ),
+    );
+  }
+
+  void _finishSite() {
+    final bubble = _needBubble!;
+    _needBubble = null;
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.needBubblePop,
+        position: bubble.position,
+        subdued: isQuietMode,
+      ),
+    );
+    _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
+    _enterPhase(RescuePhase.returnHome);
   }
 
   Duration _advanceStationTime(Duration elapsed) {
