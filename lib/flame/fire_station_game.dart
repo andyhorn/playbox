@@ -168,7 +168,14 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     world.addAll([
       FireStationRoadComponent(nightness: nightness),
       FireStationBuildingComponent(nightness: nightness),
-      RescueHouseComponent(nightness: nightness),
+      RescueHouseComponent(
+        nightness: nightness,
+        activeSite: () => controller.activeSite,
+      ),
+      CatTreeComponent(
+        nightness: nightness,
+        activeSite: () => controller.activeSite,
+      ),
       ..._cloudLayers,
       _hydrant,
       _bayDoor,

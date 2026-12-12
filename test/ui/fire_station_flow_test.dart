@@ -221,7 +221,7 @@ void main() {
   );
 
   testWidgets(
-    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
+    'the sky, night sky and parallax strips sit behind the World, which stacks road, station, house, cat tree, clouds, hydrant, bay door, station dog, bell, truck, water arc, then need bubble',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -249,6 +249,7 @@ void main() {
       final road = indexOfType<FireStationRoadComponent>();
       final station = indexOfType<FireStationBuildingComponent>();
       final house = indexOfType<RescueHouseComponent>();
+      final tree = indexOfType<CatTreeComponent>();
       final firstSway = indexOfType<AmbientSwayComponent>();
       final lastSway = layers.lastIndexWhere((l) => l is AmbientSwayComponent);
       final hydrant = indexOfType<StationHydrantComponent>();
@@ -257,7 +258,8 @@ void main() {
       expect(road, equals(0));
       expect(station, equals(road + 1));
       expect(house, equals(station + 1));
-      expect(firstSway, equals(house + 1));
+      expect(tree, equals(house + 1));
+      expect(firstSway, equals(tree + 1));
       expect(lastSway, equals(firstSway + 3));
       expect([
         for (final layer in layers.whereType<AmbientSwayComponent>())
@@ -1329,6 +1331,91 @@ void main() {
         calls,
         containsAll(['bool:isSleeping:true', 'string:pose:sleeping']),
       );
+    },
+  );
+
+  testWidgets(
+    'at the cat tree, real taps on the ladder reach the controller, the truck slot gets ladderLift, the kitten slot gets its pose, and rider kitten rides home',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final rive = FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: clock,
+        riveActors: rive,
+        firstSite: RescueSiteKind.catTree,
+      );
+      final controller = game.controller;
+      await _settleRiveSwap(tester, game);
+      final truck = rive.bindings
+          .singleWhere(
+            (binding) => binding.contract == RiveActorContracts.fireTruck,
+          )
+          .calls;
+      final house = game.world.children.whereType<RescueHouseComponent>().single;
+      final tree = game.world.children.whereType<CatTreeComponent>().single;
+
+      await _playFor(tester, clock, const Duration(seconds: 10));
+      expect(controller.activeSite, equals(RescueSiteKind.catTree));
+      expect(game.needBubble.bubble()!.site, equals(RescueSiteKind.catTree));
+      await tester.tapAt(_onScreen(game, controller.truckPosition));
+      await tester.pump(const Duration(milliseconds: 20));
+      await _playTappingRoadStops(
+        tester,
+        game,
+        clock,
+        const Duration(seconds: 8),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
+      await _settleRiveSwap(tester, game);
+      expect(tree.isVisible, isTrue);
+      expect(house.isVisible, isFalse);
+      expect(
+        game.camera.visibleWorldRect.contains(
+          FireStationController.catTreeBranchRect.center,
+        ),
+        isTrue,
+      );
+
+      final kitten = game.rescueeSlot!;
+      expect(kitten.contract, equals(RiveActorContracts.kitten));
+      expect(kitten.isVisible, isTrue);
+      expect(
+        Offset(kitten.position.x, kitten.position.y),
+        equals(controller.rescuee!.position),
+      );
+      expect(
+        rive.bindings
+            .singleWhere(
+              (binding) => binding.contract == RiveActorContracts.kitten,
+            )
+            .calls,
+        containsAllInOrder(['string:pose:waiting', 'apply']),
+      );
+
+      final ladder = _onScreen(game, controller.ladderHitRect.center);
+      await tester.tapAt(ladder);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(controller.ladderLift, greaterThan(0));
+      expect(game.isStreamVisible, isFalse);
+      expect(truck, contains('number:ladderLift:${controller.ladderLift}'));
+
+      await tester.tapAt(ladder);
+      await tester.tapAt(ladder);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(truck, contains('number:ladderLift:1.0'));
+
+      await _playFor(
+        tester,
+        clock,
+        FireStationController.kittenClimbDownDuration +
+            FireStationController.rescueeCheerDuration,
+      );
+      expect(controller.truckRider, equals(TruckRider.kitten));
+      expect(truck, contains('string:rider:kitten'));
+      expect(kitten.isVisible, isFalse);
     },
   );
 }
