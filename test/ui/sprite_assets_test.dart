@@ -12,7 +12,6 @@ import 'package:playbox/flame/fire_station_game.dart';
 import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
-import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
@@ -55,7 +54,6 @@ void main() {
         'assets/images/home_airplane_sky.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
-        'assets/images/fire_truck.png',
         'assets/images/popup_flames.png',
         'assets/images/fire_station_backdrop.png',
         'assets/images/fire_station_tree.png',
@@ -135,6 +133,7 @@ void main() {
       'traffic_cone.png',
       'fire_hydrant.png',
       'tabby_cat.png',
+      'fire_truck.png',
     ]) {
       final data = await rootBundle.load('assets/images/$file');
       expect(data.lengthInBytes, greaterThan(64), reason: file);
@@ -291,16 +290,10 @@ void main() {
       await tester.runAsync(() => fireGame.preloadSprites());
       await tester.pump();
 
-      final trucks = fireGame.world.children
-          .whereType<RiveActorSlot<FireTruckComponent>>()
-          .map((slot) => slot.fallback)
-          .toList();
       final fireSlots = fireGame.world.children
           .whereType<FireSlotComponent>()
           .toList();
-      expect(trucks, hasLength(1));
       expect(fireSlots, hasLength(6));
-      expect(trucks.single.hasSprite, isTrue);
       for (final slot in fireSlots) {
         expect(
           slot.hasSprite,
@@ -317,7 +310,6 @@ void main() {
         expect(town.hasSprite, isTrue, reason: town.spriteAssetFile);
       }
       final fireSpriteFiles = {
-        trucks.single.spriteAssetFile,
         for (final slot in fireSlots) slot.spriteAssetFile,
         for (final town in townSprites) town.spriteAssetFile,
       };

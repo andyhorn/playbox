@@ -721,12 +721,7 @@ void main() {
 
       await tester.tapAt(game.controller.truckPosition);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isTruckReacting, isTrue);
-      expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
-
-      clock.advance(const Duration(seconds: 2));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isTruckReacting, isFalse);
+      expect(audio.played.last.cue, equals(SoundCue.fireTruckHorn));
       audio.played.clear();
 
       final initialCount = game.controller.activeFires.length;

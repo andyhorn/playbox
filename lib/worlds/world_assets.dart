@@ -5,9 +5,6 @@ abstract final class WorldAssets {
   /// Directory prefix matching Flame's default image cache prefix.
   static const String imagePrefix = 'assets/images/';
 
-  /// Filename relative to [imagePrefix] for the Fire Station Fire Truck Toy.
-  static const String fireTruckSprite = 'fire_truck.png';
-
   /// Filename relative to [imagePrefix] for the Fire Station pop-up fire Hotspot.
   static const String popupFlamesSprite = 'popup_flames.png';
 
@@ -183,7 +180,6 @@ abstract final class WorldAssets {
 
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
-    fireTruckSprite,
     popupFlamesSprite,
     moveObstacleCar,
     moveObstaclePerson,

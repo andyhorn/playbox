@@ -16,7 +16,9 @@ enum FireStationEffectType {
   waterStream,
   waterSplash,
   fireExtinguished,
-  fireTruckBounce,
+
+  /// The Fire Truck honks: it squashes, puffs and flashes its headlights.
+  fireTruckHonk,
   waveCelebration,
   sleepyZzz,
 
@@ -45,6 +47,18 @@ class FireStationEffectEvent {
 
   /// Whether Quiet Mode asks the canvas to soften celebratory sparkles.
   final bool subdued;
+}
+
+/// Who rides in the Fire Truck's cab; sent to Rive as the value's name.
+enum TruckRider {
+  /// The cab is empty.
+  none,
+
+  /// The rescued kitten rides home.
+  kitten,
+
+  /// The rescued bear cub rides home.
+  bearCub,
 }
 
 /// Active pop-up fire Hotspot on one of the Fire Station's scenic slots.
@@ -131,9 +145,6 @@ class FireStationController extends ChangeNotifier {
   /// Minimum interval between continuous water-spray audio cues while dragging.
   static const Duration dragSprayAudioInterval = Duration(milliseconds: 250);
 
-  /// Duration the Fire Truck flashes lights and bounces after a tap.
-  static const Duration truckReactionDuration = Duration(milliseconds: 1600);
-
   /// Distance a touch must travel from where it landed before a Hotspot
   /// touch becomes a water stream.
   static const double dragThreshold = 12.0;
@@ -147,9 +158,10 @@ class FireStationController extends ChangeNotifier {
 
   static const double _truckHitPadding = 20.0;
 
-  static const double _truckArtAspect = 640 / 450;
+  static const double _truckArtAspect = 260 / 154;
 
-  static const Offset _nozzleArtFraction = Offset(0.934, 0.078);
+  // The mouth of `NozzleTip` in the 260×154 `FireTruck` artboard.
+  static const Offset _nozzleArtFraction = Offset(0.895, 0.071);
 
   final AudioPort _audio;
   final Clock _clock;
@@ -164,8 +176,6 @@ class FireStationController extends ChangeNotifier {
   int _waveExtinguishedCount = 0;
   bool _isCelebrating = false;
   DateTime? _celebrationEndsAt;
-  bool _isTruckReacting = false;
-  DateTime? _truckReactionEndsAt;
   DateTime? _lastSprayAudioAt;
   bool _wasSleeping;
   bool _nextSleepCueIsChime = false;
@@ -240,8 +250,23 @@ class FireStationController extends ChangeNotifier {
   /// Whether the end-of-wave water fountain celebration is active.
   bool get isCelebrating => _isCelebrating;
 
-  /// Whether the Fire Truck is currently bouncing with flashing lights.
-  bool get isTruckReacting => _isTruckReacting;
+  /// Whether the Fire Truck's siren and beacon lights are on.
+  bool get isSirenOn => false;
+
+  /// Whether the Fire Truck is driving, which spins its wheels.
+  bool get isTruckDriving => false;
+
+  /// Whether the Fire Truck faces right; it faces left on the way home.
+  bool get isTruckFacingRight => true;
+
+  /// How far the Fire Truck's ladder is raised, from 0 (down) to 1 (up).
+  double get ladderLift => 0;
+
+  /// How dusty the Fire Truck is, from 0 (clean) to 1 (dusty).
+  double get truckDirt => 0;
+
+  /// Who rides in the Fire Truck's cab.
+  TruckRider get truckRider => TruckRider.none;
 
   /// Whether Wind-Down sleep mode is currently active.
   bool get isSleeping => _parentSettings.windDownActive;
@@ -277,7 +302,7 @@ class FireStationController extends ChangeNotifier {
     final now = _clock.now();
     if (isTruckHit(position)) {
       _pointers[pointer] = _TrackedPointer(downPosition: position);
-      _triggerTruckReaction(now);
+      _honk();
       return;
     }
     final hotspot = _townHotspotAt(position);
@@ -336,12 +361,7 @@ class FireStationController extends ChangeNotifier {
       final pastThreshold =
           (position - tracked.downPosition).distance > dragThreshold;
       if (!pastThreshold) return;
-      final hotspot = tracked.hotspot;
-      if (hotspot == null) {
-        _cancelTruckReaction();
-      } else {
-        hotspot.cancelReaction();
-      }
+      tracked.hotspot?.cancelReaction();
       _startStream(pointer, position, now);
       return;
     }
@@ -400,11 +420,6 @@ class FireStationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _cancelTruckReaction() {
-    _isTruckReacting = false;
-    _truckReactionEndsAt = null;
-  }
-
   void _playWaterSpray(DateTime now) {
     _lastSprayAudioAt = now;
     _audio.play(SoundCue.waterSpray, intensity: SoundIntensity.standard);
@@ -430,16 +445,7 @@ class FireStationController extends ChangeNotifier {
     final townStep = _townStepSinceLastTick(now);
     var changed = false;
 
-    if (_isTruckReacting && _isExpired(_truckReactionEndsAt, now)) {
-      _isTruckReacting = false;
-      _truckReactionEndsAt = null;
-      changed = true;
-    }
-
-    if (isSleeping) {
-      if (changed) notifyListeners();
-      return;
-    }
+    if (isSleeping) return;
 
     for (final hotspot in _townHotspots) {
       hotspot.advance(townStep, now);
@@ -555,17 +561,14 @@ class FireStationController extends ChangeNotifier {
     return true;
   }
 
-  void _triggerTruckReaction(DateTime now) {
-    _isTruckReacting = true;
-    _truckReactionEndsAt = now.add(truckReactionDuration);
-    _audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
+  void _honk() {
+    _audio.play(SoundCue.fireTruckHorn, intensity: SoundIntensity.standard);
     _effectsController.add(
       FireStationEffectEvent(
-        type: FireStationEffectType.fireTruckBounce,
+        type: FireStationEffectType.fireTruckHonk,
         position: truckPosition,
       ),
     );
-    notifyListeners();
   }
 
   void _spawnInitialWave(DateTime now) {
@@ -601,8 +604,6 @@ class FireStationController extends ChangeNotifier {
       _pendingSpawns.clear();
       _isCelebrating = false;
       _celebrationEndsAt = null;
-      _isTruckReacting = false;
-      _truckReactionEndsAt = null;
       _lastSprayAudioAt = null;
       _pointers.clear();
       _streamPointer = null;

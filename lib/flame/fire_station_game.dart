@@ -110,7 +110,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         TownCarComponent(hotspot: hotspot, nightness: () => _fade.nightness),
   ];
   late stage.NightSkyComponent _nightSky;
-  RiveActorSlot<FireTruckComponent>? _truckSlot;
+  RiveActorSlot<PositionComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
   final List<FireSlotComponent> _fireSlots = [];
 
@@ -133,21 +133,21 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       nightness: () => _fade.nightness,
       starlightRegion: fireStationOpenSky.deflate(12),
     );
-    final truck = FireTruckComponent(
-      controller: controller,
-      nightness: () => _fade.nightness,
-    );
-    final truckSlot = RiveActorSlot<FireTruckComponent>(
+    final truckSlot = RiveActorSlot<PositionComponent>(
       port: riveActors,
       contract: RiveActorContracts.fireTruck,
-      fallback: truck,
+      fallback: PositionComponent(size: controller.truckSize.toVector2()),
       syncs: [
         RiveBoolSync('isSleeping', () => controller.isSleeping),
-        RiveBoolSync('isReacting', () => controller.isTruckReacting),
+        RiveBoolSync('isSirenOn', () => controller.isSirenOn),
+        RiveBoolSync('isDriving', () => controller.isTruckDriving),
+        RiveBoolSync('facingRight', () => controller.isTruckFacingRight),
+        RiveNumberSync('ladderLift', () => controller.ladderLift),
+        RiveNumberSync('dirt', () => controller.truckDirt),
+        RiveEnumSync('rider', () => controller.truckRider),
       ],
       position: controller.truckPosition.toVector2(),
       size: controller.truckSize.toVector2(),
-      prepareFallback: truck.ensureSpriteLoaded,
     );
     _truckSlot = truckSlot;
     _waterStreamArc = _WaterStreamArcComponent(controller: controller);
@@ -173,9 +173,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     unawaited(preloadSprites());
   }
 
-  /// The slot wrapping the Fire Truck, for tests.
+  /// The slot drawing the Fire Truck, for tests. The truck is Rive-only, so
+  /// its fallback is an empty placeholder.
   @visibleForTesting
-  RiveActorSlot<FireTruckComponent> get truckSlot => _truckSlot!;
+  RiveActorSlot<PositionComponent> get truckSlot => _truckSlot!;
 
   /// The Wind-Down fade driving this World's dimming, for tests.
   @visibleForTesting
@@ -194,7 +195,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     final futures = <Future<void>>[
       _backdrop.ensureSpriteLoaded(),
       for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
-      _truckSlot!.fallback.ensureSpriteLoaded(),
       for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
       for (final component in _townComponents.whereType<SpriteLoader>())
         component.ensureSpriteLoaded(),
@@ -261,22 +261,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.6,
           ),
         );
-      case FireStationEffectType.fireTruckBounce:
-        _truckSlot?.fireTrigger(
-          'bounce',
-          orElse: (truck) => truck.playBounce(),
-        );
-        world.add(
-          stage.createBurstParticles(
-            origin: event.position.translate(
-              controller.truckSize.width * 0.27,
-              -controller.truckSize.height * 0.36,
-            ),
-            color: const Color(0xFFFFEB3B),
-            count: event.subdued ? 4 : 8,
-            lifespan: 0.45,
-          ),
-        );
+      case FireStationEffectType.fireTruckHonk:
+        _truckSlot?.fireTrigger('honk');
       case FireStationEffectType.waveCelebration:
         _spawnWaveCelebration(event);
       case FireStationEffectType.sleepyZzz:
@@ -326,66 +312,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _effectsSubscription?.cancel();
     controller.removeListener(_syncSleepState);
     super.onRemove();
-  }
-}
-
-/// Anchored Fire Truck Toy component with flashing lights, bounce, and Wind-Down sleep cue.
-class FireTruckComponent extends PositionComponent
-    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
-  /// Creates the anchored Fire Truck component driven by [controller].
-  FireTruckComponent({required this.controller, required this.nightness})
-    : super(anchor: Anchor.center) {
-    size = Vector2(controller.truckSize.width, controller.truckSize.height);
-  }
-
-  /// Fire Station controller supplying reaction and sleep state.
-  final FireStationController controller;
-
-  /// Returns the current 0-1 Wind-Down dimming applied to the truck sprite.
-  final double Function() nightness;
-
-  double _flashElapsed = 0;
-
-  @override
-  String get spriteAssetFile => WorldAssets.fireTruckSprite;
-
-  /// Plays a playful squash-and-stretch bounce tween on the Fire Truck.
-  void playBounce() {
-    stage.playBounceEffect(this);
-  }
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _flashElapsed += dt;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final sleeping = controller.isSleeping;
-    renderSpriteOrFallback(
-      canvas,
-      nightness: nightness(),
-      fallbackRadius: 18,
-      keepAspect: true,
-    );
-    if (!sleeping && controller.isTruckReacting) {
-      _renderBeaconFlash(canvas);
-    }
-    if (sleeping) {
-      stage.renderSleepCue(canvas, centerX: size.x / 2);
-    }
-  }
-
-  void _renderBeaconFlash(Canvas canvas) {
-    if (!(_flashElapsed * 8).floor().isEven) return;
-    final spriteRect = fittedSpriteRect(Offset.zero & size.toSize());
-    final center = Offset(
-      spriteRect.left + spriteRect.width * 0.74,
-      spriteRect.top + spriteRect.height * 0.13,
-    );
-    canvas.drawCircle(center, 28, Paint()..color = const Color(0x66FFEB3B));
-    canvas.drawCircle(center, 12, Paint()..color = const Color(0xFFFFEB3B));
   }
 }
 

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:flame/components.dart' show ParticleSystemComponent, Vector2;
+import 'package:flame/components.dart'
+    show ParticleSystemComponent, PositionComponent, Vector2;
 import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -139,7 +139,7 @@ void main() {
         hasLength(1),
       );
       expect(
-        game.world.children.whereType<RiveActorSlot<FireTruckComponent>>(),
+        game.world.children.whereType<RiveActorSlot<PositionComponent>>(),
         hasLength(1),
       );
       expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
@@ -148,8 +148,6 @@ void main() {
       await tester.runAsync(() => game.preloadSprites());
       await tester.pump();
 
-      final truck = game.truckSlot.fallback;
-      expect(truck.hasSprite, isTrue);
       final swayLayers = game.world.children.whereType<AmbientSwayComponent>();
       expect(swayLayers, hasLength(5));
       for (final layer in swayLayers) {
@@ -187,7 +185,7 @@ void main() {
       final atmosphere = indexOfType<SleepAtmosphereComponent>();
       final firstFire = indexOfType<FireSlotComponent>();
       final lastFire = layers.lastIndexWhere((l) => l is FireSlotComponent);
-      final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
+      final truck = indexOfType<RiveActorSlot<PositionComponent>>();
 
       final scenery = indexOfType<FireStationTownScenery>();
       expect(backdrop, equals(0));
@@ -357,7 +355,7 @@ void main() {
   );
 
   testWidgets(
-    'tapping fire extinguishes with particles and waterSpray, empty space splashes, and Fire Truck tap bounces with siren',
+    'tapping fire extinguishes with particles and waterSpray, empty space splashes, and a Fire Truck tap honks',
     (tester) async {
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
@@ -385,16 +383,13 @@ void main() {
       audio.played.clear();
       await tester.tapAt(game.controller.truckPosition);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isTruckReacting, isTrue);
-      expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
-      expect(audio.played.last.intensity, equals(SoundIntensity.loudAlert));
-      final truck = game.truckSlot.fallback;
-      expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
+      expect(audio.played.last.cue, equals(SoundCue.fireTruckHorn));
+      expect(audio.played.last.intensity, equals(SoundIntensity.standard));
     },
   );
 
   testWidgets(
-    'Quiet Mode mutes Fire Truck siren on tap while keeping bounce feedback and waterSpray audio',
+    'Quiet Mode keeps the Fire Truck horn and waterSpray audio on tap',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -451,13 +446,7 @@ void main() {
       await tester.tapAt(game.controller.truckPosition);
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(game.controller.isTruckReacting, isTrue);
-      final truck = game.truckSlot.fallback;
-      expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
-      expect(
-        audio.played.where((e) => e.cue == SoundCue.fireTruckSiren),
-        isEmpty,
-      );
+      expect(audio.played.last.cue, equals(SoundCue.fireTruckHorn));
 
       final fire = game.controller.activeFires.first;
       await tester.tapAt(fire.position);
@@ -947,64 +936,43 @@ void main() {
   );
 
   testWidgets(
-    'fire truck uses the sprite fallback when no Rive file is present',
+    'the Rive fire truck slot receives every truck property from the controller',
     (tester) async {
-      final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      final rive = FakeRiveActorPort();
+      final game = await _enterFireStation(
+        tester,
+        audio: _FakeAudioPort(),
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
+        riveActors: rive,
+      );
       await _settleRiveSwap(tester, game);
 
-      final slot = game.truckSlot;
-      expect(slot.isShowingRive, isFalse);
-      expect(slot.fallback.isMounted, isTrue);
-      expect(slot.fallback.hasSprite, isTrue);
-      final expected = game.controller.truckPosition;
-      expect(slot.fallback.absoluteCenter.x, closeTo(expected.dx, 0.01));
-      expect(slot.fallback.absoluteCenter.y, closeTo(expected.dy, 0.01));
+      expect(rive.bindings, hasLength(1));
+      expect(game.truckSlot.isShowingRive, isTrue);
+      expect(
+        rive.bindings.single.calls,
+        containsAllInOrder([
+          'bool:isSleeping:false',
+          'bool:isSirenOn:false',
+          'bool:isDriving:false',
+          'bool:facingRight:true',
+          'number:ladderLift:0.0',
+          'number:dirt:0.0',
+          'string:rider:none',
+          'apply',
+        ]),
+      );
     },
   );
 
-  testWidgets('Rive fire truck receives initial state and isReacting', (
+  testWidgets('the Rive fire truck falls asleep with Wind-Down', (
     tester,
   ) async {
-    final audio = _FakeAudioPort();
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final rive = FakeRiveActorPort();
     final game = await _enterFireStation(
       tester,
-      audio: audio,
-      clock: clock,
-      riveActors: rive,
-    );
-    await _settleRiveSwap(tester, game);
-
-    expect(rive.bindings, hasLength(1));
-    final calls = rive.bindings.single.calls;
-    expect(game.truckSlot.isShowingRive, isTrue);
-    expect(
-      calls,
-      containsAllInOrder([
-        'bool:isSleeping:false',
-        'bool:isReacting:false',
-        'apply',
-      ]),
-    );
-
-    await tester.tapAt(game.controller.truckPosition);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(game.controller.isTruckReacting, isTrue);
-    expect(calls, contains('bool:isReacting:true'));
-  });
-
-  testWidgets('Rive fire truck receives isSleeping and clears isReacting', (
-    tester,
-  ) async {
-    final audio = _FakeAudioPort();
-    final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
-    final rive = FakeRiveActorPort();
-    final game = await _enterFireStation(
-      tester,
-      audio: audio,
+      audio: _FakeAudioPort(),
       clock: clock,
       riveActors: rive,
     );
@@ -1015,56 +983,40 @@ void main() {
       tester.getCenter(find.bySemanticsLabel('Parent Gate')),
     );
     await tester.pump();
-    clock.advance(const Duration(milliseconds: 2400));
-    await tester.pump(const Duration(milliseconds: 16));
-
-    await tester.tapAt(game.controller.truckPosition);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(game.controller.isTruckReacting, isTrue);
-
-    clock.advance(const Duration(milliseconds: 700));
+    clock.advance(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 16));
     await gateHold.up();
     await tester.pump();
-    expect(game.controller.isTruckReacting, isTrue);
 
     calls.clear();
     await tester.tap(find.text('Sleep Now'));
     expect(game.controller.isSleeping, isTrue);
-    expect(game.controller.isTruckReacting, isFalse);
-    expect(calls, isEmpty);
-
     await tester.pump();
-    expect(
-      calls,
-      unorderedEquals(['bool:isSleeping:true', 'bool:isReacting:false']),
-    );
+
+    expect(calls, equals(['bool:isSleeping:true']));
   });
 
   testWidgets(
-    'Rive fire truck bounce fires the trigger once without a Flame squash',
+    'a tap on the parked Rive fire truck fires honk once and plays the horn',
     (tester) async {
       final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
       final rive = FakeRiveActorPort();
       final game = await _enterFireStation(
         tester,
         audio: audio,
-        clock: clock,
+        clock: _FakeClock(DateTime(2026, 12, 7, 10, 0)),
         riveActors: rive,
       );
       await _settleRiveSwap(tester, game);
       final calls = rive.bindings.single.calls;
+      audio.played.clear();
 
       await tester.tapAt(game.controller.truckPosition);
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(calls.where((call) => call == 'fire:bounce'), hasLength(1));
+      expect(calls.where((call) => call == 'fire:honk'), hasLength(1));
+      expect(audio.played.single.cue, equals(SoundCue.fireTruckHorn));
       expect(game.truckSlot.children.whereType<ScaleEffect>(), isEmpty);
-      expect(
-        game.truckSlot.fallback.children.whereType<ScaleEffect>(),
-        isEmpty,
-      );
     },
   );
 
@@ -1097,46 +1049,11 @@ void main() {
     },
   );
 
-  testWidgets('the fallback truck, its beacon and the flames keep proportion', (
-    tester,
-  ) async {
+  testWidgets('the flames keep proportion', (tester) async {
     final audio = _FakeAudioPort();
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final game = await _enterFireStation(tester, audio: audio, clock: clock);
     await _settleRiveSwap(tester, game);
-
-    final truck = game.truckSlot.fallback;
-    final truckBox = Offset.zero & game.controller.truckSize;
-    final truckRect = truck.fittedSpriteRect(truckBox);
-    Future<ByteData> truckPixels() async => (await tester.runAsync(
-      () => rasterize(
-        truck.render,
-        width: truckBox.width.toInt(),
-        height: truckBox.height.toInt(),
-      ),
-    ))!;
-    final truckWidth = truckBox.width.toInt();
-    final drawnTruck = litBounds(await truckPixels(), truckWidth);
-    expect(truckRect.width, lessThan(truckBox.width - 20));
-    expect(drawnTruck.left, greaterThanOrEqualTo(truckRect.left - 1));
-    expect(drawnTruck.right, lessThanOrEqualTo(truckRect.right + 1));
-
-    const beaconYellow = Color(0xFFFFEB3B);
-    final beacon = Offset(
-      truckRect.left + truckRect.width * 0.74,
-      truckRect.top + truckRect.height * 0.13,
-    );
-    expect(
-      pixelAt(await truckPixels(), truckWidth, beacon),
-      isNot(equals(beaconYellow)),
-    );
-    await tester.tapAt(game.controller.truckPosition);
-    final flashes = <Color>[];
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      flashes.add(pixelAt(await truckPixels(), truckWidth, beacon));
-    }
-    expect(flashes, contains(beaconYellow));
 
     final flames = game.world.children
         .whereType<FireSlotComponent>()

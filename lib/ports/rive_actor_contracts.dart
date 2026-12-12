@@ -13,8 +13,13 @@ abstract final class RiveActorContracts {
     viewModel: 'FireTruck Data',
     properties: [
       RivePropertySpec('isSleeping', RivePropertyType.boolean),
-      RivePropertySpec('isReacting', RivePropertyType.boolean),
-      RivePropertySpec('bounce', RivePropertyType.trigger),
+      RivePropertySpec('isSirenOn', RivePropertyType.boolean),
+      RivePropertySpec('honk', RivePropertyType.trigger),
+      RivePropertySpec('isDriving', RivePropertyType.boolean),
+      RivePropertySpec('facingRight', RivePropertyType.boolean),
+      RivePropertySpec('ladderLift', RivePropertyType.number),
+      RivePropertySpec('dirt', RivePropertyType.number),
+      RivePropertySpec('rider', RivePropertyType.string),
     ],
   );
 

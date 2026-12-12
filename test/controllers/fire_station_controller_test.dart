@@ -189,7 +189,7 @@ void main() {
     expect([for (final h in controller.townHotspots) h.position], before);
   });
 
-  test('tapping anchored Fire Truck bounces, flashes lights, plays loudAlert siren, and respects Quiet Mode and Master Volume', () {
+  test('tapping the parked Fire Truck honks once with the horn, softened but not muted in Quiet Mode', () {
     final subject = createSubject(masterVolume: 0.6);
     final effects = <FireStationEffectEvent>[];
     final sub = subject.controller.effects.listen(effects.add);
@@ -197,29 +197,52 @@ void main() {
 
     subject.controller.tapAt(subject.controller.truckPosition);
 
-    expect(subject.controller.isTruckReacting, isTrue);
-    expect(subject.audio.played.length, equals(1));
-    expect(subject.audio.played.first.cue, equals(SoundCue.fireTruckSiren));
+    expect(subject.audio.played, hasLength(1));
+    expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
     expect(
-      subject.audio.played.first.intensity,
-      equals(SoundIntensity.loudAlert),
+      subject.audio.played.single.intensity,
+      equals(SoundIntensity.standard),
     );
-    expect(subject.audio.played.first.volume, closeTo(0.6, 0.001));
+    expect(subject.audio.played.single.volume, closeTo(0.6, 0.001));
     expect(
       effects.map((e) => e.type),
-      equals([FireStationEffectType.fireTruckBounce]),
+      equals([FireStationEffectType.fireTruckHonk]),
     );
-
-    subject.clock.advance(const Duration(seconds: 2));
-    subject.controller.tick();
-    expect(subject.controller.isTruckReacting, isFalse);
 
     subject.audio.played.clear();
     subject.parentSettings.setQuietMode(true);
     subject.controller.tapAt(subject.controller.truckPosition);
 
-    expect(subject.controller.isTruckReacting, isTrue);
-    expect(subject.audio.played, isEmpty);
+    expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
+    expect(
+      subject.audio.played.single.volume,
+      closeTo(0.6 * RoutedAudioPort.quietModeScale, 0.001),
+    );
+  });
+
+  test('the parked Fire Truck holds its parked look: siren off, not driving, facing right, ladder down, clean, no rider', () {
+    final controller = createSubject().controller;
+
+    expect(controller.isSirenOn, isFalse);
+    expect(controller.isTruckDriving, isFalse);
+    expect(controller.isTruckFacingRight, isTrue);
+    expect(controller.ladderLift, equals(0.0));
+    expect(controller.truckDirt, equals(0.0));
+    expect(controller.truckRider, equals(TruckRider.none));
+  });
+
+  test('the water nozzle sits on the nozzle tip of the Rive truck art', () {
+    final controller = createSubject().controller;
+    final truck = Rect.fromCenter(
+      center: controller.truckPosition,
+      width: controller.truckSize.width,
+      height: controller.truckSize.height,
+    );
+
+    final nozzle = controller.nozzlePosition;
+
+    expect((nozzle.dx - truck.left) / truck.width, closeTo(0.89, 0.01));
+    expect((nozzle.dy - truck.top) / truck.height, closeTo(0.07, 0.01));
   });
 
   test('tapping within 130 virtual units extinguishes fire with stream, steam/sparkle, waterSpray audio, and 1.0s replacement spawn', () {
@@ -355,24 +378,28 @@ void main() {
     );
   });
 
-  test('a Fire Truck touch stays a tap within 12 px and turns into a stream past it, cancelling the truck reaction', () {
+  test('a Fire Truck touch honks at once, stays a tap within 12 px and turns into a stream past it', () {
     final subject = createSubject();
     final controller = subject.controller;
     final truck = controller.truckPosition;
+    final effects = <FireStationEffectEvent>[];
+    final sub = controller.effects.listen(effects.add);
+    addTearDown(sub.cancel);
 
     controller.handlePointerDown(1, truck);
-    expect(controller.isTruckReacting, isTrue);
-    expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckSiren));
+    expect(subject.audio.played.single.cue, equals(SoundCue.fireTruckHorn));
 
     controller.handlePointerMove(1, truck + const Offset(12, 0));
     expect(controller.streamTarget, isNull);
-    expect(controller.isTruckReacting, isTrue);
 
     final pastThreshold = truck + const Offset(13, 0);
     controller.handlePointerMove(1, pastThreshold);
     expect(controller.streamTarget, equals(pastThreshold));
-    expect(controller.isTruckReacting, isFalse);
     expect(subject.audio.played.last.cue, equals(SoundCue.waterSpray));
+    expect(
+      effects.where((e) => e.type == FireStationEffectType.fireTruckHonk),
+      hasLength(1),
+    );
 
     controller.handlePointerUp(1, pastThreshold);
     expect(controller.streamTarget, isNull);
@@ -495,8 +522,6 @@ void main() {
     addTearDown(sub.cancel);
 
     controller.tapAt(controller.activeFires.first.position);
-    controller.tapAt(controller.truckPosition);
-    expect(controller.isTruckReacting, isTrue);
     controller.handlePointerDown(2, const Offset(900, 180));
     expect(controller.streamTarget, isNotNull);
 
@@ -507,7 +532,6 @@ void main() {
 
     expect(controller.isSleeping, isTrue);
     expect(controller.activeFires, isEmpty);
-    expect(controller.isTruckReacting, isFalse);
     expect(controller.streamTarget, isNull);
     controller.handlePointerMove(2, const Offset(950, 200));
     expect(controller.streamTarget, isNull);
