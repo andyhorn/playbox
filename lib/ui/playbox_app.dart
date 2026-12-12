@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_assets.dart';
@@ -35,6 +36,7 @@ class PlayboxApp extends StatefulWidget {
     this.riveActors = const NoRiveActorPort(),
     this.voice = const SilentVoicePort(),
     this.ambient = const SilentAmbientPort(),
+    this.fireStationRandom,
   });
 
   final AudioPort audio;
@@ -49,6 +51,10 @@ class PlayboxApp extends StatefulWidget {
 
   /// Looping ambient soundscape bed player.
   final AmbientPort ambient;
+
+  /// Optional seeded random for the Fire Station's choices, such as which
+  /// Rescue Site comes first; each visit makes its own when null.
+  final math.Random? fireStationRandom;
 
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
@@ -238,6 +244,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                       audio: _screenAudio,
                       onReturnHome: _controller.returnToHomeHub,
                       riveActors: widget.riveActors,
+                      fireStationRandom: widget.fireStationRandom,
                       moveAndGoEnvironment: _moveAndGoEnvironment,
                       // No setState: the stage already shows the pick, and a
                       // rebuild here would only risk resetting a live game.

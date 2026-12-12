@@ -144,6 +144,9 @@ class NeedBubbleComponent extends PositionComponent {
   static const Color _wall = Color(0xFFF2D7A6);
   static const Color _roof = Color(0xFF9C4F3C);
   static const Color _flame = Color(0xFFF26B2A);
+  static const Color _leaves = Color(0xFF7DBE6A);
+  static const Color _bark = Color(0xFF8A5A3B);
+  static const Color _catFur = Color(0xFFF0A040);
 
   /// Whether the bubble is showing.
   bool get isVisible => bubble() != null;
@@ -199,7 +202,35 @@ class NeedBubbleComponent extends PositionComponent {
     switch (current.site) {
       case RescueSiteKind.houseFire:
         _drawBurningHouse(canvas, center);
+      case RescueSiteKind.catTree:
+        _drawCatInTree(canvas, center);
     }
+  }
+
+  void _drawCatInTree(Canvas canvas, Offset center) {
+    final trunk = Rect.fromCenter(
+      center: center.translate(22, 26),
+      width: 16,
+      height: 56,
+    );
+    final branch = Rect.fromLTWH(center.dx - 34, center.dy + 4, 56, 8);
+    final cat = center.translate(-20, -8);
+    final ears = Path()
+      ..moveTo(cat.dx - 12, cat.dy - 6)
+      ..lineTo(cat.dx - 9, cat.dy - 20)
+      ..lineTo(cat.dx - 2, cat.dy - 10)
+      ..moveTo(cat.dx + 12, cat.dy - 6)
+      ..lineTo(cat.dx + 9, cat.dy - 20)
+      ..lineTo(cat.dx + 2, cat.dy - 10)
+      ..close();
+    final catPaint = Paint()..color = _catFur;
+
+    canvas
+      ..drawCircle(center.translate(24, -18), 34, Paint()..color = _leaves)
+      ..drawRect(trunk, Paint()..color = _bark)
+      ..drawRect(branch, Paint()..color = _bark)
+      ..drawPath(ears, catPaint)
+      ..drawCircle(cat, 13, catPaint);
   }
 
   void _drawBurningHouse(Canvas canvas, Offset center) {

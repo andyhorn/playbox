@@ -42,9 +42,13 @@ class _FakeClock implements Clock {
 }
 
 class _FixedRandom implements math.Random {
-  _FixedRandom(this.value);
+  _FixedRandom(this.value, {this.boolValue = false});
 
   double value;
+
+  // Only the first Rescue Site of a visit is drawn with nextBool, so a test
+  // can pick it without moving the waits and Road Stops drawn from [value].
+  bool boolValue;
 
   @override
   double nextDouble() => value;
@@ -53,7 +57,7 @@ class _FixedRandom implements math.Random {
   int nextInt(int max) => (value * max).floor().clamp(0, max - 1);
 
   @override
-  bool nextBool() => value >= 0.5;
+  bool nextBool() => boolValue;
 }
 
 extension on FireStationController {
@@ -114,6 +118,7 @@ void main() {
     double masterVolume = 1.0,
     bool startSleeping = false,
     double randomValue = 0.5,
+    RescueSiteKind firstSite = RescueSiteKind.houseFire,
   }) {
     final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
     final store = InMemorySettingsStore();
@@ -135,7 +140,10 @@ void main() {
       audio: routedAudio,
       clock: clock,
       parentSettings: parentSettings,
-      random: _FixedRandom(randomValue),
+      random: _FixedRandom(
+        randomValue,
+        boolValue: firstSite == RescueSiteKind.catTree,
+      ),
     );
     addTearDown(() {
       controller.dispose();
@@ -238,6 +246,28 @@ void main() {
         );
       },
     );
+  });
+
+  group('Rescue Site order', () {
+    for (final site in RescueSiteKind.values) {
+      test(
+        'the first Rescue of a visit goes to the ${site.name} drawn by the injected random',
+        () {
+          final subject = createSubject(firstSite: site);
+          final controller = subject.controller;
+
+          _runFor(
+            subject.clock,
+            controller,
+            FireStationController.firstVisitAlarmDelay,
+          );
+
+          expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+          expect(controller.activeSite, equals(site));
+          expect(controller.needBubble!.site, equals(site));
+        },
+      );
+    }
   });
 
   void ringAlarm(({FireStationController controller, _FakeClock clock}) s) {

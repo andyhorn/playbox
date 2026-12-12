@@ -415,8 +415,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   RiveActorContract _rescueeContractFor(RescueeKind kind) => switch (kind) {
     RescueeKind.bearCub => RiveActorContracts.bearCub,
+    RescueeKind.kitten => RiveActorContracts.kitten,
   };
-
 
   void _syncRoadStops() {
     final stops = controller.roadStops;

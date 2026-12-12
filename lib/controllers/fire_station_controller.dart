@@ -175,6 +175,9 @@ enum RescuePhase {
 enum RescueSiteKind {
   /// A burning house with three flames to spray out.
   houseFire,
+
+  /// A tree with a kitten on a branch, reached by raising the ladder.
+  catTree,
 }
 
 /// The picture bubble that shows what needs help.
@@ -229,6 +232,10 @@ enum TruckRider {
 enum RescueeKind {
   /// The bear cub in overalls, waiting in the burning house's window.
   bearCub,
+
+  /// The upright kitten in a little shirt, calling from the cat tree's
+  /// branch.
+  kitten,
 }
 
 /// What a rescuee is doing; sent to Rive as the value's name.
@@ -273,7 +280,8 @@ class Rescuee {
 class FireStationController extends ChangeNotifier {
   /// Creates a Fire Station controller backed by [audio], [clock], and [parentSettings].
   ///
-  /// [random] picks the wait between Rescues.
+  /// [random] picks the first Rescue Site of the visit, the Road Stops and
+  /// the wait between Rescues.
   FireStationController({
     required this._audio,
     required this._clock,
@@ -283,6 +291,9 @@ class FireStationController extends ChangeNotifier {
        _random = random ?? math.Random(),
        _wasSleeping = parentSettings.windDownActive,
        _lastTickAt = _clock.now() {
+    _nextSite = _random.nextBool()
+        ? RescueSiteKind.catTree
+        : RescueSiteKind.houseFire;
     _hotspots = buildStationHotspots(onReact: _reactToHotspot);
     _parentSettings.addListener(_handleParentSettingsChanged);
   }
@@ -448,6 +459,7 @@ class FireStationController extends ChangeNotifier {
   Duration _stationWait = firstVisitAlarmDelay;
   Duration _nextRepeatCueAt = Duration.zero;
   RescueSiteKind? _activeSite;
+  late RescueSiteKind _nextSite;
   NeedBubble? _needBubble;
   double _truckX = defaultTruckPosition.dx;
   bool _truckFacingRight = true;
@@ -594,6 +606,7 @@ class FireStationController extends ChangeNotifier {
     if (site == null || !riding) return TruckRider.none;
     return switch (_rescueeKindFor(site)) {
       RescueeKind.bearCub => TruckRider.bearCub,
+      RescueeKind.kitten => TruckRider.kitten,
     };
   }
 
@@ -640,6 +653,7 @@ class FireStationController extends ChangeNotifier {
 
   RescueeKind _rescueeKindFor(RescueSiteKind site) => switch (site) {
     RescueSiteKind.houseFire => RescueeKind.bearCub,
+    RescueSiteKind.catTree => RescueeKind.kitten,
   };
 
   /// Whether Wind-Down sleep mode is currently active.
@@ -1250,7 +1264,12 @@ class FireStationController extends ChangeNotifier {
 
   void _startDispatch() {
     _enterPhase(RescuePhase.dispatch);
-    _activeSite = RescueSiteKind.houseFire;
+    final site = _nextSite;
+    _activeSite = site;
+    _nextSite = switch (site) {
+      RescueSiteKind.houseFire => RescueSiteKind.catTree,
+      RescueSiteKind.catTree => RescueSiteKind.houseFire,
+    };
     _ringAlarm();
     _showNeedBubble(bayNeedBubblePosition);
     notifyListeners();
@@ -1284,6 +1303,7 @@ class FireStationController extends ChangeNotifier {
 
   SoundCue _needCueFor(RescueSiteKind site) => switch (site) {
     RescueSiteKind.houseFire => SoundCue.fireCrackle,
+    RescueSiteKind.catTree => SoundCue.catMeow,
   };
 
   void _enterPhase(RescuePhase phase) {

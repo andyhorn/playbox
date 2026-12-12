@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart'
     show ParticleSystemComponent, PositionComponent, Vector2;
 import 'package:flame/effects.dart';
@@ -56,6 +58,21 @@ class _FakeClock implements Clock {
 
   @override
   DateTime now() => _now;
+}
+
+class _FlowRandom implements math.Random {
+  _FlowRandom({required this.firstSite});
+
+  final RescueSiteKind firstSite;
+
+  @override
+  double nextDouble() => 0.5;
+
+  @override
+  int nextInt(int max) => max ~/ 2;
+
+  @override
+  bool nextBool() => firstSite == RescueSiteKind.catTree;
 }
 
 Future<void> _holdAndAdvance(
@@ -121,6 +138,7 @@ Future<FireStationGame> _enterFireStation(
   SettingsStore? settings,
   RiveActorPort riveActors = const NoRiveActorPort(),
   Size surfaceSize = const Size(1366, 1024),
+  RescueSiteKind firstSite = RescueSiteKind.houseFire,
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -131,6 +149,7 @@ Future<FireStationGame> _enterFireStation(
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
       riveActors: riveActors,
+      fireStationRandom: _FlowRandom(firstSite: firstSite),
     ),
   );
   await tester.pump();
@@ -454,10 +473,7 @@ void main() {
       await tester.runAsync(() => game.preloadSprites());
 
       final drawn = game.world.children.whereType<RoadStopComponent>().toList();
-      expect(
-        drawn.map((c) => c.stop),
-        orderedEquals(controller.roadStops),
-      );
+      expect(drawn.map((c) => c.stop), orderedEquals(controller.roadStops));
       final first = drawn.first;
       expect(
         first.spriteAssetFile,

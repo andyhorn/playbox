@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
@@ -19,6 +21,7 @@ class FireStationStage extends StatefulWidget {
     required this.parentSettings,
     required this.audio,
     this.riveActors = const NoRiveActorPort(),
+    this.random,
   });
 
   /// Fire Station metadata supplying the daytime sky color.
@@ -35,6 +38,10 @@ class FireStationStage extends StatefulWidget {
 
   /// Supplies Rive files for the Fire Truck Actor.
   final RiveActorPort riveActors;
+
+  /// Optional seeded random for deterministic Rescue Sites, Road Stops and
+  /// waits.
+  final math.Random? random;
 
   @override
   State<FireStationStage> createState() => _FireStationStageState();
@@ -57,7 +64,8 @@ class _FireStationStageState extends State<FireStationStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio ||
-        oldWidget.riveActors != widget.riveActors) {
+        oldWidget.riveActors != widget.riveActors ||
+        oldWidget.random != widget.random) {
       _controller.dispose();
       _initGame();
     }
@@ -68,6 +76,7 @@ class _FireStationStageState extends State<FireStationStage> {
       audio: widget.audio,
       clock: widget.clock,
       parentSettings: widget.parentSettings,
+      random: widget.random,
     );
     _game = FireStationGame(
       controller: _controller,

@@ -44,6 +44,16 @@ abstract final class RiveActorContracts {
     properties: rescueeProperties,
   );
 
+  /// The kitten rescued from the cat tree.
+  static const kitten = RiveActorContract(
+    assetPath: 'assets/rive/kitten.riv',
+    artboard: 'Kitten',
+    artboardSize: rescueeArtboardSize,
+    stateMachine: 'KittenMachine',
+    viewModel: 'Kitten Data',
+    properties: rescueeProperties,
+  );
+
   /// Move & Go rear-facing runner Actor.
   static const moveRunner = RiveActorContract(
     assetPath: 'assets/rive/move_runner.riv',
