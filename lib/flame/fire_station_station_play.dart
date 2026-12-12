@@ -257,26 +257,10 @@ class BayDoorComponent extends PositionComponent {
         canvas.drawLine(Offset(0, y), Offset(size.x, y), seam);
       }
     }
-    final roller = Paint()..color = nightTintColor(_roller, night);
-    final housing = fireStationBayDoorTarget.shift(
-      -FireStationController.bayRect.topLeft,
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, _rollerHeight),
+      Paint()..color = nightTintColor(_roller, night),
     );
-    canvas
-      ..drawRect(
-        Rect.fromLTWH(0, -_rollerHeight, size.x, _rollerHeight),
-        roller,
-      )
-      ..drawRRect(
-        RRect.fromRectAndRadius(housing, const Radius.circular(18)),
-        roller,
-      );
-    for (var y = housing.top + _slatHeight; y < housing.bottom; y += _slatHeight) {
-      canvas.drawLine(
-        Offset(housing.left + 12, y),
-        Offset(housing.right - 12, y),
-        seam,
-      );
-    }
   }
 }
 
@@ -300,9 +284,9 @@ class StationAlarmLightComponent extends PositionComponent {
   /// How long the light stays lit, and then dark, in each flash, in seconds.
   static const double flashSeconds = 0.25;
 
-  // On the station's sign, clear of the bay door's roller housing and the
-  // bell.
-  static const Offset _center = Offset(270, 470);
+  // On the brick between the sign and the left window, clear of the bay door
+  // and the bell.
+  static const Offset _center = Offset(222, 590);
   static const double _diameter = 56;
   static const Color _lit = Color(0xFFFF3B30);
   static const Color _dark = Color(0xFF7A2A26);

@@ -44,10 +44,10 @@ const Rect fireStationDogArt = Rect.fromLTWH(1190, 712, 120, 100);
 /// right of the bay.
 const Rect fireStationBellArt = Rect.fromLTWH(800, 430, 60, 80);
 
-/// Where a tap or the stream rolls the bay door: the roller over the
-/// doorway, in World coordinates. It stays clear of the parked Fire Truck,
-/// which fills the doorway below it.
-const Rect fireStationBayDoorTarget = Rect.fromLTRB(380, 391, 620, 513);
+/// Where a tap or the stream rolls the bay door: the sign and the top of the
+/// doorway, where the rolled-up door sits, in World coordinates. It stays
+/// clear of the parked Fire Truck, which fills the doorway below it.
+const Rect fireStationBayDoorTarget = Rect.fromLTRB(340, 476, 700, 596);
 
 /// Where each drifting cloud image rests, in World coordinates, in the order
 /// of `WorldAssets.fireStationClouds`. Each size matches its image.

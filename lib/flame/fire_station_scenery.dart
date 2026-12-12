@@ -2,8 +2,11 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 /// Region of the Fire Station sky that stays open, in viewport pixels.
@@ -281,7 +284,8 @@ class FireStationRoadComponent extends PositionComponent {
 
 /// The fire station building with its open bay, at the left end of the
 /// World.
-class FireStationBuildingComponent extends PositionComponent {
+class FireStationBuildingComponent extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates the station over [FireStationController.stationRect], dimmed by
   /// [nightness].
   FireStationBuildingComponent({required this.nightness})
@@ -293,33 +297,11 @@ class FireStationBuildingComponent extends PositionComponent {
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
 
-  static const Color _brick = Color(0xFFC6463A);
-  static const Color _trim = Color(0xFFF3E6CF);
-  static const Color _bay = Color(0xFF3A2F2C);
-  static const Color _window = Color(0xFFBFE3F5);
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationBuilding;
 
   @override
   void render(Canvas canvas) {
-    final night = nightness();
-    final station = FireStationController.stationRect;
-    final body = Offset.zero & size.toSize();
-    final bay = FireStationController.bayRect.shift(-station.topLeft);
-    final sign = Rect.fromLTWH(
-      body.left + 40,
-      body.top + 24,
-      body.width - 80,
-      50,
-    );
-    final trimPaint = Paint()..color = nightTintColor(_trim, night);
-    final windowPaint = Paint()..color = nightTintColor(_window, night);
-
-    canvas
-      ..drawRect(body, Paint()..color = nightTintColor(_brick, night))
-      ..drawRect(sign, trimPaint)
-      ..drawRect(bay.inflate(12), trimPaint)
-      ..drawRect(bay, Paint()..color = nightTintColor(_bay, night));
-    for (final x in [body.left + 30, body.right - 90]) {
-      canvas.drawRect(Rect.fromLTWH(x, body.top + 110, 60, 60), windowPaint);
-    }
+    renderSpriteOrFallback(canvas, nightness: nightness());
   }
 }

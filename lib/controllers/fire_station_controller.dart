@@ -46,10 +46,11 @@ class FireStationController extends ChangeNotifier {
   static const Size worldSize = Size(5464, 1024);
 
   /// The fire station building at the left end of the World.
-  static const Rect stationRect = Rect.fromLTRB(140, 420, 900, 800);
+  static const Rect stationRect = Rect.fromLTRB(140, 438, 900, 800);
 
-  /// The station's open bay, where the Fire Truck parks.
-  static const Rect bayRect = Rect.fromLTRB(260, 540, 780, 800);
+  /// The station's open bay, where the Fire Truck parks. It matches the bay
+  /// painted in the station sprite.
+  static const Rect bayRect = Rect.fromLTRB(327, 602, 710, 800);
 
   /// The road, running from the station out to the far end of the World.
   static const Rect roadBand = Rect.fromLTRB(0, 800, 5464, 1024);

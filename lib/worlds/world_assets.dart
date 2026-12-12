@@ -37,6 +37,10 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
+  /// Filename relative to [imagePrefix] for the fire station building, with
+  /// its open bay.
+  static const String fireStationBuilding = 'fire_station_building.png';
+
   /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
   static const String fireStationCloud1 = 'fire_station_cloud_1.png';
 
@@ -170,6 +174,7 @@ abstract final class WorldAssets {
 
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
+    fireStationBuilding,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,
