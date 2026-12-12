@@ -5,8 +5,8 @@ abstract final class WorldAssets {
   /// Directory prefix matching Flame's default image cache prefix.
   static const String imagePrefix = 'assets/images/';
 
-  /// Filename relative to [imagePrefix] for the Fire Station pop-up fire Hotspot.
-  static const String popupFlamesSprite = 'popup_flames.png';
+  /// Filename relative to [imagePrefix] for the Fire Station hydrant Hotspot.
+  static const String fireHydrantSprite = 'fire_hydrant.png';
 
   /// Filename relative to [imagePrefix] for the Dig Site Excavator Toy.
   static const String excavatorSprite = 'excavator.png';
@@ -37,16 +37,6 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
-  /// Filename relative to [imagePrefix] for the painted Fire Station backdrop.
-  static const String fireStationBackdrop = 'fire_station_backdrop.png';
-
-  /// Flutter asset path for the painted Fire Station backdrop.
-  static const String fireStationBackdropAsset =
-      '$imagePrefix$fireStationBackdrop';
-
-  /// Filename relative to [imagePrefix] for the swaying Fire Station tree layer.
-  static const String fireStationTree = 'fire_station_tree.png';
-
   /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
   static const String fireStationCloud1 = 'fire_station_cloud_1.png';
 
@@ -56,7 +46,7 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the wide middle Fire Station cloud.
   static const String fireStationCloud3 = 'fire_station_cloud_3.png';
 
-  /// Filename relative to [imagePrefix] for the Fire Station cloud by the tree.
+  /// Filename relative to [imagePrefix] for the small low Fire Station cloud.
   static const String fireStationCloud4 = 'fire_station_cloud_4.png';
 
   /// Filenames relative to [imagePrefix] for the four drifting Fire Station
@@ -180,9 +170,7 @@ abstract final class WorldAssets {
 
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
-    popupFlamesSprite,
-    moveObstacleCar,
-    moveObstaclePerson,
+    fireHydrantSprite,
   ];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
@@ -231,11 +219,8 @@ abstract final class WorldAssets {
     paperGrainAsset,
   ];
 
-  /// Bundled Fire Station image asset paths: sprites, the painted backdrop and
-  /// its sway layers.
+  /// Bundled Fire Station image asset paths: sprites and the drifting clouds.
   static List<String> get fireStationImageAssetPaths => [
-    fireStationBackdropAsset,
-    imageAssetPath(fireStationTree),
     for (final file in fireStationClouds) imageAssetPath(file),
     for (final file in fireStationSpriteFiles) imageAssetPath(file),
   ];

@@ -7,26 +7,15 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
-import 'package:playbox/controllers/fire_station_town.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
-import 'package:playbox/flame/fire_station_town_components.dart';
-import 'package:playbox/flame/fire_station_town_scenery.dart';
-import 'package:playbox/flame/hotspot_component.dart';
-import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/flame/fire_station_hydrant.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
-import 'package:playbox/flame/sprite_loader.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/rive_actor_contracts.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
-import 'package:playbox/worlds/world_assets.dart';
-
-const List<Offset> _celebrationFountainTargets = [
-  Offset(540, 250),
-  Offset(760, 220),
-  Offset(980, 280),
-];
 
 final List<Offset> _nightStarPositions = stage.stageFractions(const [
   (90.0, 60.0),
@@ -43,7 +32,8 @@ final List<Offset> _nightStarPositions = stage.stageFractions(const [
 
 const Offset _nightMoonCenter = Offset(0.55, 0.11);
 
-/// Flame 2D canvas rendering the simplified Fire Station World.
+/// Flame 2D canvas onto the Fire Station World: a camera that looks at part of
+/// a World wider than the screen, over still and scrolling sky layers.
 class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Creates a Flame canvas driven by [controller] at the fixed virtual landscape resolution.
   FireStationGame({
@@ -60,11 +50,12 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Night sky background color used during Wind-Down.
   static const Color nightSkyColor = stage.nightSkyColor;
 
+  static const double _fountainHeight = 160;
+
   /// Pure-Dart Fire Station simulation controller.
   final FireStationController controller;
 
-  /// Daytime colour behind the painted backdrop: the letterbox fill, and the
-  /// stage fill until the backdrop decodes.
+  /// Daytime colour of the letterbox around the stage.
   final Color skyColor;
 
   /// Supplies Rive files for Actors; the default shows every sprite fallback.
@@ -72,11 +63,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
 
   StreamSubscription<FireStationEffectEvent>? _effectsSubscription;
   final WindDownFade _fade;
-  late final FireStationBackdrop _backdrop = FireStationBackdrop(
-    size: controller.viewportSize,
-    nightness: () => _fade.nightness,
-  );
-  late final List<stage.AmbientSwayComponent> _swayLayers = [
+  Offset? _cameraOverride;
+  late final List<stage.AmbientSwayComponent> _cloudLayers = [
     for (final cloud in fireStationCloudLayers)
       stage.AmbientSwayComponent(
         imageFile: cloud.imageFile,
@@ -87,32 +75,15 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         phase: cloud.phase,
         driftPixels: stage.cloudDriftPixels,
       ),
-    stage.AmbientSwayComponent(
-      imageFile: WorldAssets.fireStationTree,
-      offset: fireStationTreeOffset,
-      nightness: () => _fade.nightness,
-      tint: fireStationNightTint,
-      period: stage.treeSwaySeconds,
-      swayRadians: stage.treeSwayRadians,
-      pivot: fireStationTreePivot,
-    ),
   ];
-  late final FireStationTownScenery _scenery = FireStationTownScenery(
-    size: controller.viewportSize.toVector2(),
+  late final StationHydrantComponent _hydrant = StationHydrantComponent(
+    hotspot: controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    ),
     nightness: () => _fade.nightness,
   );
-  late final List<HotspotComponent<TownHotspotKind>> _townComponents = [
-    for (final hotspot in controller.townHotspots)
-      if (hotspot.kind == TownHotspotKind.person)
-        TownPersonComponent(hotspot: hotspot, nightness: () => _fade.nightness),
-    for (final hotspot in controller.townHotspots)
-      if (hotspot.kind == TownHotspotKind.car)
-        TownCarComponent(hotspot: hotspot, nightness: () => _fade.nightness),
-  ];
-  late stage.NightSkyComponent _nightSky;
   RiveActorSlot<PositionComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
-  final List<FireSlotComponent> _fireSlots = [];
 
   @override
   Color backgroundColor() => controller.isSleeping ? nightSkyColor : skyColor;
@@ -120,19 +91,11 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    _followCamera();
     final size = controller.viewportSize;
+    double nightness() => _fade.nightness;
+    double cameraLeft() => camera.visibleWorldRect.left;
 
-    _nightSky = stage.NightSkyComponent(
-      viewportSize: size,
-      opacity: () => _fade.nightness,
-      starPositions: _nightStarPositions,
-      moonCenter: _nightMoonCenter,
-    );
-    final atmosphere = stage.SleepAtmosphereComponent(
-      viewportSize: size,
-      nightness: () => _fade.nightness,
-      starlightRegion: fireStationOpenSky.deflate(12),
-    );
     final truckSlot = RiveActorSlot<PositionComponent>(
       port: riveActors,
       contract: RiveActorContracts.fireTruck,
@@ -152,21 +115,40 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     _truckSlot = truckSlot;
     _waterStreamArc = _WaterStreamArcComponent(controller: controller);
 
-    world.add(_backdrop);
-    world.add(_scenery);
-    world.addAll(_swayLayers);
-    world.add(_nightSky);
-    world.add(atmosphere);
-
-    for (var i = 0; i < controller.fireSlots.length; i++) {
-      final slot = FireSlotComponent(slotIndex: i, controller: controller);
-      _fireSlots.add(slot);
-      world.add(slot);
-    }
-
-    world.addAll(_townComponents);
-    world.add(truckSlot);
-    world.add(_waterStreamArc);
+    camera.backdrop.addAll([
+      FireStationSky(size: size, cameraLeft: cameraLeft, nightness: nightness),
+      stage.NightSkyComponent(
+        viewportSize: size,
+        opacity: nightness,
+        starPositions: _nightStarPositions,
+        moonCenter: _nightMoonCenter,
+      ),
+      FireStationFarStrip(
+        size: size,
+        cameraLeft: cameraLeft,
+        nightness: nightness,
+      ),
+      FireStationNearStrip(
+        size: size,
+        cameraLeft: cameraLeft,
+        nightness: nightness,
+      ),
+    ]);
+    camera.viewport.add(
+      stage.SleepAtmosphereComponent(
+        viewportSize: size,
+        nightness: nightness,
+        starlightRegion: fireStationOpenSky.deflate(12),
+      ),
+    );
+    world.addAll([
+      FireStationRoadComponent(nightness: nightness),
+      FireStationBuildingComponent(nightness: nightness),
+      ..._cloudLayers,
+      _hydrant,
+      truckSlot,
+      _waterStreamArc,
+    ]);
 
     _effectsSubscription = controller.effects.listen(_handleEffect);
     controller.addListener(_syncSleepState);
@@ -190,14 +172,28 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   @visibleForTesting
   Offset? get streamTarget => _waterStreamArc.target;
 
+  /// Centres the camera on World point [target] instead of the controller's
+  /// camera target, so a test can move the camera.
+  @visibleForTesting
+  void moveCameraTo(Offset target) {
+    _cameraOverride = target;
+    _followCamera();
+  }
+
+  void _followCamera() {
+    final target = _cameraOverride ?? controller.cameraTarget;
+    final viewport = controller.viewportSize;
+    camera.viewfinder.position = Vector2(
+      target.dx - viewport.width / 2,
+      target.dy - viewport.height / 2,
+    );
+  }
+
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
-      _backdrop.ensureSpriteLoaded(),
-      for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
-      for (final slot in _fireSlots) slot.ensureSpriteLoaded(),
-      for (final component in _townComponents.whereType<SpriteLoader>())
-        component.ensureSpriteLoaded(),
+      for (final layer in _cloudLayers) layer.ensureSpriteLoaded(),
+      _hydrant.ensureSpriteLoaded(),
     ];
     await Future.wait(futures);
   }
@@ -244,27 +240,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.55,
           ),
         );
-      case FireStationEffectType.fireExtinguished:
-        world.add(
-          stage.createBurstParticles(
-            origin: event.position,
-            color: const Color(0xFFECEFF1),
-            count: 14,
-            lifespan: 0.65,
-          ),
-        );
-        world.add(
-          stage.createBurstParticles(
-            origin: event.position,
-            color: const Color(0xFFFFF176),
-            count: event.subdued ? 5 : 12,
-            lifespan: 0.6,
-          ),
-        );
       case FireStationEffectType.fireTruckHonk:
         _truckSlot?.fireTrigger('honk');
-      case FireStationEffectType.waveCelebration:
-        _spawnWaveCelebration(event);
       case FireStationEffectType.sleepyZzz:
         world.add(stage.createSleepyZzzParticles(origin: event.position));
       case FireStationEffectType.cloudPuff:
@@ -276,27 +253,17 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.6,
           ),
         );
-    }
-  }
-
-  void _spawnWaveCelebration(FireStationEffectEvent event) {
-    _waterStreamArc.showCelebrationFountain();
-    for (final target in _celebrationFountainTargets) {
-      world.add(
-        stage.createStreamParticles(
-          origin: event.position,
-          target: target,
-          color: const Color(0xFF29B6F6),
-          count: event.subdued ? 8 : 14,
-          lifespan: 0.9,
-        ),
-      );
-      world.add(
-        stage.createFloatingStarParticles(
-          origin: target,
-          count: event.subdued ? 3 : 7,
-        ),
-      );
+      case FireStationEffectType.hydrantFountain:
+        final spout = Offset(event.position.dx, fireStationHydrantArt.top);
+        world.add(
+          stage.createStreamParticles(
+            origin: spout,
+            target: spout.translate(0, -_fountainHeight),
+            color: const Color(0xFF81D4FA),
+            count: event.subdued ? 8 : 16,
+            lifespan: 0.7,
+          ),
+        );
     }
   }
 
@@ -304,6 +271,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   void update(double dt) {
     _fade.advance(dt);
     controller.tick();
+    _followCamera();
     super.update(dt);
   }
 
@@ -315,63 +283,6 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   }
 }
 
-/// Animated, gently pulsing pop-up fire Hotspot rendered on a scenic slot.
-class FireSlotComponent extends PositionComponent
-    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
-  /// Creates a scenic pop-up fire slot for [slotIndex].
-  FireSlotComponent({required this.slotIndex, required this.controller})
-    : super(anchor: Anchor.center) {
-    final slotPos = controller.fireSlots[slotIndex];
-    position = Vector2(slotPos.dx, slotPos.dy);
-    size = FireStationController.fireSlotSize.toVector2();
-  }
-
-  /// Index into [FireStationController.fireSlots].
-  final int slotIndex;
-
-  /// Fire Station controller supplying active and sleep state.
-  final FireStationController controller;
-
-  double _elapsed = 0;
-
-  @override
-  String get spriteAssetFile => WorldAssets.popupFlamesSprite;
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _elapsed += dt;
-  }
-
-  @override
-  void render(Canvas canvas) {
-    if (controller.isSleeping || !controller.isSlotActive(slotIndex)) return;
-
-    final cx = size.x / 2;
-    final cy = size.y * 0.56;
-    final bottom = size.y - 10;
-    final phase = _elapsed * 7 + slotIndex * 1.1;
-    final pulse = 1.0 + math.sin(phase) * 0.06;
-
-    final outerGlowPaint = Paint()..color = const Color(0x44FFAB00);
-    final innerGlowPaint = Paint()..color = const Color(0x66FFD54F);
-    canvas.drawCircle(Offset(cx, cy), 56 * pulse, outerGlowPaint);
-    canvas.drawCircle(Offset(cx, cy), 38 * pulse, innerGlowPaint);
-
-    canvas.save();
-    canvas.translate(cx, bottom);
-    canvas.scale(1.0 + math.sin(phase * 0.8) * 0.03, pulse);
-    canvas.translate(-cx, -bottom);
-    renderSpriteOrFallback(
-      canvas,
-      nightness: 0,
-      fallbackRadius: 14,
-      keepAspect: true,
-    );
-    canvas.restore();
-  }
-}
-
 class _WaterStreamArcComponent extends Component {
   _WaterStreamArcComponent({required this.controller});
 
@@ -379,10 +290,8 @@ class _WaterStreamArcComponent extends Component {
 
   Offset? _target;
   double _streamRemaining = 0;
-  double _celebrationRemaining = 0;
 
   static const double _streamFadeOut = 0.26;
-  static const double _celebrationLifespan = 1.2;
 
   bool get isVisible => _streamRemaining > 0 && _target != null;
 
@@ -393,14 +302,9 @@ class _WaterStreamArcComponent extends Component {
     _streamRemaining = _streamFadeOut;
   }
 
-  void showCelebrationFountain() {
-    _celebrationRemaining = _celebrationLifespan;
-  }
-
   void clear() {
     _target = null;
     _streamRemaining = 0;
-    _celebrationRemaining = 0;
   }
 
   @override
@@ -413,9 +317,6 @@ class _WaterStreamArcComponent extends Component {
     } else if (_streamRemaining > 0) {
       _streamRemaining = math.max(0, _streamRemaining - dt);
     }
-    if (_celebrationRemaining > 0) {
-      _celebrationRemaining = math.max(0, _celebrationRemaining - dt);
-    }
   }
 
   @override
@@ -424,15 +325,6 @@ class _WaterStreamArcComponent extends Component {
     if (isVisible) {
       final alpha = (_streamRemaining / _streamFadeOut).clamp(0.0, 1.0);
       _drawArc(canvas, nozzle, _target!, alpha: alpha);
-    }
-    if (_celebrationRemaining > 0) {
-      final alpha = (_celebrationRemaining / _celebrationLifespan).clamp(
-        0.0,
-        1.0,
-      );
-      for (final target in _celebrationFountainTargets) {
-        _drawArc(canvas, nozzle, target, alpha: alpha);
-      }
     }
   }
 

@@ -3,9 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
-import 'package:playbox/controllers/fire_station_town.dart';
+import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_scenery.dart';
 import 'package:playbox/flame/world_stage_primitives.dart'
     show cloudDriftPixels;
 import 'package:playbox/ports/audio_port.dart';
@@ -65,7 +65,6 @@ void main() {
       audio: _SilentAudioPort(),
       clock: clock,
       parentSettings: parentSettings,
-      random: math.Random(3),
     );
     addTearDown(() {
       controller.dispose();
@@ -76,15 +75,17 @@ void main() {
   List<_Target> interactiveTargets() {
     return [
       (name: 'Fire Truck', rect: controller.truckHitRect),
-      for (var i = 0; i < controller.fireSlots.length; i++)
-        (name: 'fire slot $i', rect: controller.fireSlotRect(i)),
-      for (final (i, hotspot) in controller.townHotspots.indexed)
+      for (final (i, hotspot) in controller.hotspots.indexed)
         (name: '${hotspot.kind.name} $i', rect: hotspot.hitRect),
     ];
   }
 
   void expectLayoutHolds(String moment) {
-    final targets = interactiveTargets();
+    final onScreen = -controller.cameraView.topLeft;
+    final targets = [
+      for (final target in interactiveTargets())
+        (name: target.name, rect: target.rect.shift(onScreen)),
+    ];
     for (final target in targets) {
       expect(
         target.rect.width >= _minTarget - _rounding &&
@@ -114,85 +115,21 @@ void main() {
         );
       }
     }
-
-    final street = FireStationController.streetBand;
-    final lowerHalf = Rect.fromLTRB(
-      street.left - 400,
-      street.center.dy,
-      street.right + 400,
-      street.bottom,
-    );
-    for (final car in controller.townHotspots.where(
-      (hotspot) => hotspot.kind == TownHotspotKind.car,
-    )) {
-      expect(
-        lowerHalf.top <= car.hitRect.top &&
-            car.hitRect.bottom <= lowerHalf.bottom,
-        isTrue,
-        reason:
-            'car ${car.hitRect} leaves the lower half of the street $moment',
-      );
-    }
   }
 
-  test('the town has clouds, people and cars as Hotspots', () {
-    final kinds = controller.townHotspots.map((hotspot) => hotspot.kind);
-    expect(kinds.where((kind) => kind == TownHotspotKind.cloud), isNotEmpty);
-    expect(kinds.where((kind) => kind == TownHotspotKind.person), isNotEmpty);
-    expect(kinds.where((kind) => kind == TownHotspotKind.car), isNotEmpty);
-  });
-
-  test('every Hotspot is at least 120x120, 24 px from its neighbours, 140 px '
-      'from Home and the Parent Gate, and cars keep to the lower street half, '
-      'throughout a full minute of traffic', () {
+  test('every Hotspot is at least 120x120, 24 px from its neighbours, and '
+      '140 px from Home and the Parent Gate', () {
     expectLayoutHolds('at the start');
-    const step = Duration(milliseconds: 50);
-    for (var i = 1; i <= 1200; i++) {
-      clock.advance(step);
-      controller.tick();
-      expectLayoutHolds('after ${i * step.inMilliseconds} ms');
-    }
   });
 
-  test(
-    'the empty points the flow tests tap stay clear of every target and fire',
-    () {
-      const emptyPoints = [fireStationEmptySky, fireStationEmptyGrass];
-      const step = Duration(milliseconds: 100);
-      for (var i = 0; i <= 600; i++) {
-        for (final point in emptyPoints) {
-          for (final target in interactiveTargets()) {
-            expect(
-              target.rect.contains(point),
-              isFalse,
-              reason: '$point lands on ${target.name}',
-            );
-          }
-          for (final slot in controller.fireSlots) {
-            expect(
-              (slot - point).distance,
-              greaterThan(FireStationController.fireHitRadius),
-              reason: '$point would put out a fire at $slot',
-            );
-          }
-        }
-        clock.advance(step);
-        controller.tick();
-      }
-    },
-  );
-
-  test('a near-miss tap beside any fire lands on no Hotspot', () {
-    for (final slot in controller.fireSlots) {
-      for (final point in [slot, slot + const Offset(100, 0)]) {
-        for (final hotspot in controller.townHotspots) {
-          expect(
-            hotspot.contains(point),
-            isFalse,
-            reason: '$point beside fire $slot lands on a ${hotspot.kind.name}',
-          );
-        }
-        expect(controller.isTruckHit(point), isFalse);
+  test('the empty points the flow tests tap stay clear of every target', () {
+    for (final point in [fireStationEmptySky, fireStationEmptyGrass]) {
+      for (final target in interactiveTargets()) {
+        expect(
+          target.rect.contains(point),
+          isFalse,
+          reason: '$point lands on ${target.name}',
+        );
       }
     }
   });
@@ -203,8 +140,8 @@ void main() {
       for (var i = 0; i < fireStationCloudLayers.length; i++) {
         final art = fireStationCloudArt[i];
         expect(fireStationCloudLayers[i].offset, equals(art.topLeft));
-        final cloud = controller.townHotspots
-            .where((hotspot) => hotspot.kind == TownHotspotKind.cloud)
+        final cloud = controller.hotspots
+            .where((hotspot) => hotspot.kind == StationHotspotKind.cloud)
             .elementAt(i);
         final driftEnvelope = Rect.fromLTRB(
           art.left - cloudDriftPixels,
@@ -219,6 +156,60 @@ void main() {
       }
     },
   );
+
+  test('the World is wider than the viewport, with the station at its left '
+      'end and the road running out past it to the far end', () {
+    final world = Offset.zero & FireStationController.worldSize;
+    final station = FireStationController.stationRect;
+    final road = FireStationController.roadBand;
+
+    expect(world.width, greaterThan(controller.viewportSize.width * 2));
+    expect(world.height, equals(controller.viewportSize.height));
+    expect(station.left, inInclusiveRange(0, 300));
+    expect(road.left, lessThanOrEqualTo(station.left));
+    expect(road.right, equals(world.right));
+    expect(
+      road.right,
+      greaterThan(station.right + controller.viewportSize.width),
+    );
+    expect((station.bottom - road.top).abs(), lessThanOrEqualTo(1));
+  });
+
+  test('the camera holds still on the station, inside the World', () {
+    final view = controller.cameraView;
+    final world = Offset.zero & FireStationController.worldSize;
+
+    expect(view.size, equals(controller.viewportSize));
+    expect(view.left, greaterThanOrEqualTo(0));
+    expect(world.expandToInclude(view), equals(world));
+    expect(view.expandToInclude(FireStationController.stationRect), view);
+    for (var i = 0; i < 20; i++) {
+      clock.advance(const Duration(seconds: 1));
+      controller.tick();
+    }
+    expect(controller.cameraView, equals(view));
+  });
+
+  test('the Fire Truck parks in the open bay on the road, with its nozzle on '
+      'the truck', () {
+    final bay = FireStationController.bayRect;
+    final truck = Rect.fromCenter(
+      center: controller.truckPosition,
+      width: controller.truckSize.width,
+      height: controller.truckSize.height,
+    );
+
+    expect(
+      FireStationController.stationRect.expandToInclude(bay),
+      FireStationController.stationRect,
+    );
+    expect(bay.contains(controller.truckPosition), isTrue);
+    expect(
+      (truck.bottom - FireStationController.roadBand.top).abs(),
+      lessThanOrEqualTo(24),
+    );
+    expect(controller.truckHitRect.contains(controller.nozzlePosition), isTrue);
+  });
 
   test('the Fire Truck is about 1.5 to 2 times its earlier 260x154 size', () {
     expect(controller.truckSize.width / 260, inInclusiveRange(1.5, 2));

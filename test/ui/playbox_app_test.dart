@@ -694,7 +694,7 @@ void main() {
   );
 
   testWidgets(
-    'Fire Station canvas supports anchored Fire Truck siren, tap/drag water spray extinguishing, empty splash, and replacement spawns',
+    'Fire Station canvas supports the Fire Truck siren and an empty-space water splash',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -724,21 +724,9 @@ void main() {
       expect(audio.played.last.cue, equals(SoundCue.fireTruckHorn));
       audio.played.clear();
 
-      final initialCount = game.controller.activeFires.length;
-      final firstFire = game.controller.activeFires.first;
-      await tester.tapAt(firstFire.position);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isSlotActive(firstFire.slotIndex), isFalse);
-      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
-
-      audio.played.clear();
       await tester.tapAt(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
-
-      clock.advance(const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.activeFires.length, equals(initialCount));
     },
   );
 
@@ -856,23 +844,14 @@ void main() {
       await palmBefore.moveBy(const Offset(12, 6));
       await tester.pump(const Duration(milliseconds: 20));
 
-      final activeFires = fireGame.controller.activeFires.toList();
-      final sweep = await tester.startGesture(activeFires[0].position);
+      final sweep = await tester.startGesture(fireStationEmptyGrass);
       await tester.pump(const Duration(milliseconds: 20));
-      await sweep.moveTo(activeFires[1].position);
+      await sweep.moveTo(fireStationEmptySky);
       await tester.pump(const Duration(milliseconds: 20));
+      expect(fireGame.controller.streamTarget, equals(fireStationEmptySky));
       await sweep.up();
       await palmBefore.up();
       await tester.pump(const Duration(milliseconds: 20));
-
-      expect(
-        fireGame.controller.isSlotActive(activeFires[0].slotIndex),
-        isFalse,
-      );
-      expect(
-        fireGame.controller.isSlotActive(activeFires[1].slotIndex),
-        isFalse,
-      );
 
       await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
