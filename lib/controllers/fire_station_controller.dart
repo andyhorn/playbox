@@ -38,6 +38,9 @@ enum FireStationEffectType {
 
   /// A house fire flame goes out in a puff of steam.
   flameOut,
+
+  /// The truck has parked back at the station after a Rescue.
+  parkingCelebration,
 }
 
 /// One of the flames burning on the house at the house fire Rescue Site.
@@ -248,6 +251,12 @@ class FireStationController extends ChangeNotifier {
   /// How often the help nudge repeats once it has started.
   static const Duration helpNudgeInterval = Duration(seconds: 4);
 
+  /// How long the truck takes to drive home from the Rescue Site.
+  static const Duration returnDriveDuration = Duration(seconds: 7);
+
+  /// How long the parking celebration plays; it cannot be skipped.
+  static const Duration parkingCelebrationDuration = Duration(seconds: 2);
+
   /// How far right of the truck the camera centres, which keeps the truck
   /// about a third of the way in from the left with the road ahead in view.
   static const double cameraLeadX = 183;
@@ -265,6 +274,9 @@ class FireStationController extends ChangeNotifier {
   RescueSiteKind? _activeSite;
   NeedBubble? _needBubble;
   double _truckX = defaultTruckPosition.dx;
+  bool _truckFacingRight = true;
+  bool _truckParkedHome = true;
+  double _truckDirt = 0;
   List<HouseFlame> _houseFlames = const [];
   Duration _sinceHelp = Duration.zero;
   Duration _nextNudgeAt = helpNudgeDelay;
@@ -311,7 +323,7 @@ class FireStationController extends ChangeNotifier {
   Size get truckSize => defaultTruckSize;
 
   /// Water nozzle on the Fire Truck roof, placed on the truck art as it is
-  /// fitted into [truckSize].
+  /// fitted into [truckSize] and mirrored when the truck faces left.
   Offset get nozzlePosition {
     final artWidth = math.min(
       truckSize.width,
@@ -323,8 +335,11 @@ class FireStationController extends ChangeNotifier {
       width: artWidth,
       height: artHeight,
     );
+    final fromLeft = _truckFacingRight
+        ? _nozzleArtFraction.dx
+        : 1 - _nozzleArtFraction.dx;
     return Offset(
-      art.left + art.width * _nozzleArtFraction.dx,
+      art.left + art.width * fromLeft,
       art.top + art.height * _nozzleArtFraction.dy,
     );
   }
@@ -366,16 +381,19 @@ class FireStationController extends ChangeNotifier {
       _phase == RescuePhase.dispatch || _phase == RescuePhase.journey;
 
   /// Whether the Fire Truck is driving, which spins its wheels.
-  bool get isTruckDriving => _phase == RescuePhase.journey;
+  bool get isTruckDriving =>
+      _phase == RescuePhase.journey ||
+      (_phase == RescuePhase.returnHome && !_truckParkedHome);
 
   /// Whether the Fire Truck faces right; it faces left on the way home.
-  bool get isTruckFacingRight => true;
+  bool get isTruckFacingRight => _truckFacingRight;
 
   /// How far the Fire Truck's ladder is raised, from 0 (down) to 1 (up).
   double get ladderLift => 0;
 
-  /// How dusty the Fire Truck is, from 0 (clean) to 1 (dusty).
-  double get truckDirt => 0;
+  /// How dusty the Fire Truck is, from 0 (clean) to 1 (dusty). It is clean
+  /// on entering the World and parks dusty after every Rescue.
+  double get truckDirt => _truckDirt;
 
   /// Who rides in the Fire Truck's cab.
   TruckRider get truckRider => TruckRider.none;
@@ -405,6 +423,14 @@ class FireStationController extends ChangeNotifier {
       return;
     }
     if (_pointers.containsKey(pointer)) return;
+    if (_phase == RescuePhase.returnHome && !_truckParkedHome) {
+      _pointers[pointer] = _TrackedPointer(
+        downPosition: position,
+        consumed: true,
+      );
+      _parkAtStation();
+      return;
+    }
 
     final now = _clock.now();
     if (isTruckHit(position)) {
@@ -478,7 +504,7 @@ class FireStationController extends ChangeNotifier {
   /// Hotspot the touch began on, until the stream has left it.
   void handlePointerMove(int pointer, Offset position) {
     final tracked = _pointers[pointer];
-    if (tracked == null) return;
+    if (tracked == null || tracked.consumed) return;
     final now = _clock.now();
 
     if (!tracked.isStreaming) {
@@ -609,7 +635,7 @@ class FireStationController extends ChangeNotifier {
         RescuePhase.dispatch => _advanceDispatch(remaining),
         RescuePhase.journey => _advanceJourney(remaining),
         RescuePhase.rescueSite => _advanceRescueSite(remaining),
-        RescuePhase.returnHome => Duration.zero,
+        RescuePhase.returnHome => _advanceReturn(remaining),
       };
     }
   }
@@ -719,6 +745,63 @@ class FireStationController extends ChangeNotifier {
     );
     _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
     _enterPhase(RescuePhase.returnHome);
+    _truckFacingRight = false;
+    _truckParkedHome = false;
+  }
+
+  double get _returnSpeed =>
+      (siteTruckPosition.dx - defaultTruckPosition.dx) /
+      _seconds(returnDriveDuration);
+
+  Duration _advanceReturn(Duration elapsed) {
+    _phaseElapsed += elapsed;
+    if (_truckParkedHome) return _advanceCelebration(elapsed);
+    final remainingDistance = _truckX - defaultTruckPosition.dx;
+    final step = _returnSpeed * _seconds(elapsed);
+    if (step < remainingDistance) {
+      _truckX -= step;
+      notifyListeners();
+      return Duration.zero;
+    }
+    final usedSeconds = remainingDistance / _returnSpeed;
+    _parkAtStation();
+    return elapsed - _duration(usedSeconds);
+  }
+
+  void _parkAtStation() {
+    _truckX = defaultTruckPosition.dx;
+    _truckFacingRight = true;
+    _truckParkedHome = true;
+    _truckDirt = 1;
+    _houseFlames = const [];
+    _phaseElapsed = Duration.zero;
+    _audio.play(
+      SoundCue.celebrationFanfare,
+      intensity: SoundIntensity.standard,
+    );
+    _effectsController.add(
+      FireStationEffectEvent(
+        type: FireStationEffectType.parkingCelebration,
+        position: truckPosition,
+        subdued: isQuietMode,
+      ),
+    );
+    notifyListeners();
+  }
+
+  Duration _advanceCelebration(Duration elapsed) {
+    final overrun = _phaseElapsed - parkingCelebrationDuration;
+    if (overrun < Duration.zero) return Duration.zero;
+    _startStationTime();
+    return overrun;
+  }
+
+  void _startStationTime() {
+    _enterPhase(RescuePhase.stationTime);
+    _activeSite = null;
+    final spread = betweenRescuesMaxWait - betweenRescuesMinWait;
+    _stationWait = betweenRescuesMinWait + spread * _random.nextDouble();
+    notifyListeners();
   }
 
   Duration _advanceStationTime(Duration elapsed) {
@@ -817,10 +900,17 @@ Duration _duration(double seconds) =>
     Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
 
 class _TrackedPointer {
-  _TrackedPointer({required this.downPosition, this.hotspot})
-    : sprayExempt = hotspot;
+  _TrackedPointer({
+    required this.downPosition,
+    this.hotspot,
+    this.consumed = false,
+  }) : sprayExempt = hotspot;
 
   final Offset downPosition;
+
+  /// Whether this touch was used up by something else, such as skipping the
+  /// drive home, so it never turns into a stream.
+  final bool consumed;
   final Hotspot<StationHotspotKind>? hotspot;
   Hotspot<StationHotspotKind>? sprayExempt;
   bool isStreaming = false;

@@ -612,6 +612,204 @@ void main() {
     });
   });
 
+  void putOutHouseFire(
+    ({FireStationController controller, _FakeClock clock}) s,
+  ) {
+    driveToSite(s);
+    final flames = s.controller.houseFlames.map((f) => f.position).toList();
+    for (final flame in flames) {
+      sprayFor(s, flame, const Duration(milliseconds: 1600));
+    }
+    expect(s.controller.rescuePhase, equals(RescuePhase.returnHome));
+  }
+
+  group('Return', () {
+    test('the truck faces left and drives itself home with the siren off, the nozzle mirrored and the camera following', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      putOutHouseFire(scene(subject));
+      final truck = controller.truckPosition;
+
+      expect(controller.isTruckFacingRight, isFalse);
+      expect(controller.isTruckDriving, isTrue);
+      expect(controller.isSirenOn, isFalse);
+      expect(controller.nozzlePosition.dx, lessThan(truck.dx));
+
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+
+      final moved = controller.truckPosition;
+      expect(moved.dx, lessThan(truck.dx - 500));
+      expect(controller.cameraView.contains(moved), isTrue);
+      expect(controller.nozzlePosition.dx, lessThan(moved.dx));
+    });
+
+    test('the truck parks dusty in about 5 to 10 s, a short celebration plays, and Station Time starts again', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      putOutHouseFire(scene(subject));
+      subject.audio.played.clear();
+
+      _runFor(subject.clock, controller, const Duration(seconds: 5));
+      expect(controller.isTruckDriving, isTrue);
+
+      _runFor(subject.clock, controller, const Duration(seconds: 5));
+      expect(
+        controller.truckPosition,
+        equals(FireStationController.defaultTruckPosition),
+      );
+      expect(controller.isTruckDriving, isFalse);
+      expect(controller.isTruckFacingRight, isTrue);
+      expect(controller.truckDirt, equals(1.0));
+      expect(controller.cameraView.center, equals(controller.cameraTarget));
+      expect(
+        controller.cameraTarget,
+        equals(FireStationController.stationCameraTarget),
+      );
+      expect(
+        effects.where(
+          (e) => e.type == FireStationEffectType.parkingCelebration,
+        ),
+        hasLength(1),
+      );
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        contains((SoundCue.celebrationFanfare, SoundIntensity.standard)),
+      );
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration,
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(controller.activeSite, isNull);
+      expect(controller.houseFlames, isEmpty);
+    });
+
+    test('a tap anywhere skips the drive home and parks the truck at once, without spraying or honking', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+      putOutHouseFire(scene(subject));
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+      subject.audio.played.clear();
+      effects.clear();
+      final sky = controller.cameraView.topLeft + const Offset(700, 150);
+
+      controller.handlePointerDown(3, sky);
+      expect(
+        controller.truckPosition,
+        equals(FireStationController.defaultTruckPosition),
+      );
+      expect(controller.truckDirt, equals(1.0));
+      controller.handlePointerMove(3, sky + const Offset(80, 40));
+      controller.handlePointerUp(3, sky + const Offset(80, 40));
+
+      expect(controller.streamTarget, isNull);
+      expect(
+        effects.map((e) => e.type),
+        equals([FireStationEffectType.parkingCelebration]),
+      );
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.celebrationFanfare]),
+      );
+    });
+
+    test('a truck tap skips the drive without honking, and the celebration cannot be skipped', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      putOutHouseFire(scene(subject));
+      subject.audio.played.clear();
+
+      controller.tapAt(controller.truckPosition);
+      controller.tapAt(controller.truckPosition);
+      controller.tapAt(fireStationEmptyGrass);
+
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        isNot(contains(SoundCue.fireTruckHorn)),
+      );
+      expect(
+        subject.audio.played.where((e) => e.cue == SoundCue.celebrationFanfare),
+        hasLength(1),
+      );
+
+      _runFor(
+        subject.clock,
+        controller,
+        FireStationController.parkingCelebrationDuration -
+            const Duration(milliseconds: 100),
+      );
+      expect(controller.rescuePhase, equals(RescuePhase.returnHome));
+      _runFor(subject.clock, controller, const Duration(milliseconds: 100));
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+    });
+
+    for (final (randomValue, wait) in [(0.0, 20), (0.5, 30), (0.99, 40)]) {
+      test(
+        'the next alarm rings about $wait s after Station Time starts, picked by the injected random',
+        () {
+          final subject = createSubject(randomValue: randomValue);
+          final controller = subject.controller;
+          putOutHouseFire(scene(subject));
+          controller.tapAt(fireStationEmptyGrass);
+          _runFor(
+            subject.clock,
+            controller,
+            FireStationController.parkingCelebrationDuration,
+          );
+          expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+
+          _runFor(
+            subject.clock,
+            controller,
+            Duration(seconds: wait) - const Duration(milliseconds: 500),
+          );
+          expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+          _runFor(subject.clock, controller, const Duration(seconds: 1));
+          expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+        },
+      );
+    }
+  });
+
+  test('a whole Rescue runs Station Time, Dispatch, Journey, house fire, Return and back to Station Time', () {
+    final subject = createSubject(randomValue: 0.0);
+    final controller = subject.controller;
+    final phases = <RescuePhase>[controller.rescuePhase];
+    controller.addListener(() {
+      if (phases.last != controller.rescuePhase) {
+        phases.add(controller.rescuePhase);
+      }
+    });
+
+    putOutHouseFire(scene(subject));
+    _runFor(subject.clock, controller, const Duration(seconds: 12));
+    _runFor(subject.clock, controller, const Duration(seconds: 20));
+
+    expect(
+      phases,
+      equals([
+        RescuePhase.stationTime,
+        RescuePhase.dispatch,
+        RescuePhase.journey,
+        RescuePhase.rescueSite,
+        RescuePhase.returnHome,
+        RescuePhase.stationTime,
+        RescuePhase.dispatch,
+      ]),
+    );
+    expect(controller.truckDirt, equals(1.0));
+    expect(controller.isSirenOn, isTrue);
+  });
+
   test('tapping the parked Fire Truck honks once with the horn, softened but not muted in Quiet Mode', () {
     final subject = createSubject(masterVolume: 0.6);
     final effects = <FireStationEffectEvent>[];
