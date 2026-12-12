@@ -1207,6 +1207,10 @@ class FireStationController extends ChangeNotifier {
     _sinceHelp = Duration.zero;
     _nextNudgeAt = helpNudgeDelay;
     final site = _activeSite!;
+    _nextSite = switch (site) {
+      RescueSiteKind.houseFire => RescueSiteKind.catTree,
+      RescueSiteKind.catTree => RescueSiteKind.houseFire,
+    };
     switch (site) {
       case RescueSiteKind.houseFire:
         _houseFlames = [
@@ -1465,12 +1469,7 @@ class FireStationController extends ChangeNotifier {
 
   void _startDispatch() {
     _enterPhase(RescuePhase.dispatch);
-    final site = _nextSite;
-    _activeSite = site;
-    _nextSite = switch (site) {
-      RescueSiteKind.houseFire => RescueSiteKind.catTree,
-      RescueSiteKind.catTree => RescueSiteKind.houseFire,
-    };
+    _activeSite = _nextSite;
     _showNeedBubble(bayNeedBubblePosition);
     _ringAlarm();
     notifyListeners();

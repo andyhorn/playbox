@@ -3180,4 +3180,30 @@ void main() {
       ]),
     );
   });
+
+  test('a Dispatch that a timed Wind-Down cancels keeps its turn, so the same Rescue Site comes up after Wake Up', () {
+    final subject = createSubject(firstSite: RescueSiteKind.catTree);
+    final controller = subject.controller;
+    ringAlarm(scene(subject));
+    expect(controller.activeSite, equals(RescueSiteKind.catTree));
+
+    startTimedWindDown(subject);
+    expect(controller.rescuePhase, equals(RescuePhase.night));
+    subject.parentSettings.wakeUp();
+    ringAlarm(scene(subject));
+
+    expect(controller.activeSite, equals(RescueSiteKind.catTree));
+  });
+
+  test('a Rescue that reached its site has had its turn, even when Wind-Down now ends it there', () {
+    final subject = createSubject(firstSite: RescueSiteKind.catTree);
+    final controller = subject.controller;
+    driveToSite(scene(subject));
+
+    subject.parentSettings.triggerWindDownNow();
+    subject.parentSettings.wakeUp();
+    ringAlarm(scene(subject));
+
+    expect(controller.activeSite, equals(RescueSiteKind.houseFire));
+  });
 }
