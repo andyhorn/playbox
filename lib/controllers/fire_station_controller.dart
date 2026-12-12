@@ -215,6 +215,14 @@ class FireStationController extends ChangeNotifier {
   /// Longest Station Time between Rescues.
   static const Duration betweenRescuesMaxWait = Duration(seconds: 40);
 
+  /// How long Station Time must have run before a bell tap calls the alarm
+  /// early.
+  static const Duration bellLockout = Duration(seconds: 8);
+
+  /// The volume Hotspot sounds play at while the alarm rings, so they duck
+  /// under it.
+  static const double alarmDuckVolume = 0.5;
+
   /// How often the alarm bell rings again while it waits for a truck tap.
   static const Duration alarmRepeatInterval = Duration(seconds: 4);
 
@@ -492,7 +500,7 @@ class FireStationController extends ChangeNotifier {
   void _reactToHotspot(Hotspot<StationHotspotKind> hotspot) {
     switch (hotspot.kind) {
       case StationHotspotKind.cloud:
-        _audio.play(SoundCue.cloudPuff, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.cloudPuff);
         _effectsController.add(
           FireStationEffectEvent(
             type: FireStationEffectType.cloudPuff,
@@ -501,7 +509,7 @@ class FireStationController extends ChangeNotifier {
           ),
         );
       case StationHotspotKind.hydrant:
-        _audio.play(SoundCue.hydrantSplash, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.hydrantSplash);
         _effectsController.add(
           FireStationEffectEvent(
             type: FireStationEffectType.hydrantFountain,
@@ -510,13 +518,22 @@ class FireStationController extends ChangeNotifier {
           ),
         );
       case StationHotspotKind.stationDog:
-        _audio.play(SoundCue.dogBark, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.dogBark);
       case StationHotspotKind.bayDoor:
         _isBayDoorOpen = !_isBayDoorOpen;
-        _audio.play(SoundCue.bayDoorRoll, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.bayDoorRoll);
       case StationHotspotKind.bell:
-        _audio.play(SoundCue.stationBellTap, intensity: SoundIntensity.standard);
+        _playHotspotCue(SoundCue.stationBellTap);
+        if (_canBellCallAlarm) _startDispatch();
     }
+  }
+
+  bool get _canBellCallAlarm =>
+      _phase == RescuePhase.stationTime && _phaseElapsed >= bellLockout;
+
+  void _playHotspotCue(SoundCue cue) {
+    final volume = _phase == RescuePhase.dispatch ? alarmDuckVolume : 1.0;
+    _audio.play(cue, intensity: SoundIntensity.standard, volume: volume);
   }
 
   /// Handles a raw canvas pointer move at [position] in World space.

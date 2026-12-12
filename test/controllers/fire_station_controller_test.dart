@@ -1029,6 +1029,142 @@ void main() {
       },
     );
 
+    test('a bell tap before about 8 s of Station Time only swings the bell, and after it calls the alarm early', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+      final effects = <FireStationEffectEvent>[];
+      final sub = controller.effects.listen(effects.add);
+      addTearDown(sub.cancel);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 7900));
+      controller.tapAt(bell.position);
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+      expect(controller.needBubble, isNull);
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.stationBellTap]),
+      );
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 1000));
+      subject.audio.played.clear();
+      controller.tapAt(bell.position);
+
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(controller.isSirenOn, isTrue);
+      expect(controller.needBubble, isNotNull);
+      expect(bell.isReacting, isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.intensity)),
+        containsAll([
+          (SoundCue.stationBellTap, SoundIntensity.standard),
+          (SoundCue.stationAlarmBell, SoundIntensity.loudAlert),
+        ]),
+      );
+      expect(
+        effects.map((e) => e.type),
+        contains(FireStationEffectType.needBubbleShow),
+      );
+    });
+
+    test('the bell lockout counts from the start of each Station Time, not from entering the World', () {
+      final subject = createSubject(randomValue: 0.99);
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+      parkDusty(scene(subject));
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 7900));
+      controller.tapAt(bell.position);
+      expect(controller.rescuePhase, equals(RescuePhase.stationTime));
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 1000));
+      controller.tapAt(bell.position);
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+    });
+
+    test('a bell tap while the alarm rings, or during the Rescue, only swings the bell', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+      ringAlarm(scene(subject));
+      subject.audio.played.clear();
+
+      controller.tapAt(bell.position);
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(bell.reactionCount, equals(1));
+      expect(
+        subject.audio.played.map((e) => e.cue),
+        equals([SoundCue.stationBellTap]),
+      );
+
+      controller.tapAt(controller.truckPosition);
+      _runFor(subject.clock, controller, const Duration(milliseconds: 300));
+      controller.tapAt(bell.position);
+      expect(controller.rescuePhase, equals(RescuePhase.journey));
+      expect(bell.reactionCount, equals(2));
+    });
+
+    test('when the alarm rings, Hotspot sounds duck under it and Hotspots stay live', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final dog = hotspotOf(controller, StationHotspotKind.stationDog);
+      final hydrant = hotspotOf(controller, StationHotspotKind.hydrant);
+
+      controller.tapAt(dog.position);
+      expect(subject.audio.played.single.volume, equals(1.0));
+
+      ringAlarm(scene(subject));
+      subject.audio.played.clear();
+      _runFor(subject.clock, controller, const Duration(seconds: 1));
+      controller.tapAt(dog.position);
+      controller.tapAt(hydrant.position);
+
+      expect(dog.isReacting, isTrue);
+      expect(hydrant.isReacting, isTrue);
+      expect(
+        subject.audio.played.map((e) => (e.cue, e.volume)),
+        equals([
+          (SoundCue.dogBark, FireStationController.alarmDuckVolume),
+          (SoundCue.hydrantSplash, FireStationController.alarmDuckVolume),
+        ]),
+      );
+      expect(FireStationController.alarmDuckVolume, lessThan(1.0));
+    });
+
+    test('when the alarm rings, a held stream keeps spraying and a playing reaction finishes', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final door = hotspotOf(controller, StationHotspotKind.bayDoor);
+      _runFor(subject.clock, controller, const Duration(milliseconds: 9500));
+      controller.tapAt(door.position);
+      holdStreamOn(controller, fireStationEmptySky);
+
+      _runFor(subject.clock, controller, const Duration(milliseconds: 600));
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(controller.streamTarget, equals(fireStationEmptySky));
+      expect(door.isReacting, isTrue);
+      expect(controller.isBayDoorOpen, isFalse);
+
+      _runFor(subject.clock, controller, const Duration(seconds: 2));
+      expect(controller.streamTarget, equals(fireStationEmptySky));
+      controller.handlePointerUp(8, fireStationEmptySky);
+      expect(controller.streamTarget, isNull);
+      expect(door.isReacting, isFalse);
+    });
+
+    test('a bell tap that calls the alarm keeps another finger spraying', () {
+      final subject = createSubject();
+      final controller = subject.controller;
+      final bell = hotspotOf(controller, StationHotspotKind.bell);
+      _runFor(subject.clock, controller, const Duration(seconds: 9));
+      holdStreamOn(controller, fireStationEmptySky);
+
+      controller.tapAt(bell.position);
+
+      expect(controller.rescuePhase, equals(RescuePhase.dispatch));
+      expect(controller.streamTarget, equals(fireStationEmptySky));
+    });
+
     test('the wash sparkle chime plays softened in Quiet Mode', () {
       final subject = createSubject(quietMode: true);
       final controller = subject.controller;
