@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -153,7 +154,7 @@ void main() {
   );
 
   testWidgets(
-    'World layers stack backdrop, sway layers, night sky, atmosphere, truck, then water arc',
+    'World layers stack backdrop, sway layers, night sky, atmosphere, hydrant, truck, then water arc',
     (tester) async {
       final game = await _enterFireStation(
         tester,
@@ -169,6 +170,7 @@ void main() {
       final lastSway = layers.lastIndexWhere((l) => l is AmbientSwayComponent);
       final nightSky = indexOfType<NightSkyComponent>();
       final atmosphere = indexOfType<SleepAtmosphereComponent>();
+      final hydrant = indexOfType<StationHydrantComponent>();
       final truck = indexOfType<RiveActorSlot<FireTruckComponent>>();
 
       expect(backdrop, equals(0));
@@ -183,7 +185,8 @@ void main() {
       );
       expect(nightSky, equals(lastSway + 1));
       expect(atmosphere, equals(nightSky + 1));
-      expect(truck, equals(atmosphere + 1));
+      expect(hydrant, equals(atmosphere + 1));
+      expect(truck, equals(hydrant + 1));
       expect(layers, hasLength(truck + 2));
     },
   );
@@ -537,6 +540,32 @@ void main() {
     expect(particleCount(), greaterThan(particlesBefore));
     expect(game.isStreamVisible, isFalse);
   });
+
+  testWidgets(
+    'tapping the hydrant bounces it and splashes a fountain, with no water',
+    (tester) async {
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final game = await _enterFireStation(tester, audio: audio, clock: clock);
+      await _settleRiveSwap(tester, game);
+      audio.played.clear();
+      int particleCount() =>
+          game.world.children.whereType<ParticleSystemComponent>().length;
+      final particlesBefore = particleCount();
+      final hydrant = game.world.children
+          .whereType<StationHydrantComponent>()
+          .single;
+
+      await tester.tapAt(hydrant.hotspot.position);
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(audio.played.single.cue, equals(SoundCue.hydrantSplash));
+      expect(hydrant.children.whereType<ScaleEffect>(), isNotEmpty);
+      expect(particleCount(), greaterThan(particlesBefore));
+      expect(game.isStreamVisible, isFalse);
+    },
+  );
 
   testWidgets(
     'a touch that starts on a Hotspot and moves past the drag threshold cancels its reaction and sprays',

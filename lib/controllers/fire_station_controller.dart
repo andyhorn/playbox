@@ -20,6 +20,9 @@ enum FireStationEffectType {
 
   /// A tapped cloud puffs.
   cloudPuff,
+
+  /// The hydrant splashes a little fountain.
+  hydrantFountain,
 }
 
 /// Transient visual effect event emitted by [FireStationController].
@@ -235,6 +238,15 @@ class FireStationController extends ChangeNotifier {
         _effectsController.add(
           FireStationEffectEvent(
             type: FireStationEffectType.cloudPuff,
+            position: hotspot.position,
+            subdued: isQuietMode,
+          ),
+        );
+      case StationHotspotKind.hydrant:
+        _audio.play(SoundCue.hydrantSplash, intensity: SoundIntensity.standard);
+        _effectsController.add(
+          FireStationEffectEvent(
+            type: FireStationEffectType.hydrantFountain,
             position: hotspot.position,
             subdued: isQuietMode,
           ),

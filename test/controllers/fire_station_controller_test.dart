@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -207,6 +208,51 @@ void main() {
 
     controller.handlePointerUp(1, pastThreshold);
     expect(controller.streamTarget, isNull);
+  });
+
+  test('tapping the hydrant splashes a fountain with no water stream', () {
+    final subject = createSubject(masterVolume: 0.5);
+    final controller = subject.controller;
+    final effects = <FireStationEffectEvent>[];
+    final sub = controller.effects.listen(effects.add);
+    addTearDown(sub.cancel);
+    final hydrant = controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    );
+
+    controller.handlePointerDown(1, hydrant.position);
+    expect(controller.streamTarget, isNull);
+    controller.handlePointerUp(1, hydrant.position);
+
+    expect(hydrant.isReacting, isTrue);
+    expect(subject.audio.played.single.cue, equals(SoundCue.hydrantSplash));
+    expect(
+      subject.audio.played.single.intensity,
+      equals(SoundIntensity.standard),
+    );
+    expect(subject.audio.played.single.volume, closeTo(0.5, 0.001));
+    expect(effects.single.type, equals(FireStationEffectType.hydrantFountain));
+    expect(effects.single.position, equals(hydrant.position));
+  });
+
+  test('a hydrant touch stays a tap within 12 px and turns into a stream past it, cancelling its reaction', () {
+    final subject = createSubject();
+    final controller = subject.controller;
+    final hydrant = controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    );
+    final start = hydrant.position;
+
+    controller.handlePointerDown(1, start);
+    controller.handlePointerMove(1, start + const Offset(0, 12));
+    expect(controller.streamTarget, isNull);
+    expect(hydrant.isReacting, isTrue);
+
+    final pastThreshold = start + const Offset(0, 13);
+    controller.handlePointerMove(1, pastThreshold);
+    expect(controller.streamTarget, equals(pastThreshold));
+    expect(hydrant.isReacting, isFalse);
+    expect(subject.audio.played.last.cue, equals(SoundCue.waterSpray));
   });
 
   test('the finger that last started or bent the stream owns it, and lifting another finger keeps it', () {

@@ -8,6 +8,7 @@ import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
@@ -54,6 +55,7 @@ void main() {
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
         'assets/images/fire_truck.png',
+        'assets/images/fire_hydrant.png',
         'assets/images/fire_station_backdrop.png',
         'assets/images/fire_station_tree.png',
         'assets/images/fire_station_cloud_1.png',
@@ -294,7 +296,14 @@ void main() {
           .toList();
       expect(trucks, hasLength(1));
       expect(trucks.single.hasSprite, isTrue);
-      final fireSpriteFiles = {trucks.single.spriteAssetFile};
+      final hydrant = fireGame.world.children
+          .whereType<StationHydrantComponent>()
+          .single;
+      expect(hydrant.hasSprite, isTrue);
+      final fireSpriteFiles = {
+        trucks.single.spriteAssetFile,
+        hydrant.spriteAssetFile,
+      };
       expect(
         fireSpriteFiles,
         unorderedEquals(WorldAssets.fireStationSpriteFiles),

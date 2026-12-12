@@ -7,7 +7,9 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/fire_station_backdrop.dart';
+import 'package:playbox/flame/fire_station_hydrant.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -50,6 +52,8 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Night sky background color used during Wind-Down.
   static const Color nightSkyColor = stage.nightSkyColor;
 
+  static const double _fountainHeight = 160;
+
   /// Pure-Dart Fire Station simulation controller.
   final FireStationController controller;
 
@@ -87,6 +91,12 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       pivot: fireStationTreePivot,
     ),
   ];
+  late final StationHydrantComponent _hydrant = StationHydrantComponent(
+    hotspot: controller.hotspots.singleWhere(
+      (hotspot) => hotspot.kind == StationHotspotKind.hydrant,
+    ),
+    nightness: () => _fade.nightness,
+  );
   late stage.NightSkyComponent _nightSky;
   RiveActorSlot<FireTruckComponent>? _truckSlot;
   late _WaterStreamArcComponent _waterStreamArc;
@@ -133,6 +143,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
     world.addAll(_swayLayers);
     world.add(_nightSky);
     world.add(atmosphere);
+    world.add(_hydrant);
     world.add(truckSlot);
     world.add(_waterStreamArc);
 
@@ -163,6 +174,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
       _backdrop.ensureSpriteLoaded(),
       for (final layer in _swayLayers) layer.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
+      _hydrant.ensureSpriteLoaded(),
     ];
     await Future.wait(futures);
   }
@@ -234,6 +246,17 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
             color: const Color(0xFFFFFFFF),
             count: event.subdued ? 6 : 12,
             lifespan: 0.6,
+          ),
+        );
+      case FireStationEffectType.hydrantFountain:
+        final spout = Offset(event.position.dx, fireStationHydrantArt.top);
+        world.add(
+          stage.createStreamParticles(
+            origin: spout,
+            target: spout.translate(0, -_fountainHeight),
+            color: const Color(0xFF81D4FA),
+            count: event.subdued ? 8 : 16,
+            lifespan: 0.7,
           ),
         );
     }
