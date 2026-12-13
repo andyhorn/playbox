@@ -253,7 +253,10 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
   /// Preloads every bundled 2D sprite used by the Fire Station World.
   Future<void> preloadSprites() async {
     final futures = <Future<void>>[
-      for (final component in world.children.whereType<SpriteLoader>())
+      for (final component in [
+        ...world.children,
+        ...camera.backdrop.children,
+      ].whereType<SpriteLoader>())
         component.ensureSpriteLoaded(),
       images.loadAll([
         WorldAssets.fireStationFlame,

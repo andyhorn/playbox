@@ -64,6 +64,7 @@ void main() {
         'assets/images/fire_station_dog.png',
         'assets/images/fire_station_dog_tail.png',
         'assets/images/fire_station_bell.png',
+        'assets/images/fire_station_skyline.png',
         'assets/images/fire_hydrant.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
@@ -173,6 +174,17 @@ void main() {
         expect(image.width, equals(2 * 1366), reason: file);
         expect(image.height, greaterThanOrEqualTo(minHeight), reason: file);
       }
+    },
+  );
+
+  test(
+    'the Fire Station skyline strip is two mirrored stages wide, so it tiles '
+    'with no seam',
+    () async {
+      final image = await _imageSize(
+        WorldAssets.imageAssetPath(WorldAssets.fireStationSkyline),
+      );
+      expect(image.width, equals(2 * 1366));
     },
   );
 
@@ -318,6 +330,7 @@ void main() {
         WorldAssets.fireStationDog,
         WorldAssets.fireStationDogTail,
         WorldAssets.fireStationBell,
+        WorldAssets.fireStationSkyline,
         hydrant.spriteAssetFile,
         WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),

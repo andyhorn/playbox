@@ -142,8 +142,42 @@ abstract class _RepeatingStrip extends FireStationParallaxLayer {
   }
 }
 
-/// The far town skyline, scrolling slowly.
-class FireStationFarStrip extends _RepeatingStrip {
+/// A strip image that repeats sideways along the bottom of the scenery, with
+/// its bottom edge on the road's top edge. Its image tiles seamlessly, so
+/// the strip has no visible join as it scrolls.
+abstract class _ImageStrip extends FireStationParallaxLayer
+    with HasGameReference<FlameGame>, SpriteLoader {
+  _ImageStrip({
+    required super.size,
+    required super.factor,
+    required super.cameraLeft,
+    required super.nightness,
+  });
+
+  /// How opaque the strip is drawn, so a far strip can fade into the sky.
+  double get opacity => 1;
+
+  @override
+  void paintLayer(Canvas canvas, double shift, double night) {
+    final strip = sprite;
+    if (strip == null) return;
+    final width = strip.srcSize.x;
+    final height = strip.srcSize.y;
+    final top = FireStationController.roadBand.top - height;
+    final paint = nightTintPaint(night, spriteNightTint, opacity: opacity);
+    for (var left = -(shift % width); left < size.x; left += width) {
+      strip.render(
+        canvas,
+        position: Vector2(left, top),
+        size: Vector2(width, height),
+        overridePaint: paint,
+      );
+    }
+  }
+}
+
+/// The far town skyline, scrolling slowly and faded a little into the sky.
+class FireStationFarStrip extends _ImageStrip {
   /// Creates the skyline covering [size].
   FireStationFarStrip({
     required super.size,
@@ -151,37 +185,11 @@ class FireStationFarStrip extends _RepeatingStrip {
     required super.nightness,
   }) : super(factor: fireStationFarStripFactor);
 
-  static const Color _building = Color(0xFF9DB4C8);
-  static const Color _window = Color(0xFFC9D8E4);
-  static const List<({double x, double width, double height})> _skyline = [
-    (x: 0, width: 110, height: 250),
-    (x: 120, width: 80, height: 330),
-    (x: 210, width: 130, height: 210),
-    (x: 350, width: 90, height: 370),
-    (x: 450, width: 120, height: 280),
-  ];
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationSkyline;
 
   @override
-  double get period => 600;
-
-  @override
-  void paintTile(Canvas canvas, double left, double night) {
-    final body = Paint()..color = nightTintColor(_building, night);
-    final window = Paint()..color = nightTintColor(_window, night);
-    for (final block in _skyline) {
-      final rect = Rect.fromLTWH(
-        left + block.x,
-        baseY - block.height,
-        block.width,
-        block.height,
-      );
-      canvas.drawRect(rect, body);
-      for (var y = rect.top + 24; y < rect.bottom - 40; y += 48) {
-        canvas.drawRect(Rect.fromLTWH(rect.left + 18, y, 18, 22), window);
-        canvas.drawRect(Rect.fromLTWH(rect.right - 36, y, 18, 22), window);
-      }
-    }
-  }
+  double get opacity => 0.85;
 }
 
 /// The near trees and houses, scrolling faster than the skyline but slower
