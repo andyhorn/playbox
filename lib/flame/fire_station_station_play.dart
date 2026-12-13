@@ -127,9 +127,9 @@ class _DogTail extends PositionComponent
   }
 }
 
-/// The station bell, a Flame-painted placeholder until the art pass. It
-/// swings each time it reacts.
-class StationBellComponent extends HotspotComponent<StationHotspotKind> {
+/// The station bell. It swings each time it reacts.
+class StationBellComponent extends HotspotComponent<StationHotspotKind>
+    with SpriteLoader, BundledSprite {
   /// Creates the bell drawn for [hotspot], dimmed by [nightness].
   StationBellComponent({required super.hotspot, required this.nightness})
     : super(size: fireStationBellArt.size.toVector2());
@@ -137,8 +137,8 @@ class StationBellComponent extends HotspotComponent<StationHotspotKind> {
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
 
-  static const Color _brass = Color(0xFFE1B341);
-  static const Color _bracket = Color(0xFF4D4D4D);
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationBell;
 
   @override
   void onReactionStarted() {
@@ -156,22 +156,7 @@ class StationBellComponent extends HotspotComponent<StationHotspotKind> {
 
   @override
   void render(Canvas canvas) {
-    final night = nightness();
-    final brass = Paint()..color = nightTintColor(_brass, night);
-    final bell = Path()
-      ..moveTo(size.x * 0.3, size.y * 0.2)
-      ..quadraticBezierTo(size.x * 0.5, 0, size.x * 0.7, size.y * 0.2)
-      ..lineTo(size.x * 0.95, size.y * 0.8)
-      ..lineTo(size.x * 0.05, size.y * 0.8)
-      ..close();
-
-    canvas
-      ..drawRect(
-        Rect.fromLTWH(size.x * 0.45, 0, size.x * 0.1, size.y * 0.15),
-        Paint()..color = nightTintColor(_bracket, night),
-      )
-      ..drawPath(bell, brass)
-      ..drawCircle(Offset(size.x * 0.5, size.y * 0.88), size.x * 0.1, brass);
+    renderSpriteOrFallback(canvas, nightness: nightness(), keepAspect: true);
   }
 }
 

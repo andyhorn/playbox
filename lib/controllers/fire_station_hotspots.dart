@@ -42,7 +42,7 @@ const Rect fireStationDogArt = Rect.fromLTWH(1192, 712, 116, 100);
 
 /// Where the bell hangs, in World coordinates, on the station's front to the
 /// right of the bay.
-const Rect fireStationBellArt = Rect.fromLTWH(800, 430, 60, 80);
+const Rect fireStationBellArt = Rect.fromLTWH(834, 470, 60, 80);
 
 /// Where a tap or the stream rolls the bay door: the sign and the top of the
 /// doorway, where the rolled-up door sits, in World coordinates. It stays
