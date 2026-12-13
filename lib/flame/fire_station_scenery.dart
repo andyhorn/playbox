@@ -93,8 +93,10 @@ abstract class FireStationParallaxLayer extends PositionComponent {
   void render(Canvas canvas) => paintLayer(canvas, screenShift, nightness());
 }
 
-/// The sky: a still gradient behind everything.
-class FireStationSky extends FireStationParallaxLayer {
+/// The sky: the painted Airplane Sky, held still behind everything. A
+/// gradient stands in until the painting has loaded.
+class FireStationSky extends FireStationParallaxLayer
+    with HasGameReference<FlameGame>, SpriteLoader {
   /// Creates the sky covering [size].
   FireStationSky({
     required super.size,
@@ -106,7 +108,19 @@ class FireStationSky extends FireStationParallaxLayer {
   static const Color _bottom = Color(0xFFD7EEFB);
 
   @override
+  String get spriteAssetFile => WorldAssets.airplaneSkyBackdrop;
+
+  @override
   void paintLayer(Canvas canvas, double shift, double night) {
+    final painting = sprite;
+    if (painting != null) {
+      painting.render(
+        canvas,
+        size: size,
+        overridePaint: nightTintPaint(night, spriteNightTint),
+      );
+      return;
+    }
     final rect = Offset.zero & size.toSize();
     final paint = Paint()
       ..shader = Gradient.linear(rect.topCenter, rect.bottomCenter, [

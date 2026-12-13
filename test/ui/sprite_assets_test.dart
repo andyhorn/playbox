@@ -333,6 +333,7 @@ void main() {
         WorldAssets.fireStationBell,
         WorldAssets.fireStationSkyline,
         WorldAssets.fireStationNearStrip,
+        WorldAssets.airplaneSkyBackdrop,
         hydrant.spriteAssetFile,
         WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),

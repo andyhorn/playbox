@@ -213,6 +213,7 @@ abstract final class WorldAssets {
     fireStationBell,
     fireStationSkyline,
     fireStationNearStrip,
+    airplaneSkyBackdrop,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,
