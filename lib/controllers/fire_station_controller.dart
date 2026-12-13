@@ -139,13 +139,13 @@ class FireStationController extends ChangeNotifier {
   /// Where the need bubble shows over the house.
   static const Offset houseNeedBubblePosition = Offset(4440, 290);
 
-  /// The branch the kitten waits on at the cat tree. The ladder's tip reaches
-  /// it at full lift.
-  static const Rect catTreeBranchRect = Rect.fromLTRB(3900, 577, 4200, 607);
+  /// The cat tree, standing on the road's verge behind the truck. Its
+  /// sprite fills this box.
+  static const Rect catTreeRect = Rect.fromLTRB(3900, 226, 4492, 800);
 
-  /// The trunk of the cat tree, standing on the road's verge behind the
-  /// truck.
-  static const Rect catTreeTrunkRect = Rect.fromLTRB(4170, 383, 4240, 800);
+  /// The branch the kitten waits on at the cat tree, matching the branch in
+  /// the tree's sprite. The ladder's tip reaches it at full lift.
+  static const Rect catTreeBranchRect = Rect.fromLTRB(3900, 577, 4288, 613);
 
   /// Where the kitten stands on the branch, at the ladder's tip.
   static const Offset catTreeBranchRescueePosition = Offset(3950, 493);

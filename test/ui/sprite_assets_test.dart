@@ -60,6 +60,7 @@ void main() {
         'assets/images/fire_station_building.png',
         'assets/images/fire_station_house.png',
         'assets/images/fire_station_flame.png',
+        'assets/images/fire_station_cat_tree.png',
         'assets/images/fire_hydrant.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
@@ -304,10 +305,13 @@ void main() {
           .whereType<RescueHouseComponent>()
           .single;
       expect(station.hasSprite, isTrue);
+      final tree = fireGame.world.children.whereType<CatTreeComponent>().single;
       expect(house.hasSprite, isTrue);
+      expect(tree.hasSprite, isTrue);
       final fireSpriteFiles = {
         station.spriteAssetFile,
         house.spriteAssetFile,
+        tree.spriteAssetFile,
         hydrant.spriteAssetFile,
         WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),

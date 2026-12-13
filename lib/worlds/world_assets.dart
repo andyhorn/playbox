@@ -45,6 +45,10 @@ abstract final class WorldAssets {
   /// Rescue Site. Its window glass is cut out so the rescuee shows through.
   static const String fireStationHouse = 'fire_station_house.png';
 
+  /// Filename relative to [imagePrefix] for the tree at the cat tree Rescue
+  /// Site.
+  static const String fireStationCatTree = 'fire_station_cat_tree.png';
+
   /// Filename relative to [imagePrefix] for one flame on the burning house.
   static const String fireStationFlame = 'fire_station_flame.png';
 
@@ -184,6 +188,7 @@ abstract final class WorldAssets {
     fireStationBuilding,
     fireStationHouse,
     fireStationFlame,
+    fireStationCatTree,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,

@@ -93,17 +93,20 @@ class RescueHouseRoomComponent extends PositionComponent with HasVisibility {
 bool _isHouseSiteShowing(RescueSiteKind? site) =>
     site == null || site == RescueSiteKind.houseFire;
 
-/// The tree at the cat tree Rescue Site, a Flame-painted placeholder until the
-/// art pass. The kitten waits on its branch, where the ladder's tip reaches
-/// at full lift.
-class CatTreeComponent extends PositionComponent with HasVisibility {
-  /// Creates the tree around [FireStationController.catTreeBranchRect] and
-  /// [FireStationController.catTreeTrunkRect], dimmed by [nightness]. It
-  /// shows only while [activeSite] is the cat tree.
+/// The tree at the cat tree Rescue Site. The kitten waits on its branch,
+/// where the ladder's tip reaches at full lift.
+class CatTreeComponent extends PositionComponent
+    with
+        HasVisibility,
+        HasGameReference<FlameGame>,
+        SpriteLoader,
+        BundledSprite {
+  /// Creates the tree over [FireStationController.catTreeRect], dimmed by
+  /// [nightness]. It shows only while [activeSite] is the cat tree.
   CatTreeComponent({required this.nightness, required this.activeSite})
     : super(
-        position: _bounds.topLeft.toVector2(),
-        size: _bounds.size.toVector2(),
+        position: FireStationController.catTreeRect.topLeft.toVector2(),
+        size: FireStationController.catTreeRect.size.toVector2(),
       );
 
   /// Returns the current 0-1 Wind-Down dimming.
@@ -112,20 +115,8 @@ class CatTreeComponent extends PositionComponent with HasVisibility {
   /// Returns the Rescue Site of the Rescue under way, or null.
   final RescueSiteKind? Function() activeSite;
 
-  static const Color _bark = Color(0xFF8A5A3B);
-  static const Color _leaves = Color(0xFF6FAF5C);
-  static const Color _leavesLight = Color(0xFF8CC873);
-  static const double _canopyRadius = 150;
-
-  static final Offset _canopyCenter = Offset(
-    FireStationController.catTreeTrunkRect.center.dx + 30,
-    FireStationController.catTreeTrunkRect.top + 40,
-  );
-
-  static final Rect _bounds =
-      Rect.fromCircle(center: _canopyCenter, radius: _canopyRadius)
-          .expandToInclude(FireStationController.catTreeTrunkRect)
-          .expandToInclude(FireStationController.catTreeBranchRect);
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationCatTree;
 
   @override
   void update(double dt) {
@@ -135,29 +126,7 @@ class CatTreeComponent extends PositionComponent with HasVisibility {
 
   @override
   void render(Canvas canvas) {
-    final night = nightness();
-    final origin = _bounds.topLeft;
-    final bark = Paint()..color = nightTintColor(_bark, night);
-    final trunk = FireStationController.catTreeTrunkRect.shift(-origin);
-    final branch = FireStationController.catTreeBranchRect.shift(-origin);
-    final canopy = _canopyCenter - origin;
-
-    canvas
-      ..drawCircle(
-        canopy,
-        _canopyRadius,
-        Paint()..color = nightTintColor(_leaves, night),
-      )
-      ..drawCircle(
-        canopy.translate(-50, -40),
-        _canopyRadius * 0.5,
-        Paint()..color = nightTintColor(_leavesLight, night),
-      )
-      ..drawRect(trunk, bark)
-      ..drawRRect(
-        RRect.fromRectAndRadius(branch, Radius.circular(branch.height / 2)),
-        bark,
-      );
+    renderSpriteOrFallback(canvas, nightness: nightness());
   }
 }
 
