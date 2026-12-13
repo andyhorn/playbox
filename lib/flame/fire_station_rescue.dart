@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -179,9 +180,10 @@ class HouseFlameComponent extends PositionComponent
   }
 }
 
-/// The picture bubble showing what needs help, with a Flame-painted icon
-/// placeholder until the art pass.
-class NeedBubbleComponent extends PositionComponent {
+/// The picture bubble showing what needs help: a burning house or a cat in
+/// a tree.
+class NeedBubbleComponent extends PositionComponent
+    with HasGameReference<FlameGame> {
   /// Creates a bubble that follows [bubble], hidden while it returns null,
   /// and dimmed by [nightness].
   NeedBubbleComponent({required this.bubble, required this.nightness})
@@ -193,18 +195,26 @@ class NeedBubbleComponent extends PositionComponent {
   /// Returns the current 0-1 Wind-Down dimming.
   final double Function() nightness;
 
+  /// The icon image for each Rescue Site, relative to
+  /// [WorldAssets.imagePrefix].
+  static const Map<RescueSiteKind, String> iconFiles = {
+    RescueSiteKind.houseFire: WorldAssets.fireStationNeedHouseFire,
+    RescueSiteKind.catTree: WorldAssets.fireStationNeedCatTree,
+  };
+
   static const double _diameter = 150;
+  static const double _iconSize = 96;
   static const Color _fill = Color(0xFFFFFFFF);
   static const Color _outline = Color(0xFF5B6C8F);
-  static const Color _wall = Color(0xFFF2D7A6);
-  static const Color _roof = Color(0xFF9C4F3C);
-  static const Color _flame = Color(0xFFF26B2A);
-  static const Color _leaves = Color(0xFF7DBE6A);
-  static const Color _bark = Color(0xFF8A5A3B);
-  static const Color _catFur = Color(0xFFF0A040);
 
   /// Whether the bubble is showing.
   bool get isVisible => bubble() != null;
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    unawaited(game.images.loadAll(iconFiles.values.toList()));
+  }
 
   /// Bounces the bubble in as it appears.
   void popIn() {
@@ -255,74 +265,30 @@ class NeedBubbleComponent extends PositionComponent {
       ..drawPath(tail, paintOf(_fill))
       ..drawCircle(center, radius, paintOf(_fill))
       ..drawCircle(center, radius, outline);
-    switch (current.site) {
-      case RescueSiteKind.houseFire:
-        _drawBurningHouse(canvas, center, paintOf);
-      case RescueSiteKind.catTree:
-        _drawCatInTree(canvas, center, paintOf);
-    }
+    _drawIcon(canvas, center, iconFiles[current.site]!, night);
   }
 
-  void _drawCatInTree(
-    Canvas canvas,
-    Offset center,
-    Paint Function(Color day) paintOf,
-  ) {
-    final trunk = Rect.fromCenter(
-      center: center.translate(22, 26),
-      width: 16,
-      height: 56,
+  void _drawIcon(Canvas canvas, Offset center, String file, double night) {
+    if (!game.images.containsKey(file)) return;
+    final image = game.images.fromCache(file);
+    final scale = math.min(_iconSize / image.width, _iconSize / image.height);
+    final icon = Rect.fromCenter(
+      center: center,
+      width: image.width * scale,
+      height: image.height * scale,
     );
-    final branch = Rect.fromLTWH(center.dx - 34, center.dy + 4, 56, 8);
-    final cat = center.translate(-20, -8);
-    final ears = Path()
-      ..moveTo(cat.dx - 12, cat.dy - 6)
-      ..lineTo(cat.dx - 9, cat.dy - 20)
-      ..lineTo(cat.dx - 2, cat.dy - 10)
-      ..moveTo(cat.dx + 12, cat.dy - 6)
-      ..lineTo(cat.dx + 9, cat.dy - 20)
-      ..lineTo(cat.dx + 2, cat.dy - 10)
-      ..close();
-    final catPaint = paintOf(_catFur);
-
-    canvas
-      ..drawCircle(center.translate(24, -18), 34, paintOf(_leaves))
-      ..drawRect(trunk, paintOf(_bark))
-      ..drawRect(branch, paintOf(_bark))
-      ..drawPath(ears, catPaint)
-      ..drawCircle(cat, 13, catPaint);
-  }
-
-  void _drawBurningHouse(
-    Canvas canvas,
-    Offset center,
-    Paint Function(Color day) paintOf,
-  ) {
-    final wall = Rect.fromCenter(
-      center: center.translate(0, 20),
-      width: 64,
-      height: 48,
+    final source = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
     );
-    final roof = Path()
-      ..moveTo(wall.left - 10, wall.top)
-      ..lineTo(wall.center.dx, wall.top - 34)
-      ..lineTo(wall.right + 10, wall.top)
-      ..close();
-    final flame = Path()
-      ..moveTo(wall.right - 4, wall.top - 62)
-      ..quadraticBezierTo(wall.right + 26, wall.top - 20, wall.right, wall.top)
-      ..quadraticBezierTo(
-        wall.right - 26,
-        wall.top - 20,
-        wall.right - 4,
-        wall.top - 62,
-      )
-      ..close();
-
-    canvas
-      ..drawRect(wall, paintOf(_wall))
-      ..drawPath(roof, paintOf(_roof))
-      ..drawPath(flame, paintOf(_flame));
+    canvas.drawImageRect(
+      image,
+      source,
+      icon,
+      nightTintPaint(night, spriteNightTint),
+    );
   }
 }
 

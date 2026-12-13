@@ -68,6 +68,15 @@ abstract final class WorldAssets {
   /// It is two mirrored halves, so it tiles seamlessly.
   static const String fireStationNearStrip = 'fire_station_near_strip.png';
 
+  /// Filename relative to [imagePrefix] for the need-bubble icon of a
+  /// burning house.
+  static const String fireStationNeedHouseFire =
+      'fire_station_need_house_fire.png';
+
+  /// Filename relative to [imagePrefix] for the need-bubble icon of a cat in
+  /// a tree.
+  static const String fireStationNeedCatTree = 'fire_station_need_cat_tree.png';
+
   /// Filename relative to [imagePrefix] for one flame on the burning house.
   static const String fireStationFlame = 'fire_station_flame.png';
 
@@ -214,6 +223,8 @@ abstract final class WorldAssets {
     fireStationSkyline,
     fireStationNearStrip,
     airplaneSkyBackdrop,
+    fireStationNeedHouseFire,
+    fireStationNeedCatTree,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,
