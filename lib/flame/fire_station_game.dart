@@ -257,6 +257,7 @@ class FireStationGame extends FlameGame with RiveSlotOwner {
         component.ensureSpriteLoaded(),
       images.loadAll([
         WorldAssets.fireStationFlame,
+        WorldAssets.fireStationDogTail,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),
       ]),
     ];

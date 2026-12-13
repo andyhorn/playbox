@@ -37,8 +37,8 @@ extension StationHotspotSpray on StationHotspotKind {
 const Rect fireStationHydrantArt = Rect.fromLTWH(1000, 660, 104, 141);
 
 /// Where the station dog is drawn, in World coordinates, on the pavement
-/// past the hydrant.
-const Rect fireStationDogArt = Rect.fromLTWH(1190, 712, 120, 100);
+/// past the hydrant. It keeps the proportions of the dog's sprite.
+const Rect fireStationDogArt = Rect.fromLTWH(1192, 712, 116, 100);
 
 /// Where the bell hangs, in World coordinates, on the station's front to the
 /// right of the bay.

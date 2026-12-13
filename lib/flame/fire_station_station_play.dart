@@ -4,14 +4,19 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
 import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
 import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/fire_station_hotspots.dart';
 import 'package:playbox/flame/hotspot_component.dart';
 import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
-/// The station dog, a Flame-painted placeholder until the art pass. It wags
-/// its tail each time it reacts, and shows a Zzz while the World sleeps.
-class StationDogComponent extends HotspotComponent<StationHotspotKind> {
+/// The station dog. It wags its tail each time it reacts, and shows a Zzz
+/// while the World sleeps.
+class StationDogComponent extends HotspotComponent<StationHotspotKind>
+    with SpriteLoader, BundledSprite {
   /// Creates the dog drawn for [hotspot], dimmed by [nightness], with a Zzz
   /// while [isAsleep].
   StationDogComponent({
@@ -30,6 +35,9 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
 
   double _time = 0;
 
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationDog;
+
   /// Whether the dog shows its Zzz.
   bool get isShowingZzz => isAsleep();
 
@@ -39,12 +47,7 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
     _time += dt;
   }
 
-  static const Color _coat = Color(0xFFC08A55);
-  static const Color _ear = Color(0xFF7A5232);
-  static const Color _nose = Color(0xFF2E2420);
-
-  late final _DogTail _tail = _DogTail(nightness: nightness)
-    ..position = Vector2(size.x * 0.2, size.y * 0.5);
+  late final _DogTail _tail = _DogTail(nightness: nightness, size: size);
 
   /// Whether the tail is wagging.
   bool get isWagging => _tail.children.whereType<RotateEffect>().isNotEmpty;
@@ -71,43 +74,7 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
 
   @override
   void render(Canvas canvas) {
-    final night = nightness();
-    final coat = Paint()..color = nightTintColor(_coat, night);
-    final ear = Paint()..color = nightTintColor(_ear, night);
-    final nose = Paint()..color = nightTintColor(_nose, night);
-    final body = Rect.fromLTWH(
-      size.x * 0.18,
-      size.y * 0.4,
-      size.x * 0.55,
-      size.y * 0.36,
-    );
-
-    canvas
-      ..drawOval(body, coat)
-      ..drawRect(
-        Rect.fromLTWH(
-          body.left + 8,
-          body.center.dy,
-          12,
-          size.y - body.center.dy,
-        ),
-        coat,
-      )
-      ..drawRect(
-        Rect.fromLTWH(
-          body.right - 22,
-          body.center.dy,
-          12,
-          size.y - body.center.dy,
-        ),
-        coat,
-      )
-      ..drawCircle(Offset(size.x * 0.76, size.y * 0.34), size.y * 0.2, coat)
-      ..drawOval(
-        Rect.fromLTWH(size.x * 0.66, size.y * 0.2, size.x * 0.1, size.y * 0.3),
-        ear,
-      )
-      ..drawCircle(Offset(size.x * 0.92, size.y * 0.38), 5, nose);
+    renderSpriteOrFallback(canvas, nightness: nightness());
     if (isShowingZzz) _paintZzz(canvas);
   }
 
@@ -133,21 +100,30 @@ class StationDogComponent extends HotspotComponent<StationHotspotKind> {
   }
 }
 
-class _DogTail extends PositionComponent {
-  _DogTail({required this.nightness})
-    : super(size: Vector2(10, 34), anchor: Anchor.bottomCenter);
+/// The dog's tail, drawn from a sprite the size of the whole dog that holds
+/// only the tail, so it lines up with the body and turns about its base.
+class _DogTail extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
+  _DogTail({required this.nightness, required Vector2 size})
+    : super(
+        size: size,
+        anchor: _base,
+        position: Vector2(size.x * _base.x, size.y * _base.y),
+      );
 
   final double Function() nightness;
 
-  static const Color _tail = Color(0xFFA9723F);
+  // Where the tail meets the rump in the tail sprite, as a fraction of its
+  // 710x612 size.
+  static const Anchor _base = Anchor(55 / 710, 205 / 612);
+
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationDogTail;
 
   @override
   void render(Canvas canvas) {
-    final rect = Offset.zero & size.toSize();
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(5)),
-      Paint()..color = nightTintColor(_tail, nightness()),
-    );
+    if (!hasSprite) return;
+    renderSpriteOrFallback(canvas, nightness: nightness());
   }
 }
 

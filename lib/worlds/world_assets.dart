@@ -49,6 +49,14 @@ abstract final class WorldAssets {
   /// Site.
   static const String fireStationCatTree = 'fire_station_cat_tree.png';
 
+  /// Filename relative to [imagePrefix] for the station dog, without its
+  /// tail.
+  static const String fireStationDog = 'fire_station_dog.png';
+
+  /// Filename relative to [imagePrefix] for the station dog's tail, on a
+  /// canvas the size of the whole dog so it lines up with the body.
+  static const String fireStationDogTail = 'fire_station_dog_tail.png';
+
   /// Filename relative to [imagePrefix] for one flame on the burning house.
   static const String fireStationFlame = 'fire_station_flame.png';
 
@@ -189,6 +197,8 @@ abstract final class WorldAssets {
     fireStationHouse,
     fireStationFlame,
     fireStationCatTree,
+    fireStationDog,
+    fireStationDogTail,
     fireHydrantSprite,
     moveObstacleCar,
     moveObstacleTrafficLight,
