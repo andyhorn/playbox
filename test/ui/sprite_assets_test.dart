@@ -65,6 +65,7 @@ void main() {
         'assets/images/fire_station_dog_tail.png',
         'assets/images/fire_station_bell.png',
         'assets/images/fire_station_skyline.png',
+        'assets/images/fire_station_near_strip.png',
         'assets/images/fire_hydrant.png',
         'assets/images/fire_station_cloud_1.png',
         'assets/images/fire_station_cloud_2.png',
@@ -177,16 +178,16 @@ void main() {
     },
   );
 
-  test(
-    'the Fire Station skyline strip is two mirrored stages wide, so it tiles '
-    'with no seam',
-    () async {
-      final image = await _imageSize(
-        WorldAssets.imageAssetPath(WorldAssets.fireStationSkyline),
-      );
-      expect(image.width, equals(2 * 1366));
-    },
-  );
+  test('the Fire Station skyline and near strips are two mirrored stages wide, '
+      'so they tile with no seam', () async {
+    for (final file in [
+      WorldAssets.fireStationSkyline,
+      WorldAssets.fireStationNearStrip,
+    ]) {
+      final image = await _imageSize(WorldAssets.imageAssetPath(file));
+      expect(image.width, equals(2 * 1366), reason: file);
+    }
+  });
 
   test('Dig Site vehicle art matches its box proportions', () async {
     const boxes = {
@@ -331,6 +332,7 @@ void main() {
         WorldAssets.fireStationDogTail,
         WorldAssets.fireStationBell,
         WorldAssets.fireStationSkyline,
+        WorldAssets.fireStationNearStrip,
         hydrant.spriteAssetFile,
         WorldAssets.fireStationFlame,
         for (final kind in RoadStopKind.values) roadStopSpriteFile(kind),

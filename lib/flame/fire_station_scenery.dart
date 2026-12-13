@@ -117,31 +117,6 @@ class FireStationSky extends FireStationParallaxLayer {
   }
 }
 
-/// A row of shapes that repeats every [period] pixels along a strip whose
-/// bottom edge sits at [baseY].
-abstract class _RepeatingStrip extends FireStationParallaxLayer {
-  _RepeatingStrip({
-    required super.size,
-    required super.factor,
-    required super.cameraLeft,
-    required super.nightness,
-  });
-
-  double get period;
-
-  double get baseY => FireStationController.roadBand.top;
-
-  void paintTile(Canvas canvas, double left, double night);
-
-  @override
-  void paintLayer(Canvas canvas, double shift, double night) {
-    final firstLeft = -(shift % period);
-    for (var left = firstLeft; left < size.x; left += period) {
-      paintTile(canvas, left, night);
-    }
-  }
-}
-
 /// A strip image that repeats sideways along the bottom of the scenery, with
 /// its bottom edge on the road's top edge. Its image tiles seamlessly, so
 /// the strip has no visible join as it scrolls.
@@ -192,53 +167,18 @@ class FireStationFarStrip extends _ImageStrip {
   double get opacity => 0.85;
 }
 
-/// The near trees and houses, scrolling faster than the skyline but slower
+/// The near trees and cottages, scrolling faster than the skyline but slower
 /// than the road.
-class FireStationNearStrip extends _RepeatingStrip {
-  /// Creates the trees and houses covering [size].
+class FireStationNearStrip extends _ImageStrip {
+  /// Creates the trees and cottages covering [size].
   FireStationNearStrip({
     required super.size,
     required super.cameraLeft,
     required super.nightness,
   }) : super(factor: fireStationNearStripFactor);
 
-  static const Color _grass = Color(0xFF8CC572);
-  static const Color _leaves = Color(0xFF5FA352);
-  static const Color _trunk = Color(0xFF8A6243);
-  static const Color _wall = Color(0xFFF2D7A6);
-  static const Color _roof = Color(0xFFC9705A);
-
   @override
-  double get period => 480;
-
-  @override
-  void paintTile(Canvas canvas, double left, double night) {
-    final grass = Paint()..color = nightTintColor(_grass, night);
-    final leaves = Paint()..color = nightTintColor(_leaves, night);
-    final trunk = Paint()..color = nightTintColor(_trunk, night);
-    final wall = Paint()..color = nightTintColor(_wall, night);
-    final roof = Paint()..color = nightTintColor(_roof, night);
-
-    canvas.drawRect(
-      Rect.fromLTRB(left, baseY - 40, left + period, baseY),
-      grass,
-    );
-
-    canvas.drawRect(Rect.fromLTWH(left + 50, baseY - 150, 22, 110), trunk);
-    canvas.drawCircle(Offset(left + 61, baseY - 180), 62, leaves);
-
-    final house = Rect.fromLTWH(left + 170, baseY - 170, 170, 130);
-    canvas.drawRect(house, wall);
-    final roofPath = Path()
-      ..moveTo(house.left - 18, house.top)
-      ..lineTo(house.center.dx, house.top - 80)
-      ..lineTo(house.right + 18, house.top)
-      ..close();
-    canvas.drawPath(roofPath, roof);
-
-    canvas.drawRect(Rect.fromLTWH(left + 400, baseY - 120, 18, 80), trunk);
-    canvas.drawCircle(Offset(left + 409, baseY - 140), 48, leaves);
-  }
+  String get spriteAssetFile => WorldAssets.fireStationNearStrip;
 }
 
 /// The road in the World, from the station out to the far end.
