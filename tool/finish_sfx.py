@@ -22,6 +22,12 @@ Model-generated cues, made on this Mac with mlx-audio 0.6.10 and
                  "A single friendly medium-sized dog barking twice, woof woof,
                  close up, clean recording, no background noise"
   road_dog_bark  the dog_bark take with --pitch 1.35
+  car_horn       seed 1, --steps 24, reference: the synthesized car_horn
+                 it replaced (git show bd1dd0a:assets/audio/car_horn.wav)
+                 "A small friendly car horn honking twice, beep beep, close
+                 up, clean recording, no background noise"
+
+The default 8 steps can sound buzzy; 24 steps sounded clearly better.
 
 For one caption, different seeds mostly move the second bark later, so vary
 the caption to get a different sound.

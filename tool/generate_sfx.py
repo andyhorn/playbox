@@ -9,9 +9,8 @@ reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
-the 44.1 kHz `activity_*` cues and the two dog barks (`dog_bark`,
-`road_dog_bark`, made with Stable Audio 3 and finished by
-`tool/finish_sfx.py`) are never generated here.
+the 44.1 kHz `activity_*` cues and the cues made with Stable Audio 3 and
+finished by `tool/finish_sfx.py` (listed there) are never generated here.
 
 Usage:
   tool/generate_sfx.py [--out DIR] [CUE ...]   (default: every cue, assets/audio)
@@ -361,14 +360,6 @@ def cue_fire_crackle(rng):
     return out
 
 
-def cue_car_horn(rng):
-    out = silence(0.4)
-    for start in (0.0, 0.18):
-        for freq in (523, 659):
-            add(out, beep(freq, 0.14), start, 0.5)
-    return lowpass(out, 2400)
-
-
 def cue_light_change_ding(rng):
     out = silence(0.7)
     add(out, tone(1175, 0.7, CELESTA, tau=0.2))
@@ -537,7 +528,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "bay_door_roll": (cue_bay_door_roll, 19845, 0.150),
     "bear_cub_voice": (cue_bear_cub_voice, 13671, 0.200),
     "block_knock": (cue_block_knock, 7056, 0.124),
-    "car_horn": (cue_car_horn, 8820, 0.220),
     "cat_meow": (cue_cat_meow, 10143, 0.236),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
