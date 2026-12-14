@@ -1,0 +1,284 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
+import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
+import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_station_hotspots.dart';
+import 'package:playbox/flame/hotspot_component.dart';
+import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/padded_hitbox.dart';
+import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/worlds/world_assets.dart';
+
+/// The station dog. It wags its tail each time it reacts, and shows a Zzz
+/// while the World sleeps.
+class StationDogComponent extends HotspotComponent<StationHotspotKind>
+    with SpriteLoader, BundledSprite {
+  /// Creates the dog drawn for [hotspot], dimmed by [nightness], with a Zzz
+  /// while [isAsleep].
+  StationDogComponent({
+    required super.hotspot,
+    required this.nightness,
+    required this.isAsleep,
+  }) : super(size: fireStationDogArt.size.toVector2());
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// Returns whether the World sleeps at Night.
+  final bool Function() isAsleep;
+
+  static const Color _zzz = Color(0xFFFFF59D);
+
+  double _time = 0;
+
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationDog;
+
+  /// Whether the dog shows its Zzz.
+  bool get isShowingZzz => isAsleep();
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _time += dt;
+  }
+
+  late final _DogTail _tail = _DogTail(nightness: nightness, size: size);
+
+  /// Whether the tail is wagging.
+  bool get isWagging => _tail.children.whereType<RotateEffect>().isNotEmpty;
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    add(_tail);
+  }
+
+  @override
+  void onReactionStarted() {
+    for (final wag in _tail.children.whereType<RotateEffect>().toList()) {
+      wag.removeFromParent();
+    }
+    _tail.angle = 0;
+    _tail.add(
+      RotateEffect.by(
+        0.7,
+        EffectController(duration: 0.09, reverseDuration: 0.09, repeatCount: 4),
+      ),
+    );
+  }
+
+  @override
+  void render(Canvas canvas) {
+    renderSpriteOrFallback(canvas, nightness: nightness());
+    if (isShowingZzz) _paintZzz(canvas);
+  }
+
+  void _paintZzz(Canvas canvas) {
+    final head = Offset(size.x * 0.8, size.y * 0.05);
+    final bob = math.sin(_time * 2) * 4;
+    final stroke = Paint()
+      ..color = _zzz
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (var i = 0; i < 3; i++) {
+      final letterSize = 12.0 + i * 5;
+      final topLeft = head.translate(i * 16.0, -i * 20.0 + bob);
+      final letter = Path()
+        ..moveTo(topLeft.dx, topLeft.dy)
+        ..lineTo(topLeft.dx + letterSize, topLeft.dy)
+        ..lineTo(topLeft.dx, topLeft.dy + letterSize)
+        ..lineTo(topLeft.dx + letterSize, topLeft.dy + letterSize);
+      canvas.drawPath(letter, stroke);
+    }
+  }
+}
+
+/// The dog's tail, drawn from a sprite the size of the whole dog that holds
+/// only the tail, so it lines up with the body and turns about its base.
+class _DogTail extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
+  _DogTail({required this.nightness, required Vector2 size})
+    : super(
+        size: size,
+        anchor: _base,
+        position: Vector2(size.x * _base.x, size.y * _base.y),
+      );
+
+  final double Function() nightness;
+
+  // Where the tail meets the rump in the tail sprite, as a fraction of its
+  // 710x612 size.
+  static const Anchor _base = Anchor(55 / 710, 205 / 612);
+
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationDogTail;
+
+  @override
+  void render(Canvas canvas) {
+    if (!hasSprite) return;
+    renderSpriteOrFallback(canvas, nightness: nightness());
+  }
+}
+
+/// The station bell. It swings each time it reacts.
+class StationBellComponent extends HotspotComponent<StationHotspotKind>
+    with SpriteLoader, BundledSprite {
+  /// Creates the bell drawn for [hotspot], dimmed by [nightness].
+  StationBellComponent({required super.hotspot, required this.nightness})
+    : super(size: fireStationBellArt.size.toVector2());
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  @override
+  String get spriteAssetFile => WorldAssets.fireStationBell;
+
+  @override
+  void onReactionStarted() {
+    for (final swing in children.whereType<RotateEffect>().toList()) {
+      swing.removeFromParent();
+    }
+    angle = 0;
+    add(
+      RotateEffect.by(
+        0.35,
+        EffectController(duration: 0.12, reverseDuration: 0.12, repeatCount: 2),
+      ),
+    );
+  }
+
+  @override
+  void render(Canvas canvas) {
+    renderSpriteOrFallback(canvas, nightness: nightness(), keepAspect: true);
+  }
+}
+
+/// The station's bay door: Flame-painted slats that roll down over the
+/// doorway, behind the parked Fire Truck, and back up into the roller
+/// housing above it, which is where a tap rolls the door.
+class BayDoorComponent extends PositionComponent {
+  /// Creates the door over [FireStationController.bayRect], following
+  /// [isOpen] and dimmed by [nightness].
+  BayDoorComponent({required this.isOpen, required this.nightness})
+    : super(
+        position: FireStationController.bayRect.topLeft.toVector2(),
+        size: FireStationController.bayRect.size.toVector2(),
+      );
+
+  /// Returns whether the controller has the door rolled up.
+  final bool Function() isOpen;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// How long the door takes to roll all the way up or down, in seconds.
+  static const double rollSeconds = 1;
+
+  static const Color _slat = Color(0xFFD9DCE0);
+  static const Color _seam = Color(0xFF9AA0A8);
+  static const Color _roller = Color(0xFF7D838C);
+  static const double _slatHeight = 26;
+  static const double _rollerHeight = 26;
+
+  double _closedFraction = 0;
+
+  /// How far the door is rolled down, from 0 (up) to 1 (down).
+  double get closedFraction => _closedFraction;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final target = isOpen() ? 0.0 : 1.0;
+    final step = dt / rollSeconds;
+    final gap = target - _closedFraction;
+    _closedFraction = gap.abs() <= step
+        ? target
+        : _closedFraction + step * gap.sign;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final night = nightness();
+    final slat = Paint()..color = nightTintColor(_slat, night);
+    final seam = Paint()
+      ..color = nightTintColor(_seam, night)
+      ..strokeWidth = 3;
+    final drop = size.y * _closedFraction;
+
+    if (drop > 0) {
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.x, drop), slat);
+      for (var y = drop; y > 0; y -= _slatHeight) {
+        canvas.drawLine(Offset(0, y), Offset(size.x, y), seam);
+      }
+    }
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, _rollerHeight),
+      Paint()..color = nightTintColor(_roller, night),
+    );
+  }
+}
+
+/// The station's alarm light, painted over the station sprite. It flashes
+/// while the alarm rings, so a Quiet Mode Dispatch still shows the alarm.
+class StationAlarmLightComponent extends PositionComponent {
+  /// Creates the light, flashing while [isOn] and dimmed by [nightness].
+  StationAlarmLightComponent({required this.isOn, required this.nightness})
+    : super(
+        position: _center.toVector2(),
+        size: Vector2.all(_diameter),
+        anchor: Anchor.center,
+      );
+
+  /// Returns whether the controller has the alarm light on.
+  final bool Function() isOn;
+
+  /// Returns the current 0-1 Wind-Down dimming.
+  final double Function() nightness;
+
+  /// How long the light stays lit, and then dark, in each flash, in seconds.
+  static const double flashSeconds = 0.25;
+
+  // On the brick between the sign and the left window, clear of the bay door
+  // and the bell.
+  static const Offset _center = Offset(222, 590);
+  static const double _diameter = 56;
+  static const Color _lit = Color(0xFFFF3B30);
+  static const Color _dark = Color(0xFF7A2A26);
+  static const Color _glow = Color(0x66FF6B5E);
+
+  double _onFor = 0;
+
+  /// Whether the light is lit right now, flashing while it is on.
+  bool get isLit => isOn() && (_onFor / flashSeconds).floor().isEven;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _onFor = isOn() ? _onFor + dt : 0;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final center = Offset(size.x / 2, size.y / 2);
+    final radius = size.x / 2;
+    final lit = isLit;
+    if (lit) {
+      canvas.drawCircle(
+        center,
+        radius * 1.6,
+        Paint()
+          ..color = _glow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    }
+    final lamp = nightTintColor(lit ? _lit : _dark, nightness());
+    canvas.drawCircle(center, radius, Paint()..color = lamp);
+  }
+}

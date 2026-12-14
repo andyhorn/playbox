@@ -11,6 +11,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('move_runner.riv satisfies RiveActorContracts.moveRunner under Factory.flutter', () async {
+    for (final contract in [
+      RiveActorContracts.moveRunner,
+      RiveActorContracts.fireTruck,
+    ]) {
+      final rawBytes = await rootBundle.load(contract.assetPath);
+      expect(rawBytes.lengthInBytes, greaterThan(1000));
+      expect(
+        String.fromCharCodes(rawBytes.buffer.asUint8List(0, 4)),
+        equals('RIVE'),
+      );
+    }
+
     final port = await BundledRiveActorPort.create();
     if (port is! BundledRiveActorPort) {
       markTestSkipped(
@@ -19,9 +31,6 @@ void main() {
       );
       return;
     }
-
-    final rawBytes = await rootBundle.load('assets/rive/move_runner.riv');
-    expect(rawBytes.lengthInBytes, greaterThan(1000));
 
     final fireTruck = await port.load(RiveActorContracts.fireTruck);
     expect(fireTruck, isNotNull);

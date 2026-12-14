@@ -9,7 +9,9 @@ reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
-and the 44.1 kHz `activity_*` cues are never generated here.
+the 44.1 kHz `activity_*` cues, and the cues made with Stable Audio 3,
+voice-tts or from CC0 recordings and finished by `tool/finish_sfx.py` (listed
+there) are never generated here.
 
 Usage:
   tool/generate_sfx.py [--out DIR] [CUE ...]   (default: every cue, assets/audio)
@@ -285,6 +287,22 @@ def cue_fire_truck_siren(rng):
     return lowpass(wail, 2200)
 
 
+def cue_fire_truck_horn(rng):
+    out = silence(0.5)
+    for start in (0.0, 0.24):
+        for freq in (330, 415):
+            add(out, beep(freq, 0.2), start, 0.5)
+    return lowpass(out, 1800)
+
+
+def cue_fire_truck_ladder(rng):
+    out = silence(0.62)
+    for k in range(6):
+        add(out, knock(660 + 60 * k, 0.08), 0.08 * k, 0.7)
+    add(out, tone(988, 0.3, CELESTA, tau=0.1), 0.48, 0.5)
+    return out
+
+
 def cue_water_spray(rng):
     seconds = 0.55
     hiss = bandpass(noise(rng, seconds), 700, 3200)
@@ -322,6 +340,48 @@ def cue_hydrant_splash(rng):
         lo = rng.uniform(300, 500)
         add(splash, shape(glide(lo, lo * 2.4, 0.06), swell(int(0.06 * RATE), 0.005, 0.025)), start, 0.5)
     return splash
+
+
+def cue_station_alarm_bell(rng):
+    out = silence(1.2)
+    for k in range(6):
+        add(out, tone(1047, 0.5, CELESTA, tau=0.12, attack=0.001), 0.16 * k, 0.9)
+        add(out, tone(1568, 0.3, CELESTA, tau=0.06, attack=0.001), 0.16 * k, 0.3)
+    return out
+
+
+def cue_light_change_ding(rng):
+    out = silence(0.7)
+    add(out, tone(1175, 0.7, CELESTA, tau=0.2))
+    add(out, tone(1568, 0.5, CELESTA, tau=0.14), 0.02, 0.3)
+    return out
+
+
+def cue_station_bell_tap(rng):
+    out = silence(0.7)
+    add(out, tone(1047, 0.65, CELESTA, tau=0.18, attack=0.002))
+    add(out, tone(1568, 0.4, CELESTA, tau=0.1, attack=0.002), 0.0, 0.25)
+    return out
+
+
+def cue_bay_door_roll(rng):
+    seconds = 0.9
+    out = silence(seconds)
+    rumble = shape(bandpass(noise(rng, 0.8), 120, 600), swell(int(0.8 * RATE), 0.1, 0.3))
+    add(out, rumble, 0.0, 0.5)
+    for k in range(10):
+        add(out, knock(420 + 15 * (k % 3), 0.06), 0.07 * k, 0.55)
+    return out
+
+
+def cue_wash_sparkle_chime(rng):
+    out = silence(0.9)
+    for k, freq in enumerate((1319, 1568, 1976, 2637)):
+        add(out, tone(freq, 0.5, CELESTA, tau=0.12), 0.08 * k, 0.8)
+    for _ in range(6):
+        start = rng.uniform(0.1, 0.6)
+        add(out, tone(rng.uniform(3000, 4200), 0.12, CELESTA, tau=0.03), start, 0.2)
+    return out
 
 
 def cue_excavator_scoop(rng):
@@ -422,6 +482,7 @@ def cue_wind_down_yawn(rng):
 CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
+    "bay_door_roll": (cue_bay_door_roll, 19845, 0.150),
     "block_knock": (cue_block_knock, 7056, 0.124),
     "cat_meow": (cue_cat_meow, 10143, 0.236),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
@@ -432,8 +493,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
+    "fire_truck_horn": (cue_fire_truck_horn, 11025, 0.240),
+    "fire_truck_ladder": (cue_fire_truck_ladder, 13671, 0.180),
     "fire_truck_siren": (cue_fire_truck_siren, 14332, 0.305),
     "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
+    "light_change_ding": (cue_light_change_ding, 15435, 0.220),
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
@@ -443,7 +507,10 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
     "shape_sorter_entry": (cue_shape_sorter_entry, 12789, 0.224),
     "sky_star_chime": (cue_sky_star_chime, 12127, 0.210),
+    "station_alarm_bell": (cue_station_alarm_bell, 26460, 0.260),
+    "station_bell_tap": (cue_station_bell_tap, 15435, 0.180),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
+    "wash_sparkle_chime": (cue_wash_sparkle_chime, 19845, 0.200),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
     "wind_down_yawn": (cue_wind_down_yawn, 14332, 0.220),
@@ -453,6 +520,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
+    "bay_door_roll": 2000,
     "cat_meow": 2600,
     "cloud_puff": 1800,
     "dump_truck_load": 1500,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
@@ -23,6 +25,7 @@ class WorldStageView extends StatelessWidget {
     required this.audio,
     required this.onReturnHome,
     this.riveActors = const NoRiveActorPort(),
+    this.fireStationRandom,
     this.moveAndGoEnvironment = MoveAndGoEnvironment.cityStreet,
     this.onMoveAndGoEnvironmentChanged,
   });
@@ -45,6 +48,9 @@ class WorldStageView extends StatelessWidget {
   /// Supplies Rive files for World Actors.
   final RiveActorPort riveActors;
 
+  /// Optional seeded random for the Fire Station's choices.
+  final math.Random? fireStationRandom;
+
   /// Environment Move & Go opens in, kept by the shell for the app session.
   final MoveAndGoEnvironment moveAndGoEnvironment;
 
@@ -63,6 +69,7 @@ class WorldStageView extends StatelessWidget {
               parentSettings: parentSettings,
               audio: audio,
               riveActors: riveActors,
+              fireStationRandom: fireStationRandom,
               moveAndGoEnvironment: moveAndGoEnvironment,
               onMoveAndGoEnvironmentChanged: onMoveAndGoEnvironmentChanged,
             ),
@@ -90,6 +97,7 @@ class WorldStageRouter extends StatelessWidget {
     required this.parentSettings,
     required this.audio,
     this.riveActors = const NoRiveActorPort(),
+    this.fireStationRandom,
     this.moveAndGoEnvironment = MoveAndGoEnvironment.cityStreet,
     this.onMoveAndGoEnvironmentChanged,
   });
@@ -109,6 +117,9 @@ class WorldStageRouter extends StatelessWidget {
   /// Supplies Rive files for World Actors.
   final RiveActorPort riveActors;
 
+  /// Optional seeded random for the Fire Station's choices.
+  final math.Random? fireStationRandom;
+
   /// Environment Move & Go opens in.
   final MoveAndGoEnvironment moveAndGoEnvironment;
 
@@ -125,6 +136,7 @@ class WorldStageRouter extends StatelessWidget {
         parentSettings: parentSettings,
         audio: audio,
         riveActors: riveActors,
+        random: fireStationRandom,
       ),
       WorldId.digSite => DigSiteStage(
         key: const ValueKey(WorldId.digSite),

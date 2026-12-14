@@ -29,12 +29,44 @@ A primary interactive object inside a World (such as a fire truck, excavator, du
 _Avoid_: Sprite, entity, widget, character.
 
 **Actor**:
-Any animated figure that can have a Rive slot: the World Toys plus the Move & Go runner.
+Any animated figure that can have a Rive slot: the World Toys, the Rescuees and the Move & Go runner.
 _Avoid_: Character, sprite, hero.
 
 **Hotspot**:
-An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
-_Avoid_: Trigger, zone, button, prop.
+An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with. A Hotspot may be stationary or moving (such as a passing car or a drifting cloud).
+_Avoid_: Trigger, zone, button, prop, ambient mover.
+
+**Job**:
+A sequence in which a Toy travels to a target in its World and does something there (such as a fire truck raising its ladder at a tree, or an excavator digging at a pile).
+_Avoid_: Task, quest, mission.
+
+**Rescue**:
+A Job in the Fire Station World in which the fire truck is dispatched from the station, travels to a Rescue Site, helps something in trouble there (such as a cat stuck in a tree or a fire), and returns to the station. A Rescue always completes, with no fail state.
+_Avoid_: Mission, emergency, level, callout.
+
+**Dispatch**:
+The start of a Rescue: the station alarm rings and shows a picture of what needs help, then the child sends the fire truck out.
+_Avoid_: Callout, alert, launch.
+
+**Road Stop**:
+A Hotspot on the road during a Rescue that blocks the fire truck on its way to the Rescue Site until the child taps it (such as a car in the way, a red light, or a dog). A Road Stop never clears by itself.
+_Avoid_: Obstacle, checkpoint, gate, roadblock.
+
+**Rescue Site**:
+The place a Rescue travels to, where the child does the helping (such as spraying water or raising the ladder).
+_Avoid_: Scene, level, emergency, location.
+
+**Station Time**:
+The calm play at the fire station between Rescues, before the next Dispatch.
+_Avoid_: Idle, lull, quiet stretch, downtime.
+
+**Rescuee**:
+The Actor a Rescue saves (such as the bear cub at the house fire or the kitten in the tree). It waits at the Rescue Site, cheers once helped, rides home in the fire truck, and waves goodbye and walks home at the station.
+_Avoid_: Character, victim, pet, passenger.
+
+**Need bubble**:
+The picture bubble that shows, without words, what needs help on a Rescue. It appears over the station at Dispatch and again over the Rescue Site, and it pops when the job there is done.
+_Avoid_: Speech bubble, hint, prompt, icon.
 
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.

@@ -12,6 +12,15 @@ class _FixedClock implements Clock {
   DateTime now() => DateTime(2026, 12, 7, 18);
 }
 
+class _AdvancingClock implements Clock {
+  DateTime _now = DateTime(2026, 12, 7, 18);
+
+  void advance(Duration delta) => _now = _now.add(delta);
+
+  @override
+  DateTime now() => _now;
+}
+
 void main() {
   testWidgets('Ambient Soundscapes switch sits between Quiet Mode and Wind-Down and toggles the setting', (
     tester,
@@ -184,4 +193,65 @@ void main() {
       );
     },
   );
+
+  Future<ParentSettingsController> pumpOverlay(
+    WidgetTester tester,
+    Clock clock,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(settings: store, clock: clock);
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          onClose: () {},
+        ),
+      ),
+    );
+    return settings;
+  }
+
+  testWidgets(
+    'while a timed Wind-Down waits, Sleep Now shows beside Wake Up and sends the World to night at once',
+    (tester) async {
+      final clock = _AdvancingClock();
+      final settings = await pumpOverlay(tester, clock);
+      settings.startWindDown(const Duration(minutes: 10));
+      clock.advance(const Duration(minutes: 10));
+      settings.tick();
+      await tester.pump();
+      expect(settings.windDownActive, isTrue);
+      expect(settings.windDownTriggeredImmediately, isFalse);
+
+      expect(find.text('Wake Up'), findsOneWidget);
+      final sleepNow = find.text('Sleep Now');
+      expect(sleepNow, findsOneWidget);
+
+      await tester.ensureVisible(sleepNow);
+      await tester.tap(sleepNow);
+      await tester.pump();
+
+      expect(settings.windDownTriggeredImmediately, isTrue);
+      expect(find.text('Wake Up'), findsOneWidget);
+      expect(find.text('Sleep Now'), findsNothing);
+    },
+  );
+
+  testWidgets('after Sleep Now, only Wake Up shows', (tester) async {
+    final settings = await pumpOverlay(tester, _FixedClock());
+
+    await tester.ensureVisible(find.text('Sleep Now'));
+    await tester.tap(find.text('Sleep Now'));
+    await tester.pump();
+
+    expect(settings.windDownTriggeredImmediately, isTrue);
+    expect(find.text('Wake Up'), findsOneWidget);
+    expect(find.text('Sleep Now'), findsNothing);
+  });
 }

@@ -630,17 +630,27 @@ ParticleSystemComponent createBurstParticles({
   );
 }
 
+/// How opaque Quiet Mode celebration sparkles and hearts are, matching the
+/// Shape Sorter's Quiet Mode factor.
+const double quietModeCelebrationOpacity = 0.55;
+
 /// The celebration's floating paper stars that drift up and fade out.
 class FloatingStarParticles extends ParticleSystemComponent {
-  /// Creates a floating-star system rendering [particle] at [position].
-  FloatingStarParticles({super.particle, super.position});
+  /// Creates a floating-star system rendering [particle] at [position], with
+  /// its stars drawn at [opacity].
+  FloatingStarParticles({super.particle, super.position, this.opacity = 1});
+
+  /// How opaque the stars are at their brightest, from 0 to 1.
+  final double opacity;
 }
 
-/// Creates [count] paper stars that drift up and fade out from [origin].
+/// Creates [count] paper stars that drift up and fade out from [origin], at
+/// most [opacity] opaque.
 FloatingStarParticles createFloatingStarParticles({
   required Offset origin,
   int count = 7,
   double lifespan = 1.8,
+  double opacity = 1,
   math.Random? random,
 }) {
   const colors = [Color(0xFFFFF3C4), Color(0xFFFFE08A), Color(0xFFFFC9A8)];
@@ -649,6 +659,7 @@ FloatingStarParticles createFloatingStarParticles({
 
   return FloatingStarParticles(
     position: Vector2(origin.dx, origin.dy),
+    opacity: opacity,
     particle: Particle.generate(
       count: count,
       lifespan: lifespan,
@@ -670,7 +681,8 @@ FloatingStarParticles createFloatingStarParticles({
             final alpha = progress < fadeInShare
                 ? progress / fadeInShare
                 : (1 - progress) / (1 - fadeInShare);
-            paint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
+            final faded = alpha.clamp(0.0, 1.0) * opacity;
+            paint.color = color.withValues(alpha: faded);
             canvas.save();
             canvas.rotate(spin * progress);
             canvas.drawPath(starPath, paint);

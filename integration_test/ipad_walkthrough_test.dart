@@ -141,38 +141,27 @@ void main() {
       final fireGame = tester
           .widget<GameWidget<FireStationGame>>(fireGameFinder)
           .game!;
-      expect(fireGame.controller.activeFires.length, inInclusiveRange(2, 3));
-
-      final firstFire = fireGame.controller.activeFires.first;
+      final cloud = fireGame.controller.hotspots.first;
       await tester.tapAt(
-        _toScreen(tester, fireGame, fireGameFinder, firstFire.position),
+        _toScreen(tester, fireGame, fireGameFinder, cloud.position),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(fireGame.controller.isSlotActive(firstFire.slotIndex), isFalse);
-      expect(fireGame.controller.waveExtinguishedCount, equals(1));
+      expect(cloud.isReacting, isTrue);
 
-      if (fireGame.controller.activeFires.isNotEmpty) {
-        final nextFire = fireGame.controller.activeFires.first;
-        final nozzleScreen = _toScreen(
-          tester,
-          fireGame,
-          fireGameFinder,
-          fireGame.controller.nozzlePosition,
-        );
-        final nextFireScreen = _toScreen(
-          tester,
-          fireGame,
-          fireGameFinder,
-          nextFire.position,
-        );
-        final sprayDrag = await tester.startGesture(nozzleScreen);
-        await tester.pump(const Duration(milliseconds: 20));
-        await sprayDrag.moveTo(nextFireScreen);
-        await tester.pump(const Duration(milliseconds: 60));
-        await sprayDrag.up();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(fireGame.controller.isSlotActive(nextFire.slotIndex), isFalse);
-      }
+      final nozzleScreen = _toScreen(
+        tester,
+        fireGame,
+        fireGameFinder,
+        fireGame.controller.nozzlePosition,
+      );
+      final sprayDrag = await tester.startGesture(nozzleScreen);
+      await tester.pump(const Duration(milliseconds: 20));
+      await sprayDrag.moveBy(const Offset(-200, -150));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(fireGame.controller.streamTarget, isNotNull);
+      await sprayDrag.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fireGame.controller.streamTarget, isNull);
 
       // Confirm accidental single tap on Home arms without exiting, and a
       // second tap returns cleanly to the Home Hub.
