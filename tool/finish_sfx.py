@@ -9,7 +9,7 @@ The input must already be mono 16-bit 22050 Hz, which macOS converts with:
   afconvert -f WAVE -d LEI16@22050 -c 1 raw.wav mono.wav
 
 Usage:
-  tool/finish_sfx.py MONO.wav REFERENCE.wav OUT.wav [--pitch RATIO]
+  tool/finish_sfx.py MONO.wav REFERENCE.wav OUT.wav [--pitch RATIO] [--fade-out SECONDS]
 
 Model-generated cues, made on this Mac with mlx-audio 0.6.10 and
 `mlx-community/stable-audio-3-small-sfx` (Stability AI Community License):
@@ -51,6 +51,15 @@ git show ffd3df4:assets/audio/<file>.
 
 The voices turn digital on very high pitches and stretched vowels ("wheee",
 "yaaay"), so keep lines short and in a normal speaking range.
+
+Recorded cues, cut from CC0 (public domain) recordings on freesound.org,
+converted to mono 22050 Hz, then finished here:
+
+  fire_crackle  2.0 s from 3.0 s into "Roaring House Fire Wall Fall In.wav"
+                by 7778 (https://freesound.org/people/7778/sounds/196619/,
+                from the site's HQ MP3 preview, about 190 kbps), --fade-out 0.5,
+                reference: the synthesized fire_crackle it
+                replaced (git show 6e8f832:assets/audio/fire_crackle.wav)
 
 For one caption, different seeds mostly move the second bark later, so vary
 the caption to get a different sound.
@@ -119,9 +128,9 @@ def pitch_up(x: list[float], ratio: float) -> list[float]:
     return out
 
 
-def fade(x: list[float]) -> list[float]:
+def fade(x: list[float], fade_out_s: float = FADE_OUT_S) -> list[float]:
     fade_in = int(FADE_IN_S * RATE)
-    fade_out = min(int(FADE_OUT_S * RATE), len(x) // 4)
+    fade_out = min(int(fade_out_s * RATE), len(x) // 4)
     for i in range(fade_in):
         x[i] *= i / fade_in
     for i in range(fade_out):
@@ -155,6 +164,7 @@ def main() -> int:
     parser.add_argument("reference")
     parser.add_argument("out")
     parser.add_argument("--pitch", type=float, default=1.0)
+    parser.add_argument("--fade-out", type=float, default=FADE_OUT_S)
     args = parser.parse_args()
 
     x = trim(read(args.mono))
@@ -163,7 +173,7 @@ def main() -> int:
     if args.pitch != 1.0:
         x = pitch_up(x, args.pitch)
     target = active_rms(read(args.reference))
-    x = match_loudness(fade(x), target)
+    x = match_loudness(fade(x, args.fade_out), target)
     write(args.out, x)
     print(
         f"{args.out}: {len(x) / RATE:.2f}s peak {max(abs(v) for v in x):.2f} "

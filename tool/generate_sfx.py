@@ -9,8 +9,9 @@ reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
-the 44.1 kHz `activity_*` cues and the cues made with Stable Audio 3 and
-finished by `tool/finish_sfx.py` (listed there) are never generated here.
+the 44.1 kHz `activity_*` cues, and the cues made with Stable Audio 3,
+voice-tts or from CC0 recordings and finished by `tool/finish_sfx.py` (listed
+there) are never generated here.
 
 Usage:
   tool/generate_sfx.py [--out DIR] [CUE ...]   (default: every cue, assets/audio)
@@ -349,17 +350,6 @@ def cue_station_alarm_bell(rng):
     return out
 
 
-def cue_fire_crackle(rng):
-    seconds = 0.7
-    bed = shape(bandpass(noise(rng, seconds), 200, 900), swell(int(seconds * RATE), 0.08, 0.4))
-    out = [v * 0.35 for v in bed]
-    for _ in range(18):
-        start = rng.uniform(0.0, seconds - 0.03)
-        snap = shape(highpass(noise(rng, 0.02), 1200), swell(int(0.02 * RATE), 0.0005, 0.004))
-        add(out, snap, start, rng.uniform(0.5, 1.0))
-    return out
-
-
 def cue_light_change_ding(rng):
     out = silence(0.7)
     add(out, tone(1175, 0.7, CELESTA, tau=0.2))
@@ -502,7 +492,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "dump_truck_load": (cue_dump_truck_load, 6174, 0.249),
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
-    "fire_crackle": (cue_fire_crackle, 15435, 0.120),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
     "fire_truck_horn": (cue_fire_truck_horn, 11025, 0.240),
     "fire_truck_ladder": (cue_fire_truck_ladder, 13671, 0.180),
@@ -535,7 +524,6 @@ WARMTH = {
     "cat_meow": 2600,
     "cloud_puff": 1800,
     "dump_truck_load": 1500,
-    "fire_crackle": 2200,
     "excavator_scoop": 2000,
     "hydrant_splash": 1800,
     "water_spray": 2000,
