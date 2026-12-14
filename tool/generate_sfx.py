@@ -9,7 +9,9 @@ reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
-and the 44.1 kHz `activity_*` cues are never generated here.
+the 44.1 kHz `activity_*` cues and the two dog barks (`dog_bark`,
+`road_dog_bark`, made with Stable Audio 3 and finished by
+`tool/finish_sfx.py`) are never generated here.
 
 Usage:
   tool/generate_sfx.py [--out DIR] [CUE ...]   (default: every cue, assets/audio)
@@ -359,40 +361,6 @@ def cue_fire_crackle(rng):
     return out
 
 
-def cue_dog_bark(rng):
-    def bark(seconds):
-        def f0(u):
-            return 330 + 160 * math.sin(math.pi * min(1.0, u * 2.2)) - 120 * u
-
-        def formants(u):
-            return 700 + 200 * math.sin(math.pi * u), 1400 + 300 * math.sin(math.pi * u)
-
-        voice = formant_voice(seconds, f0, formants, 0.4, rng, q=5.0)
-        return shape(voice, swell(len(voice), 0.01, 0.06))
-
-    out = silence(0.5)
-    add(out, bark(0.16))
-    add(out, bark(0.14), 0.22, 0.85)
-    return out
-
-
-def pitch_up(x: Signal, ratio: float) -> Signal:
-    """Plays `x` back `ratio` times faster, raising its pitch."""
-    count = int(len(x) / ratio)
-    out = []
-    for i in range(count):
-        pos = i * ratio
-        j = int(pos)
-        frac = pos - j
-        nxt = x[j + 1] if j + 1 < len(x) else 0.0
-        out.append(x[j] * (1 - frac) + nxt * frac)
-    return out
-
-
-def cue_road_dog_bark(rng):
-    return pitch_up(cue_dog_bark(random.Random("playbox-sfx-dog_bark")), 1.35)
-
-
 def cue_car_horn(rng):
     out = silence(0.4)
     for start in (0.0, 0.18):
@@ -575,7 +543,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
     "dig_site_entry": (cue_dig_site_entry, 12347, 0.280),
-    "dog_bark": (cue_dog_bark, 11025, 0.200),
     "dump_truck_load": (cue_dump_truck_load, 6174, 0.249),
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
@@ -591,7 +558,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
     "rainbow_ring_chime": (cue_rainbow_ring_chime, 14112, 0.214),
     "rescuee_cheer": (cue_rescuee_cheer, 22050, 0.190),
-    "road_dog_bark": (cue_road_dog_bark, 8166, 0.200),
     "shape_bounce_back": (cue_shape_bounce_back, 6174, 0.167),
     "shape_hint_pop": (cue_shape_hint_pop, 3969, 0.177),
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
@@ -614,10 +580,8 @@ WARMTH = {
     "bear_cub_voice": 2600,
     "cat_meow": 2600,
     "cloud_puff": 1800,
-    "dog_bark": 2400,
     "dump_truck_load": 1500,
     "fire_crackle": 2200,
-    "road_dog_bark": 3200,
     "excavator_scoop": 2000,
     "hydrant_splash": 1800,
     "water_spray": 2000,
