@@ -154,7 +154,9 @@ abstract class _ImageStrip extends FireStationParallaxLayer
     final height = strip.srcSize.y;
     final top = FireStationController.roadBand.top - height;
     final paint = nightTintPaint(night, spriteNightTint, opacity: opacity);
-    for (var left = -(shift % width); left < size.x; left += width) {
+    // Whole-pixel tile edges, so no antialiased hairline shows between tiles.
+    final firstLeft = (-(shift % width)).roundToDouble();
+    for (var left = firstLeft; left < size.x; left += width) {
       strip.render(
         canvas,
         position: Vector2(left, top),
