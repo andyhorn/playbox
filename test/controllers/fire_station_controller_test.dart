@@ -1018,12 +1018,20 @@ void main() {
       final flames = controller.houseFlames.map((f) => f.position).toList();
 
       for (final flame in flames.take(2)) {
-        sprayFor(controllerAndClock(subject), flame, const Duration(milliseconds: 1600));
+        sprayFor(
+          controllerAndClock(subject),
+          flame,
+          const Duration(milliseconds: 1600),
+        );
       }
       expect(controller.needBubble, isNotNull);
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
 
-      sprayFor(controllerAndClock(subject), flames.last, const Duration(milliseconds: 1600));
+      sprayFor(
+        controllerAndClock(subject),
+        flames.last,
+        const Duration(milliseconds: 1600),
+      );
 
       expect(controller.needBubble, isNull);
       final pop = effects.singleWhere(
@@ -1283,23 +1291,20 @@ void main() {
       );
     }
 
-    test(
-      'a cleared car pulls aside along the asphalt, short of the road\'s near edge',
-      () {
-        final cleared = roadStopArt(
-          RoadStopKind.car,
-          FireStationController.siteTruckPosition.dx,
-        ).shift(roadStopCarPullAside);
+    test('a cleared car pulls aside along the asphalt, short of the road\'s near edge', () {
+      final cleared = roadStopArt(
+        RoadStopKind.car,
+        FireStationController.siteTruckPosition.dx,
+      ).shift(roadStopCarPullAside);
 
-        expectOnAsphalt(cleared.bottom, 'the pulled-aside car');
-        expect(
-          cleared.bottom,
-          lessThanOrEqualTo(
-            FireStationController.roadAsphalt.bottom - asphaltMargin,
-          ),
-        );
-      },
-    );
+      expectOnAsphalt(cleared.bottom, 'the pulled-aside car');
+      expect(
+        cleared.bottom,
+        lessThanOrEqualTo(
+          FireStationController.roadAsphalt.bottom - asphaltMargin,
+        ),
+      );
+    });
   });
 
   group('Station Time play', () {
@@ -1794,7 +1799,11 @@ void main() {
       }
       expect(controller.rescuePhase, equals(RescuePhase.rescueSite));
       for (final flame in controller.houseFlames.map((f) => f.position)) {
-        sprayFor(controllerAndClock(subject), flame, const Duration(milliseconds: 1600));
+        sprayFor(
+          controllerAndClock(subject),
+          flame,
+          const Duration(milliseconds: 1600),
+        );
       }
       expect(controller.rescuePhase, equals(RescuePhase.returnHome));
       expect(controller.isSleeping, isFalse);
@@ -2479,7 +2488,7 @@ void main() {
       );
       expect(
         subject.audio.played.map((e) => (e.cue, e.intensity)),
-        contains((SoundCue.rescueeCheer, SoundIntensity.standard)),
+        contains((SoundCue.bearCubCheer, SoundIntensity.standard)),
       );
       final hearts = effects.singleWhere(
         (e) => e.type == FireStationEffectType.rescueeHearts,
@@ -2603,7 +2612,7 @@ void main() {
       expect(controller.cameraView.contains(cub.position), isTrue);
       expect(
         subject.audio.played.map((e) => (e.cue, e.intensity)),
-        equals([(SoundCue.bearCubVoice, SoundIntensity.standard)]),
+        equals([(SoundCue.bearCubGoodbye, SoundIntensity.standard)]),
       );
       expect(controller.rescuePhase, equals(RescuePhase.returnHome));
     });
@@ -3038,7 +3047,7 @@ void main() {
       expect(hearts.position, equals(kitten.position));
       expect(
         subject.audio.played.map((e) => e.cue),
-        containsAll([SoundCue.shapeHintPop, SoundCue.rescueeCheer]),
+        containsAll([SoundCue.shapeHintPop, SoundCue.kittenCheer]),
       );
       expect(
         effects.map((e) => e.type),
@@ -3139,7 +3148,10 @@ void main() {
             SoundCue.fireTruckHorn,
             SoundCue.waterSpray,
             SoundCue.celebrationFanfare,
-            SoundCue.rescueeCheer,
+            switch (site) {
+              RescueSiteKind.houseFire => SoundCue.bearCubCheer,
+              RescueSiteKind.catTree => SoundCue.kittenCheer,
+            },
           ]),
         );
       },

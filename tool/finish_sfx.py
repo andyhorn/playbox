@@ -29,6 +29,29 @@ Model-generated cues, made on this Mac with mlx-audio 0.6.10 and
 
 The default 8 steps can sound buzzy; 24 steps sounded clearly better.
 
+Voice-made cues, spoken with the voice-tts skill (`voice speak`, Qwen3-TTS on
+this Mac) at --temperature 0.3 in voices designed with `voice design` and kept
+in ~/Voices/, then finished here. References are the cues they replaced, from
+git show ffd3df4:assets/audio/<file>.
+
+  bear_cub_voice    bear_cub, "Help! Help!", reference bear_cub_voice.wav
+  bear_cub_goodbye  bear_cub, "Bye-bye!", reference bear_cub_voice.wav
+  bear_cub_cheer    bear_cub, "Yay!", reference rescuee_cheer.wav
+  kitten_cheer      small_creature_v2, "Yay!", reference rescuee_cheer.wav
+
+  bear_cub: "A tiny, cheerful cartoon bear cub character for a toddler's
+  picture-book app. Very young, small and high, soft and a little husky,
+  warm, giggly and sweet. Clearly a cute little animal character, not a human
+  child. Clean studio recording."
+  small_creature_v2: "A small, gentle, generic little creature character for a
+  toddler's picture-book app, like a little woodland animal or kitten. Light,
+  bright and friendly, a little higher than a child but not squeaky, natural
+  and warm. Not a human child and not a specific animal. Clean studio
+  recording."
+
+The voices turn digital on very high pitches and stretched vowels ("wheee",
+"yaaay"), so keep lines short and in a normal speaking range.
+
 For one caption, different seeds mostly move the second bark later, so vary
 the caption to get a different sound.
 """
@@ -113,8 +136,8 @@ def match_loudness(x: list[float], target: float) -> list[float]:
     def limited(gain: float) -> list[float]:
         return [PEAK * math.tanh(gain * v / PEAK) for v in x]
 
-    low = PEAK / max(abs(v) for v in x)
-    high = low * MAX_DRIVE
+    low = 0.0
+    high = PEAK / max(abs(v) for v in x) * MAX_DRIVE
     if active_rms(limited(high)) <= target:
         return limited(high)
     for _ in range(24):

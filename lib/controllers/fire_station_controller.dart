@@ -462,6 +462,16 @@ class FireStationController extends ChangeNotifier {
     RescueSiteKind.catTree => catTreeLadderFootRescueePosition,
   };
 
+  SoundCue _goodbyeCueFor(RescueeKind kind) => switch (kind) {
+    RescueeKind.bearCub => SoundCue.bearCubGoodbye,
+    RescueeKind.kitten => SoundCue.catMeow,
+  };
+
+  SoundCue _cheerCueFor(RescueeKind kind) => switch (kind) {
+    RescueeKind.bearCub => SoundCue.bearCubCheer,
+    RescueeKind.kitten => SoundCue.kittenCheer,
+  };
+
   RescueeKind _rescueeKindFor(RescueSiteKind site) => switch (site) {
     RescueSiteKind.houseFire => RescueeKind.bearCub,
     RescueSiteKind.catTree => RescueeKind.kitten,
@@ -979,8 +989,9 @@ class FireStationController extends ChangeNotifier {
     _emit(FireStationEffectType.needBubblePop, bubble.position);
     _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
     _startReturnStep(_ReturnStep.cheer);
-    _audio.play(SoundCue.rescueeCheer, intensity: SoundIntensity.standard);
-    _emit(FireStationEffectType.rescueeHearts, rescuee!.position);
+    final cheerer = rescuee!;
+    _audio.play(_cheerCueFor(cheerer.kind), intensity: SoundIntensity.standard);
+    _emit(FireStationEffectType.rescueeHearts, cheerer.position);
   }
 
   void _startReturnStep(_ReturnStep step) {
@@ -1039,7 +1050,7 @@ class FireStationController extends ChangeNotifier {
   void _startGoodbye() {
     _startReturnStep(_ReturnStep.wave);
     _audio.play(
-      _rescueeVoiceFor(_rescueeKindFor(_activeSite!)),
+      _goodbyeCueFor(_rescueeKindFor(_activeSite!)),
       intensity: SoundIntensity.standard,
     );
   }

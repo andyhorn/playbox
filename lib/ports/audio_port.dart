@@ -69,12 +69,18 @@ enum SoundCue {
   /// A friendly dog bark, for the station dog and the road dog.
   dogBark,
 
-  /// The bear cub's happy voice, as it calls from the window and says
-  /// goodbye.
+  /// The bear cub calling for help from the window.
   bearCubVoice,
 
-  /// A rescuee's cheer.
-  rescueeCheer,
+  /// The bear cub's cheer once it is rescued.
+  bearCubCheer,
+
+  /// The bear cub saying goodbye as it waves at the station.
+  bearCubGoodbye,
+
+  /// The kitten's cheer once it is rescued.
+  kittenCheer,
+
   /// The soft tap of the station bell, swung by a tap.
   stationBellTap,
 
