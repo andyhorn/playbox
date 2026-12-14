@@ -483,7 +483,7 @@ A single cozy painted storybook town cottage shopfront facing forward, with a wa
 
 ## #56: Fire Station Rescue art pass
 
-Generated 2026-12-12 to 2026-12-13 with `agy`, one call per image, each approved by the user before it went into `assets/images/`. The sky reuses `airplane_sky_backdrop.png` (user decision, no call). One extra `agy` attempt for the dog failed with HTTP 503 "No capacity available" and made no image.
+Generated 2026-12-12 to 2026-12-13 with `agy`, one call per image, each approved by the user before it went into `assets/images/`, except the far skyline strip: it was committed locally (ecac999) before the user saw it, then approved on 2026-12-13. Its commit subject says "approved" for that reason. The sky reuses `airplane_sky_backdrop.png` (user decision, no call). One extra `agy` attempt for the dog failed with HTTP 503 "No capacity available" and made no image.
 
 Processing: `python3 tool/process_storybook_assets.py sprite <raw> <out> --width <w> --height <h>`, then `magick <out> -trim +repage`. Extra steps:
 

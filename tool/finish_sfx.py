@@ -56,10 +56,11 @@ Recorded cues, cut from CC0 (public domain) recordings on freesound.org,
 converted to mono 22050 Hz, then finished here:
 
   fire_crackle  2.0 s from 3.0 s into "Roaring House Fire Wall Fall In.wav"
-                by 7778 (https://freesound.org/people/7778/sounds/196619/,
-                from the site's HQ MP3 preview, about 190 kbps), --fade-out 0.5,
-                reference: the synthesized fire_crackle it
-                replaced (git show 6e8f832:assets/audio/fire_crackle.wav)
+                by 7778 (https://freesound.org/people/7778/sounds/196619/),
+                from the site's HQ MP3 preview (afinfo: 191515 bits per
+                second), --fade-out 0.5, reference: the synthesized
+                fire_crackle it replaced
+                (git show 6e8f832:assets/audio/fire_crackle.wav)
 
 For one caption, different seeds mostly move the second bark later, so vary
 the caption to get a different sound.
