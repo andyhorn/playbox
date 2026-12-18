@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_alarm_controller.dart';
 import 'package:playbox/controllers/fire_alarm_tuning.dart';
-import 'package:playbox/controllers/fire_station_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -98,7 +97,7 @@ _Subject _createSubject({
 _Subject _startedSubject({
   required int size,
   bool bigFire = false,
-  FireAlarmScene scene = FireAlarmScene.yard,
+  FireAlarmScene scene = FireAlarmScene.cottage,
   int seed = 1,
   bool Function(FireAlarmController controller)? accept,
 }) {
@@ -202,11 +201,11 @@ void main() {
       final controller = subject.controller;
       final before = controller.activeFires.toList();
 
-      controller.startAlarm(size: 6, bigFire: true, scene: FireAlarmScene.shop);
+      controller.startAlarm(size: 6, bigFire: true, scene: FireAlarmScene.barn);
 
       expect(controller.alarmSize, 4);
       expect(controller.alarmHasBig, isFalse);
-      expect(controller.scene, FireAlarmScene.yard);
+      expect(controller.scene, FireAlarmScene.cottage);
       expect(controller.activeFires, before);
     });
 
@@ -604,7 +603,7 @@ void main() {
         controller.startAlarm(
           size: 3,
           bigFire: false,
-          scene: FireAlarmScene.yard,
+          scene: FireAlarmScene.cottage,
         );
         _playUntilAlarmsCompleted(subject, alarm);
       }
@@ -682,7 +681,7 @@ void main() {
       controller.startAlarm(
         size: 3,
         bigFire: false,
-        scene: FireAlarmScene.yard,
+        scene: FireAlarmScene.cottage,
       );
       expect(controller.isAlarmActive, isFalse);
 
@@ -690,7 +689,7 @@ void main() {
       controller.startAlarm(
         size: 3,
         bigFire: false,
-        scene: FireAlarmScene.yard,
+        scene: FireAlarmScene.cottage,
       );
       expect(controller.isAlarmActive, isTrue);
       expect(controller.activeFires, isNotEmpty);
@@ -720,7 +719,7 @@ void main() {
       controller.startAlarm(
         size: 6,
         bigFire: false,
-        scene: FireAlarmScene.yard,
+        scene: FireAlarmScene.cottage,
       );
       final sprays = subject.audio.of(SoundCue.waterSpray).length;
       controller.handlePointerMove(900, const Offset(900, 900));
@@ -757,7 +756,7 @@ void main() {
       subject.controller.startAlarm(
         size: 3,
         bigFire: false,
-        scene: FireAlarmScene.yard,
+        scene: FireAlarmScene.cottage,
       );
 
       _playUntilAlarmsCompleted(subject, 1);
@@ -777,7 +776,7 @@ void main() {
       subject.controller.startAlarm(
         size: 3,
         bigFire: false,
-        scene: FireAlarmScene.yard,
+        scene: FireAlarmScene.cottage,
       );
 
       _playUntilAlarmsCompleted(subject, 1);
@@ -799,9 +798,10 @@ void main() {
     });
   });
 
-  test('placeholder scenes use the old Fire Station slots', () {
+  test('placeholder scenes copy the cottage anchors', () {
+    final cottage = fireAlarmSceneDefinitions[FireAlarmScene.cottage]!;
     for (final definition in fireAlarmSceneDefinitions.values) {
-      expect(definition.anchors, FireStationController.scenicFireSlots);
+      expect(definition.anchors, cottage.anchors);
     }
   });
 }

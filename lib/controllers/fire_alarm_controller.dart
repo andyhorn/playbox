@@ -167,8 +167,8 @@ class FireAlarmController extends ChangeNotifier {
   final Set<int> _truckOriginPointers = {};
 
   FireAlarmSceneDefinition _sceneDefinition =
-      fireAlarmSceneDefinitions[FireAlarmScene.yard]!;
-  FireAlarmScene _scene = FireAlarmScene.yard;
+      fireAlarmSceneDefinitions[FireAlarmScene.cottage]!;
+  FireAlarmScene _scene = FireAlarmScene.cottage;
   bool _alarmActive = false;
   int _alarmSize = 0;
   int _spawnedCount = 0;

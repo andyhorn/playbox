@@ -37,40 +37,49 @@ enum FireSeverity {
 
 /// Where things sit on the town map, in the 1366x1024 stage.
 ///
-/// Injectable so the painted map can move the station, spots and roads.
+/// Injectable so the painted map can move the station, spots and routes.
 class FireMapLayout {
   /// Creates a layout; [routes] holds one road route per entry of [pinSpots].
   const FireMapLayout({
     required this.stationPosition,
     required this.pinSpots,
     required this.routes,
-    required this.roads,
   });
 
-  /// The placeholder map the prototype was played on.
+  /// The painted town map, measured from `fire_station_map.png`.
   static const FireMapLayout standard = FireMapLayout(
-    stationPosition: Offset(240, 860),
+    stationPosition: Offset(240, 835),
     pinSpots: [
-      Offset(240, 540),
-      Offset(700, 540),
-      Offset(1100, 540),
-      Offset(700, 200),
-      Offset(1100, 200),
+      Offset(300, 320),
+      Offset(700, 320),
+      Offset(1050, 330),
+      Offset(700, 670),
+      Offset(1040, 670),
     ],
     routes: [
-      [Offset(240, 860), Offset(240, 540)],
-      [Offset(240, 860), Offset(240, 540), Offset(700, 540)],
-      [Offset(240, 860), Offset(1100, 860), Offset(1100, 540)],
-      [Offset(240, 860), Offset(240, 540), Offset(700, 540), Offset(700, 200)],
-      [Offset(240, 860), Offset(1100, 860), Offset(1100, 200)],
-    ],
-    roads: [
-      (Offset(240, 860), Offset(1100, 860)),
-      (Offset(240, 860), Offset(240, 540)),
-      (Offset(240, 540), Offset(1100, 540)),
-      (Offset(700, 540), Offset(700, 200)),
-      (Offset(700, 200), Offset(1100, 200)),
-      (Offset(1100, 860), Offset(1100, 200)),
+      [
+        Offset(240, 835),
+        Offset(440, 850),
+        Offset(500, 850),
+        Offset(500, 515),
+        Offset(300, 512),
+      ],
+      [
+        Offset(240, 835),
+        Offset(440, 850),
+        Offset(500, 850),
+        Offset(500, 515),
+        Offset(700, 512),
+      ],
+      [
+        Offset(240, 835),
+        Offset(440, 850),
+        Offset(870, 848),
+        Offset(870, 515),
+        Offset(1050, 512),
+      ],
+      [Offset(240, 835), Offset(440, 850), Offset(700, 848)],
+      [Offset(240, 835), Offset(440, 850), Offset(1040, 848)],
     ],
   );
 
@@ -83,9 +92,6 @@ class FireMapLayout {
   /// Road waypoints the truck follows from the station to each pin spot, one
   /// route per entry of [pinSpots] in the same order.
   final List<List<Offset>> routes;
-
-  /// Straight road pieces to draw on the map.
-  final List<(Offset, Offset)> roads;
 }
 
 /// A fire marked on the map at one of the layout's pin spots.

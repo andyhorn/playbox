@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/fire_alarm_controller.dart';
@@ -248,7 +249,7 @@ void main() {
       expect(after, before);
     });
 
-    test('an injected layout moves the pins and the road', () {
+    test('an injected layout moves the pins and the routes', () {
       const layout = FireMapLayout(
         stationPosition: Offset(100, 900),
         pinSpots: [
@@ -263,7 +264,6 @@ void main() {
           [Offset(100, 900), Offset(900, 300)],
           [Offset(100, 900), Offset(1200, 300)],
         ],
-        roads: [(Offset(100, 900), Offset(1200, 300))],
       );
       final subject = _createSubject(layout: layout);
       final flow = subject.flow;
@@ -278,13 +278,28 @@ void main() {
       expect(flow.truckMapPosition, isNot(layout.stationPosition));
     });
 
-    test('the standard layout has one route per spot, station to spot', () {
+    test('the standard layout has one route per spot, station to beside the spot', () {
       const layout = FireMapLayout.standard;
 
       expect(layout.routes, hasLength(layout.pinSpots.length));
       for (var i = 0; i < layout.routes.length; i++) {
         expect(layout.routes[i].first, layout.stationPosition);
-        expect(layout.routes[i].last, layout.pinSpots[i]);
+        expect(
+          (layout.routes[i].last - layout.pinSpots[i]).distance,
+          lessThan(250),
+        );
+      }
+    });
+  });
+
+  group('standard layout', () {
+    test('pin spots stay clear of the Home and Parent Gate corners', () {
+      const home = Rect.fromLTWH(0, 0, 108, 108);
+      const gate = Rect.fromLTWH(1366 - 108, 0, 108, 108);
+
+      for (final spot in FireMapLayout.standard.pinSpots) {
+        expect(home.contains(spot), isFalse, reason: '$spot');
+        expect(gate.contains(spot), isFalse, reason: '$spot');
       }
     });
   });
