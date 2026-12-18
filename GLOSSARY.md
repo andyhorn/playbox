@@ -36,6 +36,14 @@ _Avoid_: Character, sprite, hero.
 An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
 _Avoid_: Trigger, zone, button, prop.
 
+**Load**:
+One cycle of the Dump Truck's game in the Dig Site: a batch of boulders rolls in, the child breaks each one into the truck, and the full truck drives away.
+_Avoid_: Round, wave, level.
+
+**Alarm**:
+One cycle of the Fire Truck's game in the Fire Station: the child taps a pin on the town map, the Fire Truck drives there, the fires are put out, and the map returns.
+_Avoid_: Round, wave, level, mission.
+
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.
 _Avoid_: Main menu, dashboard, launcher.
