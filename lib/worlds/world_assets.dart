@@ -40,13 +40,6 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
-  /// Filename relative to [imagePrefix] for the painted Fire Station backdrop.
-  static const String fireStationBackdrop = 'fire_station_backdrop.png';
-
-  /// Flutter asset path for the painted Fire Station backdrop.
-  static const String fireStationBackdropAsset =
-      '$imagePrefix$fireStationBackdrop';
-
   /// Filename relative to [imagePrefix] for the painted Fire Station town map.
   static const String fireStationMap = 'fire_station_map.png';
 
@@ -79,30 +72,6 @@ abstract final class WorldAssets {
     fireStationSceneCottage,
     fireStationSceneBakery,
     fireStationSceneBarn,
-  ];
-
-  /// Filename relative to [imagePrefix] for the swaying Fire Station tree layer.
-  static const String fireStationTree = 'fire_station_tree.png';
-
-  /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
-  static const String fireStationCloud1 = 'fire_station_cloud_1.png';
-
-  /// Filename relative to [imagePrefix] for the low Fire Station cloud.
-  static const String fireStationCloud2 = 'fire_station_cloud_2.png';
-
-  /// Filename relative to [imagePrefix] for the wide middle Fire Station cloud.
-  static const String fireStationCloud3 = 'fire_station_cloud_3.png';
-
-  /// Filename relative to [imagePrefix] for the Fire Station cloud by the tree.
-  static const String fireStationCloud4 = 'fire_station_cloud_4.png';
-
-  /// Filenames relative to [imagePrefix] for the four drifting Fire Station
-  /// cloud layers.
-  static const List<String> fireStationClouds = [
-    fireStationCloud1,
-    fireStationCloud2,
-    fireStationCloud3,
-    fireStationCloud4,
   ];
 
   /// Filename relative to [imagePrefix] for the painted Shape Sorter playmat.

@@ -65,7 +65,7 @@ AmbientSwayComponent _swayLayer({
   double? drawWidth,
 }) {
   return AmbientSwayComponent(
-    imageFile: 'fire_station_cloud_1.png',
+    imageFile: 'block_pad.png',
     offset: const Offset(100, 200),
     nightness: () => nightness,
     tint: const Color(0xFF4A5A7A),

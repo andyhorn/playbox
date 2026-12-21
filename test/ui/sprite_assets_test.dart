@@ -136,7 +136,6 @@ void main() {
 
   test('World backdrops match the 1366x1024 virtual stage', () async {
     for (final backdrop in [
-      WorldAssets.fireStationBackdropAsset,
       for (final file in WorldAssets.fireStationAlarmBackdrops)
         WorldAssets.imageAssetPath(file),
       WorldAssets.digSiteBackdropAsset,
