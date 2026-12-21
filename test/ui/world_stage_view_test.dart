@@ -7,8 +7,10 @@ import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
-import 'package:playbox/flame/fire_station_backdrop.dart';
-import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_alarm_backdrops.dart';
+import 'package:playbox/flame/fire_alarm_game.dart';
+import 'package:playbox/flame/fire_alarm_truck_component.dart';
+import 'package:playbox/flame/fire_pin_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -17,7 +19,7 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
-import 'package:playbox/ui/fire_station_stage.dart';
+import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
@@ -82,7 +84,7 @@ class _TestStageShell extends StatelessWidget {
 
 void main() {
   testWidgets(
-    'WorldStageView routes Fire Station directly to FireStationStage with top-left HomeButton',
+    'WorldStageView routes Fire Station directly to FireAlarmStage with top-left HomeButton',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -110,20 +112,24 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(FireStationStage), findsOneWidget);
+      expect(find.byType(FireAlarmStage), findsOneWidget);
       expect(find.byType(DigSiteStage), findsNothing);
 
       final game = tester
-          .widget<GameWidget<FireStationGame>>(
-            find.byType(GameWidget<FireStationGame>),
+          .widget<GameWidget<FireAlarmGame>>(
+            find.byType(GameWidget<FireAlarmGame>),
           )
           .game!;
-      expect(game.world.children.whereType<FireStationBackdrop>(), isNotEmpty);
+      expect(game.world.children.whereType<FireMapBackdrop>(), hasLength(1));
+      expect(game.world.children.whereType<FireSceneBackdrop>(), hasLength(3));
       final truckSlots = game.world.children
-          .whereType<RiveActorSlot<FireTruckComponent>>();
+          .whereType<RiveActorSlot<FireAlarmTruckComponent>>();
       expect(truckSlots, hasLength(1));
-      expect(truckSlots.single.fallback, isA<FireTruckComponent>());
-      expect(game.world.children.whereType<FireSlotComponent>(), hasLength(6));
+      expect(
+        truckSlots.single.fallback,
+        isA<FireAlarmTruckComponent>(),
+      );
+      expect(game.world.children.whereType<FirePinComponent>(), hasLength(3));
 
       final homeButton = find.byType(HomeButton);
       expect(homeButton, findsOneWidget);
@@ -167,7 +173,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byType(FireStationStage), findsOneWidget);
+      expect(find.byType(FireAlarmStage), findsOneWidget);
       expect(find.byType(DigSiteStage), findsNothing);
 
       await tester.pumpWidget(
@@ -181,7 +187,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(FireStationStage), findsNothing);
+      expect(find.byType(FireAlarmStage), findsNothing);
       expect(find.byType(DigSiteStage), findsOneWidget);
 
       final game = tester
@@ -353,7 +359,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final sandboxStages = [
-        (WorldId.fireStation, FireStationStage),
+        (WorldId.fireStation, FireAlarmStage),
         (WorldId.digSite, DigSiteStage),
         (WorldId.airplaneSky, AirplaneSkyStage),
       ];

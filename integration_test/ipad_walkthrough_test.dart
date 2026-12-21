@@ -6,12 +6,13 @@ import 'package:integration_test/integration_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
+import 'package:playbox/controllers/fire_map_flow.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/count_play_game.dart';
 import 'package:playbox/flame/find_activity_game.dart';
-import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -137,27 +138,45 @@ void main() {
       await tester.pump();
       await _pumpFade(tester);
 
-      final fireGameFinder = find.byType(GameWidget<FireStationGame>);
+      final fireGameFinder = find.byType(GameWidget<FireAlarmGame>);
       final fireGame = tester
-          .widget<GameWidget<FireStationGame>>(fireGameFinder)
+          .widget<GameWidget<FireAlarmGame>>(fireGameFinder)
           .game!;
-      expect(fireGame.controller.activeFires.length, inInclusiveRange(2, 3));
+      final fireController = fireGame.flow.controller;
+      expect(fireGame.flow.phase, equals(FireMapPhase.map));
+      expect(fireGame.flow.pins, isNotEmpty);
 
-      final firstFire = fireGame.controller.activeFires.first;
+      final pinScreen = _toScreen(
+        tester,
+        fireGame,
+        fireGameFinder,
+        fireGame.flow.pins.first.position,
+      );
+      await tester.tapAt(pinScreen);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fireGame.flow.phase, equals(FireMapPhase.driving));
+
+      // A tap while driving skips ahead to the Alarm.
+      await tester.tapAt(pinScreen);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fireGame.flow.phase, equals(FireMapPhase.alarm));
+      expect(fireController.activeFires.length, inInclusiveRange(2, 3));
+
+      final firstFire = fireController.activeFires.first;
       await tester.tapAt(
         _toScreen(tester, fireGame, fireGameFinder, firstFire.position),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(fireGame.controller.isSlotActive(firstFire.slotIndex), isFalse);
-      expect(fireGame.controller.waveExtinguishedCount, equals(1));
+      expect(fireController.activeFires, isNot(contains(firstFire)));
+      expect(fireController.alarmExtinguishedCount, equals(1));
 
-      if (fireGame.controller.activeFires.isNotEmpty) {
-        final nextFire = fireGame.controller.activeFires.first;
+      if (fireController.activeFires.isNotEmpty) {
+        final nextFire = fireController.activeFires.first;
         final nozzleScreen = _toScreen(
           tester,
           fireGame,
           fireGameFinder,
-          fireGame.controller.nozzlePosition,
+          fireController.nozzlePosition,
         );
         final nextFireScreen = _toScreen(
           tester,
@@ -171,7 +190,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 60));
         await sprayDrag.up();
         await tester.pump(const Duration(milliseconds: 100));
-        expect(fireGame.controller.isSlotActive(nextFire.slotIndex), isFalse);
+        expect(fireController.activeFires, isNot(contains(nextFire)));
       }
 
       // Confirm accidental single tap on Home arms without exiting, and a

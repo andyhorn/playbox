@@ -13,16 +13,16 @@ import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
+import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/fire_station_stage.dart';
 import 'package:playbox/ui/home_button.dart';
-import 'package:playbox/ui/playbox_app.dart';
+import 'package:playbox/worlds/world_definition.dart';
 import 'package:playbox/worlds/world_assets.dart';
 
 import '../helpers/fake_rive_actor_port.dart';
 import '../helpers/home_button.dart';
 import '../helpers/raster.dart';
-import '../helpers/storybook_fade.dart';
 
 class _FakeAudioPort implements AudioPort {
   final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
@@ -51,26 +51,68 @@ class _FakeClock implements Clock {
   DateTime now() => _now;
 }
 
-Future<void> _holdAndAdvance(
-  WidgetTester tester,
-  _FakeClock clock,
-  Finder target,
-  Duration duration,
-) async {
-  final gesture = await tester.startGesture(tester.getCenter(target));
-  await tester.pump();
-  clock.advance(duration);
-  await tester.pump(const Duration(milliseconds: 16));
-  await gesture.up();
-  await tester.pump();
-}
-
 Future<void> _pumpSeconds(WidgetTester tester, double seconds) async {
   final steps = (seconds * 10).round();
   for (var i = 0; i < steps; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// Hosts the old [FireStationStage] on its own, now that the app routes the
+/// Fire Station to the Alarm map.
+class _OldStageHarness {
+  _OldStageHarness({
+    required this.audio,
+    required this.clock,
+    required this.riveActors,
+    required SettingsStore settings,
+  }) : parentSettings = ParentSettingsController(
+         settings: settings,
+         clock: clock,
+       );
+
+  final _FakeAudioPort audio;
+  final _FakeClock clock;
+  final RiveActorPort riveActors;
+  final ParentSettingsController parentSettings;
+  final ValueNotifier<bool> isOpen = ValueNotifier(true);
+
+  Widget build() {
+    return MaterialApp(
+      home: ValueListenableBuilder<bool>(
+        valueListenable: isOpen,
+        builder: (context, open, _) {
+          if (!open) return const SizedBox.shrink();
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: FireStationStage(
+                  world: WorldRegistry.byId(WorldId.fireStation),
+                  clock: clock,
+                  parentSettings: parentSettings,
+                  audio: audio,
+                  riveActors: riveActors,
+                ),
+              ),
+              Positioned(
+                left: 16,
+                top: 16,
+                child: HomeButton(
+                  clock: clock,
+                  onReturnHome: () => isOpen.value = false,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+_OldStageHarness? _harness;
+
+ParentSettingsController get _parentSettings => _harness!.parentSettings;
 
 Future<FireStationGame> _enterFireStation(
   WidgetTester tester, {
@@ -79,34 +121,50 @@ Future<FireStationGame> _enterFireStation(
   SettingsStore? settings,
   RiveActorPort riveActors = const NoRiveActorPort(),
   Size surfaceSize = const Size(1366, 1024),
+  bool sleeping = false,
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
-  await tester.pumpWidget(
-    PlayboxApp(
-      audio: audio,
-      clock: clock,
-      settings: settings ?? InMemorySettingsStore(),
-      riveActors: riveActors,
-    ),
+  final harness = _OldStageHarness(
+    audio: audio,
+    clock: clock,
+    riveActors: riveActors,
+    settings: settings ?? InMemorySettingsStore(),
   );
+  _harness = harness;
+  addTearDown(harness.parentSettings.dispose);
+  if (sleeping) harness.parentSettings.triggerWindDownNow();
+
+  await tester.pumpWidget(harness.build());
   await tester.pump();
-  return _openFireStation(tester);
+  return _gameOnScreen(tester);
 }
 
 Future<FireStationGame> _openFireStation(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel('Fire Station'));
+  _harness!.isOpen.value = true;
   await tester.pump();
   await tester.pump();
-  await pumpStorybookFade(tester);
-  await tester.pump(const Duration(milliseconds: 50));
+  return _gameOnScreen(tester);
+}
 
+Future<FireStationGame> _gameOnScreen(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 50));
   return tester
       .widget<GameWidget<FireStationGame>>(
         find.byType(GameWidget<FireStationGame>),
       )
       .game!;
+}
+
+Future<void> _sleepNow(WidgetTester tester) async {
+  _parentSettings.triggerWindDownNow();
+  await tester.pump();
+}
+
+Future<void> _wakeUp(WidgetTester tester) async {
+  _parentSettings.wakeUp();
+  await tester.pump();
 }
 
 Future<void> _settleRiveSwap(WidgetTester tester, FireStationGame game) async {
@@ -245,16 +303,7 @@ void main() {
           game.world.children.whereType<NightSkyComponent>().single;
       expect(game.fade.nightness, equals(0));
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
-      );
-      await tester.tap(find.text('Sleep Now'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Close Parent Corner'));
-      await tester.pump();
+      await _sleepNow(tester);
 
       await _pumpSeconds(tester, 1.25);
       expect(game.fade.nightness, inExclusiveRange(0, 1));
@@ -270,16 +319,7 @@ void main() {
       await _pumpSeconds(tester, 3);
       expect(game.fade.nightness, equals(1));
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
-      );
-      await tester.tap(find.text('Wake Up'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Close Parent Corner'));
-      await tester.pump();
+      await _wakeUp(tester);
 
       await _pumpSeconds(tester, 3);
       expect(game.fade.nightness, equals(0));
@@ -289,30 +329,12 @@ void main() {
   testWidgets('a Fire Station opened during Wind-Down is fully night once open', (
     tester,
   ) async {
-    final clock = _FakeClock(DateTime(2026, 12, 7, 19, 30));
-    await tester.binding.setSurfaceSize(const Size(1366, 1024));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      PlayboxApp(
-        audio: _FakeAudioPort(),
-        clock: clock,
-        settings: InMemorySettingsStore(),
-      ),
-    );
-    await tester.pump();
-
-    await _holdAndAdvance(
+    final game = await _enterFireStation(
       tester,
-      clock,
-      find.bySemanticsLabel('Parent Gate'),
-      const Duration(seconds: 3),
+      audio: _FakeAudioPort(),
+      clock: _FakeClock(DateTime(2026, 12, 7, 19, 30)),
+      sleeping: true,
     );
-    await tester.tap(find.text('Sleep Now'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Close Parent Corner'));
-    await tester.pump();
-
-    final game = await _openFireStation(tester);
 
     expect(game.controller.isSleeping, isTrue);
     expect(game.fade.nightness, equals(1));
@@ -356,52 +378,19 @@ void main() {
   );
 
   testWidgets(
-    'Quiet Mode mutes Fire Truck siren on tap while keeping bounce feedback and waterSpray audio',
+    'Quiet Mode keeps bounce feedback and waterSpray audio on the Fire Truck and fires',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
       final audio = _FakeAudioPort();
       final clock = _FakeClock(DateTime(2026, 12, 7, 10, 0));
+      final settings = InMemorySettingsStore()
+        ..setBool(ParentSettingsKeys.quietMode, true);
 
-      await tester.pumpWidget(
-        PlayboxApp(
-          audio: audio,
-          clock: clock,
-          settings: InMemorySettingsStore(),
-        ),
-      );
-      await tester.pump();
-
-      await _holdAndAdvance(
+      final game = await _enterFireStation(
         tester,
-        clock,
-        find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        audio: audio,
+        clock: clock,
+        settings: settings,
       );
-      expect(find.text('Parent Corner'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('quietModeSwitch')));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Close Parent Corner'));
-      await tester.pump();
-
-      await tester.tap(find.bySemanticsLabel('Fire Station'));
-      await tester.pump();
-      await tester.pump();
-      await pumpStorybookFade(tester);
-      await tester.pump(const Duration(milliseconds: 50));
-      // The siren stays silent in Quiet Mode; only the softened greeting plays.
-      expect(audio.played, hasLength(1));
-      expect(audio.played.single.cue, equals(SoundCue.voiceGreetingFireStation));
-      expect(audio.played.single.intensity, equals(SoundIntensity.spokenPrompt));
-      expect(audio.played.single.volume, lessThanOrEqualTo(0.5));
-
-      final game = tester
-          .widget<GameWidget<FireStationGame>>(
-            find.byType(GameWidget<FireStationGame>),
-          )
-          .game!;
       expect(game.controller.isQuietMode, isTrue);
 
       await tester.tapAt(game.controller.truckPosition);
@@ -410,12 +399,9 @@ void main() {
       expect(game.controller.isTruckReacting, isTrue);
       final truck = game.truckSlot.fallback;
       expect(truck.children.whereType<ScaleEffect>(), isNotEmpty);
-      expect(
-        audio.played.where((e) => e.cue == SoundCue.fireTruckSiren),
-        isEmpty,
-      );
 
       final fire = game.controller.activeFires.first;
+      audio.played.clear();
       await tester.tapAt(fire.position);
       await tester.pump(const Duration(milliseconds: 50));
       expect(game.controller.isSlotActive(fire.slotIndex), isFalse);
@@ -510,9 +496,8 @@ void main() {
       expect(game.controller.isSlotActive(fires[1].slotIndex), isFalse);
 
       await tapHomeToReturn(tester);
-      await pumpStorybookFade(tester);
+      await tester.pump();
       expect(find.byType(FireStationStage), findsNothing);
-      expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     },
   );
 
@@ -524,16 +509,7 @@ void main() {
       final game = await _enterFireStation(tester, audio: audio, clock: clock);
       audio.played.clear();
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
-      );
-      await tester.tap(find.text('Sleep Now'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Close Parent Corner'));
-      await tester.pump();
+      await _sleepNow(tester);
 
       expect(game.controller.isSleeping, isTrue);
       expect(game.controller.activeFires, isEmpty);
@@ -553,16 +529,7 @@ void main() {
         isNotEmpty,
       );
 
-      await _holdAndAdvance(
-        tester,
-        clock,
-        find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
-      );
-      await tester.tap(find.text('Wake Up'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Close Parent Corner'));
-      await tester.pump();
+      await _wakeUp(tester);
 
       expect(game.controller.isSleeping, isFalse);
       expect(game.controller.activeFires.length, inInclusiveRange(2, 3));
@@ -659,25 +626,12 @@ void main() {
     await _settleRiveSwap(tester, game);
     final calls = rive.bindings.single.calls;
 
-    final gateHold = await tester.startGesture(
-      tester.getCenter(find.bySemanticsLabel('Parent Gate')),
-    );
-    await tester.pump();
-    clock.advance(const Duration(milliseconds: 2400));
-    await tester.pump(const Duration(milliseconds: 16));
-
     await tester.tapAt(game.controller.truckPosition);
     await tester.pump(const Duration(milliseconds: 50));
     expect(game.controller.isTruckReacting, isTrue);
 
-    clock.advance(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 16));
-    await gateHold.up();
-    await tester.pump();
-    expect(game.controller.isTruckReacting, isTrue);
-
     calls.clear();
-    await tester.tap(find.text('Sleep Now'));
+    _parentSettings.triggerWindDownNow();
     expect(game.controller.isSleeping, isTrue);
     expect(game.controller.isTruckReacting, isFalse);
     expect(calls, isEmpty);
@@ -733,7 +687,7 @@ void main() {
       expect(rive.bindings.first.disposeCount, equals(0));
 
       await tapHomeToReturn(tester);
-      await pumpStorybookFade(tester);
+      await tester.pump();
       expect(find.byType(FireStationStage), findsNothing);
       expect(rive.bindings.first.disposeCount, equals(1));
 

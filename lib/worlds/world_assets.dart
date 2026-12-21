@@ -47,6 +47,31 @@ abstract final class WorldAssets {
   static const String fireStationBackdropAsset =
       '$imagePrefix$fireStationBackdrop';
 
+  /// Filename relative to [imagePrefix] for the painted Fire Station town map.
+  static const String fireStationMap = 'fire_station_map.png';
+
+  /// Filename relative to [imagePrefix] for the painted Fire Station cottage
+  /// Alarm scene.
+  static const String fireStationSceneCottage =
+      'fire_station_scene_cottage.png';
+
+  /// Filename relative to [imagePrefix] for the painted Fire Station bakery
+  /// Alarm scene.
+  static const String fireStationSceneBakery = 'fire_station_scene_bakery.png';
+
+  /// Filename relative to [imagePrefix] for the painted Fire Station barn
+  /// Alarm scene.
+  static const String fireStationSceneBarn = 'fire_station_scene_barn.png';
+
+  /// Filenames relative to [imagePrefix] for the painted Fire Station town map
+  /// and its three Alarm scenes.
+  static const List<String> fireStationAlarmBackdrops = [
+    fireStationMap,
+    fireStationSceneCottage,
+    fireStationSceneBakery,
+    fireStationSceneBarn,
+  ];
+
   /// Filename relative to [imagePrefix] for the swaying Fire Station tree layer.
   static const String fireStationTree = 'fire_station_tree.png';
 
@@ -232,12 +257,10 @@ abstract final class WorldAssets {
         paperGrainAsset,
       ];
 
-  /// Bundled Fire Station image asset paths: sprites, the painted backdrop and
-  /// its sway layers.
+  /// Bundled Fire Station image asset paths: sprites, the painted town map and
+  /// the Alarm scenes.
   static List<String> get fireStationImageAssetPaths => [
-        fireStationBackdropAsset,
-        imageAssetPath(fireStationTree),
-        for (final file in fireStationClouds) imageAssetPath(file),
+        for (final file in fireStationAlarmBackdrops) imageAssetPath(file),
         for (final file in fireStationSpriteFiles) imageAssetPath(file),
       ];
 

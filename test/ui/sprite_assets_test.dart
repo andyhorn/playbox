@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
-import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_alarm_game.dart';
+import 'package:playbox/flame/fire_alarm_truck_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
@@ -53,12 +54,10 @@ void main() {
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
-      'assets/images/fire_station_backdrop.png',
-      'assets/images/fire_station_tree.png',
-      'assets/images/fire_station_cloud_1.png',
-      'assets/images/fire_station_cloud_2.png',
-      'assets/images/fire_station_cloud_3.png',
-      'assets/images/fire_station_cloud_4.png',
+      'assets/images/fire_station_map.png',
+      'assets/images/fire_station_scene_cottage.png',
+      'assets/images/fire_station_scene_bakery.png',
+      'assets/images/fire_station_scene_barn.png',
       'assets/images/dig_site_backdrop.png',
       'assets/images/dig_site_tree.png',
       'assets/images/dig_site_cloud_1.png',
@@ -135,6 +134,8 @@ void main() {
   test('World backdrops match the 1366x1024 virtual stage', () async {
     for (final backdrop in [
       WorldAssets.fireStationBackdropAsset,
+      for (final file in WorldAssets.fireStationAlarmBackdrops)
+        WorldAssets.imageAssetPath(file),
       WorldAssets.digSiteBackdropAsset,
       WorldAssets.airplaneSkyBackdropAsset,
     ]) {
@@ -267,44 +268,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     final fireGame = tester
-        .widget<GameWidget<FireStationGame>>(
-          find.byType(GameWidget<FireStationGame>),
+        .widget<GameWidget<FireAlarmGame>>(
+          find.byType(GameWidget<FireAlarmGame>),
         )
         .game!;
     await tester.runAsync(() => fireGame.preloadSprites());
     await tester.pump();
 
     final trucks = fireGame.world.children
-        .whereType<RiveActorSlot<FireTruckComponent>>()
+        .whereType<RiveActorSlot<FireAlarmTruckComponent>>()
         .map((slot) => slot.fallback)
         .toList();
-    final fireSlots =
-        fireGame.world.children.whereType<FireSlotComponent>().toList();
     expect(trucks, hasLength(1));
-    expect(fireSlots, hasLength(6));
     expect(trucks.single.hasSprite, isTrue);
-    for (final slot in fireSlots) {
-      expect(
-        slot.hasSprite,
-        isTrue,
-        reason: 'fire slot ${slot.slotIndex} should load sprite',
-      );
-    }
+    expect(
+      fireGame.images.containsKey(WorldAssets.popupFlamesSprite),
+      isTrue,
+    );
     final fireSpriteFiles = {
       trucks.single.spriteAssetFile,
-      for (final slot in fireSlots) slot.spriteAssetFile,
+      WorldAssets.popupFlamesSprite,
     };
     expect(fireSpriteFiles, unorderedEquals(WorldAssets.fireStationSpriteFiles));
-    final swayLayers =
-        fireGame.world.children.whereType<AmbientSwayComponent>().toList();
-    expect(swayLayers, hasLength(5));
-    for (final layer in swayLayers) {
-      expect(layer.hasSprite, isTrue, reason: '${layer.imageFile} should load');
-    }
-    final swayLayerFiles = {for (final layer in swayLayers) layer.imageFile};
-    final backdrops = [
-      fireGame.world.children.whereType<PaintedBackdrop>().single,
-    ];
+    expect(
+      fireGame.world.children.whereType<AmbientSwayComponent>(),
+      isEmpty,
+    );
+    final swayLayerFiles = <String>{};
+    final fireBackdrops = fireGame.world.children
+        .whereType<PaintedBackdrop>()
+        .toList();
+    expect(fireBackdrops, hasLength(4));
+    final backdrops = [...fireBackdrops];
 
     await tester.pumpWidget(
       PlayboxApp(
