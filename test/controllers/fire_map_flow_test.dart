@@ -292,6 +292,31 @@ void main() {
     });
   });
 
+  group('layout validation', () {
+    FireMapLayout layoutWith({required int spots, required int routes}) {
+      const standard = FireMapLayout.standard;
+      return FireMapLayout(
+        stationPosition: standard.stationPosition,
+        pinSpots: standard.pinSpots.take(spots).toList(),
+        routes: standard.routes.take(routes).toList(),
+      );
+    }
+
+    test('rejects a layout with fewer routes than spots', () {
+      expect(
+        () => _createSubject(layout: layoutWith(spots: 5, routes: 2)),
+        throwsAssertionError,
+      );
+    });
+
+    test('rejects a layout with fewer spots than pins', () {
+      expect(
+        () => _createSubject(layout: layoutWith(spots: 2, routes: 2)),
+        throwsAssertionError,
+      );
+    });
+  });
+
   group('standard layout', () {
     test('pin spots stay clear of the Home and Parent Gate corners', () {
       const home = Rect.fromLTWH(0, 0, 108, 108);

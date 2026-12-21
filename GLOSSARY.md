@@ -5,8 +5,8 @@ An ad-free, offline-first iPad play app for a 3-year-old built around open-ended
 ## Language
 
 **World**:
-A themed, landscape play environment (such as Fire Station, Dig Site, or Airplane Sky) presented as a single interactive scene.
-_Avoid_: Level, map, screen, mini-game.
+A themed, landscape play environment (such as Fire Station, Dig Site, or Airplane Sky) presented as one or more fixed interactive scenes (the Fire Station has a town map and its Alarm scenes).
+_Avoid_: Level, screen, mini-game.
 
 **Activity**:
 A guided, prompt-and-response play experience (such as Shape Sorter, Move & Go, or early-learning Find and Count play) paired with gentle feedback alongside open-ended Worlds.

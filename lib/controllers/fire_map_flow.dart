@@ -130,7 +130,15 @@ class FireMapFlow {
   }) : _clock = clock,
        _parentSettings = parentSettings,
        _random = random ?? math.Random(),
-       _wasSleeping = parentSettings.windDownActive {
+       _wasSleeping = parentSettings.windDownActive,
+       assert(
+         layout.routes.length == layout.pinSpots.length,
+         'Every pin spot needs one route.',
+       ),
+       assert(
+         layout.pinSpots.length >= FireAlarmTuning.mapPinCount,
+         'The map needs at least as many spots as pins.',
+       ) {
     controller = FireAlarmController(
       audio: audio,
       clock: clock,
