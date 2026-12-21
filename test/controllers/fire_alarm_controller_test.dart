@@ -798,10 +798,9 @@ void main() {
     });
   });
 
-  test('placeholder scenes copy the cottage anchors', () {
-    final cottage = fireAlarmSceneDefinitions[FireAlarmScene.cottage]!;
-    for (final definition in fireAlarmSceneDefinitions.values) {
-      expect(definition.anchors, cottage.anchors);
+  test('every scene has the six anchors the controller has slots for', () {
+    for (final scene in FireAlarmScene.values) {
+      expect(fireAlarmSceneDefinitions[scene]!.anchors, hasLength(6));
     }
   });
 }

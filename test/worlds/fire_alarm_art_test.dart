@@ -9,6 +9,8 @@ void main() {
   for (final path in [
     'assets/images/fire_station_map.png',
     'assets/images/fire_station_scene_cottage.png',
+    'assets/images/fire_station_scene_bakery.png',
+    'assets/images/fire_station_scene_barn.png',
   ]) {
     test('$path is a 1366x1024 PNG', () async {
       final data = await rootBundle.load(path);

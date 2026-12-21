@@ -6,10 +6,10 @@ enum FireAlarmScene {
   /// The cream cottage with a red roof, a shed and an open yard.
   cottage,
 
-  /// The bakery; its art is still to come.
+  /// The cream bakery with a striped awning and a clay oven.
   bakery,
 
-  /// The barn; its art is still to come.
+  /// The red barn with a haystack.
   barn,
 }
 
@@ -38,33 +38,39 @@ const FireAlarmSceneDefinition _cottageScene = FireAlarmSceneDefinition(
   ],
 );
 
+/// Fire anchors measured from `fire_station_scene_bakery.png`: chimney,
+/// upstairs window, left window, front window, clay oven and the right-hand
+/// hedge.
+const FireAlarmSceneDefinition _bakeryScene = FireAlarmSceneDefinition(
+  anchors: [
+    Offset(200, 440),
+    Offset(380, 545),
+    Offset(155, 685),
+    Offset(430, 690),
+    Offset(590, 725),
+    Offset(1130, 745),
+  ],
+);
+
+/// Fire anchors measured from `fire_station_scene_barn.png`: roof, loft
+/// window, side window, barn doors, haystack and the right-hand hedge.
+const FireAlarmSceneDefinition _barnScene = FireAlarmSceneDefinition(
+  anchors: [
+    Offset(200, 520),
+    Offset(385, 525),
+    Offset(155, 685),
+    Offset(385, 720),
+    Offset(565, 730),
+    Offset(1130, 745),
+  ],
+);
+
 /// Fire anchors for every [FireAlarmScene].
-///
-/// The bakery and barn use a copy of the cottage anchors as placeholders until
-/// their art is approved.
 const Map<FireAlarmScene, FireAlarmSceneDefinition> fireAlarmSceneDefinitions =
     {
       FireAlarmScene.cottage: _cottageScene,
-      FireAlarmScene.bakery: FireAlarmSceneDefinition(
-        anchors: [
-          Offset(205, 400),
-          Offset(385, 540),
-          Offset(155, 680),
-          Offset(585, 700),
-          Offset(790, 760),
-          Offset(1120, 740),
-        ],
-      ),
-      FireAlarmScene.barn: FireAlarmSceneDefinition(
-        anchors: [
-          Offset(205, 400),
-          Offset(385, 540),
-          Offset(155, 680),
-          Offset(585, 700),
-          Offset(790, 760),
-          Offset(1120, 740),
-        ],
-      ),
+      FireAlarmScene.bakery: _bakeryScene,
+      FireAlarmScene.barn: _barnScene,
     };
 
 /// Picks the scene for a pin at map spot [spot].
