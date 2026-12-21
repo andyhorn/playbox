@@ -2,15 +2,17 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/game.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
+import 'package:playbox/flame/fire_station_backdrop.dart';
 import 'package:playbox/flame/night_tint.dart';
+import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/worlds/world_assets.dart';
 
-/// Placeholder pin art: a round marker with a flame glyph, sized by severity.
-///
-/// Drawn in code until painted pin art replaces it; nothing else depends on how
-/// it looks.
-class FirePinComponent extends PositionComponent {
-  /// Creates the marker for [pin], drawn while [isShown] returns true and
+/// The painted alarm badge for one pin on the town map, sized by severity.
+class FirePinComponent extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader {
+  /// Creates the badge for [pin], drawn while [isShown] returns true and
   /// dimmed by [nightness].
   FirePinComponent({
     required this.pin,
@@ -22,7 +24,7 @@ class FirePinComponent extends PositionComponent {
          anchor: Anchor.center,
        );
 
-  /// The pin this marker shows.
+  /// The pin this badge shows.
   final FirePin pin;
 
   /// Returns whether the map is showing.
@@ -40,6 +42,17 @@ class FirePinComponent extends PositionComponent {
     FireSeverity.big => 78,
   };
 
+  /// Filename of the painted badge for [severity], relative to
+  /// [WorldAssets.imagePrefix].
+  static String assetFor(FireSeverity severity) => switch (severity) {
+    FireSeverity.small => WorldAssets.fireStationPinSmall,
+    FireSeverity.medium => WorldAssets.fireStationPinMedium,
+    FireSeverity.big => WorldAssets.fireStationPinBig,
+  };
+
+  @override
+  String get spriteAssetFile => assetFor(pin.severity);
+
   @override
   void update(double dt) {
     super.update(dt);
@@ -48,46 +61,22 @@ class FirePinComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    if (!isShown()) return;
-    final dim = nightness();
-    final radius = radiusFor(pin.severity);
+    final badge = sprite;
+    if (!isShown() || badge == null) return;
     final pulse = 1.0 + math.sin(_elapsed * 5 + pin.spot) * 0.06;
-    final center = Offset(size.x / 2, size.y / 2);
+    final source = badge.srcSize;
+    final height = size.y;
+    final width = height * source.x / source.y;
 
     canvas.save();
-    canvas.translate(center.dx, center.dy);
+    canvas.translate(size.x / 2, size.y / 2);
     canvas.scale(pulse);
-    canvas.drawCircle(
-      Offset.zero,
-      radius,
-      Paint()..color = nightTintColor(const Color(0xFFFF9800), dim),
-    );
-    canvas.drawCircle(
-      Offset.zero,
-      radius,
-      Paint()
-        ..color = nightTintColor(const Color(0xFFFFFFFF), dim)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * 0.1,
-    );
-    canvas.drawPath(
-      _flamePath(radius * 0.62),
-      Paint()..color = nightTintColor(const Color(0xFFD32F2F), dim),
-    );
-    canvas.drawPath(
-      _flamePath(radius * 0.32).shift(Offset(0, radius * 0.14)),
-      Paint()..color = nightTintColor(const Color(0xFFFFEB3B), dim),
+    badge.render(
+      canvas,
+      position: Vector2(-width / 2, -height / 2),
+      size: Vector2(width, height),
+      overridePaint: nightTintPaint(nightness(), fireStationNightTint),
     );
     canvas.restore();
-  }
-
-  Path _flamePath(double height) {
-    final half = height / 2;
-    return Path()
-      ..moveTo(0, -half)
-      ..cubicTo(half * 0.2, -half * 0.5, half * 0.95, -half * 0.1, half * 0.7, half * 0.5)
-      ..cubicTo(half * 0.5, half * 0.95, -half * 0.5, half * 0.95, -half * 0.7, half * 0.5)
-      ..cubicTo(-half * 0.95, -half * 0.1, -half * 0.2, -half * 0.5, 0, -half)
-      ..close();
   }
 }

@@ -54,6 +54,9 @@ void main() {
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
+      'assets/images/fire_station_pin_small.png',
+      'assets/images/fire_station_pin_medium.png',
+      'assets/images/fire_station_pin_big.png',
       'assets/images/fire_station_map.png',
       'assets/images/fire_station_scene_cottage.png',
       'assets/images/fire_station_scene_bakery.png',
@@ -281,14 +284,16 @@ void main() {
         .toList();
     expect(trucks, hasLength(1));
     expect(trucks.single.hasSprite, isTrue);
-    expect(
-      fireGame.images.containsKey(WorldAssets.popupFlamesSprite),
-      isTrue,
-    );
     final fireSpriteFiles = {
       trucks.single.spriteAssetFile,
       WorldAssets.popupFlamesSprite,
+      WorldAssets.fireStationPinSmall,
+      WorldAssets.fireStationPinMedium,
+      WorldAssets.fireStationPinBig,
     };
+    for (final file in fireSpriteFiles) {
+      expect(fireGame.images.containsKey(file), isTrue, reason: file);
+    }
     expect(fireSpriteFiles, unorderedEquals(WorldAssets.fireStationSpriteFiles));
     expect(
       fireGame.world.children.whereType<AmbientSwayComponent>(),

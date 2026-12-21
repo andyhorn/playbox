@@ -193,6 +193,9 @@ class FireAlarmGame extends FlameGame with RiveSlotOwner {
       for (final backdrop in _sceneBackdrops) backdrop.ensureSpriteLoaded(),
       _truckSlot!.fallback.ensureSpriteLoaded(),
       images.load(WorldAssets.popupFlamesSprite),
+      images.load(WorldAssets.fireStationPinSmall),
+      images.load(WorldAssets.fireStationPinMedium),
+      images.load(WorldAssets.fireStationPinBig),
     ];
     await Future.wait(futures);
   }

@@ -63,6 +63,15 @@ abstract final class WorldAssets {
   /// Alarm scene.
   static const String fireStationSceneBarn = 'fire_station_scene_barn.png';
 
+  /// Filename relative to [imagePrefix] for the small Alarm pin badge.
+  static const String fireStationPinSmall = 'fire_station_pin_small.png';
+
+  /// Filename relative to [imagePrefix] for the medium Alarm pin badge.
+  static const String fireStationPinMedium = 'fire_station_pin_medium.png';
+
+  /// Filename relative to [imagePrefix] for the big Alarm pin badge.
+  static const String fireStationPinBig = 'fire_station_pin_big.png';
+
   /// Filenames relative to [imagePrefix] for the painted Fire Station town map
   /// and its three Alarm scenes.
   static const List<String> fireStationAlarmBackdrops = [
@@ -209,6 +218,9 @@ abstract final class WorldAssets {
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
     popupFlamesSprite,
+    fireStationPinSmall,
+    fireStationPinMedium,
+    fireStationPinBig,
   ];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
