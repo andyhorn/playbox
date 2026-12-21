@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:playbox/controllers/fire_alarm_controller.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/fire_alarm_backdrops.dart';
 import 'package:playbox/flame/fire_alarm_effects.dart';
 import 'package:playbox/flame/fire_alarm_fire_component.dart';
@@ -41,17 +42,13 @@ const Offset _nightMoonCenter = Offset(0.55, 0.11);
 
 /// Flame 2D canvas for the Fire Station: the town map, the drive and each Alarm.
 class FireAlarmGame extends FlameGame with RiveSlotOwner {
-  /// Creates a canvas driven by [flow] at the fixed virtual landscape size.
+  /// Creates a canvas driven by [flow], scaled to fill the whole screen.
   FireAlarmGame({
     required this.flow,
     this.skyColor = const Color(0xFF90CAF9),
     this.riveActors = const NoRiveActorPort(),
   }) : _fade = WindDownFade(isSleeping: () => flow.controller.isSleeping),
-       super(
-         camera: stage.createWorldStageCamera(
-           viewportSize: flow.controller.viewportSize,
-         ),
-       );
+       super(camera: createCoverStageCamera());
 
   /// Night sky background color used during Wind-Down.
   static const Color nightSkyColor = stage.nightSkyColor;
@@ -59,8 +56,8 @@ class FireAlarmGame extends FlameGame with RiveSlotOwner {
   /// Map, drive and Alarm loop this canvas shows.
   final FireMapFlow flow;
 
-  /// Daytime colour behind the painted backdrops: the letterbox fill, and the
-  /// stage fill until a backdrop decodes.
+  /// Daytime colour behind the painted backdrops, shown until the first one
+  /// decodes.
   final Color skyColor;
 
   /// Supplies Rive files for Actors; the default shows every sprite fallback.
@@ -90,6 +87,12 @@ class FireAlarmGame extends FlameGame with RiveSlotOwner {
   RiveActorSlot<FireAlarmTruckComponent>? _truckSlot;
   bool _truckFacingLeft = false;
   Offset _lastTruckMapPosition = Offset.zero;
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    applyCoverStageZoom(camera, size);
+  }
 
   @override
   Color backgroundColor() =>
