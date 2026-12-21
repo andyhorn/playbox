@@ -462,14 +462,15 @@ void main() {
       expect(flow.controller.activeFires, isEmpty);
     });
 
-    test('only one siren sounds per alarm and the chime closes it', () {
+    test('only one siren sounds per alarm and the fanfare closes it', () {
       final subject = _subjectWith(FireSeverity.small);
       final flow = subject.flow;
       _driveAndSkip(subject, _pinOf(flow, FireSeverity.small));
       _putOutAlarm(subject);
 
       expect(subject.audio.of(SoundCue.fireTruckSiren), hasLength(1));
-      expect(subject.audio.of(SoundCue.windDownChime), hasLength(1));
+      expect(subject.audio.of(SoundCue.celebrationFanfare), hasLength(1));
+      expect(subject.audio.of(SoundCue.windDownChime), isEmpty);
       expect(subject.audio.of(SoundCue.fireStationEntry), isEmpty);
     });
 
@@ -646,7 +647,7 @@ void main() {
       expect(subject.audio.of(SoundCue.fireTruckSiren), isEmpty);
       expect(subject.effects, isNotEmpty);
       expect(subject.effects.every((e) => e.subdued), isTrue);
-      expect(subject.audio.of(SoundCue.windDownChime), hasLength(1));
+      expect(subject.audio.of(SoundCue.celebrationFanfare), hasLength(1));
     });
 
     test('the siren is a loud alert when Quiet Mode is off', () {

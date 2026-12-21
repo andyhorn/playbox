@@ -39,6 +39,12 @@ enum SoundCue {
   /// Fire Station water spray cue.
   waterSpray,
 
+  /// Fire Station cue for a fire going out.
+  fireOut,
+
+  /// Fire Station cue for a touch on a big fire that is still burning.
+  fireBigHit,
+
   /// Fire Station tabby cat meow cue.
   catMeow,
 

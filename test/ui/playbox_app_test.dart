@@ -758,7 +758,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(controller.activeFires, isNot(contains(firstFire)));
       expect(controller.alarmExtinguishedCount, equals(1));
-      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+      expect(
+        audio.played.map((p) => p.cue),
+        containsAll([SoundCue.waterSpray, SoundCue.fireOut]),
+      );
 
       audio.played.clear();
       clock.advance(const Duration(seconds: 1));

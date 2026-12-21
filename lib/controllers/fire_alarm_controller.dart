@@ -458,6 +458,7 @@ class FireAlarmController extends ChangeNotifier {
     fire.touches += 1;
     if (fire.touches < fire.touchesNeeded) {
       _emit(FireAlarmEffectType.fireHit, fire.position, big: fire.isBig);
+      _audio.play(SoundCue.fireBigHit, intensity: SoundIntensity.standard);
       notifyListeners();
       return;
     }
@@ -468,6 +469,7 @@ class FireAlarmController extends ChangeNotifier {
     _activeFires.remove(fire);
     _extinguishedCount += 1;
     _emit(FireAlarmEffectType.fireExtinguished, fire.position, big: fire.isBig);
+    _audio.play(SoundCue.fireOut, intensity: SoundIntensity.standard);
     if (_extinguishedCount >= _alarmSize) {
       _completeAlarm(now);
     } else if (_spawnedCount + _pendingSpawns.length < _alarmSize) {
@@ -499,7 +501,7 @@ class FireAlarmController extends ChangeNotifier {
     _celebrationEndsAt = now.add(celebrationDuration);
 
     final variant = (_alarmsCompleted - 1) % 3;
-    _audio.play(SoundCue.windDownChime, intensity: SoundIntensity.standard);
+    _audio.play(SoundCue.celebrationFanfare, intensity: SoundIntensity.standard);
     _emit(
       FireAlarmEffectType.alarmCelebration,
       nozzlePosition,

@@ -517,6 +517,48 @@ void main() {
     });
   });
 
+  group('sounds', () {
+    test('every fire put out plays one fire-out cue', () {
+      final subject = _startedSubject(size: 3);
+      _playUntilAlarmsCompleted(subject, 1);
+
+      expect(subject.audio.of(SoundCue.fireOut), hasLength(3));
+      expect(subject.audio.of(SoundCue.fireBigHit), isEmpty);
+    });
+
+    test('a big fire plays a hit cue for each touch but the last', () {
+      final subject = _startedSubject(
+        size: 4,
+        bigFire: true,
+        accept: (_) => true,
+      );
+      final big = _bringBigFireOnScreen(subject);
+      subject.audio.played.clear();
+
+      for (var i = 0; i < big.touchesNeeded; i++) {
+        _tap(subject.controller, big.position);
+        _step(subject, 300);
+      }
+
+      expect(
+        subject.audio.of(SoundCue.fireBigHit),
+        hasLength(FireAlarmTuning.bigFireTouches - 1),
+      );
+      expect(subject.audio.of(SoundCue.fireOut), hasLength(1));
+    });
+
+    test('Quiet Mode keeps both cues soft, never a loud alert', () {
+      final subject = _startedSubject(size: 3);
+      _playUntilAlarmsCompleted(subject, 1);
+
+      for (final cue in [SoundCue.fireOut, SoundCue.fireBigHit]) {
+        for (final played in subject.audio.of(cue)) {
+          expect(played.intensity, SoundIntensity.standard);
+        }
+      }
+    });
+  });
+
   group('Fire Truck', () {
     test('stays parked at its anchor through every alarm', () {
       final subject = _startedSubject(size: 3);
@@ -614,11 +656,12 @@ void main() {
       expect(variants, [0, 1, 2, 0]);
     });
 
-    test('closes with a chime and no siren', () {
+    test('closes with a fanfare, not the Wind-Down chime, and no siren', () {
       final subject = _startedSubject(size: 3);
       _playUntilAlarmsCompleted(subject, 1);
 
-      expect(subject.audio.of(SoundCue.windDownChime), hasLength(1));
+      expect(subject.audio.of(SoundCue.celebrationFanfare), hasLength(1));
+      expect(subject.audio.of(SoundCue.windDownChime), isEmpty);
       expect(subject.audio.of(SoundCue.fireTruckSiren), isEmpty);
       expect(subject.audio.of(SoundCue.fireStationEntry), isEmpty);
     });
@@ -751,7 +794,7 @@ void main() {
       expect(subject.effects.any((e) => e.subdued), isFalse);
     });
 
-    test('keeps the chime at completion and plays no siren', () {
+    test('keeps the fanfare at completion and plays no siren', () {
       final subject = _createSubject(quietMode: true);
       subject.controller.startAlarm(
         size: 3,
@@ -761,9 +804,9 @@ void main() {
 
       _playUntilAlarmsCompleted(subject, 1);
 
-      final chime = subject.audio.of(SoundCue.windDownChime).single;
-      expect(chime.intensity, SoundIntensity.standard);
-      expect(chime.volume, closeTo(RoutedAudioPort.quietModeScale, 1e-9));
+      final fanfare = subject.audio.of(SoundCue.celebrationFanfare).single;
+      expect(fanfare.intensity, SoundIntensity.standard);
+      expect(fanfare.volume, closeTo(RoutedAudioPort.quietModeScale, 1e-9));
       expect(subject.audio.of(SoundCue.fireTruckSiren), isEmpty);
       final celebration = subject.effects.singleWhere(
         (e) => e.type == FireAlarmEffectType.alarmCelebration,

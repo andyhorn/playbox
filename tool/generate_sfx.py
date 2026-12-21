@@ -298,6 +298,26 @@ def cue_water_spray(rng):
     return spray
 
 
+def cue_fire_out(rng):
+    seconds = 0.6
+    count = int(seconds * RATE)
+    hiss = shape(bandpass(noise(rng, seconds), 1800, 5000), swell(count, 0.01, 0.07))
+    out = [v * 0.8 for v in hiss]
+    add(out, tone(659, 0.4, CELESTA, tau=0.14), 0.1, 0.7)
+    add(out, tone(880, 0.45, CELESTA, tau=0.16), 0.22, 0.8)
+    return out
+
+
+def cue_fire_big_hit(rng):
+    seconds = 0.4
+    count = int(seconds * RATE)
+    out = thud(120, seconds, rng)
+    splash = shape(lowpass(noise(rng, seconds), 2200), swell(count, 0.005, 0.09))
+    add(out, splash, 0.0, 0.7)
+    add(out, knock(330, 0.15), 0.02, 0.5)
+    return out
+
+
 def cue_cat_meow(rng):
     def f0(u):
         base = 520 + 260 * math.sin(math.pi * min(1.0, u * 1.6) / 2) - 330 * max(0.0, u - 0.55)
@@ -431,6 +451,8 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "dump_truck_load": (cue_dump_truck_load, 6174, 0.249),
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
     "excavator_scoop": (cue_excavator_scoop, 9261, 0.117),
+    "fire_big_hit": (cue_fire_big_hit, 8820, 0.200),
+    "fire_out": (cue_fire_out, 13230, 0.200),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
     "fire_truck_siren": (cue_fire_truck_siren, 14332, 0.305),
     "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
