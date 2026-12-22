@@ -45,12 +45,6 @@ enum SoundCue {
   /// Fire Station cue for a touch on a big fire that is still burning.
   fireBigHit,
 
-  /// Fire Station tabby cat meow cue.
-  catMeow,
-
-  /// Fire Station hydrant splash cue.
-  hydrantSplash,
-
   /// Dig Site Excavator scoop cue.
   excavatorScoop,
 

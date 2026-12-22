@@ -796,7 +796,7 @@ void main() {
       expect(subject.effects.any((e) => e.subdued), isFalse);
     });
 
-    test('keeps the fanfare at completion and plays no siren', () {
+    test('drops the fanfare at completion and plays no siren', () {
       final subject = _createSubject(quietMode: true);
       subject.controller.startAlarm(
         size: 3,
@@ -806,9 +806,7 @@ void main() {
 
       _playUntilAlarmsCompleted(subject, 1);
 
-      final fanfare = subject.audio.of(SoundCue.celebrationFanfare).single;
-      expect(fanfare.intensity, SoundIntensity.standard);
-      expect(fanfare.volume, closeTo(RoutedAudioPort.quietModeScale, 1e-9));
+      expect(subject.audio.of(SoundCue.celebrationFanfare), isEmpty);
       expect(subject.audio.of(SoundCue.fireTruckSiren), isEmpty);
       final celebration = subject.effects.singleWhere(
         (e) => e.type == FireAlarmEffectType.alarmCelebration,

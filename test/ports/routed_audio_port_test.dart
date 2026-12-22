@@ -85,7 +85,7 @@ void main() {
     expect(recorder.played[2].cue, equals(SoundCue.moveDuckDown));
     expect(recorder.played[2].volume, closeTo(0.2, 0.001));
 
-    router.play(SoundCue.catMeow, volume: 0.5);
+    router.play(SoundCue.cloudPuff, volume: 0.5);
     expect(recorder.played.last.volume, closeTo(0.26, 0.001));
   });
 }

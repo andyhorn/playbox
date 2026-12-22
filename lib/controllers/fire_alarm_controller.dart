@@ -501,7 +501,7 @@ class FireAlarmController extends ChangeNotifier {
     _celebrationEndsAt = now.add(celebrationDuration);
 
     final variant = (_alarmsCompleted - 1) % 3;
-    _audio.play(SoundCue.celebrationFanfare, intensity: SoundIntensity.standard);
+    _audio.play(SoundCue.celebrationFanfare, intensity: SoundIntensity.loudAlert);
     _emit(
       FireAlarmEffectType.alarmCelebration,
       nozzlePosition,

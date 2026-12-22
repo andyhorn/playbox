@@ -672,7 +672,7 @@ void main() {
       expect(subject.audio.of(SoundCue.fireTruckSiren), isEmpty);
       expect(subject.effects, isNotEmpty);
       expect(subject.effects.every((e) => e.subdued), isTrue);
-      expect(subject.audio.of(SoundCue.celebrationFanfare), hasLength(1));
+      expect(subject.audio.of(SoundCue.celebrationFanfare), isEmpty);
     });
 
     test('the siren is a loud alert when Quiet Mode is off', () {

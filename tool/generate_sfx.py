@@ -310,32 +310,6 @@ def cue_fire_big_hit(rng):
     return out
 
 
-def cue_cat_meow(rng):
-    def f0(u):
-        base = 520 + 260 * math.sin(math.pi * min(1.0, u * 1.6) / 2) - 330 * max(0.0, u - 0.55)
-        return base * (1 + 0.015 * math.sin(2 * math.pi * 6 * u * 0.46))
-
-    def formants(u):
-        return 650 + 280 * math.sin(math.pi * u), 1500 + 600 * math.sin(math.pi * u)
-
-    voice = formant_voice(0.46, f0, formants, 0.08, rng, q=7.0)
-    return shape(voice, swell(len(voice), 0.05, 0.35))
-
-
-def cue_hydrant_splash(rng):
-    seconds = 0.45
-    count = int(seconds * RATE)
-    air = noise(rng, seconds)
-    bright, dark = lowpass(air, 3000), lowpass(air, 600, 2)
-    mix = [bright[i] * (1 - i / count) + dark[i] * (i / count) for i in range(count)]
-    splash = shape(mix, swell(count, 0.01, 0.16))
-    for _ in range(6):
-        start = rng.uniform(0.05, 0.3)
-        lo = rng.uniform(300, 500)
-        add(splash, shape(glide(lo, lo * 2.4, 0.06), swell(int(0.06 * RATE), 0.005, 0.025)), start, 0.5)
-    return splash
-
-
 def cue_excavator_scoop(rng):
     out = silence(0.42)
     scrape = shape(bandpass(noise(rng, 0.28), 450, 1300), swell(int(0.28 * RATE), 0.16, 0.12))
@@ -435,7 +409,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
     "block_knock": (cue_block_knock, 7056, 0.124),
-    "cat_meow": (cue_cat_meow, 10143, 0.236),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
@@ -446,7 +419,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "fire_big_hit": (cue_fire_big_hit, 8820, 0.200),
     "fire_out": (cue_fire_out, 13230, 0.200),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
-    "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
@@ -466,11 +438,9 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
-    "cat_meow": 2600,
     "cloud_puff": 1800,
     "dump_truck_load": 1500,
     "excavator_scoop": 2000,
-    "hydrant_splash": 1800,
     "water_spray": 2000,
     "wind_down_chime": 3000,
     "wind_down_yawn": 1500,
