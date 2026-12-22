@@ -9,7 +9,8 @@ reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
 `move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
-and the 44.1 kHz `activity_*` cues are never generated here.
+the 44.1 kHz `activity_*` cues and the recorded `fire_truck_siren` (see
+`assets_src/audio/README.md`) are never generated here.
 
 Usage:
   tool/generate_sfx.py [--out DIR] [CUE ...]   (default: every cue, assets/audio)
@@ -276,15 +277,6 @@ def cue_fire_station_entry(rng):
     return out
 
 
-def cue_fire_truck_siren(rng):
-    seconds = 0.65
-    wail = glide(520, 760, seconds / 2, 0.3) + glide(760, 520, seconds / 2, 0.3)
-    count = len(wail)
-    env = [math.sin(min(1.0, i / (0.06 * RATE)) * math.pi / 2) for i in range(count)]
-    wail = shape(wail, env)
-    return lowpass(wail, 2200)
-
-
 def cue_water_spray(rng):
     seconds = 0.55
     hiss = bandpass(noise(rng, seconds), 700, 3200)
@@ -454,7 +446,6 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "fire_big_hit": (cue_fire_big_hit, 8820, 0.200),
     "fire_out": (cue_fire_out, 13230, 0.200),
     "fire_station_entry": (cue_fire_station_entry, 12789, 0.281),
-    "fire_truck_siren": (cue_fire_truck_siren, 14332, 0.305),
     "hydrant_splash": (cue_hydrant_splash, 9922, 0.125),
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
