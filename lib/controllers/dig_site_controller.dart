@@ -42,6 +42,18 @@ enum DigSiteEffectType {
   sleepyZzz,
 }
 
+/// Send-off visual celebrating a completed Load.
+enum DigCelebrationKind {
+  /// Burst of confetti and floating stars around the truck bed.
+  confetti,
+
+  /// Row of floating stars across the sky.
+  starShower,
+
+  /// Three confetti fountains across the yard.
+  fountain,
+}
+
 /// Transient visual effect event emitted by [DigSiteController].
 class DigSiteEffectEvent {
   /// Creates an effect event at [position].
@@ -50,7 +62,7 @@ class DigSiteEffectEvent {
     required this.position,
     this.targetPosition,
     this.big = false,
-    this.variant = 0,
+    this.celebration = DigCelebrationKind.confetti,
     this.subdued = false,
   });
 
@@ -66,8 +78,8 @@ class DigSiteEffectEvent {
   /// Whether the effect belongs to a big boulder.
   final bool big;
 
-  /// Which send-off to show for [DigSiteEffectType.loadCelebration].
-  final int variant;
+  /// Send-off style to show for [DigSiteEffectType.loadCelebration].
+  final DigCelebrationKind celebration;
 
   /// Whether Quiet Mode asks the canvas to soften sparkles.
   final bool subdued;
@@ -428,7 +440,8 @@ class DigSiteController extends ChangeNotifier {
       DigSiteEffectEvent(
         type: DigSiteEffectType.loadCelebration,
         position: bedMouth,
-        variant: _completedLoads % 3,
+        celebration: DigCelebrationKind
+            .values[_completedLoads % DigCelebrationKind.values.length],
         subdued: quietMode,
       ),
     );

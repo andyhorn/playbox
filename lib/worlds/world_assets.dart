@@ -11,20 +11,11 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Fire Station pop-up fire Hotspot.
   static const String popupFlamesSprite = 'popup_flames.png';
 
-  /// Filename relative to [imagePrefix] for the Dig Site Excavator Toy.
-  static const String excavatorSprite = 'excavator.png';
-
   /// Filename relative to [imagePrefix] for the Dig Site Dump Truck Toy.
   static const String dumpTruckSprite = 'dump_truck.png';
 
   /// Filename relative to [imagePrefix] for the Dig Site Crane Toy.
   static const String craneSprite = 'crane.png';
-
-  /// Filename relative to [imagePrefix] for the Dig Site dirt mound Hotspot.
-  static const String dirtMoundSprite = 'dirt_mound.png';
-
-  /// Filename relative to [imagePrefix] for the Dig Site Crane block base pad.
-  static const String blockPadSprite = 'block_pad.png';
 
   /// Filename relative to [imagePrefix] for the Airplane Sky Airplane Toy.
   static const String airplaneSprite = 'airplane.png';
@@ -146,9 +137,6 @@ abstract final class WorldAssets {
 
   /// Flutter asset path for the painted Dig Site backdrop.
   static const String digSiteBackdropAsset = '$imagePrefix$digSiteBackdrop';
-
-  /// Filename relative to [imagePrefix] for the swaying Dig Site tree layer.
-  static const String digSiteTree = 'dig_site_tree.png';
 
   /// Filename relative to [imagePrefix] for the Dig Site cloud, drawn three
   /// times at different sizes.

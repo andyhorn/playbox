@@ -67,9 +67,9 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 | `isReacting` | boolean | `FireAlarmController.isTruckReacting` or the map drive (`FireMapFlow.phase == FireMapPhase.driving`). Drives the beacon flash. |
 | `bounce` | trigger | `FireAlarmEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
 
-### Excavator: wired, no file yet
+### Excavator: unused (kept in contract catalog)
 
-The Excavator, Dump Truck and Crane are one slot per vehicle inside `ConstructionVehicleComponent` (`construction_vehicles.dart`), which shows only the active vehicle's slot.
+The Excavator and Crane were removed from the Dig Site World in PR #64 when it became the Dump Truck-only Load game. Their contracts remain in `rive_actor_contracts.dart` in case they return later.
 
 | Item | Value |
 |---|---|
@@ -80,13 +80,15 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 
 | Property | Type | Source |
 |---|---|---|
-| `isSleeping` | boolean | `ConstructionController.isSleeping` |
-| `facingRight` | boolean | `ConstructionController.facingRight` |
-| `isDriving` | boolean | `ConstructionController.isDriving` |
-| `bounce` | trigger | Tap bounce, as for the Fire Truck |
-| `scoop` | trigger | `ConstructionEffectType.excavatorScoop`, or `excavatorMoundBurst` when the scoop hits a mound |
+| `isSleeping` | boolean | *(unwired)* |
+| `facingRight` | boolean | *(unwired)* |
+| `isDriving` | boolean | *(unwired)* |
+| `bounce` | trigger | *(unwired)* |
+| `scoop` | trigger | *(unwired)* |
 
 ### Dump Truck: wired, no file yet
+
+Hosted inside `DigSiteGame` (`lib/flame/dig_site_game.dart`) with `DumpTruckToyComponent` (`lib/flame/dig_site_components.dart`) as the sprite fallback.
 
 | Item | Value |
 |---|---|
@@ -97,14 +99,14 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 
 | Property | Type | Source |
 |---|---|---|
-| `isSleeping` | boolean | `ConstructionController.isSleeping` |
-| `facingRight` | boolean | `ConstructionController.facingRight` |
-| `isDriving` | boolean | `ConstructionController.isDriving` |
-| `isLoaded` | boolean | `ConstructionController.isDumpTruckLoaded` |
-| `isTipping` | boolean | `ConstructionController.isDumpTruckTipping` |
-| `bounce` | trigger | Tap bounce |
+| `isSleeping` | boolean | `DigSiteController.isSleeping` |
+| `facingRight` | boolean | Constant `true` (required by contract) |
+| `isDriving` | boolean | `DigSiteController.phase == DigLoadPhase.truckSwap` |
+| `isLoaded` | boolean | `DigSiteController.rockCount > 0` |
+| `isTipping` | boolean | Constant `false` (required by contract; truck leaves full) |
+| `bounce` | trigger | `DigSiteEffectType.truckHonk` and rubble landing |
 
-### Crane: wired, no file yet
+### Crane: unused (kept in contract catalog)
 
 | Item | Value |
 |---|---|
@@ -115,12 +117,12 @@ The Excavator, Dump Truck and Crane are one slot per vehicle inside `Constructio
 
 | Property | Type | Source |
 |---|---|---|
-| `isSleeping` | boolean | `ConstructionController.isSleeping` |
-| `facingRight` | boolean | `ConstructionController.facingRight` |
-| `isDriving` | boolean | `ConstructionController.isDriving` |
-| `stackHeight` | number | `ConstructionController.craneStackHeight` |
-| `isReacting` | boolean | The shared `ConstructionController.isReacting`, true only while the Crane is the active vehicle |
-| `bounce` | trigger | Tap bounce |
+| `isSleeping` | boolean | *(unwired)* |
+| `facingRight` | boolean | *(unwired)* |
+| `isDriving` | boolean | *(unwired)* |
+| `stackHeight` | number | *(unwired)* |
+| `isReacting` | boolean | *(unwired)* |
+| `bounce` | trigger | *(unwired)* |
 
 ### Airplane: wired, no file yet
 

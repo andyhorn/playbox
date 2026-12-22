@@ -170,10 +170,7 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
         RiveBoolSync('isLoaded', () => controller.rockCount > 0),
         RiveBoolSync('isTipping', () => false),
       ],
-      position: Vector2(
-        controller.truckGroundPoint.dx,
-        controller.truckGroundPoint.dy - DigSiteController.truckSize.height / 2,
-      ),
+      position: _truckCenterPosition(),
       size: DigSiteController.truckSize.toVector2(),
       prepareFallback: _truck.ensureSpriteLoaded,
     )..priority = 10;
@@ -226,12 +223,15 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
     _syncTruckSlot();
   }
 
+  Vector2 _truckCenterPosition() {
+    final ground = controller.truckGroundPoint;
+    return Vector2(ground.dx, ground.dy - DigSiteController.truckSize.height / 2);
+  }
+
   void _syncTruckSlot() {
     final slot = _truckSlot;
     if (slot == null) return;
-    final ground = controller.truckGroundPoint;
-    final size = DigSiteController.truckSize;
-    slot.position.setValues(ground.dx, ground.dy - size.height / 2);
+    slot.position.setFrom(_truckCenterPosition());
   }
 
   void _syncBoulders() {
@@ -317,13 +317,16 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
           orElse: (truck) => truck.bounce(),
         );
       case DigSiteEffectType.loadCelebration:
-        _playCelebration(variant: event.variant, subdued: event.subdued);
+        _playCelebration(kind: event.celebration, subdued: event.subdued);
       case DigSiteEffectType.sleepyZzz:
         _addEffect(stage.createSleepyZzzParticles(origin: event.position));
     }
   }
 
-  void _playCelebration({required int variant, required bool subdued}) {
+  void _playCelebration({
+    required DigCelebrationKind kind,
+    required bool subdued,
+  }) {
     final origin = controller.bedMouth;
     if (subdued) {
       _addEffect(
@@ -334,8 +337,8 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
       );
       return;
     }
-    switch (variant) {
-      case 0:
+    switch (kind) {
+      case DigCelebrationKind.confetti:
         _burstConfetti(origin.translate(0, -20));
         for (final dx in const [-220.0, -60.0, 100.0]) {
           _addEffect(
@@ -344,7 +347,7 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
             ),
           );
         }
-      case 1:
+      case DigCelebrationKind.starShower:
         const starCount = 7;
         final spacing = stage.worldStageVirtualWidth / (starCount + 1);
         for (var i = 1; i <= starCount; i++) {
@@ -354,7 +357,7 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
             ),
           );
         }
-      default:
+      case DigCelebrationKind.fountain:
         for (final x in const [300.0, 683.0, 1066.0]) {
           _burstConfetti(Offset(x, 840));
         }
