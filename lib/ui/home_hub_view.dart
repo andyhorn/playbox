@@ -217,8 +217,8 @@ class _HomeHubViewState extends State<HomeHubView>
         return Stack(
           fit: StackFit.expand,
           children: [
-            RepaintBoundary(
-              child: _PlayroomBackdrop(stageRect: stageRect),
+            const RepaintBoundary(
+              child: _PlayroomBackdrop(),
             ),
             for (var i = 0; i < topRow.length; i++)
               _HomeHubCard(
@@ -303,8 +303,6 @@ const Duration _liftDuration = Duration(milliseconds: 140);
 const Duration _dimDuration = Duration(milliseconds: 1200);
 const double _liftDistance = 6;
 const double _liftScale = 0.035;
-const double _wallEndStop = 0.67;
-const double _baseboardEndStop = 0.705;
 
 const List<WorldId> _topRowWorldOrder = [
   WorldId.fireStation,
@@ -561,103 +559,16 @@ class _MiniChoiceTilesPainter extends CustomPainter {
 }
 
 class _PlayroomBackdrop extends StatelessWidget {
-  const _PlayroomBackdrop({required this.stageRect});
-
-  final Rect stageRect;
+  const _PlayroomBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _LetterboxBars(stageRect: stageRect),
-        Positioned.fromRect(
-          rect: stageRect,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(WorldAssets.playroomBackdropAsset),
-                fit: BoxFit.fill,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _LetterboxBars extends StatelessWidget {
-  const _LetterboxBars({required this.stageRect});
-
-  final Rect stageRect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: math.max(0, stageRect.left),
-          child: const _SideBar(floor: StorybookPalette.playroomFloorLeft),
-        ),
-        Positioned(
-          left: stageRect.right,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          child: const _SideBar(floor: StorybookPalette.playroomFloorRight),
-        ),
-        Positioned(
-          left: 0,
-          top: 0,
-          right: 0,
-          height: math.max(0, stageRect.top),
-          child: const ColoredBox(color: StorybookPalette.playroomWall),
-        ),
-        Positioned(
-          left: 0,
-          top: stageRect.bottom,
-          right: 0,
-          bottom: 0,
-          child: const ColoredBox(color: StorybookPalette.playroomFloorLeft),
-        ),
-      ],
-    );
-  }
-}
-
-class _SideBar extends StatelessWidget {
-  const _SideBar({required this.floor});
-
-  final Color floor;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
+    return const DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            StorybookPalette.playroomWall,
-            StorybookPalette.playroomWall,
-            StorybookPalette.playroomBaseboard,
-            StorybookPalette.playroomBaseboard,
-            floor,
-            floor,
-          ],
-          stops: const [
-            0,
-            _wallEndStop,
-            _wallEndStop,
-            _baseboardEndStop,
-            _baseboardEndStop,
-            1,
-          ],
+        color: StorybookPalette.playroomWall,
+        image: DecorationImage(
+          image: AssetImage(WorldAssets.playroomBackdropAsset),
+          fit: BoxFit.cover,
         ),
       ),
     );

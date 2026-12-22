@@ -413,4 +413,20 @@ void main() {
       expect(rect.center.dx, closeTo(1366 / 2, 0.5));
     },
   );
+
+  testWidgets('covers wide viewports with the playroom backdrop without letterbox bars', (
+    tester,
+  ) async {
+    const viewport = Size(1210, 834);
+    await _pumpHub(tester, viewport: viewport, reduceMotion: true);
+
+    final backdrop = find.byWidgetPredicate((widget) {
+      if (widget is! DecoratedBox) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration &&
+          decoration.image?.fit == BoxFit.cover;
+    });
+    expect(backdrop, findsOneWidget);
+    expect(tester.getRect(backdrop), Offset.zero & viewport);
+  });
 }

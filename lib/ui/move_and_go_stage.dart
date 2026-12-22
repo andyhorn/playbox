@@ -4,8 +4,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
-import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
@@ -419,7 +419,7 @@ class _RunnerArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final center = fromWorldStageOffset(
+    final center = fromCoverStageOffset(
       stageSize,
       MoveAndGoController.defaultRunnerPosition + spec.offset,
       virtualSize: virtualSize,

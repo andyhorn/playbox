@@ -45,3 +45,15 @@ void applyCoverStageZoom(
     virtualSize: virtualSize,
   );
 }
+
+/// Maps a virtual stage [point] into widget-local coordinates for a cover camera.
+Offset fromCoverStageOffset(
+  Size widgetSize,
+  Offset point, {
+  Size virtualSize = stage.worldStageVirtualSize,
+}) {
+  final zoom = coverStageZoom(widgetSize, virtualSize: virtualSize);
+  final offsetX = (widgetSize.width - virtualSize.width * zoom) / 2;
+  final offsetY = (widgetSize.height - virtualSize.height * zoom) / 2;
+  return Offset(offsetX + point.dx * zoom, offsetY + point.dy * zoom);
+}

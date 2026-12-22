@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/activities/activity_typography.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -25,8 +26,18 @@ class PlayboxActivityGame extends FlameGame {
     this.renderDefaultSmokeStage = true,
   }) {
     _windDownFade = WindDownFade(isSleeping: () => isSleeping);
-    camera = createWorldStageCamera(
-      viewportSize: Size(activity.virtualWidth, activity.virtualHeight),
+    camera = createCoverStageCamera(
+      virtualSize: Size(activity.virtualWidth, activity.virtualHeight),
+    );
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    applyCoverStageZoom(
+      camera,
+      size,
+      virtualSize: Size(activity.virtualWidth, activity.virtualHeight),
     );
   }
 

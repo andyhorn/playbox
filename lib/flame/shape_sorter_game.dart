@@ -7,6 +7,7 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/shape_sorter_controller.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/wind_down_fade.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
@@ -284,8 +285,8 @@ class ShapeSorterGame extends FlameGame {
     this.boardColor = const Color(0xFFD7A86E),
   })  : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
         super(
-          camera: stage.createWorldStageCamera(
-            viewportSize: controller.viewportSize,
+          camera: createCoverStageCamera(
+            virtualSize: controller.viewportSize,
           ),
         );
 
@@ -315,6 +316,12 @@ class ShapeSorterGame extends FlameGame {
   /// Normalized progress (`0.0..1.0`) through the active 3-of-3 celebration.
   double get celebrationProgress =>
       _celebrationOverlay?.celebrationProgress ?? controller.celebrationProgress;
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    applyCoverStageZoom(camera, size, virtualSize: controller.viewportSize);
+  }
 
   @override
   Color backgroundColor() =>

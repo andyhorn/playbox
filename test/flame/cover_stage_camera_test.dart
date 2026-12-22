@@ -3,10 +3,18 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
+import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/controllers/shape_sorter_controller.dart';
+import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
+import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/playbox_activity_game.dart';
+import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart' as stage;
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -104,5 +112,114 @@ void main() {
     expect(topLeft.dx, closeTo(0, 1e-3));
     expect(topLeft.dy, closeTo(512 - 417 / zoom, 1e-3));
     expect(topLeft.dy, greaterThan(0));
+  });
+
+  testWidgets('fromCoverStageOffset round-trips toWorldStageOffset', (
+    tester,
+  ) async {
+    const widgetSize = Size(1210, 834);
+    tester.view.physicalSize = widgetSize;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final clock = _Clock();
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+    final controller = MoveAndGoController(
+      audio: _Audio(),
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(1),
+    );
+    addTearDown(controller.dispose);
+    final game = MoveAndGoGame(controller: controller);
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: GameWidget(game: game),
+      ),
+    );
+    await tester.pump();
+
+    for (final point in const [
+      Offset(683, 512),
+      Offset(340, 200),
+      Offset(1020, 740),
+    ]) {
+      final widgetPoint = fromCoverStageOffset(widgetSize, point);
+      final roundTripped = stage.toWorldStageOffset(game.camera, widgetPoint);
+      expect(roundTripped.dx, closeTo(point.dx, 1e-3));
+      expect(roundTripped.dy, closeTo(point.dy, 1e-3));
+    }
+  });
+
+  testWidgets('all remaining games fill a wide screen with cover zoom', (
+    tester,
+  ) async {
+    const widgetSize = Size(1210, 834);
+    final expectedZoom = coverStageZoom(widgetSize);
+    tester.view.physicalSize = widgetSize;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final clock = _Clock();
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+    final audio = _Audio();
+
+    final airplaneController = AirplaneSkyController(
+      audio: audio,
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(1),
+    );
+    addTearDown(airplaneController.dispose);
+    final airplaneGame = AirplaneSkyGame(controller: airplaneController);
+
+    final shapeController = ShapeSorterController(
+      audio: audio,
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(1),
+    );
+    addTearDown(shapeController.dispose);
+    final shapeGame = ShapeSorterGame(controller: shapeController);
+
+    final moveController = MoveAndGoController(
+      audio: audio,
+      clock: clock,
+      parentSettings: settings,
+      random: math.Random(1),
+    );
+    addTearDown(moveController.dispose);
+    final moveGame = MoveAndGoGame(controller: moveController);
+
+    final activityGame = PlayboxActivityGame(
+      activity: ActivityRegistry.byId(ActivityId.letterFind),
+      parentSettings: settings,
+      audio: audio,
+    );
+
+    for (final game in [airplaneGame, shapeGame, moveGame, activityGame]) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: GameWidget(game: game),
+        ),
+      );
+      await tester.pump();
+      expect(
+        game.camera.viewfinder.zoom,
+        closeTo(expectedZoom, 1e-6),
+        reason: '${game.runtimeType} should use cover zoom',
+      );
+    }
   });
 }

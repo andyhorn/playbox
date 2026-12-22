@@ -790,7 +790,7 @@ void main() {
       expect(find.bySemanticsLabel('Fly the Plane'), findsOneWidget);
       expect(find.bySemanticsLabel('Fly Up'), findsNothing);
       expect(find.bySemanticsLabel('Fly Down'), findsNothing);
-      expect(game.controller.touchSlop, closeTo(18.0 / (375 / 1024), 0.01));
+      expect(game.controller.touchSlop, closeTo(18.0 / (667 / 1366), 0.01));
 
       // Dragging the sky flies the plane in 2D toward the finger.
       final startPos = game.controller.airplanePosition;

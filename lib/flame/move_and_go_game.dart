@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -34,8 +35,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
     this.riveActors = const NoRiveActorPort(),
   }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
        super(
-         camera: stage.createWorldStageCamera(
-           viewportSize: controller.viewportSize,
+         camera: createCoverStageCamera(
+           virtualSize: controller.viewportSize,
          ),
        );
 
@@ -141,6 +142,12 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
     } on Object {
       // Headless or asset-free test environments fall back to procedural art.
     }
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    applyCoverStageZoom(camera, size, virtualSize: controller.viewportSize);
   }
 
   @override

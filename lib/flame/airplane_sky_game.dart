@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_backdrop.dart';
 import 'package:playbox/flame/airplane_toy.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/night_tint.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/rive_slot_owner.dart';
@@ -49,8 +50,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
     this.riveActors = const NoRiveActorPort(),
   }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
        super(
-          camera: stage.createWorldStageCamera(
-            viewportSize: controller.viewportSize,
+          camera: createCoverStageCamera(
+            virtualSize: controller.viewportSize,
           ),
         );
 
@@ -60,8 +61,7 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   /// Pure-Dart Airplane Sky simulation controller.
   final AirplaneSkyController controller;
 
-  /// Daytime colour behind the painted sky: the letterbox fill, and the stage
-  /// fill until the sky decodes.
+  /// Daytime colour behind the painted sky until the sky decodes.
   final Color skyColor;
 
   /// Supplies Rive files for the Airplane Actor; the default shows the sprite.
@@ -312,7 +312,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    final viewportScale = stage.worldStageScale(
+    applyCoverStageZoom(camera, size, virtualSize: controller.viewportSize);
+    final viewportScale = coverStageZoom(
       Size(size.x, size.y),
       virtualSize: controller.viewportSize,
     );
