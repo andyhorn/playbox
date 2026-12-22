@@ -194,11 +194,7 @@ abstract final class WorldAssets {
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
   static const List<String> digSiteSpriteFiles = [
-    excavatorSprite,
     dumpTruckSprite,
-    craneSprite,
-    dirtMoundSprite,
-    blockPadSprite,
   ];
 
   /// Active Flame sprite filenames loaded by the Airplane Sky World.
@@ -249,7 +245,6 @@ abstract final class WorldAssets {
   /// sway layers.
   static List<String> get digSiteImageAssetPaths => [
         digSiteBackdropAsset,
-        imageAssetPath(digSiteTree),
         imageAssetPath(digSiteCloud),
         for (final file in digSiteSpriteFiles) imageAssetPath(file),
       ];
