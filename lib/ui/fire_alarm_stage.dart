@@ -2,19 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
-import 'package:playbox/controllers/fire_station_controller.dart';
+import 'package:playbox/controllers/fire_map_flow.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
-import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Hosts the simplified Fire Station Flame canvas with raw multi-touch pointer input.
-class FireStationStage extends StatefulWidget {
-  /// Creates a Fire Station stage widget backed by [world] and shared shell ports.
-  const FireStationStage({
+/// Hosts the Fire Station map and Alarm Flame canvas with raw multi-touch
+/// pointer input.
+class FireAlarmStage extends StatefulWidget {
+  /// Creates a Fire Station stage backed by [world] and shared shell ports.
+  const FireAlarmStage({
     super.key,
     required this.world,
     required this.clock,
@@ -27,28 +28,28 @@ class FireStationStage extends StatefulWidget {
   /// Fire Station metadata supplying the daytime sky color.
   final WorldDefinition world;
 
-  /// Clock used for spawn delays, audio throttling, and wave celebration timing.
+  /// Clock used for the drive, spawn delays, audio throttling and send-offs.
   final Clock clock;
 
   /// App-wide parent settings controlling Quiet Mode and Wind-Down sleep.
   final ParentSettingsController parentSettings;
 
-  /// Routed audio port for water spray, siren, celebration, and sleep cues.
+  /// Routed audio port for water spray, siren, send-off and sleep cues.
   final AudioPort audio;
 
-  /// Optional seeded random generator for deterministic fire-slot selection.
+  /// Optional seeded random generator for deterministic pins and fires.
   final math.Random? random;
 
   /// Supplies Rive files for the Fire Truck Actor.
   final RiveActorPort riveActors;
 
   @override
-  State<FireStationStage> createState() => _FireStationStageState();
+  State<FireAlarmStage> createState() => _FireAlarmStageState();
 }
 
-class _FireStationStageState extends State<FireStationStage> {
-  late FireStationController _controller;
-  late FireStationGame _game;
+class _FireAlarmStageState extends State<FireAlarmStage> {
+  late FireMapFlow _flow;
+  late FireAlarmGame _game;
 
   @override
   void initState() {
@@ -57,7 +58,7 @@ class _FireStationStageState extends State<FireStationStage> {
   }
 
   @override
-  void didUpdateWidget(covariant FireStationStage oldWidget) {
+  void didUpdateWidget(covariant FireAlarmStage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.world.id != widget.world.id ||
         oldWidget.clock != widget.clock ||
@@ -65,20 +66,20 @@ class _FireStationStageState extends State<FireStationStage> {
         oldWidget.audio != widget.audio ||
         oldWidget.random != widget.random ||
         oldWidget.riveActors != widget.riveActors) {
-      _controller.dispose();
+      _flow.dispose();
       _initGame();
     }
   }
 
   void _initGame() {
-    _controller = FireStationController(
+    _flow = FireMapFlow(
       audio: widget.audio,
       clock: widget.clock,
       parentSettings: widget.parentSettings,
       random: widget.random,
     );
-    _game = FireStationGame(
-      controller: _controller,
+    _game = FireAlarmGame(
+      flow: _flow,
       skyColor: widget.world.skyColor,
       riveActors: widget.riveActors,
     );
@@ -86,7 +87,7 @@ class _FireStationStageState extends State<FireStationStage> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _flow.dispose();
     super.dispose();
   }
 
@@ -102,7 +103,7 @@ class _FireStationStageState extends State<FireStationStage> {
       onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
       child: Stack(
         children: [
-          Positioned.fill(child: GameWidget<FireStationGame>(game: _game)),
+          Positioned.fill(child: GameWidget<FireAlarmGame>(game: _game)),
           const Positioned.fill(child: PaperGrainOverlay()),
         ],
       ),

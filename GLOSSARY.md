@@ -5,8 +5,8 @@ An ad-free, offline-first iPad play app for a 3-year-old built around open-ended
 ## Language
 
 **World**:
-A themed, landscape play environment (such as Fire Station, Dig Site, or Airplane Sky) presented as a single interactive scene.
-_Avoid_: Level, map, screen, mini-game.
+A themed, landscape play environment (such as Fire Station, Dig Site, or Airplane Sky) presented as one or more fixed interactive scenes (the Fire Station has a town map and its Alarm scenes).
+_Avoid_: Level, screen, mini-game.
 
 **Activity**:
 A guided, prompt-and-response play experience (such as Shape Sorter, Move & Go, or early-learning Find and Count play) paired with gentle feedback alongside open-ended Worlds.
@@ -35,6 +35,26 @@ _Avoid_: Character, sprite, hero.
 **Hotspot**:
 An interactive target or prop in a World (such as a flame, dirt mound, block pad, drifting cloud, floating star, or rainbow ring) that triggers a visual and audio response when interacted with.
 _Avoid_: Trigger, zone, button, prop.
+
+**Load**:
+One cycle of the Dump Truck's game in the Dig Site: a batch of boulders rolls in, the child breaks each one into the truck, and the full truck drives away.
+_Avoid_: Round, wave, level.
+
+**Alarm**:
+One cycle of the Fire Truck's game in the Fire Station: the child taps a pin on the town map, the Fire Truck drives there, the fires are put out, and the map returns.
+_Avoid_: Round, wave, level, mission.
+
+**Pin**:
+A marker on the Fire Station town map that starts an Alarm when the child taps it. Its size shows the Alarm's Severity.
+_Avoid_: Button, marker, waypoint.
+
+**Severity**:
+How big an Alarm is: small, medium or big. Rolled once when a Pin appears; it sets the number of fires and whether one is a big fire.
+_Avoid_: Difficulty, level, size class.
+
+**Alarm scene**:
+One of the three painted places (cottage, bakery, barn) where an Alarm's fires burn.
+_Avoid_: Level, stage, room.
 
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.

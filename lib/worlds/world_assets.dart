@@ -40,35 +40,38 @@ abstract final class WorldAssets {
   /// Flutter asset path for the tileable paper grain drawn over the Home Hub.
   static const String paperGrainAsset = '${imagePrefix}paper_grain.png';
 
-  /// Filename relative to [imagePrefix] for the painted Fire Station backdrop.
-  static const String fireStationBackdrop = 'fire_station_backdrop.png';
+  /// Filename relative to [imagePrefix] for the painted Fire Station town map.
+  static const String fireStationMap = 'fire_station_map.png';
 
-  /// Flutter asset path for the painted Fire Station backdrop.
-  static const String fireStationBackdropAsset =
-      '$imagePrefix$fireStationBackdrop';
+  /// Filename relative to [imagePrefix] for the painted Fire Station cottage
+  /// Alarm scene.
+  static const String fireStationSceneCottage =
+      'fire_station_scene_cottage.png';
 
-  /// Filename relative to [imagePrefix] for the swaying Fire Station tree layer.
-  static const String fireStationTree = 'fire_station_tree.png';
+  /// Filename relative to [imagePrefix] for the painted Fire Station bakery
+  /// Alarm scene.
+  static const String fireStationSceneBakery = 'fire_station_scene_bakery.png';
 
-  /// Filename relative to [imagePrefix] for the leftmost Fire Station cloud.
-  static const String fireStationCloud1 = 'fire_station_cloud_1.png';
+  /// Filename relative to [imagePrefix] for the painted Fire Station barn
+  /// Alarm scene.
+  static const String fireStationSceneBarn = 'fire_station_scene_barn.png';
 
-  /// Filename relative to [imagePrefix] for the low Fire Station cloud.
-  static const String fireStationCloud2 = 'fire_station_cloud_2.png';
+  /// Filename relative to [imagePrefix] for the small Alarm pin badge.
+  static const String fireStationPinSmall = 'fire_station_pin_small.png';
 
-  /// Filename relative to [imagePrefix] for the wide middle Fire Station cloud.
-  static const String fireStationCloud3 = 'fire_station_cloud_3.png';
+  /// Filename relative to [imagePrefix] for the medium Alarm pin badge.
+  static const String fireStationPinMedium = 'fire_station_pin_medium.png';
 
-  /// Filename relative to [imagePrefix] for the Fire Station cloud by the tree.
-  static const String fireStationCloud4 = 'fire_station_cloud_4.png';
+  /// Filename relative to [imagePrefix] for the big Alarm pin badge.
+  static const String fireStationPinBig = 'fire_station_pin_big.png';
 
-  /// Filenames relative to [imagePrefix] for the four drifting Fire Station
-  /// cloud layers.
-  static const List<String> fireStationClouds = [
-    fireStationCloud1,
-    fireStationCloud2,
-    fireStationCloud3,
-    fireStationCloud4,
+  /// Filenames relative to [imagePrefix] for the painted Fire Station town map
+  /// and its three Alarm scenes.
+  static const List<String> fireStationAlarmBackdrops = [
+    fireStationMap,
+    fireStationSceneCottage,
+    fireStationSceneBakery,
+    fireStationSceneBarn,
   ];
 
   /// Filename relative to [imagePrefix] for the painted Shape Sorter playmat.
@@ -184,6 +187,9 @@ abstract final class WorldAssets {
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
     popupFlamesSprite,
+    fireStationPinSmall,
+    fireStationPinMedium,
+    fireStationPinBig,
   ];
 
   /// Active Flame sprite filenames loaded by the Dig Site World.
@@ -232,12 +238,10 @@ abstract final class WorldAssets {
         paperGrainAsset,
       ];
 
-  /// Bundled Fire Station image asset paths: sprites, the painted backdrop and
-  /// its sway layers.
+  /// Bundled Fire Station image asset paths: sprites, the painted town map and
+  /// the Alarm scenes.
   static List<String> get fireStationImageAssetPaths => [
-        fireStationBackdropAsset,
-        imageAssetPath(fireStationTree),
-        for (final file in fireStationClouds) imageAssetPath(file),
+        for (final file in fireStationAlarmBackdrops) imageAssetPath(file),
         for (final file in fireStationSpriteFiles) imageAssetPath(file),
       ];
 

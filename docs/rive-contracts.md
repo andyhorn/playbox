@@ -40,7 +40,7 @@ Every game that hosts a `RiveActorSlot` must mix in `RiveSlotOwner` (`lib/flame/
 - **Triggers fire once.**
   - A trigger fires on a controller event, or on a false-to-true change of controller state.
   - It is never re-fired every frame.
-- **Quiet Mode has no property.** Quiet Mode changes sound, not Actor motion. For example, `fireTruckBounce` is never sent subdued (`fire_station_controller.dart:390-394`), so files need no quiet variant.
+- **Quiet Mode has no property.** Quiet Mode changes sound, not Actor motion. For example, `fireTruckBounce` events carry `subdued` in Quiet Mode, but only the particle burst reads it (`fire_alarm_effects.dart:45-52`) and the `bounce` trigger is sent unchanged, so files need no quiet variant.
 - **All or nothing.** A file that misses any listed artboard, state machine, view model or property, has a property of the wrong type, or has an artboard that isn't exactly the listed size, is rejected as a whole, and the slot shows the fallback. The reason is printed with `debugPrint` as a `[rive]` line in the `flutter run` log. A successful load prints `[rive] <asset>: showing Rive.`
 
 ## Actors
@@ -57,15 +57,15 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 | Item | Value |
 |---|---|
 | Asset | `assets/rive/fire_truck.riv` (shipped proof file) |
-| Artboard | `FireTruck`, 260×154 (`fire_station_controller.dart:86`) |
+| Artboard | `FireTruck`, 260×154 (`FireAlarmController.defaultTruckSize`, `lib/controllers/fire_alarm_controller.dart:138`) |
 | State machine | `FireTruckMachine` |
 | View model | `FireTruck Data` |
 
 | Property | Type | Source |
 |---|---|---|
-| `isSleeping` | boolean | `FireStationController.isSleeping` |
-| `isReacting` | boolean | `FireStationController.isTruckReacting`. Drives the beacon flash. |
-| `bounce` | trigger | `FireStationEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
+| `isSleeping` | boolean | `FireAlarmController.isSleeping` |
+| `isReacting` | boolean | `FireAlarmController.isTruckReacting` or the map drive (`FireMapFlow.phase == FireMapPhase.driving`). Drives the beacon flash. |
+| `bounce` | trigger | `FireAlarmEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
 
 ### Excavator: wired, no file yet
 

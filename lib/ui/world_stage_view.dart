@@ -6,7 +6,7 @@ import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
-import 'package:playbox/ui/fire_station_stage.dart';
+import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
@@ -118,7 +118,7 @@ class WorldStageRouter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (world.id) {
-      WorldId.fireStation => FireStationStage(
+      WorldId.fireStation => FireAlarmStage(
         key: const ValueKey(WorldId.fireStation),
         world: world,
         clock: clock,

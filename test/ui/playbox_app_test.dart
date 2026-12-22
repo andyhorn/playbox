@@ -9,7 +9,8 @@ import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
-import 'package:playbox/flame/fire_station_game.dart';
+import 'package:playbox/controllers/fire_map_flow.dart';
+import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/ports/ambient_port.dart';
 import 'package:playbox/ports/audio_port.dart';
@@ -18,7 +19,7 @@ import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/activity_stage_view.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
-import 'package:playbox/ui/fire_station_stage.dart';
+import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
@@ -68,6 +69,21 @@ Future<void> _holdAndAdvance(
   await tester.pump(const Duration(milliseconds: 16));
   await gesture.up();
   await tester.pump();
+}
+
+/// Taps the first pin on the map, then lets the drive finish so the Alarm
+/// starts.
+Future<void> _driveToAlarm(
+  WidgetTester tester,
+  _FakeClock clock,
+  FireAlarmGame game,
+) async {
+  await tester.tapAt(game.flow.pins.first.position);
+  await tester.pump(const Duration(milliseconds: 50));
+  expect(game.flow.phase, equals(FireMapPhase.driving));
+  clock.advance(const Duration(seconds: 4));
+  await tester.pump(const Duration(milliseconds: 50));
+  expect(game.flow.phase, equals(FireMapPhase.alarm));
 }
 
 class _RecordingAmbientPort implements AmbientPort {
@@ -162,7 +178,7 @@ void main() {
       await tester.pump();
 
       expectPlayroomHomeHub(tester, viewport);
-      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsNothing);
       expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
     },
   );
@@ -252,7 +268,7 @@ void main() {
       // Single tap arms with full countdown ring and does not exit.
       await tester.tap(homeButtonFinder);
       await tester.pump();
-      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsOneWidget);
 
       clock.advance(const Duration(milliseconds: 1500));
       await tester.pump(const Duration(milliseconds: 16));
@@ -264,18 +280,18 @@ void main() {
         ),
       );
       expect(progressIndicator.value, closeTo(0.5, 0.05));
-      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsOneWidget);
 
       // Letting the 3s armed window expire disarms cleanly.
       clock.advance(const Duration(milliseconds: 1500));
       await tester.pump(const Duration(milliseconds: 16));
-      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsOneWidget);
 
       // Two taps within the window return cleanly to Home Hub.
       await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
 
-      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
       expect(find.bySemanticsLabel('Dig Site'), findsOneWidget);
     },
@@ -312,7 +328,7 @@ void main() {
       await tester.pump();
 
       // Clumsy two-finger touch only armed the button; did not exit yet.
-      expect(find.byType(GameWidget<FireStationGame>), findsOneWidget);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsOneWidget);
 
       // Even with a resting palm on the stage, tapping once more confirms exit.
       final palm = await tester.startGesture(const Offset(900, 700));
@@ -322,7 +338,7 @@ void main() {
       await palm.up();
       await pumpStorybookFade(tester);
 
-      expect(find.byType(GameWidget<FireStationGame>), findsNothing);
+      expect(find.byType(GameWidget<FireAlarmGame>), findsNothing);
       expect(find.bySemanticsLabel('Fire Station'), findsOneWidget);
     },
   );
@@ -451,7 +467,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       await tester.tap(find.text('Sleep Now'));
       await tester.pump();
@@ -517,7 +533,7 @@ void main() {
         tester,
         clock,
         gateFinder,
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       expect(find.text('Parent Corner'), findsOneWidget);
     },
@@ -542,7 +558,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       expect(find.text('Parent Corner'), findsOneWidget);
 
@@ -610,17 +626,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       audio.played.clear();
 
-      final gameWidget = tester.widget<GameWidget<FireStationGame>>(
-        find.byType(GameWidget<FireStationGame>),
+      final gameWidget = tester.widget<GameWidget<FireAlarmGame>>(
+        find.byType(GameWidget<FireAlarmGame>),
       );
       final game = gameWidget.game!;
-      expect(game.controller.isSleeping, isFalse);
+      expect(game.flow.controller.isSleeping, isFalse);
 
       await _holdAndAdvance(
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
 
       await tester.tap(find.text('10 min'));
@@ -634,8 +650,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
 
-      expect(game.controller.isSleeping, isTrue);
-      expect(game.backgroundColor(), equals(FireStationGame.nightSkyColor));
+      expect(game.flow.controller.isSleeping, isTrue);
+      expect(game.backgroundColor(), equals(FireAlarmGame.nightSkyColor));
 
       await tester.tapAt(const Offset(683, 512));
       await tester.pump(const Duration(milliseconds: 50));
@@ -651,18 +667,18 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
 
       await tester.tap(find.text('Wake Up'));
       await tester.pump();
 
-      expect(game.controller.isSleeping, isFalse);
+      expect(game.flow.controller.isSleeping, isFalse);
       expect(find.text('Wake Up'), findsNothing);
 
       await tester.tap(find.text('Sleep Now'));
       await tester.pump();
-      expect(game.controller.isSleeping, isTrue);
+      expect(game.flow.controller.isSleeping, isTrue);
 
       await tester.pumpWidget(
         buildTestApp(
@@ -693,7 +709,7 @@ void main() {
   );
 
   testWidgets(
-    'Fire Station canvas supports anchored Fire Truck siren, tap/drag water spray extinguishing, empty splash, and replacement spawns',
+    'Fire Station map starts the siren drive from a pin, then Alarm supports truck bounce, tap/drag water spray extinguishing, and empty splash',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -713,36 +729,45 @@ void main() {
       audio.played.clear();
 
       final game = tester
-          .widget<GameWidget<FireStationGame>>(
-            find.byType(GameWidget<FireStationGame>),
+          .widget<GameWidget<FireAlarmGame>>(
+            find.byType(GameWidget<FireAlarmGame>),
           )
           .game!;
+      final controller = game.flow.controller;
+      expect(game.flow.phase, equals(FireMapPhase.map));
+      expect(game.flow.pins, isNotEmpty);
 
-      await tester.tapAt(game.controller.truckPosition);
+      await _driveToAlarm(tester, clock, game);
+      expect(audio.played.first.cue, equals(SoundCue.fireTruckSiren));
+      clock.advance(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isTruckReacting, isTrue);
+      audio.played.clear();
+
+      await tester.tapAt(controller.truckPosition);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(controller.isTruckReacting, isTrue);
       expect(audio.played.last.cue, equals(SoundCue.fireTruckSiren));
 
       clock.advance(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isTruckReacting, isFalse);
+      expect(controller.isTruckReacting, isFalse);
       audio.played.clear();
 
-      final initialCount = game.controller.activeFires.length;
-      final firstFire = game.controller.activeFires.first;
+      final firstFire = controller.activeFires.first;
       await tester.tapAt(firstFire.position);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isSlotActive(firstFire.slotIndex), isFalse);
-      expect(audio.played.last.cue, equals(SoundCue.waterSpray));
+      expect(controller.activeFires, isNot(contains(firstFire)));
+      expect(controller.alarmExtinguishedCount, equals(1));
+      expect(
+        audio.played.map((p) => p.cue),
+        containsAll([SoundCue.waterSpray, SoundCue.fireOut]),
+      );
 
       audio.played.clear();
+      clock.advance(const Duration(seconds: 1));
       await tester.tapAt(const Offset(900, 170));
       await tester.pump(const Duration(milliseconds: 50));
       expect(audio.played.last.cue, equals(SoundCue.waterSpray));
-
-      clock.advance(const Duration(seconds: 1));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.activeFires.length, equals(initialCount));
     },
   );
 
@@ -826,7 +851,7 @@ void main() {
       expect(game.controller.craneStackHeight, equals(0));
       expect(audio.played.last.cue, equals(SoundCue.blockKnock));
 
-      clock.advance(const Duration(seconds: 3));
+      clock.advance(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 50));
       expect(game.controller.dirtMounds[0].isActive, isTrue);
     },
@@ -850,17 +875,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final fireGame = tester
-          .widget<GameWidget<FireStationGame>>(
-            find.byType(GameWidget<FireStationGame>),
+          .widget<GameWidget<FireAlarmGame>>(
+            find.byType(GameWidget<FireAlarmGame>),
           )
           .game!;
+
+      await _driveToAlarm(tester, clock, fireGame);
 
       final palmBefore = await tester.startGesture(const Offset(680, 220));
       await tester.pump(const Duration(milliseconds: 20));
       await palmBefore.moveBy(const Offset(12, 6));
       await tester.pump(const Duration(milliseconds: 20));
 
-      final activeFires = fireGame.controller.activeFires.toList();
+      final activeFires = fireGame.flow.controller.activeFires.toList();
       final sweep = await tester.startGesture(activeFires[0].position);
       await tester.pump(const Duration(milliseconds: 20));
       await sweep.moveTo(activeFires[1].position);
@@ -870,12 +897,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
 
       expect(
-        fireGame.controller.isSlotActive(activeFires[0].slotIndex),
-        isFalse,
+        fireGame.flow.controller.activeFires,
+        isNot(contains(activeFires[0])),
       );
       expect(
-        fireGame.controller.isSlotActive(activeFires[1].slotIndex),
-        isFalse,
+        fireGame.flow.controller.activeFires,
+        isNot(contains(activeFires[1])),
       );
 
       await tapHomeToReturn(tester);
@@ -922,7 +949,7 @@ void main() {
 
     expect(audio.played.length, equals(2));
     expect(audio.played.first.cue, equals(SoundCue.fireStationEntry));
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
     expect(find.byType(DigSiteStage), findsNothing);
   });
 
@@ -981,7 +1008,7 @@ void main() {
 
     expect(audio.played, isEmpty);
     expect(find.byType(DigSiteStage), findsNothing);
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
   });
 
   testWidgets('toys become tappable again after returning home', (
@@ -1003,7 +1030,7 @@ void main() {
 
     await tapHomeToReturn(tester);
     await pumpStorybookFade(tester);
-    expect(find.byType(FireStationStage), findsNothing);
+    expect(find.byType(FireAlarmStage), findsNothing);
 
     audio.played.clear();
     await tester.tap(find.bySemanticsLabel('Dig Site'));
@@ -1032,7 +1059,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(StorybookFadeTransition), findsOneWidget);
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
     expect(find.byType(HomeHubView), findsNothing);
   });
 
@@ -1057,12 +1084,12 @@ void main() {
     await tester.pump();
     await tester.pump();
     await pumpStorybookFade(tester);
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
 
     await tapHomeToReturn(tester);
 
     expect(find.byType(StorybookFadeTransition), findsOneWidget);
-    expect(find.byType(FireStationStage), findsNothing);
+    expect(find.byType(FireAlarmStage), findsNothing);
     expect(find.byType(HomeHubView), findsOneWidget);
   });
 
@@ -1083,7 +1110,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(StorybookFadeTransition), findsOneWidget);
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
     expect(find.byType(HomeHubView), findsNothing);
   });
 
@@ -1102,7 +1129,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await pumpStorybookFade(tester);
-    expect(find.byType(FireStationStage), findsOneWidget);
+    expect(find.byType(FireAlarmStage), findsOneWidget);
 
     await tester.pumpWidget(
       buildTestApp(
@@ -1115,7 +1142,7 @@ void main() {
     await pumpStorybookFade(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(FireStationStage), findsNothing);
+    expect(find.byType(FireAlarmStage), findsNothing);
     expect(find.byType(HomeHubView), findsOneWidget);
 
     audio.played.clear();
