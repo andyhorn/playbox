@@ -603,9 +603,11 @@ void main() {
       _tap(subject.controller, truck);
       _step(subject, 500);
       _tap(subject.controller, truck);
+      _step(subject, 1000);
+      _tap(subject.controller, truck);
       expect(subject.audio.of(SoundCue.fireTruckSiren), hasLength(1));
 
-      _step(subject, 1000);
+      _step(subject, 800);
       _tap(subject.controller, truck);
       expect(subject.audio.of(SoundCue.fireTruckSiren), hasLength(2));
     });

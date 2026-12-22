@@ -29,7 +29,7 @@ abstract final class FireAlarmTuning {
   static const double dragSlop = 24;
 
   /// Shortest gap between two siren cues, in milliseconds.
-  static const int sirenGuardMillis = 1500;
+  static const int sirenGuardMillis = 2200;
 
   /// Shortest gap between two spray cues, in milliseconds.
   static const int sprayAudioIntervalMillis = 250;

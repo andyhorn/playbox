@@ -8,7 +8,7 @@ and ambient beds stay stable. A cue that reaches under 85% of its target RMS is
 reported on stderr and the script exits 1.
 
 The four Move & Go voice prompts (`move_go_left`, `move_go_right`,
-`move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds
+`move_jump_up`, `move_duck_down`), the `voice_*` clips, the `ambient_*` beds,
 the 44.1 kHz `activity_*` cues and the recorded `fire_truck_siren` (see
 `assets_src/audio/README.md`) are never generated here.
 
