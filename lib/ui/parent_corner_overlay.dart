@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ui/storybook_palette.dart';
@@ -10,11 +11,13 @@ class ParentCornerOverlay extends StatelessWidget {
     required this.settings,
     required this.activitySettings,
     required this.onClose,
+    this.devFlags = DevFlags.fromEnvironment,
   });
 
   final ParentSettingsController settings;
   final ActivitySettingsController activitySettings;
   final VoidCallback onClose;
+  final DevFlags devFlags;
 
   @override
   Widget build(BuildContext context) {
@@ -82,10 +85,13 @@ class ParentCornerOverlay extends StatelessWidget {
                                   _AmbientSoundscapesToggle(settings: settings),
                                   const Divider(height: 24),
                                   _WindDownSection(settings: settings),
-                                  const Divider(height: 28),
-                                  _ActivitiesSection(
-                                    activitySettings: activitySettings,
-                                  ),
+                                  if (devFlags.hasAnyActivitySettings) ...[
+                                    const Divider(height: 28),
+                                    _ActivitiesSection(
+                                      activitySettings: activitySettings,
+                                      devFlags: devFlags,
+                                    ),
+                                  ],
                                 ],
                               ),
                             );
@@ -445,9 +451,13 @@ class _SectionHeading extends StatelessWidget {
 }
 
 class _ActivitiesSection extends StatelessWidget {
-  const _ActivitiesSection({required this.activitySettings});
+  const _ActivitiesSection({
+    required this.activitySettings,
+    required this.devFlags,
+  });
 
   final ActivitySettingsController activitySettings;
+  final DevFlags devFlags;
 
   @override
   Widget build(BuildContext context) {
@@ -456,61 +466,65 @@ class _ActivitiesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading('Activities'),
-        const SizedBox(height: 12),
-        _ActivitySettingControl<LetterCase>(
-          title: 'Letter Case',
-          subtitle: 'Letters shown on Letter Find tiles',
-          selected: activitySettings.letterCase,
-          onSelected: activitySettings.setLetterCase,
-          segments: const [
-            ButtonSegment<LetterCase>(
-              value: LetterCase.uppercase,
-              label: Text('ABC'),
-            ),
-            ButtonSegment<LetterCase>(
-              value: LetterCase.upperAndLower,
-              label: Text('Aa'),
-            ),
-            ButtonSegment<LetterCase>(
-              value: LetterCase.lowercase,
-              label: Text('abc'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _ActivitySettingControl<LetterPromptMode>(
-          title: 'Letter Prompt Mode',
-          subtitle: 'Ask "Find B" vs. "Find /b/" (always reinforces both)',
-          selected: activitySettings.letterPromptMode,
-          onSelected: activitySettings.setLetterPromptMode,
-          segments: const [
-            ButtonSegment<LetterPromptMode>(
-              value: LetterPromptMode.letterName,
-              label: Text('Letter Names'),
-            ),
-            ButtonSegment<LetterPromptMode>(
-              value: LetterPromptMode.phonicsSound,
-              label: Text('Phonics Sounds'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _ActivitySettingControl<NumberRange>(
-          title: 'Number Range',
-          subtitle: 'Applies to Number Find and Count Play',
-          selected: activitySettings.numberRange,
-          onSelected: activitySettings.setNumberRange,
-          segments: const [
-            ButtonSegment<NumberRange>(
-              value: NumberRange.oneToFive,
-              label: Text('1–5'),
-            ),
-            ButtonSegment<NumberRange>(
-              value: NumberRange.oneToTen,
-              label: Text('1–10'),
-            ),
-          ],
-        ),
+        if (devFlags.hasAnyLetterActivity) ...[
+          const SizedBox(height: 12),
+          _ActivitySettingControl<LetterCase>(
+            title: 'Letter Case',
+            subtitle: 'Letters shown on Letter Find tiles',
+            selected: activitySettings.letterCase,
+            onSelected: activitySettings.setLetterCase,
+            segments: const [
+              ButtonSegment<LetterCase>(
+                value: LetterCase.uppercase,
+                label: Text('ABC'),
+              ),
+              ButtonSegment<LetterCase>(
+                value: LetterCase.upperAndLower,
+                label: Text('Aa'),
+              ),
+              ButtonSegment<LetterCase>(
+                value: LetterCase.lowercase,
+                label: Text('abc'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ActivitySettingControl<LetterPromptMode>(
+            title: 'Letter Prompt Mode',
+            subtitle: 'Ask "Find B" vs. "Find /b/" (always reinforces both)',
+            selected: activitySettings.letterPromptMode,
+            onSelected: activitySettings.setLetterPromptMode,
+            segments: const [
+              ButtonSegment<LetterPromptMode>(
+                value: LetterPromptMode.letterName,
+                label: Text('Letter Names'),
+              ),
+              ButtonSegment<LetterPromptMode>(
+                value: LetterPromptMode.phonicsSound,
+                label: Text('Phonics Sounds'),
+              ),
+            ],
+          ),
+        ],
+        if (devFlags.hasAnyNumberActivity) ...[
+          SizedBox(height: devFlags.hasAnyLetterActivity ? 16 : 12),
+          _ActivitySettingControl<NumberRange>(
+            title: 'Number Range',
+            subtitle: 'Applies to Number Find and Count Play',
+            selected: activitySettings.numberRange,
+            onSelected: activitySettings.setNumberRange,
+            segments: const [
+              ButtonSegment<NumberRange>(
+                value: NumberRange.oneToFive,
+                label: Text('1–5'),
+              ),
+              ButtonSegment<NumberRange>(
+                value: NumberRange.oneToTen,
+                label: Text('1–10'),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

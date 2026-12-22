@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_assets.dart';
+import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/ambient_soundscape_controller.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
@@ -24,6 +26,7 @@ import 'package:playbox/ui/storybook_fade.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_assets.dart';
+import 'package:playbox/worlds/world_definition.dart';
 
 /// Root Flutter shell for Playbox.
 class PlayboxApp extends StatefulWidget {
@@ -35,6 +38,7 @@ class PlayboxApp extends StatefulWidget {
     this.riveActors = const NoRiveActorPort(),
     this.voice = const SilentVoicePort(),
     this.ambient = const SilentAmbientPort(),
+    this.devFlags = DevFlags.fromEnvironment,
   });
 
   final AudioPort audio;
@@ -49,6 +53,9 @@ class PlayboxApp extends StatefulWidget {
 
   /// Looping ambient soundscape bed player.
   final AmbientPort ambient;
+
+  /// Compile-time development flags hiding rough-draft destinations.
+  final DevFlags devFlags;
 
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
@@ -100,6 +107,14 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     _controller = PlayboxController(
       audio: _routedAudio,
       parentSettings: _parentSettings,
+      worlds: [
+        for (final world in WorldRegistry.allWorlds)
+          if (widget.devFlags.isWorldEnabled(world.id)) world,
+      ],
+      activities: [
+        for (final activity in ActivityRegistry.allActivities)
+          if (widget.devFlags.isActivityEnabled(activity.id)) activity,
+      ],
     );
     _ambientPort = widget.ambient;
     _soundscape = AmbientSoundscapeController(
@@ -155,7 +170,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     _precached = true;
     for (final path in [
       ...WorldAssets.homeHubImageAssetPaths,
-      ActivityAssets.homeCountPlayAsset,
+      if (widget.devFlags.showCountPlay) ActivityAssets.homeCountPlayAsset,
     ]) {
       unawaited(precacheImage(AssetImage(path), context));
     }
@@ -178,7 +193,8 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
         oldWidget.voice != widget.voice ||
         oldWidget.ambient != widget.ambient ||
         oldWidget.clock != widget.clock ||
-        oldWidget.settings != widget.settings) {
+        oldWidget.settings != widget.settings ||
+        oldWidget.devFlags != widget.devFlags) {
       final previousDestination = _lastActiveDestination;
       _disposeControllers();
       _initControllers();
@@ -299,6 +315,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
               child: ParentCornerOverlay(
                 settings: _parentSettings,
                 activitySettings: _activitySettings,
+                devFlags: widget.devFlags,
                 onClose: _closeParentCorner,
               ),
             ),

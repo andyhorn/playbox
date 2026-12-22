@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/construction_controller.dart';
 import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
@@ -108,6 +109,7 @@ void main() {
     required Clock clock,
     SettingsStore? settings,
     AmbientPort ambient = const SilentAmbientPort(),
+    DevFlags devFlags = DevFlags.allEnabled,
   }) {
     return PlayboxApp(
       key: key,
@@ -115,6 +117,7 @@ void main() {
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
       ambient: ambient,
+      devFlags: devFlags,
     );
   }
 
@@ -1190,4 +1193,52 @@ void main() {
     await pumpStorybookFade(tester);
     expect(find.byType(MoveAndGoStage), findsNothing);
   });
+
+  testWidgets(
+    'hides Move & Go, Letter Find, Number Find, Count Play, and Activity settings by default',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = _FakeAudioPort();
+      final clock = _FakeClock(DateTime(2026, 12, 6, 9, 0));
+
+      await tester.pumpWidget(
+        PlayboxApp(
+          audio: audio,
+          clock: clock,
+          settings: InMemorySettingsStore(),
+        ),
+      );
+      await tester.pump();
+
+      for (final visibleLabel in [
+        'Fire Station',
+        'Dig Site',
+        'Airplane Sky',
+        'Shape Sorter',
+      ]) {
+        expect(find.bySemanticsLabel(visibleLabel), findsOneWidget);
+      }
+
+      for (final hiddenLabel in [
+        'Move & Go',
+        'Letter Find',
+        'Number Find',
+        'Count Play',
+      ]) {
+        expect(find.bySemanticsLabel(hiddenLabel), findsNothing);
+      }
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 3),
+      );
+
+      expect(find.text('Audio & Wind-Down'), findsOneWidget);
+      expect(find.text('Activities'), findsNothing);
+    },
+  );
 }

@@ -385,4 +385,32 @@ void main() {
     expect(dropped.transform, equals(Matrix4.identity()));
     expect(selected, isEmpty);
   });
+
+  testWidgets(
+    'centers Shape Sorter without stretching when rough-draft activities are hidden',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeHubView(
+            worlds: [
+              for (final world in WorldRegistry.allWorlds)
+                if (world.id != WorldId.moveAndGo) world,
+            ],
+            activities: const [],
+            onSelectWorld: (_) {},
+            onSelectActivity: (_) {},
+            reduceMotion: true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final rect = tester.getRect(find.bySemanticsLabel('Shape Sorter'));
+      expect(rect.width, closeTo(280, 0.5));
+      expect(rect.height, closeTo(280, 0.5));
+      expect(rect.center.dx, closeTo(1366 / 2, 0.5));
+    },
+  );
 }

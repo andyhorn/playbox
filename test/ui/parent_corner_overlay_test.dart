@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/clock.dart';
@@ -110,6 +111,7 @@ void main() {
           home: ParentCornerOverlay(
             settings: settings,
             activitySettings: activitySettings,
+            devFlags: DevFlags.allEnabled,
             onClose: () {},
           ),
         ),
@@ -184,4 +186,91 @@ void main() {
       );
     },
   );
+
+  testWidgets('hides Activities section when all activity flags are off', (
+    tester,
+  ) async {
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          onClose: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Audio & Wind-Down'), findsOneWidget);
+    expect(find.text('Activities'), findsNothing);
+    expect(find.text('Letter Case'), findsNothing);
+    expect(find.text('Letter Prompt Mode'), findsNothing);
+    expect(find.text('Number Range'), findsNothing);
+  });
+
+  testWidgets('shows only letter controls when only Letter Find is enabled', (
+    tester,
+  ) async {
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          devFlags: const DevFlags(showLetterFind: true),
+          onClose: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Activities'), findsOneWidget);
+    expect(find.text('Letter Case'), findsOneWidget);
+    expect(find.text('Letter Prompt Mode'), findsOneWidget);
+    expect(find.text('Number Range'), findsNothing);
+  });
+
+  testWidgets('shows only number controls when only Count Play is enabled', (
+    tester,
+  ) async {
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          devFlags: const DevFlags(showCountPlay: true),
+          onClose: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Activities'), findsOneWidget);
+    expect(find.text('Letter Case'), findsNothing);
+    expect(find.text('Letter Prompt Mode'), findsNothing);
+    expect(find.text('Number Range'), findsOneWidget);
+  });
 }

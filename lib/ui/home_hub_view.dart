@@ -211,6 +211,7 @@ class _HomeHubViewState extends State<HomeHubView>
           height: _bottomRowHeight,
           gap: _bottomRowGap,
           horizontalPadding: _horizontalPadding,
+          maxCardWidth: _bottomRowHeight,
         );
 
         return Stack(
@@ -263,14 +264,20 @@ class _HomeHubViewState extends State<HomeHubView>
     required double height,
     required double gap,
     required double horizontalPadding,
+    double? maxCardWidth,
   }) {
     if (count == 0) return const [];
     final usableWidth = _stageWidth - horizontalPadding * 2;
-    final cardWidth = (usableWidth - gap * (count - 1)) / count;
+    final fittedWidth = (usableWidth - gap * (count - 1)) / count;
+    final cardWidth = maxCardWidth == null
+        ? fittedWidth
+        : math.min(fittedWidth, maxCardWidth);
+    final totalWidth = cardWidth * count + gap * (count - 1);
+    final startX = (_stageWidth - totalWidth) / 2;
     return [
       for (var i = 0; i < count; i++)
         Rect.fromLTWH(
-          stageRect.left + (horizontalPadding + i * (cardWidth + gap)) * scale,
+          stageRect.left + (startX + i * (cardWidth + gap)) * scale,
           stageRect.top + top * scale,
           cardWidth * scale,
           height * scale,
