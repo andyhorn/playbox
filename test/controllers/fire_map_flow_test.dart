@@ -6,6 +6,7 @@ import 'package:playbox/controllers/fire_alarm_controller.dart';
 import 'package:playbox/controllers/fire_alarm_tuning.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/routed_audio_port.dart';
@@ -318,15 +319,40 @@ void main() {
   });
 
   group('standard layout', () {
-    test('pin spots stay clear of the Home and Parent Gate corners', () {
-      const home = Rect.fromLTWH(0, 0, 108, 108);
-      const gate = Rect.fromLTWH(1366 - 108, 0, 108, 108);
+    const buttonSize = 108.0;
+    const stageSize = Size(1366, 1024);
 
-      for (final spot in FireMapLayout.standard.pinSpots) {
-        expect(home.contains(spot), isFalse, reason: '$spot');
-        expect(gate.contains(spot), isFalse, reason: '$spot');
-      }
-    });
+    Rect cornerInStage(Size widget, {required bool right}) {
+      final zoom = coverStageZoom(widget);
+      final visibleWidth = widget.width / zoom;
+      final visibleHeight = widget.height / zoom;
+      final left = (stageSize.width - visibleWidth) / 2;
+      final top = (stageSize.height - visibleHeight) / 2;
+      final side = buttonSize / zoom;
+      return Rect.fromLTWH(
+        right ? left + visibleWidth - side : left,
+        top,
+        side,
+        side,
+      );
+    }
+
+    for (final widget in const [
+      Size(1210, 834),
+      Size(1366, 1024),
+      Size(1376, 1032),
+    ]) {
+      test('pin spots stay clear of the Home and Parent Gate corners on '
+          '${widget.width.round()}x${widget.height.round()}', () {
+        final home = cornerInStage(widget, right: false);
+        final gate = cornerInStage(widget, right: true);
+
+        for (final spot in FireMapLayout.standard.pinSpots) {
+          expect(home.inflate(60).contains(spot), isFalse, reason: '$spot');
+          expect(gate.inflate(60).contains(spot), isFalse, reason: '$spot');
+        }
+      });
+    }
   });
 
   group('drive', () {
