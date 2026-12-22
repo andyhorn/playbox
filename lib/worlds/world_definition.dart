@@ -13,6 +13,9 @@ enum WorldId {
   /// Airplane Sky World.
   airplaneSky,
 
+  /// Ocean Reef World.
+  oceanReef,
+
   /// Shape Sorter Activity.
   shapeSorter,
 
@@ -107,6 +110,17 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFFCA28),
       skyColor: Color(0xFF81D4FA),
       groundColor: Color(0xFFE1F5FE),
+    ),
+    WorldDefinition(
+      id: WorldId.oceanReef,
+      accessibilityLabel: 'Ocean Reef',
+      entrySound: SoundCue.oceanReefEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingOceanReef,
+      primaryColor: Color(0xFF00897B),
+      accentColor: Color(0xFFFFB74D),
+      skyColor: Color(0xFF80DEEA),
+      groundColor: Color(0xFFE6CFA3),
     ),
     WorldDefinition(
       id: WorldId.shapeSorter,

@@ -11,10 +11,11 @@ import 'package:playbox/worlds/world_definition.dart';
 
 /// Static two-row icon-only Home Hub over the Sunlit Playroom backdrop.
 ///
-/// Top row displays the 3 wider scenic Worlds (`Fire Station`, `Dig Site`,
-/// `Airplane Sky`) clear of `ParentGateButton`. Bottom row displays the 5
-/// clean-pastel Activities (`Shape Sorter`, `Move & Go`, `Letter Find`,
-/// `Number Find`, `Count Play`) with zero scrolling and zero cross-mode gating.
+/// Top row displays the scenic Worlds (`Fire Station`, `Dig Site`,
+/// `Airplane Sky`, `Ocean Reef`) clear of `ParentGateButton`. Additional
+/// Activities (`Shape Sorter`, `Move & Go`, `Letter Find`, `Number Find`,
+/// `Count Play`) wrap cleanly into the second row with zero scrolling and zero
+/// cross-mode gating.
 class HomeHubView extends StatefulWidget {
   /// Creates a two-row Home Hub showing [worlds] and [activities].
   ///
@@ -204,15 +205,33 @@ class _HomeHubViewState extends State<HomeHubView>
     required int count,
   }) {
     if (count == 0) return const [];
-    final useFourColumns = count > 6;
-    final columns = useFourColumns ? 4 : 3;
-    final horizontalPadding =
-        useFourColumns ? _denseHorizontalPadding : _horizontalPadding;
-    final columnGap = useFourColumns ? _denseColumnGap : _columnGap;
-    final rowGap = useFourColumns ? _denseRowGap : _rowGap;
+    final int columns;
+    final double gridTop;
+    final double horizontalPadding;
+    final double columnGap;
+    final double rowGap;
+    if (count > 8) {
+      columns = 5;
+      gridTop = _fiveColGridTop;
+      horizontalPadding = _fiveColHorizontalPadding;
+      columnGap = _fiveColColumnGap;
+      rowGap = _fiveColRowGap;
+    } else if (count >= 4) {
+      columns = 4;
+      gridTop = _gridTop;
+      horizontalPadding = _denseHorizontalPadding;
+      columnGap = _denseColumnGap;
+      rowGap = _denseRowGap;
+    } else {
+      columns = 3;
+      gridTop = _gridTop;
+      horizontalPadding = _horizontalPadding;
+      columnGap = _columnGap;
+      rowGap = _rowGap;
+    }
     final usableWidth = _stageWidth - horizontalPadding * 2;
     final cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
-    final cardHeight = useFourColumns ? cardWidth : _cardHeight;
+    final cardHeight = columns > 3 ? cardWidth : _cardHeight;
 
     return [
       for (var i = 0; i < count; i++)
@@ -221,7 +240,7 @@ class _HomeHubViewState extends State<HomeHubView>
               (horizontalPadding + (i % columns) * (cardWidth + columnGap)) *
                   scale,
           stageRect.top +
-              (_gridTop + (i ~/ columns) * (cardHeight + rowGap)) * scale,
+              (gridTop + (i ~/ columns) * (cardHeight + rowGap)) * scale,
           cardWidth * scale,
           cardHeight * scale,
         ),
@@ -239,6 +258,10 @@ const double _cardHeight = 356;
 const double _denseHorizontalPadding = 68;
 const double _denseColumnGap = 28;
 const double _denseRowGap = 36;
+const double _fiveColGridTop = 324;
+const double _fiveColHorizontalPadding = 56;
+const double _fiveColColumnGap = 24;
+const double _fiveColRowGap = 40;
 
 const Duration _swayPeriod = Duration(seconds: 4);
 const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
@@ -251,6 +274,7 @@ const List<WorldId> _worldOrder = [
   WorldId.fireStation,
   WorldId.digSite,
   WorldId.airplaneSky,
+  WorldId.oceanReef,
   WorldId.shapeSorter,
   WorldId.moveAndGo,
 ];

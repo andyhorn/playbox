@@ -11,6 +11,7 @@ import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/ocean_reef_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -51,6 +52,7 @@ void main() {
       'assets/images/home_fire_station.png',
       'assets/images/home_dig_site.png',
       'assets/images/home_airplane_sky.png',
+      'assets/images/home_ocean_reef.png',
       'assets/images/home_shape_sorter.png',
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
@@ -89,6 +91,20 @@ void main() {
       'assets/images/sky_cloud_2.png',
       'assets/images/sky_star.png',
       'assets/images/sky_ribbon.png',
+      'assets/images/ocean_reef_backdrop.png',
+      'assets/images/ocean_octopus.png',
+      'assets/images/ocean_pufferfish.png',
+      'assets/images/ocean_crab.png',
+      'assets/images/ocean_turtle.png',
+      'assets/images/ocean_shark.png',
+      'assets/images/ocean_clownfish.png',
+      'assets/images/ocean_whale.png',
+      'assets/images/ocean_spot_kelp.png',
+      'assets/images/ocean_spot_coral.png',
+      'assets/images/ocean_spot_clam.png',
+      'assets/images/ocean_spot_chest.png',
+      'assets/images/ocean_spot_rock.png',
+      'assets/images/ocean_spot_anemone.png',
     ];
 
     expect(
@@ -224,7 +240,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(WorldRegistry.allWorlds, hasLength(5));
+    expect(WorldRegistry.allWorlds, hasLength(6));
     final homeToyAssets = WorldId.values.map(WorldAssets.homeCardImageAsset).toSet();
     final renderedAssetNames = [
       for (final image in tester.widgetList<Image>(find.byType(Image)))
@@ -232,13 +248,14 @@ void main() {
             when homeToyAssets.contains(assetName))
           assetName,
     ];
-    expect(renderedAssetNames, hasLength(5));
+    expect(renderedAssetNames, hasLength(6));
     expect(
       renderedAssetNames,
       unorderedEquals(const [
         'assets/images/home_fire_station.png',
         'assets/images/home_dig_site.png',
         'assets/images/home_airplane_sky.png',
+        'assets/images/home_ocean_reef.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
       ]),
@@ -464,8 +481,27 @@ void main() {
     expect(moveAndGoGame.hasCityBackdropLoaded, isTrue);
     expect(moveAndGoGame.loadedObstacleSpriteCount, equals(9));
 
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    await tester.tap(find.bySemanticsLabel('Ocean Reef'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final oceanGame = tester
+        .widget<GameWidget<OceanReefGame>>(
+          find.byType(GameWidget<OceanReefGame>),
+        )
+        .game!;
+    await tester.runAsync(() => oceanGame.preloadSprites());
+    await tester.pump();
+
+    expect(oceanGame.hasAllSpritesLoaded, isTrue);
+
     final loadedStageAssetPaths = {
       WorldAssets.shapeSorterPlaymatAsset,
+      ...WorldAssets.oceanReefImageAssetPaths,
       for (final file in {
         for (final backdrop in backdrops) backdrop.spriteAssetFile,
         ...fireSpriteFiles,

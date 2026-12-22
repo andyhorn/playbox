@@ -9,6 +9,9 @@ enum AmbientBed {
   /// Airy sky wind with a soft chime pad for Airplane Sky.
   airplaneSky,
 
+  /// Gentle underwater ocean swell and soft shimmer for Ocean Reef.
+  oceanReef,
+
   /// Cozy quiet playroom tone for Shape Sorter.
   shapeSorter,
 

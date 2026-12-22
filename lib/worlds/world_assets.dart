@@ -171,6 +171,51 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Airplane Sky ribbon Hotspot.
   static const String skyRibbon = 'sky_ribbon.png';
 
+  /// Filename relative to [imagePrefix] for the Ocean Reef backdrop.
+  static const String oceanReefBackdrop = 'ocean_reef_backdrop.png';
+
+  /// Flutter asset path for the Ocean Reef backdrop.
+  static const String oceanReefBackdropAsset = '$imagePrefix$oceanReefBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Octopus sprite.
+  static const String oceanOctopus = 'ocean_octopus.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Pufferfish sprite.
+  static const String oceanPufferfish = 'ocean_pufferfish.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Crab sprite.
+  static const String oceanCrab = 'ocean_crab.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Sea Turtle sprite.
+  static const String oceanTurtle = 'ocean_turtle.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Baby Shark sprite.
+  static const String oceanShark = 'ocean_shark.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Clownfish sprite.
+  static const String oceanClownfish = 'ocean_clownfish.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Friendly Whale sprite.
+  static const String oceanWhale = 'ocean_whale.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Kelp hiding spot.
+  static const String oceanSpotKelp = 'ocean_spot_kelp.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Coral hiding spot.
+  static const String oceanSpotCoral = 'ocean_spot_coral.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Clamshell hiding spot.
+  static const String oceanSpotClam = 'ocean_spot_clam.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Treasure Chest hiding spot.
+  static const String oceanSpotChest = 'ocean_spot_chest.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Rock Cave hiding spot.
+  static const String oceanSpotRock = 'ocean_spot_rock.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Sea Anemone hiding spot.
+  static const String oceanSpotAnemone = 'ocean_spot_anemone.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -203,11 +248,29 @@ abstract final class WorldAssets {
     airplaneSkyHillsNear,
   ];
 
+  /// Active Flame sprite filenames loaded by the Ocean Reef World.
+  static const List<String> oceanReefSpriteFiles = [
+    oceanOctopus,
+    oceanPufferfish,
+    oceanCrab,
+    oceanTurtle,
+    oceanShark,
+    oceanClownfish,
+    oceanWhale,
+    oceanSpotKelp,
+    oceanSpotCoral,
+    oceanSpotClam,
+    oceanSpotChest,
+    oceanSpotRock,
+    oceanSpotAnemone,
+  ];
+
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
+        WorldId.oceanReef => '${imagePrefix}home_ocean_reef.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
@@ -243,6 +306,12 @@ abstract final class WorldAssets {
         for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Ocean Reef image asset paths: backdrop, sea animals, and spots.
+  static List<String> get oceanReefImageAssetPaths => [
+        oceanReefBackdropAsset,
+        for (final file in oceanReefSpriteFiles) imageAssetPath(file),
+      ];
+
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
         shapeSorterPlaymatAsset,
@@ -259,6 +328,7 @@ abstract final class WorldAssets {
         ...fireStationImageAssetPaths,
         ...digSiteImageAssetPaths,
         ...airplaneSkyImageAssetPaths,
+        ...oceanReefImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
       ];

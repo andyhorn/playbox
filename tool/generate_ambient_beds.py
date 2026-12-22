@@ -156,6 +156,22 @@ def move_and_go() -> list[float]:
     return mix(scaled(breeze(rng, 600, 8, 0.5), 0.8), scaled(leaves, 0.12), tone(98.0, 0.05, 0.5), birds(rng, 3, 0.04))
 
 
+def ocean_reef() -> list[float]:
+    rng = random.Random(67)
+    swell_low = scaled(breeze(rng, 320, 8, 0.55), 0.95)
+    shimmer = scaled(highpass(breeze(rng, 1800, 4, 0.65), 420), 0.16)
+    pad = mix(
+        tone(174.6, 0.06, 0.45, 2),
+        tone(261.6, 0.045, 0.5, 3),
+        tone(349.2, 0.03, 0.55, 2),
+    )
+    out = mix(swell_low, shimmer, pad)
+    # Soft distant bubbles/water chimes
+    for sec, freq in ((3, 659.25), (9, 783.99), (13, 587.33)):
+        add(out, bell(freq, 2.2, 0.05), sec * RATE)
+    return out
+
+
 def wind_down() -> list[float]:
     melody = [(523.25, 0), (659.25, 2), (783.99, 4), (659.25, 6),
               (587.33, 8), (523.25, 10), (440.0, 12), (392.0, 14)]
@@ -172,6 +188,7 @@ BEDS = {
     "ambient_airplane_sky": airplane_sky,
     "ambient_shape_sorter": shape_sorter,
     "ambient_move_and_go": move_and_go,
+    "ambient_ocean_reef": ocean_reef,
     "ambient_wind_down": wind_down,
 }
 

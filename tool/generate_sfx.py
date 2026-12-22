@@ -183,6 +183,91 @@ def beep(freq: float, seconds: float) -> Signal:
     return out
 
 
+def cue_ocean_reef_entry(rng):
+    out = silence(0.60)
+    splash = shape(bandpass(noise(rng, 0.34), 350, 1800), swell(int(0.34 * RATE), 0.03, 0.09))
+    add(out, splash, 0.0, 0.55)
+    for k, freq in enumerate((523, 659, 784, 1047)):
+        add(out, tone(freq, 0.34, CELESTA, tau=0.11), 0.06 + 0.07 * k, 0.72)
+    add(out, glide(340, 820, 0.14), 0.04, 0.35)
+    return out
+
+
+def cue_ocean_bubble_pop(rng):
+    out = silence(0.16)
+    bloop = shape(glide(380, 1180, 0.12), swell(int(0.12 * RATE), 0.008, 0.04))
+    add(out, bloop, 0.0, 0.95)
+    add(out, pop(920, 0.07, drop=0.65, tau=0.022), 0.055, 0.65)
+    return out
+
+
+def cue_ocean_slime_squish(rng):
+    out = silence(0.28)
+    wobble = shape(glide(210, 560, 0.14, harmonics=0.3), swell(int(0.14 * RATE), 0.015, 0.055))
+    squish = shape(glide(540, 240, 0.15, harmonics=0.25), swell(int(0.15 * RATE), 0.01, 0.06))
+    goo = shape(bandpass(noise(rng, 0.22), 450, 1400), swell(int(0.22 * RATE), 0.02, 0.06))
+    add(out, wobble, 0.0, 0.8)
+    add(out, squish, 0.10, 0.75)
+    add(out, goo, 0.02, 0.45)
+    return out
+
+
+def cue_ocean_reveal_splash(rng):
+    out = silence(0.42)
+    splash = shape(bandpass(noise(rng, 0.26), 400, 2200), swell(int(0.26 * RATE), 0.015, 0.07))
+    add(out, splash, 0.0, 0.55)
+    add(out, shape(glide(320, 960, 0.14), swell(int(0.14 * RATE), 0.01, 0.045)), 0.0, 0.65)
+    add(out, tone(659, 0.28, MARIMBA, tau=0.09), 0.08, 0.85)
+    add(out, tone(988, 0.26, MARIMBA, tau=0.09), 0.15, 0.8)
+    return out
+
+
+def cue_ocean_puffer_boing(rng):
+    out = silence(0.38)
+    n = int(0.34 * RATE)
+    phase, boing = 0.0, []
+    for i in range(n):
+        t = i / RATE
+        f = 240 + 210 * math.exp(-t / 0.12) + 55 * math.sin(2 * math.pi * 16 * t) * math.exp(-t / 0.16)
+        phase += 2 * math.pi * f / RATE
+        env = min(1.0, t / 0.012) * math.exp(-t / 0.14)
+        boing.append(env * (math.sin(phase) + 0.22 * math.sin(2 * phase)))
+    add(out, boing, 0.0, 0.95)
+    add(out, pop(720, 0.09, drop=0.7, tau=0.03), 0.0, 0.45)
+    return out
+
+
+def cue_ocean_crab_snap(rng):
+    out = silence(0.26)
+    add(out, knock(980, 0.08), 0.0, 0.95)
+    add(out, knock(1240, 0.09), 0.10, 1.0)
+    return out
+
+
+def cue_ocean_whale_song(rng):
+    out = silence(0.95)
+    n = int(0.88 * RATE)
+    phase, call = 0.0, []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        # Warm friendly ascending-then-gentle-descending melodic hum
+        f = 220 + 165 * math.sin(math.pi * (u ** 0.85)) + 14 * math.sin(2 * math.pi * 5 * u)
+        phase += 2 * math.pi * f / RATE
+        env = (math.sin(math.pi * u) ** 1.2)
+        call.append(env * (math.sin(phase) + 0.28 * math.sin(2 * phase) + 0.08 * math.sin(3 * phase)))
+    add(out, call, 0.03, 0.9)
+    add(out, tone(523, 0.45, CELESTA, tau=0.18), 0.30, 0.25)
+    return out
+
+
+def cue_ocean_spot_rustle(rng):
+    out = silence(0.26)
+    swish = shape(bandpass(noise(rng, 0.22), 280, 1300), swell(int(0.22 * RATE), 0.03, 0.06))
+    add(out, swish, 0.0, 0.85)
+    add(out, shape(glide(420, 760, 0.09), swell(int(0.09 * RATE), 0.008, 0.03)), 0.09, 0.5)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -422,6 +507,14 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
+    "ocean_bubble_pop": (cue_ocean_bubble_pop, 3528, 0.210),
+    "ocean_crab_snap": (cue_ocean_crab_snap, 5733, 0.195),
+    "ocean_puffer_boing": (cue_ocean_puffer_boing, 8379, 0.225),
+    "ocean_reef_entry": (cue_ocean_reef_entry, 13230, 0.225),
+    "ocean_reveal_splash": (cue_ocean_reveal_splash, 9261, 0.220),
+    "ocean_slime_squish": (cue_ocean_slime_squish, 6174, 0.215),
+    "ocean_spot_rustle": (cue_ocean_spot_rustle, 5733, 0.155),
+    "ocean_whale_song": (cue_ocean_whale_song, 20947, 0.235),
     "rainbow_ring_chime": (cue_rainbow_ring_chime, 14112, 0.214),
     "shape_bounce_back": (cue_shape_bounce_back, 6174, 0.167),
     "shape_hint_pop": (cue_shape_hint_pop, 3969, 0.177),
@@ -441,6 +534,9 @@ WARMTH = {
     "cloud_puff": 1800,
     "dump_truck_load": 1500,
     "excavator_scoop": 2000,
+    "ocean_slime_squish": 2200,
+    "ocean_spot_rustle": 1700,
+    "ocean_whale_song": 2400,
     "water_spray": 2000,
     "wind_down_chime": 3000,
     "wind_down_yawn": 1500,

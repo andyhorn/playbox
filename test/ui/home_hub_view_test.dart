@@ -13,6 +13,7 @@ const List<String> _topRowWorldLabels = [
   'Fire Station',
   'Dig Site',
   'Airplane Sky',
+  'Ocean Reef',
 ];
 
 const List<String> _bottomRowActivityLabels = [
@@ -83,7 +84,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out all 8 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
+    'lays out all 9 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -98,17 +99,21 @@ void main() {
         for (final label in _allCardLabels)
           tester.getRect(find.bySemanticsLabel(label)),
       ];
-      final row1 = allRects.sublist(0, 4);
-      final row2 = allRects.sublist(4, 8);
+      final row1 = allRects.sublist(0, 5);
+      final row2 = allRects.sublist(5, 9);
 
       // Both rows share a horizontal band, sit left-to-right, and are start-aligned.
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < row1.length; i++) {
         expect(row1[i].top, closeTo(row1.first.top, 1));
+        if (i > 0) {
+          expect(row1[i].left, greaterThan(row1[i - 1].right));
+        }
+      }
+      for (var i = 0; i < row2.length; i++) {
         expect(row2[i].top, closeTo(row2.first.top, 1));
         expect(row2[i].top, greaterThan(row1.first.bottom));
         expect(row2[i].left, closeTo(row1[i].left, 1));
         if (i > 0) {
-          expect(row1[i].left, greaterThan(row1[i - 1].right));
           expect(row2[i].left, greaterThan(row2[i - 1].right));
         }
       }

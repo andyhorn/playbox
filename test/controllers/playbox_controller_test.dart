@@ -42,6 +42,7 @@ void main() {
         WorldId.fireStation,
         WorldId.digSite,
         WorldId.airplaneSky,
+        WorldId.oceanReef,
         WorldId.shapeSorter,
         WorldId.moveAndGo,
       ]),
@@ -68,6 +69,7 @@ void main() {
       WorldId.fireStation: SoundCue.voiceGreetingFireStation,
       WorldId.digSite: SoundCue.voiceGreetingDigSite,
       WorldId.airplaneSky: SoundCue.voiceGreetingAirplaneSky,
+      WorldId.oceanReef: SoundCue.voiceGreetingOceanReef,
       WorldId.shapeSorter: SoundCue.voiceGreetingShapeSorter,
       WorldId.moveAndGo: SoundCue.voiceGreetingMoveAndGo,
     };
@@ -86,6 +88,7 @@ void main() {
 
     final cases = [
       (WorldId.airplaneSky, 'Airplane Sky', SoundCue.airplaneSkyEntry),
+      (WorldId.oceanReef, 'Ocean Reef', SoundCue.oceanReefEntry),
       (WorldId.shapeSorter, 'Shape Sorter', SoundCue.shapeSorterEntry),
       (WorldId.moveAndGo, 'Move & Go', SoundCue.moveAndGoEntry),
     ];

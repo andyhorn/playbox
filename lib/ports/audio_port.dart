@@ -21,6 +21,9 @@ enum SoundCue {
   /// Entry cue for Airplane Sky.
   airplaneSkyEntry,
 
+  /// Entry cue for Ocean Reef.
+  oceanReefEntry,
+
   /// Entry cue for Shape Sorter.
   shapeSorterEntry,
 
@@ -75,6 +78,27 @@ enum SoundCue {
   /// Airplane Sky direct Airplane tap barrel roll cue.
   airplaneBarrelRoll,
 
+  /// Ocean Reef crisp water-bubble pop cue.
+  oceanBubblePop,
+
+  /// Ocean Reef squishy octopus ink-slime squish cue.
+  oceanSlimeSquish,
+
+  /// Ocean Reef cheerful splash when a hiding sea animal pops out.
+  oceanRevealSplash,
+
+  /// Ocean Reef bouncy inflation boing for the pufferfish.
+  oceanPufferBoing,
+
+  /// Ocean Reef playful wooden claw snap for the crab.
+  oceanCrabSnap,
+
+  /// Ocean Reef gentle friendly melodic whale call for the Whale Parade.
+  oceanWhaleSong,
+
+  /// Ocean Reef soft seaweed/shell rustle for an empty hiding spot.
+  oceanSpotRustle,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 
@@ -128,6 +152,9 @@ enum SoundCue {
 
   /// Spoken "Airplane Sky" greeting on entering the destination.
   voiceGreetingAirplaneSky,
+
+  /// Spoken "Ocean Reef" greeting on entering the destination.
+  voiceGreetingOceanReef,
 
   /// Spoken "Shape Sorter" greeting on entering the destination.
   voiceGreetingShapeSorter,

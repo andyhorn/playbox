@@ -22,6 +22,7 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
@@ -224,6 +225,7 @@ void main() {
           WorldId.fireStation,
           WorldId.digSite,
           WorldId.airplaneSky,
+          WorldId.oceanReef,
           WorldId.shapeSorter,
           WorldId.moveAndGo,
         ]),
@@ -318,6 +320,7 @@ void main() {
             expect(find.byType(DirectionalArrowButton), findsOneWidget);
           case WorldId.fireStation:
           case WorldId.digSite:
+          case WorldId.oceanReef:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
         }
 
@@ -362,6 +365,7 @@ void main() {
         (WorldId.fireStation, FireAlarmStage),
         (WorldId.digSite, DigSiteStage),
         (WorldId.airplaneSky, AirplaneSkyStage),
+        (WorldId.oceanReef, OceanReefStage),
       ];
 
       for (final (worldId, stageType) in sandboxStages) {

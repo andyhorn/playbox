@@ -9,6 +9,7 @@ import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -141,6 +142,13 @@ class WorldStageRouter extends StatelessWidget {
         parentSettings: parentSettings,
         audio: audio,
         riveActors: riveActors,
+      ),
+      WorldId.oceanReef => OceanReefStage(
+        key: const ValueKey(WorldId.oceanReef),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
       ),
       WorldId.shapeSorter => ShapeSorterStage(
         key: const ValueKey(WorldId.shapeSorter),
