@@ -187,9 +187,10 @@ void main() {
     },
   );
 
-  testWidgets('hides Activities section when all activity flags are off', (
-    tester,
-  ) async {
+  Future<void> pumpOverlayWithFlags(
+    WidgetTester tester, {
+    DevFlags devFlags = DevFlags.fromEnvironment,
+  }) async {
     final store = InMemorySettingsStore();
     final settings = ParentSettingsController(
       settings: store,
@@ -204,10 +205,17 @@ void main() {
         home: ParentCornerOverlay(
           settings: settings,
           activitySettings: activitySettings,
+          devFlags: devFlags,
           onClose: () {},
         ),
       ),
     );
+  }
+
+  testWidgets('hides Activities section when all activity flags are off', (
+    tester,
+  ) async {
+    await pumpOverlayWithFlags(tester);
 
     expect(find.text('Audio & Wind-Down'), findsOneWidget);
     expect(find.text('Activities'), findsNothing);
@@ -219,24 +227,9 @@ void main() {
   testWidgets('shows only letter controls when only Letter Find is enabled', (
     tester,
   ) async {
-    final store = InMemorySettingsStore();
-    final settings = ParentSettingsController(
-      settings: store,
-      clock: _FixedClock(),
-    );
-    final activitySettings = ActivitySettingsController(settings: store);
-    addTearDown(settings.dispose);
-    addTearDown(activitySettings.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ParentCornerOverlay(
-          settings: settings,
-          activitySettings: activitySettings,
-          devFlags: const DevFlags(showLetterFind: true),
-          onClose: () {},
-        ),
-      ),
+    await pumpOverlayWithFlags(
+      tester,
+      devFlags: const DevFlags(showLetterFind: true),
     );
 
     expect(find.text('Activities'), findsOneWidget);
@@ -248,24 +241,9 @@ void main() {
   testWidgets('shows only number controls when only Count Play is enabled', (
     tester,
   ) async {
-    final store = InMemorySettingsStore();
-    final settings = ParentSettingsController(
-      settings: store,
-      clock: _FixedClock(),
-    );
-    final activitySettings = ActivitySettingsController(settings: store);
-    addTearDown(settings.dispose);
-    addTearDown(activitySettings.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ParentCornerOverlay(
-          settings: settings,
-          activitySettings: activitySettings,
-          devFlags: const DevFlags(showCountPlay: true),
-          onClose: () {},
-        ),
-      ),
+    await pumpOverlayWithFlags(
+      tester,
+      devFlags: const DevFlags(showCountPlay: true),
     );
 
     expect(find.text('Activities'), findsOneWidget);

@@ -169,8 +169,13 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
     if (_precached) return;
     _precached = true;
     for (final path in [
-      ...WorldAssets.homeHubImageAssetPaths,
-      if (widget.devFlags.showCountPlay) ActivityAssets.homeCountPlayAsset,
+      WorldAssets.playroomBackdropAsset,
+      for (final world in WorldId.values)
+        if (widget.devFlags.isWorldEnabled(world))
+          WorldAssets.homeCardImageAsset(world),
+      WorldAssets.paperGrainAsset,
+      if (widget.devFlags.isActivityEnabled(ActivityId.countPlay))
+        ActivityAssets.homeCountPlayAsset,
     ]) {
       unawaited(precacheImage(AssetImage(path), context));
     }
