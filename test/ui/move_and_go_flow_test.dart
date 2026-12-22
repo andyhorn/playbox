@@ -5,6 +5,7 @@ import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
@@ -75,6 +76,7 @@ Future<MoveAndGoGame> _enterMoveAndGo(
       audio: audio,
       clock: clock,
       settings: settings ?? InMemorySettingsStore(),
+      devFlags: DevFlags.allEnabled,
     ),
   );
   await tester.pump();
