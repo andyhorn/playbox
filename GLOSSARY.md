@@ -44,6 +44,18 @@ _Avoid_: Round, wave, level.
 One cycle of the Fire Truck's game in the Fire Station: the child taps a pin on the town map, the Fire Truck drives there, the fires are put out, and the map returns.
 _Avoid_: Round, wave, level, mission.
 
+**Pin**:
+A marker on the Fire Station town map that starts an Alarm when the child taps it. Its size shows the Alarm's Severity.
+_Avoid_: Button, marker, waypoint.
+
+**Severity**:
+How big an Alarm is: small, medium or big. Rolled once when a Pin appears; it sets the number of fires and whether one is a big fire.
+_Avoid_: Difficulty, level, size class.
+
+**Alarm scene**:
+One of the three painted places (cottage, bakery, barn) where an Alarm's fires burn.
+_Avoid_: Level, stage, room.
+
 **Home Hub**:
 The icon-only launch gallery displaying available Worlds and Activities so a non-reading child can enter any destination with one tap.
 _Avoid_: Main menu, dashboard, launcher.

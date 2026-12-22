@@ -480,6 +480,22 @@ void main() {
       expect(subject.audio.of(SoundCue.waterSpray), hasLength(sprays));
     });
 
+    test('a touch during the send-off does not spray water', () {
+      final subject = _subjectWith(FireSeverity.small);
+      final flow = subject.flow;
+      _driveAndSkip(subject, _pinOf(flow, FireSeverity.small));
+      _putOutAlarm(subject);
+      _step(subject, 300);
+      expect(flow.phase, FireMapPhase.celebrating);
+      final sprays = subject.audio.of(SoundCue.waterSpray).length;
+
+      final pointer = _down(flow, const Offset(683, 500));
+      flow.handlePointerMove(pointer, const Offset(900, 500));
+      flow.handlePointerUp(pointer);
+
+      expect(subject.audio.of(SoundCue.waterSpray), hasLength(sprays));
+    });
+
     test('finishing an alarm celebrates, then returns to a refilled map', () {
       final subject = _subjectWith(FireSeverity.small);
       final flow = subject.flow;

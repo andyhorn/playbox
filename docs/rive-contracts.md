@@ -64,7 +64,7 @@ Sizes are in logical pixels. They come from the code that sizes each Actor's com
 | Property | Type | Source |
 |---|---|---|
 | `isSleeping` | boolean | `FireAlarmController.isSleeping` |
-| `isReacting` | boolean | `FireAlarmController.isTruckReacting`. Drives the beacon flash. |
+| `isReacting` | boolean | `FireAlarmController.isTruckReacting` or the map drive (`FireMapFlow.phase == FireMapPhase.driving`). Drives the beacon flash. |
 | `bounce` | trigger | `FireAlarmEffectType.fireTruckBounce`. The file animates the whole squash-and-stretch. |
 
 ### Excavator: wired, no file yet

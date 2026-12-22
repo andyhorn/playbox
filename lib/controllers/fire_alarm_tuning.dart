@@ -18,21 +18,21 @@ abstract final class FireAlarmTuning {
   /// Reach of a normal fire in stage units.
   static const double fireHitRadius = 130;
 
-  /// Shortest wait before a replacement fire appears, in seconds.
-  static const double replacementDelayMinSeconds = 0.6;
+  /// Shortest wait before a replacement fire appears.
+  static const Duration replacementDelayMin = Duration(milliseconds: 600);
 
-  /// Longest wait before a replacement fire appears, in seconds.
-  static const double replacementDelayMaxSeconds = 1.8;
+  /// Longest wait before a replacement fire appears.
+  static const Duration replacementDelayMax = Duration(milliseconds: 1800);
 
   /// How far a finger must slide from where it landed before it counts as a
   /// drag, in stage units.
   static const double dragSlop = 24;
 
-  /// Shortest gap between two siren cues, in milliseconds.
-  static const int sirenGuardMillis = 2200;
+  /// Shortest gap between two siren cues.
+  static const Duration sirenGuard = Duration(milliseconds: 2200);
 
-  /// Shortest gap between two spray cues, in milliseconds.
-  static const int sprayAudioIntervalMillis = 250;
+  /// Shortest gap between two spray cues.
+  static const Duration sprayAudioInterval = Duration(milliseconds: 250);
 
   /// Pins on the map at any time.
   static const int mapPinCount = 3;
@@ -58,8 +58,8 @@ abstract final class FireAlarmTuning {
   /// Fires in a big alarm, which always has a big fire.
   static const int bigAlarmSize = 6;
 
-  /// Seconds the Fire Truck takes to drive from the station to a pin.
-  static const double mapDriveSeconds = 3.5;
+  /// How long the Fire Truck takes to drive from the station to a pin.
+  static const Duration mapDrive = Duration(milliseconds: 3500);
 
   /// Reach of a pin tap in stage units, for every severity.
   static const double pinHitRadius = 130;

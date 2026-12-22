@@ -187,9 +187,7 @@ class FireMapFlow {
   double get driveProgress {
     if (_phase != FireMapPhase.driving) return 0;
     final elapsed = _clock.now().difference(_driveStartedAt);
-    final total = Duration(
-      milliseconds: (FireAlarmTuning.mapDriveSeconds * 1000).round(),
-    );
+    const total = FireAlarmTuning.mapDrive;
     return (elapsed.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
   }
 
@@ -237,9 +235,10 @@ class FireMapFlow {
       case FireMapPhase.driving:
         _beginAlarm();
       case FireMapPhase.alarm:
-      case FireMapPhase.celebrating:
         _alarmPointers.add(pointer);
         controller.handlePointerDown(pointer, position);
+      case FireMapPhase.celebrating:
+        break;
     }
   }
 

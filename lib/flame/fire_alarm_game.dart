@@ -156,7 +156,12 @@ class FireAlarmGame extends FlameGame with RiveSlotOwner {
       fallback: truck,
       syncs: [
         RiveBoolSync('isSleeping', () => controller.isSleeping),
-        RiveBoolSync('isReacting', () => controller.isTruckReacting),
+        RiveBoolSync(
+          'isReacting',
+          () =>
+              controller.isTruckReacting ||
+              flow.phase == FireMapPhase.driving,
+        ),
       ],
       position: flow.truckMapPosition.toVector2(),
       size: controller.truckSize.toVector2(),

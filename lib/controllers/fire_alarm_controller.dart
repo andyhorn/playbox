@@ -434,9 +434,7 @@ class FireAlarmController extends ChangeNotifier {
       targetPosition: target,
     );
     final last = _lastSprayAudioAt;
-    final interval = Duration(
-      milliseconds: FireAlarmTuning.sprayAudioIntervalMillis,
-    );
+    const interval = FireAlarmTuning.sprayAudioInterval;
     if (last == null || now.difference(last) >= interval) {
       _lastSprayAudioAt = now;
       _audio.play(SoundCue.waterSpray, intensity: SoundIntensity.standard);
@@ -482,10 +480,10 @@ class FireAlarmController extends ChangeNotifier {
   }
 
   Duration _replacementDelay() {
-    const low = FireAlarmTuning.replacementDelayMinSeconds;
-    const high = FireAlarmTuning.replacementDelayMaxSeconds;
-    final seconds = low + _random.nextDouble() * (high - low);
-    return Duration(milliseconds: (seconds * 1000).round());
+    const low = FireAlarmTuning.replacementDelayMin;
+    const high = FireAlarmTuning.replacementDelayMax;
+    final spread = high - low;
+    return low + spread * _random.nextDouble();
   }
 
   void _completeAlarm(DateTime now) {
@@ -565,7 +563,7 @@ class FireAlarmController extends ChangeNotifier {
 
   void _playSiren(DateTime now) {
     final last = _lastSirenAt;
-    final guard = Duration(milliseconds: FireAlarmTuning.sirenGuardMillis);
+    const guard = FireAlarmTuning.sirenGuard;
     if (last != null && now.difference(last) < guard) return;
     _lastSirenAt = now;
     _audio.play(SoundCue.fireTruckSiren, intensity: SoundIntensity.loudAlert);
