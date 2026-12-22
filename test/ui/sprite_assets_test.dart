@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
-import 'package:playbox/flame/construction_game.dart';
+import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
@@ -63,13 +63,8 @@ void main() {
       'assets/images/fire_station_scene_bakery.png',
       'assets/images/fire_station_scene_barn.png',
       'assets/images/dig_site_backdrop.png',
-      'assets/images/dig_site_tree.png',
       'assets/images/dig_site_cloud_1.png',
-      'assets/images/excavator.png',
       'assets/images/dump_truck.png',
-      'assets/images/crane.png',
-      'assets/images/dirt_mound.png',
-      'assets/images/block_pad.png',
       'assets/images/airplane.png',
       'assets/images/airplane_propeller.png',
       'assets/images/shape_sorter_playmat.png',
@@ -323,14 +318,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     final digSiteGame = tester
-        .widget<GameWidget<ConstructionGame>>(
-          find.byType(GameWidget<ConstructionGame>),
+        .widget<GameWidget<DigSiteGame>>(
+          find.byType(GameWidget<DigSiteGame>),
         )
         .game!;
     await tester.runAsync(() => digSiteGame.preloadSprites());
     await tester.pump();
 
-    expect(digSiteGame.spriteComponents.length, equals(6));
+    expect(digSiteGame.spriteComponents.length, equals(1));
     expect(digSiteGame.hasAllSpritesLoaded, isTrue);
     for (final sprite in digSiteGame.spriteComponents) {
       expect(
@@ -342,10 +337,10 @@ void main() {
     final digSiteSpriteFiles = {
       for (final sprite in digSiteGame.spriteComponents) sprite.spriteAssetFile,
     };
-    expect(digSiteSpriteFiles, unorderedEquals(WorldAssets.digSiteSpriteFiles));
+    expect(digSiteSpriteFiles, equals({WorldAssets.dumpTruckSprite}));
     final digSiteSwayLayers =
         digSiteGame.world.children.whereType<AmbientSwayComponent>().toList();
-    expect(digSiteSwayLayers, hasLength(4));
+    expect(digSiteSwayLayers, hasLength(3));
     for (final layer in digSiteSwayLayers) {
       expect(layer.hasSprite, isTrue, reason: '${layer.imageFile} should load');
     }

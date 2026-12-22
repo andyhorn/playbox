@@ -5,8 +5,8 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_backdrop.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
-import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_backdrops.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
@@ -191,8 +191,8 @@ void main() {
       expect(find.byType(DigSiteStage), findsOneWidget);
 
       final game = tester
-          .widget<GameWidget<ConstructionGame>>(
-            find.byType(GameWidget<ConstructionGame>),
+          .widget<GameWidget<DigSiteGame>>(
+            find.byType(GameWidget<DigSiteGame>),
           )
           .game!;
       expect(game.controller.viewportSize, equals(const Size(1366, 1024)));

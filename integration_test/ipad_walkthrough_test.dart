@@ -4,20 +4,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
-import 'package:playbox/controllers/construction_controller.dart';
+import 'package:playbox/controllers/dig_site_controller.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
 import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
-import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/count_play_game.dart';
+import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/find_activity_game.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/main.dart' as app;
-import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/parent_gate_button.dart';
@@ -209,60 +208,28 @@ void main() {
       await tester.pump();
       await _pumpFade(tester);
 
+      final digSiteGameFinder = find.byType(GameWidget<DigSiteGame>);
       final digSiteGame = tester
-          .widget<GameWidget<ConstructionGame>>(
-            find.byType(GameWidget<ConstructionGame>),
-          )
+          .widget<GameWidget<DigSiteGame>>(digSiteGameFinder)
           .game!;
-      expect(
-        digSiteGame.controller.activeVehicle,
-        equals(ConstructionVehicle.excavator),
-      );
+      expect(digSiteGame.controller.phase, equals(DigLoadPhase.filling));
 
-      final initialVehicleX = digSiteGame.controller.vehicleX;
-      final driveRight = await tester.startGesture(
-        tester.getCenter(find.bySemanticsLabel('Drive Right')),
-      );
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      await driveRight.up();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(digSiteGame.controller.facingRight, isTrue);
-      expect(digSiteGame.controller.vehicleX, greaterThan(initialVehicleX));
+      expect(digSiteGame.controller.boulders, isNotEmpty);
 
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(digSiteGame.controller.isReacting, isTrue);
-
-      await tester.tap(find.bySemanticsLabel('Dump Truck'));
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(
-        digSiteGame.controller.activeVehicle,
-        equals(ConstructionVehicle.dumpTruck),
+      final boulder = digSiteGame.controller.boulders.first;
+      await tester.tapAt(
+        _toScreen(tester, digSiteGame, digSiteGameFinder, boulder.center),
       );
-
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(digSiteGame.controller.isDumpTruckLoaded, isTrue);
 
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(digSiteGame.controller.isDumpTruckLoaded, isFalse);
-
-      await tester.tap(find.bySemanticsLabel('Crane'));
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(
-        digSiteGame.controller.activeVehicle,
-        equals(ConstructionVehicle.crane),
+      final truckCenter = digSiteGame.controller.truckBodyRect.center;
+      await tester.tapAt(
+        _toScreen(tester, digSiteGame, digSiteGameFinder, truckCenter),
       );
-
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(digSiteGame.controller.craneStackHeight, equals(1));
-      expect(find.byType(VehicleSwitcherBar), findsOneWidget);
-      expect(find.byType(DriveControlPad), findsOneWidget);
-      expect(find.byType(VehicleActionButton), findsOneWidget);
 
       await _tapHomeTwiceToReturn(tester);
 

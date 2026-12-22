@@ -7,9 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/config/dev_flags.dart';
-import 'package:playbox/controllers/construction_controller.dart';
-import 'package:playbox/flame/construction_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
+import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/controllers/fire_map_flow.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/playbox_activity_game.dart';
@@ -182,7 +181,7 @@ void main() {
 
       expectPlayroomHomeHub(tester, viewport);
       expect(find.byType(GameWidget<FireAlarmGame>), findsNothing);
-      expect(find.byType(GameWidget<ConstructionGame>), findsNothing);
+      expect(find.byType(GameWidget<DigSiteGame>), findsNothing);
     },
   );
 
@@ -233,11 +232,11 @@ void main() {
 
     expect(audio.played.length, equals(2));
     expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
-    expect(find.byType(GameWidget<ConstructionGame>), findsOneWidget);
+    expect(find.byType(GameWidget<DigSiteGame>), findsOneWidget);
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
 
-    final gameWidget = tester.widget<GameWidget<ConstructionGame>>(
-      find.byType(GameWidget<ConstructionGame>),
+    final gameWidget = tester.widget<GameWidget<DigSiteGame>>(
+      find.byType(GameWidget<DigSiteGame>),
     );
     final game = gameWidget.game!;
     expect(game.controller.viewportSize, equals(const Size(1366, 1024)));
@@ -699,14 +698,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final restartedGame = tester
-          .widget<GameWidget<ConstructionGame>>(
-            find.byType(GameWidget<ConstructionGame>),
+          .widget<GameWidget<DigSiteGame>>(
+            find.byType(GameWidget<DigSiteGame>),
           )
           .game!;
       expect(restartedGame.controller.isSleeping, isTrue);
       expect(
         restartedGame.backgroundColor(),
-        equals(ConstructionGame.nightSkyColor),
+        equals(DigSiteGame.nightSkyColor),
       );
     },
   );
@@ -795,68 +794,35 @@ void main() {
       audio.played.clear();
 
       final game = tester
-          .widget<GameWidget<ConstructionGame>>(
-            find.byType(GameWidget<ConstructionGame>),
+          .widget<GameWidget<DigSiteGame>>(
+            find.byType(GameWidget<DigSiteGame>),
           )
           .game!;
       expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);
 
-      final driveLeft = await tester.startGesture(
-        tester.getCenter(find.bySemanticsLabel('Drive Left')),
-      );
-      for (var i = 0; i < 18; i++) {
+      // Advance so boulders roll onto the stage.
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      await driveLeft.up();
-      await tester.pump(const Duration(milliseconds: 50));
+      expect(game.controller.boulders, isNotEmpty);
 
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      final barePoint = const Offset(200, 500);
+      await tester.tapAt(barePoint);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.dirtMounds[0].isActive, isFalse);
       expect(audio.played.last.cue, equals(SoundCue.excavatorScoop));
       expect(
         game.world.children.whereType<ParticleSystemComponent>(),
         isNotEmpty,
       );
 
-      await tester.tap(find.bySemanticsLabel('Dump Truck'));
+      final boulder = game.controller.boulders.first;
+      await tester.tapAt(boulder.center);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        game.controller.activeVehicle,
-        equals(ConstructionVehicle.dumpTruck),
-      );
+      expect(audio.played.any((e) => e.cue == SoundCue.blockKnock), isTrue);
 
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
+      await tester.tapAt(game.controller.truckBodyRect.center);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isDumpTruckLoaded, isTrue);
-      expect(audio.played.last.cue, equals(SoundCue.dumpTruckLoad));
-      expect(
-        game.vehicleComponent.activeToy.children.whereType<ScaleEffect>(),
-        isNotEmpty,
-      );
-
-      await tester.tapAt(game.controller.vehiclePosition);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.isDumpTruckLoaded, isFalse);
-      expect(audio.played.last.cue, equals(SoundCue.dumpTruckRumble));
-
-      await tester.tap(find.bySemanticsLabel('Crane'));
-      await tester.pump(const Duration(milliseconds: 50));
-      for (var i = 0; i < 4; i++) {
-        await tester.tap(find.bySemanticsLabel('Vehicle Action'));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(game.controller.craneStackHeight, equals(4));
-      expect(audio.played.last.cue, equals(SoundCue.craneStack));
-
-      await tester.tap(find.bySemanticsLabel('Vehicle Action'));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.craneStackHeight, equals(0));
-      expect(audio.played.last.cue, equals(SoundCue.blockKnock));
-
-      clock.advance(const Duration(seconds: 4));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.controller.dirtMounds[0].isActive, isTrue);
+      expect(audio.played.last.cue, equals(SoundCue.trafficConeBeep));
     },
   );
 
@@ -918,13 +884,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final digSiteGame = tester
-          .widget<GameWidget<ConstructionGame>>(
-            find.byType(GameWidget<ConstructionGame>),
+          .widget<GameWidget<DigSiteGame>>(
+            find.byType(GameWidget<DigSiteGame>),
           )
           .game!;
-      await tester.tapAt(digSiteGame.controller.vehiclePosition);
+      final truckCenter = digSiteGame.controller.truckBodyRect.center;
+      await tester.tapAt(truckCenter);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(digSiteGame.controller.isReacting, isTrue);
+      expect(
+        digSiteGame.truckSlot.fallback.children.whereType<ScaleEffect>(),
+        isNotEmpty,
+      );
     },
   );
 
