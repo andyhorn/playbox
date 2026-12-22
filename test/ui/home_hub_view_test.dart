@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/ui/home_hub_view.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 const List<String> _topRowWorldLabels = [
@@ -82,7 +83,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out 3 wider World cards on top row and 5 Activity cards on bottom row with zero scrolling and zero Text widgets',
+    'lays out all 8 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -93,34 +94,42 @@ void main() {
       expect(find.byType(Text), findsNothing);
       expect(find.byType(Scrollable), findsNothing);
 
-      final topRects = [
-        for (final label in _topRowWorldLabels)
+      final allRects = [
+        for (final label in _allCardLabels)
           tester.getRect(find.bySemanticsLabel(label)),
       ];
-      final bottomRects = [
-        for (final label in _bottomRowActivityLabels)
-          tester.getRect(find.bySemanticsLabel(label)),
-      ];
+      final row1 = allRects.sublist(0, 4);
+      final row2 = allRects.sublist(4, 8);
 
-      // Top row cards share a horizontal band and sit left-to-right.
-      for (var i = 0; i < topRects.length; i++) {
-        expect(topRects[i].top, closeTo(topRects.first.top, 1));
+      // Both rows share a horizontal band, sit left-to-right, and are start-aligned.
+      for (var i = 0; i < 4; i++) {
+        expect(row1[i].top, closeTo(row1.first.top, 1));
+        expect(row2[i].top, closeTo(row2.first.top, 1));
+        expect(row2[i].top, greaterThan(row1.first.bottom));
+        expect(row2[i].left, closeTo(row1[i].left, 1));
         if (i > 0) {
-          expect(topRects[i].left, greaterThan(topRects[i - 1].right));
+          expect(row1[i].left, greaterThan(row1[i - 1].right));
+          expect(row2[i].left, greaterThan(row2[i - 1].right));
         }
       }
 
-      // Bottom row cards share a horizontal band below the top row and sit left-to-right.
-      for (var i = 0; i < bottomRects.length; i++) {
-        expect(bottomRects[i].top, closeTo(bottomRects.first.top, 1));
-        expect(bottomRects[i].top, greaterThan(topRects.first.bottom));
-        if (i > 0) {
-          expect(bottomRects[i].left, greaterThan(bottomRects[i - 1].right));
-        }
+      // Every card shares identical dimensions and paperCream background color.
+      for (final rect in allRects) {
+        expect(rect.width, closeTo(allRects.first.width, 0.5));
+        expect(rect.height, closeTo(allRects.first.height, 0.5));
       }
-
-      // World cards on the top row are wider than Activity cards on the bottom row.
-      expect(topRects.first.width, greaterThan(bottomRects.first.width));
+      for (final world in WorldRegistry.allWorlds) {
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: _cardArtFinder(world.id.name),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        expect(
+          (box.decoration as BoxDecoration).color,
+          StorybookPalette.paperCream,
+        );
+      }
 
       // Letter Find and Number Find render mini Choice Tiles via CustomPaint.
       expect(
@@ -387,7 +396,7 @@ void main() {
   });
 
   testWidgets(
-    'matches Shape Sorter tile size to the top row and centers it when rough-draft activities are hidden',
+    'wraps Shape Sorter to the next start-aligned slot at matching size when rough-draft activities are hidden',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -415,7 +424,8 @@ void main() {
       );
       expect(shapeSorterRect.width, closeTo(fireStationRect.width, 0.5));
       expect(shapeSorterRect.height, closeTo(fireStationRect.height, 0.5));
-      expect(shapeSorterRect.center.dx, closeTo(1366 / 2, 0.5));
+      expect(shapeSorterRect.left, closeTo(fireStationRect.left, 0.5));
+      expect(shapeSorterRect.top, greaterThan(fireStationRect.bottom));
     },
   );
 

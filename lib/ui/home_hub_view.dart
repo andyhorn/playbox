@@ -82,48 +82,19 @@ class _HomeHubViewState extends State<HomeHubView>
     super.dispose();
   }
 
-  List<_HubCardSpec> _buildTopRowCards() {
-    final byId = {for (final world in widget.worlds) world.id: world};
-    return [
-      for (final id in _topRowWorldOrder)
-        if (byId[id] case final world?)
-          _HubCardSpec(
-            keySuffix: world.id.name,
-            accessibilityLabel: world.accessibilityLabel,
-            backgroundColor: Color.lerp(
-              StorybookPalette.paperCream,
-              world.skyColor,
-              0.32,
-            )!,
-            accentColor: world.primaryColor,
-            onTap: () => widget.onSelectWorld(world.id),
-            contentBuilder: (_) => Image.asset(
-              WorldAssets.homeCardImageAsset(world.id),
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-            ),
-          ),
-    ];
-  }
-
-  List<_HubCardSpec> _buildBottomRowCards() {
+  List<_HubCardSpec> _buildCards() {
     final worldsById = {for (final world in widget.worlds) world.id: world};
     final activitiesById = {
       for (final activity in widget.activities) activity.id: activity,
     };
 
     return [
-      for (final id in _bottomRowWorldOrder)
+      for (final id in _worldOrder)
         if (worldsById[id] case final world?)
           _HubCardSpec(
             keySuffix: world.id.name,
             accessibilityLabel: world.accessibilityLabel,
-            backgroundColor: Color.lerp(
-              StorybookPalette.paperCream,
-              world.skyColor,
-              0.32,
-            )!,
+            backgroundColor: StorybookPalette.paperCream,
             accentColor: world.primaryColor,
             onTap: () => widget.onSelectWorld(world.id),
             contentBuilder: (_) => Image.asset(
@@ -133,12 +104,12 @@ class _HomeHubViewState extends State<HomeHubView>
               excludeFromSemantics: true,
             ),
           ),
-      for (final id in _bottomRowActivityOrder)
+      for (final id in _activityOrder)
         if (activitiesById[id] case final activity?)
           _HubCardSpec(
             keySuffix: activity.id.name,
             accessibilityLabel: activity.accessibilityLabel,
-            backgroundColor: activity.backdropColor,
+            backgroundColor: StorybookPalette.paperCream,
             accentColor: activity.primaryColor,
             onTap: () => widget.onSelectActivity(activity.id),
             contentBuilder: (scale) => _buildActivityCardArt(activity, scale),
@@ -175,8 +146,7 @@ class _HomeHubViewState extends State<HomeHubView>
 
   @override
   Widget build(BuildContext context) {
-    final topRow = _buildTopRowCards();
-    final bottomRow = _buildBottomRowCards();
+    final cards = _buildCards();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -191,34 +161,10 @@ class _HomeHubViewState extends State<HomeHubView>
           Offset.zero & screen,
         );
 
-        final topRects = _rowRects(
+        final cardRects = _wrappedGridRects(
           stageRect: stageRect,
           scale: scale,
-          count: topRow.length,
-          top: _topRowTop,
-          height: _topRowHeight,
-          gap: _topRowGap,
-          horizontalPadding: _topRowHorizontalPadding,
-        );
-        final matchesTopRow =
-            topRow.isNotEmpty && bottomRow.length <= topRow.length;
-        final bottomTop = matchesTopRow ? _matchedBottomRowTop : _bottomRowTop;
-        final bottomHeight = matchesTopRow ? _topRowHeight : _bottomRowHeight;
-        final bottomGap = matchesTopRow ? _topRowGap : _bottomRowGap;
-        final bottomHorizontalPadding =
-            matchesTopRow ? _topRowHorizontalPadding : _horizontalPadding;
-        final bottomMaxCardWidth = matchesTopRow
-            ? topRects.first.width / scale
-            : _bottomRowHeight;
-        final bottomRects = _rowRects(
-          stageRect: stageRect,
-          scale: scale,
-          count: bottomRow.length,
-          top: bottomTop,
-          height: bottomHeight,
-          gap: bottomGap,
-          horizontalPadding: bottomHorizontalPadding,
-          maxCardWidth: bottomMaxCardWidth,
+          count: cards.length,
         );
 
         return Stack(
@@ -227,24 +173,13 @@ class _HomeHubViewState extends State<HomeHubView>
             const RepaintBoundary(
               child: _PlayroomBackdrop(),
             ),
-            for (var i = 0; i < topRow.length; i++)
+            for (var i = 0; i < cards.length; i++)
               _HomeHubCard(
-                key: ValueKey('homeCard-${topRow[i].keySuffix}'),
-                spec: topRow[i],
-                rect: topRects[i],
+                key: ValueKey('homeCard-${cards[i].keySuffix}'),
+                spec: cards[i],
+                rect: cardRects[i],
                 scale: scale,
-                phase: i * 0.18,
-                sway: _sway,
-                swayEnabled: _swayEnabled,
-                reduceMotion: widget.reduceMotion,
-              ),
-            for (var i = 0; i < bottomRow.length; i++)
-              _HomeHubCard(
-                key: ValueKey('homeCard-${bottomRow[i].keySuffix}'),
-                spec: bottomRow[i],
-                rect: bottomRects[i],
-                scale: scale,
-                phase: 0.4 + i * 0.14,
+                phase: i * 0.14,
                 sway: _sway,
                 swayEnabled: _swayEnabled,
                 reduceMotion: widget.reduceMotion,
@@ -263,31 +198,32 @@ class _HomeHubViewState extends State<HomeHubView>
     );
   }
 
-  List<Rect> _rowRects({
+  List<Rect> _wrappedGridRects({
     required Rect stageRect,
     required double scale,
     required int count,
-    required double top,
-    required double height,
-    required double gap,
-    required double horizontalPadding,
-    double? maxCardWidth,
   }) {
     if (count == 0) return const [];
+    final useFourColumns = count > 6;
+    final columns = useFourColumns ? 4 : 3;
+    final horizontalPadding =
+        useFourColumns ? _denseHorizontalPadding : _horizontalPadding;
+    final columnGap = useFourColumns ? _denseColumnGap : _columnGap;
+    final rowGap = useFourColumns ? _denseRowGap : _rowGap;
     final usableWidth = _stageWidth - horizontalPadding * 2;
-    final fittedWidth = (usableWidth - gap * (count - 1)) / count;
-    final cardWidth = maxCardWidth == null
-        ? fittedWidth
-        : math.min(fittedWidth, maxCardWidth);
-    final totalWidth = cardWidth * count + gap * (count - 1);
-    final startX = (_stageWidth - totalWidth) / 2;
+    final cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
+    final cardHeight = useFourColumns ? cardWidth : _cardHeight;
+
     return [
       for (var i = 0; i < count; i++)
         Rect.fromLTWH(
-          stageRect.left + (startX + i * (cardWidth + gap)) * scale,
-          stageRect.top + top * scale,
+          stageRect.left +
+              (horizontalPadding + (i % columns) * (cardWidth + columnGap)) *
+                  scale,
+          stageRect.top +
+              (_gridTop + (i ~/ columns) * (cardHeight + rowGap)) * scale,
           cardWidth * scale,
-          height * scale,
+          cardHeight * scale,
         ),
     ];
   }
@@ -295,15 +231,14 @@ class _HomeHubViewState extends State<HomeHubView>
 
 const double _stageWidth = 1366;
 const double _stageHeight = 1024;
-const double _horizontalPadding = 68;
-const double _topRowHorizontalPadding = 112;
-const double _topRowTop = 176;
-const double _topRowHeight = 356;
-const double _topRowGap = 36;
-const double _matchedBottomRowTop = 580;
-const double _bottomRowTop = 608;
-const double _bottomRowHeight = 280;
-const double _bottomRowGap = 28;
+const double _gridTop = 176;
+const double _horizontalPadding = 112;
+const double _columnGap = 36;
+const double _rowGap = 48;
+const double _cardHeight = 356;
+const double _denseHorizontalPadding = 68;
+const double _denseColumnGap = 28;
+const double _denseRowGap = 36;
 
 const Duration _swayPeriod = Duration(seconds: 4);
 const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
@@ -312,18 +247,15 @@ const Duration _dimDuration = Duration(milliseconds: 1200);
 const double _liftDistance = 6;
 const double _liftScale = 0.035;
 
-const List<WorldId> _topRowWorldOrder = [
+const List<WorldId> _worldOrder = [
   WorldId.fireStation,
   WorldId.digSite,
   WorldId.airplaneSky,
-];
-
-const List<WorldId> _bottomRowWorldOrder = [
   WorldId.shapeSorter,
   WorldId.moveAndGo,
 ];
 
-const List<ActivityId> _bottomRowActivityOrder = [
+const List<ActivityId> _activityOrder = [
   ActivityId.letterFind,
   ActivityId.numberFind,
   ActivityId.countPlay,
