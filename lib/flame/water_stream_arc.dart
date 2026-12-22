@@ -3,7 +3,8 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-/// A brief ribbon of water arcing from the Fire Truck's nozzle to a finger.
+/// A flowing jet of water droplets arcing from the Fire Truck's nozzle to a
+/// finger, with a splash where it lands.
 class WaterStreamArcComponent extends Component {
   /// Creates an arc that starts at [nozzlePosition] in stage space.
   WaterStreamArcComponent({required this.nozzlePosition});
@@ -11,15 +12,20 @@ class WaterStreamArcComponent extends Component {
   /// Where the stream leaves the Fire Truck.
   final Offset nozzlePosition;
 
-  static const double _streamLifespan = 0.26;
+  static const double _streamLifespan = 0.22;
+  static const int _beadCount = 22;
+  static const double _flowPerSecond = 1.6;
+  static const int _splashDropCount = 7;
+  static const double _splashCycleSeconds = 0.5;
 
   Offset? _target;
   double _streamRemaining = 0;
+  double _clock = 0;
 
   /// Whether a stream is still showing.
   bool get isShowing => _streamRemaining > 0 && _target != null;
 
-  /// Starts a stream aimed at [target].
+  /// Starts, or keeps flowing, a stream aimed at [target].
   void showStream(Offset target) {
     _target = target;
     _streamRemaining = _streamLifespan;
@@ -34,6 +40,7 @@ class WaterStreamArcComponent extends Component {
   @override
   void update(double dt) {
     super.update(dt);
+    _clock += dt;
     if (_streamRemaining > 0) {
       _streamRemaining = math.max(0, _streamRemaining - dt);
     }
@@ -44,65 +51,102 @@ class WaterStreamArcComponent extends Component {
     final target = _target;
     if (_streamRemaining <= 0 || target == null) return;
     final alpha = (_streamRemaining / _streamLifespan).clamp(0.0, 1.0);
-    _drawArc(canvas, nozzlePosition, target, alpha: alpha);
+    final control = _controlPoint(nozzlePosition, target);
+    _drawCore(canvas, nozzlePosition, control, target, alpha);
+    _drawBeads(canvas, nozzlePosition, control, target, alpha);
+    _drawSplash(canvas, target, alpha);
   }
 
-  void _drawArc(
-    Canvas canvas,
-    Offset start,
-    Offset end, {
-    required double alpha,
-  }) {
+  Offset _controlPoint(Offset start, Offset end) {
     final midX = (start.dx + end.dx) / 2;
     final arcLift = math.max(90.0, (end - start).distance * 0.28);
-    final control = Offset(midX, math.min(start.dy, end.dy) - arcLift);
+    return Offset(midX, math.min(start.dy, end.dy) - arcLift);
+  }
 
+  void _drawCore(
+    Canvas canvas,
+    Offset start,
+    Offset control,
+    Offset end,
+    double alpha,
+  ) {
     final path = Path()
       ..moveTo(start.dx, start.dy)
       ..quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
-
-    final haloPaint = Paint()
-      ..color = const Color(0xFF9AD4F5).withValues(alpha: 0.28 * alpha)
+    final mist = Paint()
+      ..color = const Color(0xFFB3E5FC).withValues(alpha: 0.22 * alpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 30
+      ..strokeWidth = 26
       ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-    final ribbonPaint = Paint()
-      ..color = const Color(0xFF7CC6EE).withValues(alpha: 0.7 * alpha);
-    final highlightPaint = Paint()
-      ..color = const Color(0xFFF4FBFF).withValues(alpha: 0.8 * alpha)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+    final core = Paint()
+      ..color = const Color(0xFF5BB8EC).withValues(alpha: 0.42 * alpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
+      ..strokeWidth = 9
       ..strokeCap = StrokeCap.round;
-
-    canvas.drawPath(path, haloPaint);
-    canvas.drawPath(_buildRibbon(start, control, end), ribbonPaint);
-    canvas.drawPath(path, highlightPaint);
+    canvas.drawPath(path, mist);
+    canvas.drawPath(path, core);
   }
 
-  Path _buildRibbon(Offset start, Offset control, Offset end) {
-    const samples = 24;
-    const nozzleHalfWidth = 10.0;
-    const targetHalfWidth = 5.0;
-
-    final leftEdge = <Offset>[];
-    final rightEdge = <Offset>[];
-    var normal = const Offset(1, 0);
-    for (var i = 0; i <= samples; i++) {
-      final t = i / samples;
+  void _drawBeads(
+    Canvas canvas,
+    Offset start,
+    Offset control,
+    Offset end,
+    double alpha,
+  ) {
+    final body = Paint();
+    final shine = Paint();
+    final flow = _clock * _flowPerSecond;
+    for (var i = 0; i < _beadCount; i++) {
+      final t = (flow + i / _beadCount) % 1.0;
+      final wobble = math.sin((_clock * 11) + i * 2.3) * 7 * t;
       final point = _quadraticPoint(start, control, end, t);
       final tangent = _quadraticTangent(start, control, end, t);
-      if (tangent.distance > 1e-6) {
-        normal = Offset(-tangent.dy, tangent.dx) / tangent.distance;
-      }
-      final halfWidth =
-          nozzleHalfWidth + (targetHalfWidth - nozzleHalfWidth) * t;
-      leftEdge.add(point + normal * halfWidth);
-      rightEdge.add(point - normal * halfWidth);
+      final normal = tangent.distance > 1e-6
+          ? Offset(-tangent.dy, tangent.dx) / tangent.distance
+          : const Offset(1, 0);
+      final center = point + normal * wobble;
+      final radius = 11 - 5 * t + (i.isEven ? 1.5 : -1);
+      final fade = math.min(1.0, t * 6) * alpha;
+      body.color = const Color(0xFF6CC4F2).withValues(alpha: 0.85 * fade);
+      canvas.drawCircle(center, radius, body);
+      shine.color = const Color(0xFFFFFFFF).withValues(alpha: 0.9 * fade);
+      canvas.drawCircle(
+        center + Offset(-radius * 0.3, -radius * 0.35),
+        radius * 0.32,
+        shine,
+      );
     }
+  }
 
-    final outline = [...leftEdge, ...rightEdge.reversed];
-    return Path()..addPolygon(outline, true);
+  void _drawSplash(Canvas canvas, Offset target, double alpha) {
+    final cycle = (_clock % _splashCycleSeconds) / _splashCycleSeconds;
+    final ring = Paint()
+      ..color = const Color(0xFF6CC4F2)
+          .withValues(alpha: 0.85 * (1 - cycle) * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: target,
+        width: 30 + 90 * cycle,
+        height: 12 + 36 * cycle,
+      ),
+      ring,
+    );
+
+    final drop = Paint();
+    for (var i = 0; i < _splashDropCount; i++) {
+      final phase = (cycle + i / _splashDropCount) % 1.0;
+      final direction = (i / (_splashDropCount - 1)) * 2 - 1;
+      final dx = direction * (30 + 50 * phase);
+      final dy = -170 * phase + 260 * phase * phase;
+      final radius = 6.5 * (1 - phase * 0.55);
+      drop.color = const Color(0xFF7FCBF4)
+          .withValues(alpha: 0.9 * (1 - phase) * alpha);
+      canvas.drawCircle(target + Offset(dx, dy * 0.5), radius, drop);
+    }
   }
 
   Offset _quadraticPoint(Offset p0, Offset p1, Offset p2, double t) {

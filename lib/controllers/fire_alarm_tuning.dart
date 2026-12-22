@@ -59,7 +59,7 @@ abstract final class FireAlarmTuning {
   static const int bigAlarmSize = 6;
 
   /// Seconds the Fire Truck takes to drive from the station to a pin.
-  static const double mapDriveSeconds = 2;
+  static const double mapDriveSeconds = 3.5;
 
   /// Reach of a pin tap in stage units, for every severity.
   static const double pinHitRadius = 130;

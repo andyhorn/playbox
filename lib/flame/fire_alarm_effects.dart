@@ -71,15 +71,6 @@ class FireAlarmEffectPlayer {
   void _waterStream(FireAlarmEffectEvent event) {
     final target = event.targetPosition ?? event.position;
     waterArc.showStream(target);
-    stageRoot.add(
-      stage.createStreamParticles(
-        origin: event.position,
-        target: target,
-        color: const Color(0xFF4FC3F7),
-        count: 10,
-        lifespan: 0.45,
-      ),
-    );
   }
 
   void _fireExtinguished(FireAlarmEffectEvent event) {

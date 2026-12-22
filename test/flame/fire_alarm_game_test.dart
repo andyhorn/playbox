@@ -107,7 +107,7 @@ Future<void> _startDrive(WidgetTester tester, _Fixture fixture) async {
 }
 
 Future<void> _finishDrive(WidgetTester tester, _Fixture fixture) async {
-  fixture.clock.advance(const Duration(seconds: 3));
+  fixture.clock.advance(const Duration(seconds: 4));
   await tester.pump(const Duration(milliseconds: 16));
   await tester.pump(const Duration(milliseconds: 16));
   expect(fixture.flow.phase, equals(FireMapPhase.alarm));
@@ -300,7 +300,7 @@ void main() {
     expect(calls, contains('bool:isSleeping:true'));
     expect(game.backgroundColor(), equals(FireAlarmGame.nightSkyColor));
 
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
     expect(game.fade.nightness, equals(1));
 
     fixture.game.handlePointerDown(5, const Offset(683, 512));
@@ -403,7 +403,7 @@ void main() {
       }
     }
     expect(bounces, equals(4));
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('send-offs never spray water', (tester) async {

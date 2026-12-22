@@ -81,7 +81,7 @@ Future<void> _driveToAlarm(
   await tester.tapAt(game.flow.pins.first.position);
   await tester.pump(const Duration(milliseconds: 50));
   expect(game.flow.phase, equals(FireMapPhase.driving));
-  clock.advance(const Duration(seconds: 3));
+  clock.advance(const Duration(seconds: 4));
   await tester.pump(const Duration(milliseconds: 50));
   expect(game.flow.phase, equals(FireMapPhase.alarm));
 }
@@ -467,7 +467,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       await tester.tap(find.text('Sleep Now'));
       await tester.pump();
@@ -533,7 +533,7 @@ void main() {
         tester,
         clock,
         gateFinder,
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       expect(find.text('Parent Corner'), findsOneWidget);
     },
@@ -558,7 +558,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
       expect(find.text('Parent Corner'), findsOneWidget);
 
@@ -636,7 +636,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
 
       await tester.tap(find.text('10 min'));
@@ -667,7 +667,7 @@ void main() {
         tester,
         clock,
         find.bySemanticsLabel('Parent Gate'),
-        const Duration(seconds: 3),
+        const Duration(seconds: 4),
       );
 
       await tester.tap(find.text('Wake Up'));
@@ -851,7 +851,7 @@ void main() {
       expect(game.controller.craneStackHeight, equals(0));
       expect(audio.played.last.cue, equals(SoundCue.blockKnock));
 
-      clock.advance(const Duration(seconds: 3));
+      clock.advance(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 50));
       expect(game.controller.dirtMounds[0].isActive, isTrue);
     },

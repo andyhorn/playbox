@@ -382,12 +382,12 @@ void main() {
       expect(flow.controller.scene, pin.scene);
     });
 
-    test('ends by itself after about two seconds', () {
+    test('ends by itself after the drive time', () {
       final subject = _createSubject();
       final flow = subject.flow;
 
       _tap(flow, flow.pins.first.position);
-      _step(subject, 1900);
+      _step(subject, 3400);
       expect(flow.phase, FireMapPhase.driving);
       _step(subject, 100);
       expect(flow.phase, FireMapPhase.alarm);
@@ -401,7 +401,7 @@ void main() {
 
       _tap(flow, pin.position);
       expect(flow.truckMapPosition, flow.layout.stationPosition);
-      _step(subject, 1999);
+      _step(subject, 3499);
       expect((flow.truckMapPosition - route.last).distance, lessThan(5));
     });
 
@@ -427,7 +427,7 @@ void main() {
       final flow = subject.flow;
 
       final dragger = _down(flow, _pinOf(flow, FireSeverity.small).position);
-      _step(subject, 2000);
+      _step(subject, 3500);
       expect(flow.phase, FireMapPhase.alarm);
       final fire = flow.controller.activeFires.first;
       flow.handlePointerMove(dragger, fire.position + const Offset(-60, 0));
