@@ -96,7 +96,6 @@ class _HomeHubViewState extends State<HomeHubView>
               0.32,
             )!,
             accentColor: world.primaryColor,
-            isWorldCard: true,
             onTap: () => widget.onSelectWorld(world.id),
             contentBuilder: (_) => Image.asset(
               WorldAssets.homeCardImageAsset(world.id),
@@ -123,10 +122,9 @@ class _HomeHubViewState extends State<HomeHubView>
             backgroundColor: Color.lerp(
               StorybookPalette.paperCream,
               world.skyColor,
-              0.42,
+              0.32,
             )!,
             accentColor: world.primaryColor,
-            isWorldCard: false,
             onTap: () => widget.onSelectWorld(world.id),
             contentBuilder: (_) => Image.asset(
               WorldAssets.homeCardImageAsset(world.id),
@@ -142,7 +140,6 @@ class _HomeHubViewState extends State<HomeHubView>
             accessibilityLabel: activity.accessibilityLabel,
             backgroundColor: activity.backdropColor,
             accentColor: activity.primaryColor,
-            isWorldCard: false,
             onTap: () => widget.onSelectActivity(activity.id),
             contentBuilder: (scale) => _buildActivityCardArt(activity, scale),
           ),
@@ -203,15 +200,25 @@ class _HomeHubViewState extends State<HomeHubView>
           gap: _topRowGap,
           horizontalPadding: _topRowHorizontalPadding,
         );
+        final matchesTopRow =
+            topRow.isNotEmpty && bottomRow.length <= topRow.length;
+        final bottomTop = matchesTopRow ? _matchedBottomRowTop : _bottomRowTop;
+        final bottomHeight = matchesTopRow ? _topRowHeight : _bottomRowHeight;
+        final bottomGap = matchesTopRow ? _topRowGap : _bottomRowGap;
+        final bottomHorizontalPadding =
+            matchesTopRow ? _topRowHorizontalPadding : _horizontalPadding;
+        final bottomMaxCardWidth = matchesTopRow
+            ? topRects.first.width / scale
+            : _bottomRowHeight;
         final bottomRects = _rowRects(
           stageRect: stageRect,
           scale: scale,
           count: bottomRow.length,
-          top: _bottomRowTop,
-          height: _bottomRowHeight,
-          gap: _bottomRowGap,
-          horizontalPadding: _horizontalPadding,
-          maxCardWidth: _bottomRowHeight,
+          top: bottomTop,
+          height: bottomHeight,
+          gap: bottomGap,
+          horizontalPadding: bottomHorizontalPadding,
+          maxCardWidth: bottomMaxCardWidth,
         );
 
         return Stack(
@@ -293,6 +300,7 @@ const double _topRowHorizontalPadding = 112;
 const double _topRowTop = 176;
 const double _topRowHeight = 356;
 const double _topRowGap = 36;
+const double _matchedBottomRowTop = 580;
 const double _bottomRowTop = 608;
 const double _bottomRowHeight = 280;
 const double _bottomRowGap = 28;
@@ -327,7 +335,6 @@ class _HubCardSpec {
     required this.accessibilityLabel,
     required this.backgroundColor,
     required this.accentColor,
-    required this.isWorldCard,
     required this.onTap,
     required this.contentBuilder,
   });
@@ -336,7 +343,6 @@ class _HubCardSpec {
   final String accessibilityLabel;
   final Color backgroundColor;
   final Color accentColor;
-  final bool isWorldCard;
   final VoidCallback onTap;
   final Widget Function(double scale) contentBuilder;
 }
@@ -377,10 +383,10 @@ class _HomeHubCardState extends State<_HomeHubCard> {
   Widget build(BuildContext context) {
     final spec = widget.spec;
     final scale = widget.scale;
-    final radius = (spec.isWorldCard ? 28.0 : 24.0) * scale;
-    final ledgeHeight = (spec.isWorldCard ? 7.0 : 5.5) * scale;
-    final borderWidth = (spec.isWorldCard ? 2.5 : 2.0) * scale;
-    final innerPad = (spec.isWorldCard ? 18.0 : 14.0) * scale;
+    final radius = 28.0 * scale;
+    final ledgeHeight = 7.0 * scale;
+    final borderWidth = 2.5 * scale;
+    final innerPad = 18.0 * scale;
 
     final cardFace = DecoratedBox(
       decoration: BoxDecoration(

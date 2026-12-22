@@ -387,7 +387,7 @@ void main() {
   });
 
   testWidgets(
-    'centers Shape Sorter without stretching when rough-draft activities are hidden',
+    'matches Shape Sorter tile size to the top row and centers it when rough-draft activities are hidden',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -407,10 +407,15 @@ void main() {
       );
       await tester.pump();
 
-      final rect = tester.getRect(find.bySemanticsLabel('Shape Sorter'));
-      expect(rect.width, closeTo(280, 0.5));
-      expect(rect.height, closeTo(280, 0.5));
-      expect(rect.center.dx, closeTo(1366 / 2, 0.5));
+      final fireStationRect = tester.getRect(
+        find.bySemanticsLabel('Fire Station'),
+      );
+      final shapeSorterRect = tester.getRect(
+        find.bySemanticsLabel('Shape Sorter'),
+      );
+      expect(shapeSorterRect.width, closeTo(fireStationRect.width, 0.5));
+      expect(shapeSorterRect.height, closeTo(fireStationRect.height, 0.5));
+      expect(shapeSorterRect.center.dx, closeTo(1366 / 2, 0.5));
     },
   );
 
