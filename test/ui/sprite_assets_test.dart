@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/construction_game.dart';
@@ -223,6 +224,7 @@ void main() {
         audio: const SilentAudioPort(),
         clock: _TestClock(),
         settings: InMemorySettingsStore(),
+        devFlags: DevFlags.allEnabled,
       ),
     );
     await tester.pump();
@@ -427,6 +429,7 @@ void main() {
         audio: const SilentAudioPort(),
         clock: _TestClock(),
         settings: InMemorySettingsStore(),
+        devFlags: DevFlags.allEnabled,
       ),
     );
     await tester.pump();

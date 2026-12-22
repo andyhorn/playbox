@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/activities/activity_definition.dart';
+import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/count_play_game.dart';
@@ -131,6 +132,7 @@ class _ActivityParentCornerHarnessState
               child: ParentCornerOverlay(
                 settings: widget.parentSettings,
                 activitySettings: widget.activitySettings,
+                devFlags: DevFlags.allEnabled,
                 onClose: () => setState(() => _parentCornerOpen = false),
               ),
             ),
@@ -473,6 +475,7 @@ void main() {
           clock: clock,
           settings: store,
           voice: voice,
+          devFlags: DevFlags.allEnabled,
         ),
       );
       await tester.pump();
