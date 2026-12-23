@@ -111,6 +111,13 @@ class ColorSortGame extends FlameGame {
       );
       _binComponents.add(component);
       world.add(component);
+      world.add(
+        ColorSortBucketFrontComponent(
+          parentBin: component,
+          bucketSpriteFor: (color) => _bucketSprites[color],
+          nightness: () => _fade.nightness,
+        ),
+      );
     }
     for (var i = 0; i < ColorSortController.piecesPerBatch; i++) {
       final component = ColorSortPieceComponent(
@@ -585,6 +592,69 @@ class ColorSortBinComponent extends PositionComponent {
   }
 }
 
+/// Front lip and body slice of a painted bucket, drawn above settled pieces
+/// (`priority = 9`) so sorted items look tucked *inside* the bucket opening.
+class ColorSortBucketFrontComponent extends PositionComponent {
+  /// Creates a front-rim overlay synced to [parentBin].
+  ColorSortBucketFrontComponent({
+    required this.parentBin,
+    required this.bucketSpriteFor,
+    required this.nightness,
+  }) : super(anchor: Anchor.center) {
+    position = parentBin.position.clone();
+    size = parentBin.size.clone();
+    priority = 9;
+  }
+
+  /// Backing bucket component whose transform this overlay mirrors.
+  final ColorSortBinComponent parentBin;
+
+  /// Lookup returning the loaded bucket sprite for a [SortColor], if ready.
+  final Sprite? Function(SortColor color) bucketSpriteFor;
+
+  /// Current Wind-Down nightness.
+  final double Function() nightness;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    position.setFrom(parentBin.position);
+    scale.setFrom(parentBin.scale);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final sprite = bucketSpriteFor(parentBin.currentBin.color);
+    if (sprite == null) return;
+
+    final dim = nightness();
+    final aspect = sprite.srcSize.x / sprite.srcSize.y;
+    final drawHeight = size.y - 10;
+    final drawWidth = drawHeight * aspect;
+    final left = (size.x - drawWidth) / 2;
+    final right = left + drawWidth;
+    final sideY = drawHeight * 0.38;
+    final controlY = drawHeight * 0.51;
+
+    final frontClip = Path()
+      ..moveTo(left, sideY)
+      ..quadraticBezierTo(left + drawWidth / 2, controlY, right, sideY)
+      ..lineTo(right, drawHeight)
+      ..lineTo(left, drawHeight)
+      ..close();
+
+    canvas.save();
+    canvas.clipPath(frontClip);
+    sprite.render(
+      canvas,
+      position: Vector2(left, 0),
+      size: Vector2(drawWidth, drawHeight),
+      overridePaint: nightTintPaint(dim, const Color(0xFF4A5A7A)),
+    );
+    canvas.restore();
+  }
+}
+
 /// Draggable colorful piece drawn from [buildSorterShapePath].
 class ColorSortPieceComponent extends PositionComponent {
   /// Creates a piece component for the piece at [slotIndex].
@@ -661,7 +731,7 @@ class ColorSortPieceComponent extends PositionComponent {
       angle = math.sin(_celebrationElapsed * 8.5 + slotIndex * 0.5) * 0.16;
       priority = 8;
       if (!hasScaleEffect) {
-        final danceScale = 1.0 + hopWave * 0.10;
+        final danceScale = 0.54 * (1.0 + hopWave * 0.12);
         scale.setValues(danceScale, danceScale);
       }
       return;
@@ -695,7 +765,7 @@ class ColorSortPieceComponent extends PositionComponent {
     }
     priority = piece.isSorted ? 8 : 10;
     if (!hasScaleEffect) {
-      final baseScale = piece.isSorted ? 0.74 : 1.0;
+      final baseScale = piece.isSorted ? 0.54 : 1.0;
       final isHinted =
           !controller.isSleeping && controller.hintedPieceId == piece.id;
       if (isHinted) {

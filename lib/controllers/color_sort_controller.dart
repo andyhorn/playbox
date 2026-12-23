@@ -221,11 +221,11 @@ class ColorSortController extends ChangeNotifier {
     Offset(1003, 465),
   ];
 
-  /// Settle slot offsets from a bucket center, nestled near the open rim.
+  /// Settle slot offsets from a bucket center, tucked inside the open rim.
   static const List<Offset> settleSlotOffsets = [
-    Offset(-42, -32),
-    Offset(42, -32),
-    Offset(0, -68),
+    Offset(-34, -36),
+    Offset(34, -36),
+    Offset(0, -52),
   ];
 
   /// Radial magnetic snap distance around a matching-color bin center.
