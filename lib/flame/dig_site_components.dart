@@ -60,9 +60,9 @@ class DumpTruckToyComponent extends PositionComponent
     ..color = const Color(0xFF5A4032)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 3;
+  final Paint _huePaint = Paint()..filterQuality = FilterQuality.medium;
   double _appliedHue = double.nan;
   double _appliedDim = double.nan;
-  ColorFilter? _combinedFilter;
   Path? _cachedBedClip;
   double _cachedBedW = double.nan;
   double _cachedBedH = double.nan;
@@ -81,32 +81,25 @@ class DumpTruckToyComponent extends PositionComponent
     final hue = controller.truckHueDegrees;
 
     final loaded = sprite;
-    if (loaded != null) {
+    if (loaded == null || hue == 0) {
+      renderSpriteOrFallback(
+        canvas,
+        nightness: dim,
+        keepAspect: true,
+      );
+    } else {
       if (hue != _appliedHue || dim != _appliedDim) {
         _appliedHue = hue;
         _appliedDim = dim;
-        _combinedFilter = hue == 0
-            ? null
-            : _hueRotation(hue, nightness: dim);
+        _huePaint.colorFilter = _hueRotation(hue, nightness: dim);
       }
-      final paint = hue == 0
-          ? nightTintPaint(dim, spriteNightTint)
-          : (Paint()
-            ..filterQuality = FilterQuality.medium
-            ..colorFilter = _combinedFilter);
       final box = Rect.fromLTWH(0, 0, size.x, size.y);
       final drawn = fittedSpriteRect(box);
       loaded.render(
         canvas,
         position: Vector2(drawn.left, drawn.top),
         size: Vector2(drawn.width, drawn.height),
-        overridePaint: paint,
-      );
-    } else {
-      renderSpriteOrFallback(
-        canvas,
-        nightness: dim,
-        keepAspect: true,
+        overridePaint: _huePaint,
       );
     }
 

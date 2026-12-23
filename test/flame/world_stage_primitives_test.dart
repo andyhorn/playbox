@@ -910,4 +910,55 @@ void main() {
       hasLength(4),
     );
   });
+
+  testWidgets('addCappedParticle caps bursts queued in the same frame', (
+    tester,
+  ) async {
+    final game = FlameGame();
+    await tester.pumpWidget(GameWidget<FlameGame>(game: game));
+    await tester.pump();
+    await tester.runAsync(() => game.ready());
+
+    // Queue 6 bursts synchronously before Flame mounts any of them.
+    for (var i = 0; i < 6; i++) {
+      addCappedParticle(
+        game.world,
+        createBurstParticles(
+          origin: Offset(i * 10, 10),
+          color: const Color(0xFFFFFFFF),
+          count: 2,
+          lifespan: 0.2,
+        ),
+        maxActive: 4,
+      );
+    }
+
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      game.world.children.whereType<ParticleSystemComponent>(),
+      hasLength(4),
+    );
+
+    // Wait past lifespan so pending/mounted bursts clear, then confirm new
+    // bursts are accepted again.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(game.world.children.whereType<ParticleSystemComponent>(), isEmpty);
+
+    addCappedParticle(
+      game.world,
+      createBurstParticles(
+        origin: const Offset(20, 20),
+        color: const Color(0xFFFFFFFF),
+        count: 2,
+        lifespan: 1.0,
+      ),
+      maxActive: 4,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      game.world.children.whereType<ParticleSystemComponent>(),
+      hasLength(1),
+    );
+  });
 }

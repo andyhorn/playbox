@@ -88,6 +88,8 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
     );
   }
 
+  // Rebuild when sleep flips so GameWidget re-reads backgroundColor() for the
+  // letterbox strips around the fixed-resolution canvas.
   void _onControllerChanged() {
     final sleeping = _controller.isSleeping;
     if (sleeping == _lastIsSleeping) return;

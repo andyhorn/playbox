@@ -113,7 +113,7 @@ final class PlayboxAudioEngine {
       buffer,
       at: nil,
       options: .interrupts,
-      completionCallbackType: .dataConsumed
+      completionCallbackType: .dataPlayedBack
     ) { [weak voice] _ in
       DispatchQueue.main.async {
         if let voice = voice, voice.generation == generation {

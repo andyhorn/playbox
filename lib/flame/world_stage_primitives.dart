@@ -601,20 +601,29 @@ class AmbientSwayComponent extends PositionComponent
 /// multi-finger tapping cannot pile up hundreds of live particle systems.
 const int maxActiveParticleSystems = 20;
 
+final Expando<List<ParticleSystemComponent>> _pendingParticleSystems =
+    Expando<List<ParticleSystemComponent>>('pendingParticleSystems');
+
 /// Adds [effect] to [root] unless at least [maxActive] particle systems are
-/// already running on [root].
+/// already running or queued on [root].
 void addCappedParticle(
   Component root,
   ParticleSystemComponent effect, {
   int maxActive = maxActiveParticleSystems,
 }) {
-  var active = 0;
+  final pending = _pendingParticleSystems[root] ??= <ParticleSystemComponent>[];
+  pending.removeWhere(
+    (p) => p.isMounted || p.isRemoving || p.isRemoved || root.children.contains(p),
+  );
+  var active = pending.length;
+  if (active >= maxActive) return;
   for (final child in root.children) {
     if (child is ParticleSystemComponent && !child.isRemoving) {
       active++;
       if (active >= maxActive) return;
     }
   }
+  pending.add(effect);
   root.add(effect);
 }
 

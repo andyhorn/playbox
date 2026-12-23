@@ -701,6 +701,26 @@ class ShapeSorterBoardComponent extends Component {
   }
 }
 
+class _SorterShapePathCache {
+  SorterShapeKind? _shape;
+  double _width = double.nan;
+  double _height = double.nan;
+  Path? _path;
+
+  Path resolve(SorterShapeKind shape, Vector2 size) {
+    if (_path == null ||
+        _shape != shape ||
+        _width != size.x ||
+        _height != size.y) {
+      _shape = shape;
+      _width = size.x;
+      _height = size.y;
+      _path = buildSorterShapePath(shape, Size(size.x, size.y));
+    }
+    return _path!;
+  }
+}
+
 /// Warm-outlined recessed silhouette cutout rendered along the upper board row.
 class ShapeCutoutComponent extends PositionComponent {
   /// Creates a silhouette cutout component for board [slotIndex].
@@ -724,23 +744,7 @@ class ShapeCutoutComponent extends PositionComponent {
   final double Function() nightness;
 
   double _elapsed = 0;
-  SorterShapeKind? _cachedShape;
-  double _cachedWidth = double.nan;
-  double _cachedHeight = double.nan;
-  Path? _cachedPath;
-
-  Path _shapePathFor(SorterShapeKind shape) {
-    if (_cachedPath == null ||
-        _cachedShape != shape ||
-        _cachedWidth != size.x ||
-        _cachedHeight != size.y) {
-      _cachedShape = shape;
-      _cachedWidth = size.x;
-      _cachedHeight = size.y;
-      _cachedPath = buildSorterShapePath(shape, Size(size.x, size.y));
-    }
-    return _cachedPath!;
-  }
+  final _shapePathCache = _SorterShapePathCache();
 
   @override
   void update(double dt) {
@@ -767,7 +771,7 @@ class ShapeCutoutComponent extends PositionComponent {
     final sleeping = controller.isSleeping;
     final isHinted =
         !sleeping && !cutout.isFilled && controller.hintedCutoutShape == cutout.shape;
-    final path = _shapePathFor(cutout.shape);
+    final path = _shapePathCache.resolve(cutout.shape, size);
 
     if (isHinted) {
       final glowPulse = 0.50 + 0.30 * math.sin(_elapsed * 7).abs();
@@ -853,23 +857,7 @@ class ShapePieceComponent extends PositionComponent {
   double _celebrationElapsed = 0;
   Offset? _bounceBackOrigin;
   double _bounceBackElapsed = 0;
-  SorterShapeKind? _cachedShape;
-  double _cachedWidth = double.nan;
-  double _cachedHeight = double.nan;
-  Path? _cachedPath;
-
-  Path _shapePathFor(SorterShapeKind shape) {
-    if (_cachedPath == null ||
-        _cachedShape != shape ||
-        _cachedWidth != size.x ||
-        _cachedHeight != size.y) {
-      _cachedShape = shape;
-      _cachedWidth = size.x;
-      _cachedHeight = size.y;
-      _cachedPath = buildSorterShapePath(shape, Size(size.x, size.y));
-    }
-    return _cachedPath!;
-  }
+  final _shapePathCache = _SorterShapePathCache();
 
   /// Returns the current [ShapePiece] snapshot for this slot.
   ShapePiece get currentPiece => controller.pieces[slotIndex];
@@ -961,7 +949,7 @@ class ShapePieceComponent extends PositionComponent {
     final piece = currentPiece;
     final dim = nightness();
     final sleeping = controller.isSleeping;
-    final path = _shapePathFor(piece.shape);
+    final path = _shapePathCache.resolve(piece.shape, size);
 
     final isHinted =
         !sleeping && !piece.isMatched && controller.hintedTrayShape == piece.shape;
