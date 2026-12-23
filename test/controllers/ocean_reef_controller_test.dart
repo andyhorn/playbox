@@ -269,4 +269,143 @@ void main() {
       equals([OceanReefEffectType.sleepyZzz, OceanReefEffectType.sleepyZzz]),
     );
   });
+
+  test('caps simultaneous active pointers to maxTrackedPointers', () {
+    // Land four simultaneous fingers in open water.
+    for (var i = 1; i <= OceanReefTuning.maxTrackedPointers; i++) {
+      controller.handlePointerDown(i, Offset(250.0 + i * 90, 220));
+    }
+
+    final occupied = controller.spots.firstWhere((s) => s.isOccupied);
+    final beforeFound = controller.foundInRound;
+
+    // A fifth simultaneous finger is ignored while four pointers are held.
+    controller.handlePointerDown(5, occupied.position);
+    expect(controller.foundInRound, equals(beforeFound));
+
+    // Lifting one tracked finger frees a slot for the next touch.
+    controller.handlePointerEnd(1);
+    controller.handlePointerDown(6, occupied.position);
+    expect(controller.foundInRound, equals(beforeFound + 1));
+
+    for (var i = 2; i <= OceanReefTuning.maxTrackedPointers; i++) {
+      controller.handlePointerEnd(i);
+    }
+    controller.handlePointerEnd(6);
+  });
+
+  test(
+    'throttles high-frequency pointer moves without skipping bubbles along the drag',
+    () {
+      // Spawn a target bubble at a known spot in calm open water.
+      const targetAnchor = Offset(620, 260);
+      controller.handlePointerDown(1, targetAnchor);
+      controller.handlePointerEnd(1);
+      final target = controller.bubbles.last;
+
+      // Start a drag to the left of the bubble.
+      controller.handlePointerDown(2, target.position.translate(-160, 0));
+      // First move is processed immediately.
+      controller.handlePointerMove(2, target.position.translate(-120, 0));
+
+      // Move straight across the bubble within pointerMoveThrottle -> throttled.
+      clock.advance(const Duration(milliseconds: 8));
+      controller.handlePointerMove(2, target.position.translate(20, 0));
+      expect(controller.bubbles, contains(target));
+
+      // Once pointerMoveThrottle elapses, the next move sweeps from the last
+      // processed point (-120) to (+120) and still pops the bubble in between.
+      clock.advance(OceanReefTuning.pointerMoveThrottle);
+      controller.handlePointerMove(2, target.position.translate(120, 0));
+      expect(controller.bubbles, isNot(contains(target)));
+      controller.handlePointerEnd(2);
+    },
+  );
+
+  test(
+    'globally throttles multi-finger trail bubbles and prevents instant cross-finger popping',
+    () {
+      // Land four fingers in upper open water well above seeded bubbles (y >= 420).
+      const ys = [140.0, 210.0, 280.0, 350.0];
+      for (var i = 0; i < ys.length; i++) {
+        controller.handlePointerDown(i + 1, Offset(160, ys[i]));
+      }
+
+      // First move sweeps clear of the open-water tap bubbles created at x = 160.
+      for (var i = 0; i < ys.length; i++) {
+        controller.handlePointerMove(i + 1, Offset(320, ys[i]));
+      }
+
+      clock.advance(OceanReefTuning.pointerMoveThrottle);
+      final beforeCount = controller.bubbles.length;
+      final existingIds = {for (final b in controller.bubbles) b.id};
+
+      // Drag all four fingers across open water past waterTrailSpacing at the same instant.
+      for (var i = 0; i < ys.length; i++) {
+        controller.handlePointerMove(
+          i + 1,
+          Offset(320 + OceanReefTuning.waterTrailSpacing + 40, ys[i]),
+        );
+      }
+
+      // Only one trail bubble should spawn across all four fingers within the cooldown.
+      final trailBubbles = controller.bubbles
+          .where((b) => !existingIds.contains(b.id))
+          .toList();
+      expect(trailBubbles, hasLength(1));
+      expect(controller.bubbles.length, equals(beforeCount + 1));
+
+      final freshTrailBubble = trailBubbles.first;
+
+      // Another finger dragging straight across the brand-new trail bubble
+      // during its grace period does not immediately annihilate it.
+      clock.advance(OceanReefTuning.pointerMoveThrottle);
+      controller.handlePointerMove(
+        2,
+        freshTrailBubble.position.translate(0, -40),
+      );
+      expect(controller.bubbles, contains(freshTrailBubble));
+
+      // After trailBubblePopGrace passes, swiping back across it pops it cleanly.
+      clock.advance(OceanReefTuning.trailBubblePopGrace);
+      controller.handlePointerMove(
+        2,
+        freshTrailBubble.position.translate(0, 40),
+      );
+      expect(controller.bubbles, isNot(contains(freshTrailBubble)));
+
+      for (var p = 1; p <= ys.length; p++) {
+        controller.handlePointerEnd(p);
+      }
+    },
+  );
+
+  test('throttles bubble-pop audio and batches listener notifications during drag', () {
+    // Seed a horizontal row of bubbles in open water.
+    for (var i = 0; i < 4; i++) {
+      controller.handlePointerDown(10 + i, Offset(300.0 + i * 90, 240));
+      controller.handlePointerEnd(10 + i);
+    }
+    expect(controller.bubbles.length, greaterThanOrEqualTo(8));
+
+    audio.played.clear();
+    var notifications = 0;
+    controller.addListener(() => notifications += 1);
+
+    // Sweep a single drag across the entire row of bubbles.
+    controller.handlePointerDown(1, const Offset(200, 240));
+    notifications = 0;
+    audio.played.clear();
+
+    controller.handlePointerMove(1, const Offset(700, 240));
+    controller.handlePointerEnd(1);
+
+    // Every bubble in the row pops, but audio is throttled to one cue and
+    // listeners are notified once for the whole drag step.
+    expect(
+      audio.played.where((c) => c.cue == SoundCue.oceanBubblePop),
+      hasLength(1),
+    );
+    expect(notifications, equals(1));
+  });
 }

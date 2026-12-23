@@ -6,6 +6,7 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/ocean_reef_controller.dart';
+import 'package:playbox/controllers/ocean_reef_tuning.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/ocean_reef_backdrop.dart';
 import 'package:playbox/flame/ocean_reef_components.dart';
@@ -64,6 +65,7 @@ class OceanReefGame extends FlameGame {
   final Map<int, RevealedAnimalComponent> _animalComponents = {};
   final Map<int, OceanBubbleComponent> _bubbleComponents = {};
   final Map<int, OceanInkBlobComponent> _inkBlobComponents = {};
+  final List<Component> _activeEffects = [];
   StreamSubscription<OceanReefEffectEvent>? _effectsSubscription;
 
   late final OceanReefBackdrop _backdrop = OceanReefBackdrop(
@@ -98,6 +100,13 @@ class OceanReefGame extends FlameGame {
   @visibleForTesting
   List<OceanInkBlobComponent> get inkBlobComponents =>
       _inkBlobComponents.values.toList();
+
+  /// Number of transient particle effects currently active on stage, for tests.
+  @visibleForTesting
+  int get activeEffectCount {
+    _activeEffects.removeWhere((c) => c.isRemoved || c.isRemoving);
+    return _activeEffects.length;
+  }
 
   /// Bundled sprites of the scene's props & Whale Toy, without backdrop.
   Iterable<BundledSprite> get spriteComponents => [..._spotComponents, _whale];
@@ -320,6 +329,7 @@ class OceanReefGame extends FlameGame {
             lifespan: 0.45,
             random: _random,
           ),
+          droppable: true,
         );
       case OceanReefEffectType.inkSquish:
         final slimeColor =
@@ -332,6 +342,7 @@ class OceanReefGame extends FlameGame {
             lifespan: 0.5,
             random: _random,
           ),
+          droppable: true,
         );
       case OceanReefEffectType.inkPop:
         final slimeColor =
@@ -370,13 +381,20 @@ class OceanReefGame extends FlameGame {
     }
   }
 
-  void _addEffect(Component effect) {
+  void _addEffect(Component effect, {bool droppable = false}) {
+    _activeEffects.removeWhere((c) => c.isRemoved || c.isRemoving);
+    if (droppable &&
+        _activeEffects.length >= OceanReefTuning.maxActiveParticleEffects) {
+      return;
+    }
+    _activeEffects.add(effect);
     world.add(effect..priority = _effectPriority);
   }
 
   @override
   void onRemove() {
     _effectsSubscription?.cancel();
+    _activeEffects.clear();
     super.onRemove();
   }
 }

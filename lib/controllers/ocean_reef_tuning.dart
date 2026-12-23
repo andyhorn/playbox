@@ -50,8 +50,32 @@ abstract final class OceanReefTuning {
   /// Squish touches an ink blob takes before popping into jelly droplets.
   static const int inkBlobTouchesToPop = 2;
 
-  /// Minimum interval between open-water bubble spawn touches/drags.
+  /// Maximum simultaneous active touch pointers tracked on the reef.
+  static const int maxTrackedPointers = 4;
+
+  /// Minimum interval between processed drag moves for the same pointer.
+  static const Duration pointerMoveThrottle = Duration(milliseconds: 24);
+
+  /// Minimum stage-unit travel before a pointer move triggers drag checks.
+  static const double minDragStep = 10;
+
+  /// Minimum interval between open-water bubble spawn sounds.
   static const Duration waterBubbleCooldown = Duration(milliseconds: 140);
+
+  /// Minimum global interval between trail bubbles spawned across all fingers.
+  static const Duration waterTrailSpawnCooldown = Duration(milliseconds: 90);
+
+  /// Grace period before a drag-trail bubble can be swipe-popped by another
+  /// finger, preventing multi-finger spawn-and-instant-pop cascades.
+  static const Duration trailBubblePopGrace = Duration(milliseconds: 160);
+
+  /// Minimum global interval between bubble-pop or ink-squish sounds during drags.
+  static const Duration dragInteractionAudioCooldown = Duration(
+    milliseconds: 70,
+  );
+
+  /// Maximum concurrent transient particle bursts rendered on stage.
+  static const int maxActiveParticleEffects = 12;
 
   /// Distance a pointer must move before creating trail bubbles in open water.
   static const double waterTrailSpacing = 68;

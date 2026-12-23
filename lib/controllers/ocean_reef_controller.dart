@@ -219,6 +219,7 @@ class OceanBubble {
     required this.riseSpeed,
     required this.wobblePhase,
     this.isRainbow = false,
+    this.dragPoppableAfter,
   });
 
   /// Unique id within the session.
@@ -238,6 +239,10 @@ class OceanBubble {
 
   /// Whether this bubble shimmers with rainbow tints (turtle/whale spout).
   final bool isRainbow;
+
+  /// Earliest timestamp at which a drag move may pop this bubble, or `null`
+  /// when immediately poppable.
+  final DateTime? dragPoppableAfter;
 }
 
 /// A squishy, jiggly octopus ink-slime blob that stretches on tap and pops.
@@ -340,6 +345,7 @@ class OceanReefController extends ChangeNotifier {
   final List<OceanInkBlob> _inkBlobs = [];
 
   final Map<int, Offset> _pointers = {};
+  final Map<int, DateTime> _lastPointerMoveAt = {};
   final Map<int, Offset> _lastTrailPoints = {};
   final Map<int, Set<int>> _dragSquishedBlobIds = {};
 
@@ -352,6 +358,8 @@ class OceanReefController extends ChangeNotifier {
   double _whaleSpoutCooldown = 0;
   double _elapsedTime = 0;
   DateTime? _lastWaterBubbleAudioAt;
+  DateTime? _lastTrailBubbleSpawnAt;
+  DateTime? _lastDragInteractionAudioAt;
   bool _wasSleeping;
   bool _nextSleepCueIsChime = false;
   bool _disposed = false;
@@ -432,7 +440,13 @@ class OceanReefController extends ChangeNotifier {
       return;
     }
 
+    if (!_pointers.containsKey(pointer) &&
+        _pointers.length >= OceanReefTuning.maxTrackedPointers) {
+      return;
+    }
+
     _pointers[pointer] = point;
+    _lastPointerMoveAt.remove(pointer);
     _lastTrailPoints[pointer] = point;
     _dragSquishedBlobIds[pointer] = {};
 
@@ -481,58 +495,97 @@ class OceanReefController extends ChangeNotifier {
     if (_disposed || isSleeping) return;
     final previous = _pointers[pointer];
     if (previous == null) return;
+
+    final now = _clock.now();
+    final lastMoveAt = _lastPointerMoveAt[pointer];
+    if (lastMoveAt != null &&
+        now.difference(lastMoveAt) < OceanReefTuning.pointerMoveThrottle) {
+      return;
+    }
+    const minStepSq = OceanReefTuning.minDragStep * OceanReefTuning.minDragStep;
+    if ((point - previous).distanceSquared < minStepSq) {
+      return;
+    }
+
+    _lastPointerMoveAt[pointer] = now;
     _pointers[pointer] = point;
 
     var touchedSomething = false;
+    var changed = false;
 
-    // Swipe-pop any bubbles crossed by the finger.
-    final poppedBubbles = [
-      for (final bubble in _bubbles)
-        if (_distanceToSegment(bubble.position, previous, point) <=
-            math.max(OceanReefTuning.bubbleHitRadius, bubble.radius + 20))
-          bubble,
-    ];
-    for (final bubble in poppedBubbles) {
-      _popBubble(bubble);
-      touchedSomething = true;
+    // Swipe-pop any eligible bubbles crossed by the finger.
+    for (var i = _bubbles.length - 1; i >= 0; i--) {
+      final bubble = _bubbles[i];
+      final poppableAfter = bubble.dragPoppableAfter;
+      if (poppableAfter != null && now.isBefore(poppableAfter)) {
+        continue;
+      }
+      if (_distanceToSegment(bubble.position, previous, point) <=
+          math.max(OceanReefTuning.bubbleHitRadius, bubble.radius + 20)) {
+        _popBubble(bubble, fromDrag: true, now: now, notify: false);
+        touchedSomething = true;
+        changed = true;
+      }
     }
 
     // Swipe-squish any ink blobs crossed (once per pass per blob).
-    final alreadySquished = _dragSquishedBlobIds.putIfAbsent(pointer, () => {});
-    final crossedBlobs = [
-      for (final blob in _inkBlobs)
+    if (_inkBlobs.isEmpty) {
+      _dragSquishedBlobIds[pointer]?.clear();
+    } else {
+      final alreadySquished = _dragSquishedBlobIds.putIfAbsent(
+        pointer,
+        () => {},
+      );
+      final crossedBlobs = <OceanInkBlob>[];
+      final crossedIds = <int>{};
+      for (final blob in _inkBlobs) {
         if (_distanceToSegment(blob.position, previous, point) <=
-            math.max(OceanReefTuning.inkBlobHitRadius, blob.radius + 18))
-          blob,
-    ];
-    final crossedIds = {for (final b in crossedBlobs) b.id};
-    alreadySquished.removeWhere((id) => !crossedIds.contains(id));
-    for (final blob in crossedBlobs) {
-      if (alreadySquished.add(blob.id)) {
-        _squishInkBlob(blob);
-        touchedSomething = true;
+            math.max(OceanReefTuning.inkBlobHitRadius, blob.radius + 18)) {
+          crossedBlobs.add(blob);
+          crossedIds.add(blob.id);
+        }
+      }
+      alreadySquished.removeWhere((id) => !crossedIds.contains(id));
+      for (final blob in crossedBlobs) {
+        if (alreadySquished.add(blob.id)) {
+          _squishInkBlob(blob, fromDrag: true, now: now, notify: false);
+          touchedSomething = true;
+          changed = true;
+        }
       }
     }
 
-    // Otherwise leave a playful bubble trail as the finger glides through water.
+    // Otherwise leave a throttled bubble trail as the finger glides through water.
     if (!touchedSomething) {
       final lastTrail = _lastTrailPoints[pointer] ?? previous;
       if ((point - lastTrail).distance >= OceanReefTuning.waterTrailSpacing) {
-        _lastTrailPoints[pointer] = point;
-        _spawnBubble(
-          point,
-          radius: 13 + _random.nextDouble() * 10,
-          isRainbow: _random.nextDouble() < 0.25,
-        );
-        _playWaterBubbleSoundIfReady();
-        notifyListeners();
+        final lastSpawn = _lastTrailBubbleSpawnAt;
+        if (lastSpawn == null ||
+            now.difference(lastSpawn) >=
+                OceanReefTuning.waterTrailSpawnCooldown) {
+          _lastTrailPoints[pointer] = point;
+          _lastTrailBubbleSpawnAt = now;
+          _spawnBubble(
+            point,
+            radius: 13 + _random.nextDouble() * 10,
+            isRainbow: _random.nextDouble() < 0.25,
+            dragPoppableAfter: now.add(OceanReefTuning.trailBubblePopGrace),
+          );
+          _playWaterBubbleSoundIfReady(now);
+          changed = true;
+        }
       }
+    }
+
+    if (changed) {
+      notifyListeners();
     }
   }
 
   /// Handles a pointer lifting or cancelling.
   void handlePointerEnd(int pointer) {
     _pointers.remove(pointer);
+    _lastPointerMoveAt.remove(pointer);
     _lastTrailPoints.remove(pointer);
     _dragSquishedBlobIds.remove(pointer);
   }
@@ -989,11 +1042,20 @@ class OceanReefController extends ChangeNotifier {
     }
   }
 
-  void _squishInkBlob(OceanInkBlob blob) {
+  void _squishInkBlob(
+    OceanInkBlob blob, {
+    bool fromDrag = false,
+    DateTime? now,
+    bool notify = true,
+  }) {
     blob.squishCount += 1;
     if (blob.squishCount >= OceanReefTuning.inkBlobTouchesToPop) {
       _inkBlobs.remove(blob);
-      _audio.play(SoundCue.oceanBubblePop);
+      _playInteractionSound(
+        SoundCue.oceanBubblePop,
+        fromDrag: fromDrag,
+        now: now,
+      );
       _emit(
         OceanReefEffectEvent(
           type: OceanReefEffectType.inkPop,
@@ -1005,7 +1067,11 @@ class OceanReefController extends ChangeNotifier {
     } else {
       blob.squishPulseTimer = 0.55;
       blob.lifetimeRemaining = math.max(blob.lifetimeRemaining, 10.0);
-      _audio.play(SoundCue.oceanSlimeSquish);
+      _playInteractionSound(
+        SoundCue.oceanSlimeSquish,
+        fromDrag: fromDrag,
+        now: now,
+      );
       _emit(
         OceanReefEffectEvent(
           type: OceanReefEffectType.inkSquish,
@@ -1014,12 +1080,23 @@ class OceanReefController extends ChangeNotifier {
         ),
       );
     }
-    notifyListeners();
+    if (notify) {
+      notifyListeners();
+    }
   }
 
-  void _popBubble(OceanBubble bubble) {
+  void _popBubble(
+    OceanBubble bubble, {
+    bool fromDrag = false,
+    DateTime? now,
+    bool notify = true,
+  }) {
     _bubbles.remove(bubble);
-    _audio.play(SoundCue.oceanBubblePop);
+    _playInteractionSound(
+      SoundCue.oceanBubblePop,
+      fromDrag: fromDrag,
+      now: now,
+    );
     _emit(
       OceanReefEffectEvent(
         type: OceanReefEffectType.bubblePop,
@@ -1027,7 +1104,28 @@ class OceanReefController extends ChangeNotifier {
         subdued: quietMode,
       ),
     );
-    notifyListeners();
+    if (notify) {
+      notifyListeners();
+    }
+  }
+
+  void _playInteractionSound(
+    SoundCue cue, {
+    required bool fromDrag,
+    DateTime? now,
+  }) {
+    if (!fromDrag) {
+      _audio.play(cue);
+      return;
+    }
+    final timestamp = now ?? _clock.now();
+    final last = _lastDragInteractionAudioAt;
+    if (last == null ||
+        timestamp.difference(last) >=
+            OceanReefTuning.dragInteractionAudioCooldown) {
+      _lastDragInteractionAudioAt = timestamp;
+      _audio.play(cue);
+    }
   }
 
   void _spawnWaterTapBubbles(Offset point) {
@@ -1041,12 +1139,11 @@ class OceanReefController extends ChangeNotifier {
         isRainbow: _random.nextDouble() < 0.3,
       );
     }
-    _playWaterBubbleSoundIfReady();
+    _playWaterBubbleSoundIfReady(_clock.now());
     notifyListeners();
   }
 
-  void _playWaterBubbleSoundIfReady() {
-    final now = _clock.now();
+  void _playWaterBubbleSoundIfReady(DateTime now) {
     final last = _lastWaterBubbleAudioAt;
     if (last == null ||
         now.difference(last) >= OceanReefTuning.waterBubbleCooldown) {
@@ -1059,6 +1156,7 @@ class OceanReefController extends ChangeNotifier {
     Offset position, {
     required double radius,
     bool isRainbow = false,
+    DateTime? dragPoppableAfter,
   }) {
     if (_bubbles.length >= OceanReefTuning.maxActiveBubbles) {
       _bubbles.removeAt(0);
@@ -1071,6 +1169,7 @@ class OceanReefController extends ChangeNotifier {
         riseSpeed: 68 + _random.nextDouble() * 48,
         wobblePhase: _random.nextDouble() * math.pi * 2,
         isRainbow: isRainbow,
+        dragPoppableAfter: dragPoppableAfter,
       ),
     );
   }
@@ -1159,8 +1258,11 @@ class OceanReefController extends ChangeNotifier {
     _wasSleeping = sleepingNow;
 
     _pointers.clear();
+    _lastPointerMoveAt.clear();
     _lastTrailPoints.clear();
     _dragSquishedBlobIds.clear();
+    _lastTrailBubbleSpawnAt = null;
+    _lastDragInteractionAudioAt = null;
 
     if (sleepingNow) {
       _revealedAnimals.clear();
