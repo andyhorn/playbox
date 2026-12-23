@@ -66,6 +66,7 @@ class DevFlags {
 
   /// Returns whether the Activity with [id] is enabled.
   bool isActivityEnabled(ActivityId id) => switch (id) {
+        ActivityId.coloring => true,
         ActivityId.letterFind => showLetterFind,
         ActivityId.numberFind => showNumberFind,
         ActivityId.countPlay => showCountPlay,

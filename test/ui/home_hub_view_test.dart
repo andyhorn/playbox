@@ -13,11 +13,12 @@ const List<String> _topRowWorldLabels = [
   'Fire Station',
   'Dig Site',
   'Airplane Sky',
+  'Shape Sorter',
+  'Move & Go',
 ];
 
 const List<String> _bottomRowActivityLabels = [
-  'Shape Sorter',
-  'Move & Go',
+  'Coloring',
   'Letter Find',
   'Number Find',
   'Count Play',
@@ -83,7 +84,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out all 8 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
+    'lays out all 9 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -100,8 +101,9 @@ void main() {
       ];
       final row1 = allRects.sublist(0, 4);
       final row2 = allRects.sublist(4, 8);
+      final row3 = allRects.sublist(8);
 
-      // Both rows share a horizontal band, sit left-to-right, and are start-aligned.
+      // All rows share a horizontal band, sit left-to-right, and are start-aligned.
       for (var i = 0; i < 4; i++) {
         expect(row1[i].top, closeTo(row1.first.top, 1));
         expect(row2[i].top, closeTo(row2.first.top, 1));
@@ -112,6 +114,8 @@ void main() {
           expect(row2[i].left, greaterThan(row2[i - 1].right));
         }
       }
+      expect(row3.single.top, greaterThan(row2.first.bottom));
+      expect(row3.single.left, closeTo(row1.first.left, 1));
 
       // Every card shares identical dimensions and paperCream background color.
       for (final rect in allRects) {
@@ -407,7 +411,7 @@ void main() {
               for (final world in WorldRegistry.allWorlds)
                 if (world.id != WorldId.moveAndGo) world,
             ],
-            activities: const [],
+            activities: [ActivityRegistry.byId(ActivityId.coloring)],
             onSelectWorld: (_) {},
             onSelectActivity: (_) {},
             reduceMotion: true,
@@ -419,13 +423,23 @@ void main() {
       final fireStationRect = tester.getRect(
         find.bySemanticsLabel('Fire Station'),
       );
+      final digSiteRect = tester.getRect(
+        find.bySemanticsLabel('Dig Site'),
+      );
       final shapeSorterRect = tester.getRect(
         find.bySemanticsLabel('Shape Sorter'),
+      );
+      final coloringRect = tester.getRect(
+        find.bySemanticsLabel('Coloring'),
       );
       expect(shapeSorterRect.width, closeTo(fireStationRect.width, 0.5));
       expect(shapeSorterRect.height, closeTo(fireStationRect.height, 0.5));
       expect(shapeSorterRect.left, closeTo(fireStationRect.left, 0.5));
       expect(shapeSorterRect.top, greaterThan(fireStationRect.bottom));
+      expect(coloringRect.width, closeTo(fireStationRect.width, 0.5));
+      expect(coloringRect.height, closeTo(fireStationRect.height, 0.5));
+      expect(coloringRect.left, closeTo(digSiteRect.left, 0.5));
+      expect(coloringRect.top, closeTo(shapeSorterRect.top, 0.5));
     },
   );
 

@@ -165,6 +165,7 @@ void main() {
     expect(
       controller.activities.map((a) => a.id),
       equals([
+        ActivityId.coloring,
         ActivityId.letterFind,
         ActivityId.numberFind,
         ActivityId.countPlay,

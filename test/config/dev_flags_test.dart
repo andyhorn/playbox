@@ -21,6 +21,7 @@ void main() {
     expect(flags.isWorldEnabled(WorldId.shapeSorter), isTrue);
     expect(flags.isWorldEnabled(WorldId.moveAndGo), isFalse);
 
+    expect(flags.isActivityEnabled(ActivityId.coloring), isTrue);
     expect(flags.isActivityEnabled(ActivityId.letterFind), isFalse);
     expect(flags.isActivityEnabled(ActivityId.numberFind), isFalse);
     expect(flags.isActivityEnabled(ActivityId.countPlay), isFalse);
