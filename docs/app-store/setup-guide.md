@@ -78,29 +78,29 @@ Even for TestFlight, filling these in now avoids blockers later:
    - Wait ~5–15 minutes for Apple to finish processing the build.
    - Add yourself under **Internal Testing** (App Store Connect Users) — internal builds require **no Beta App Review** and install immediately via the TestFlight app on your iPad!
 
-### Option B — Automated Upload via GitHub Actions
+### Option B — Automated Upload via Codemagic
 
-The workflow at [.github/workflows/testflight.yml](../../.github/workflows/testflight.yml) builds and uploads a signed TestFlight IPA on manual trigger (`Actions → TestFlight iOS → Run workflow`).
+The workflow at [codemagic.yaml](../../codemagic.yaml) builds, signs, and uploads an iPad IPA to TestFlight using Codemagic's built-in **App Store Connect integration** and automatic code signing (`bundle_identifier: com.embercitystudio.playbox`). No `.p12` certificate or `.mobileprovision` secrets are needed in GitHub.
 
-#### One-Time GitHub Repository Secrets
+#### One-Time 1Password & Codemagic Setup
 
-Add these secrets under **GitHub Repo → Settings → Secrets and variables → Actions**:
+1. Store your App Store Connect API key in the **`playbox`** 1Password vault inside the **`apple`** note item (concealed fields):
 
-| Secret | How to get it |
+| Field | How to get it |
 | --- | --- |
-| `APPLE_DIST_CERT_BASE64` | Export your **Apple Distribution** certificate + private key from Keychain Access as `.p12`, then run `base64 -i dist_cert.p12 \| pbcopy`. |
-| `APPLE_DIST_CERT_PASSWORD` | The password you set when exporting the `.p12` file. |
-| `APPLE_PROVISIONING_PROFILE_BASE64` | Create an **App Store Connect** distribution provisioning profile for `com.embercitystudio.playbox` in Apple Developer Portal, download `.mobileprovision`, then run `base64 -i Playbox_AppStore.mobileprovision \| pbcopy`. |
 | `ASC_KEY_ID` | Key ID of your App Store Connect API key (`App Manager` role). |
 | `ASC_ISSUER_ID` | Issuer ID shown at the top of *Users and Access → Integrations → App Store Connect API*. |
-| `ASC_PRIVATE_KEY_P8` | Full contents of `AuthKey_<KEY_ID>.p8` (including `-----BEGIN PRIVATE KEY-----` lines). |
+| `ASC_PRIVATE_KEY_P8_BASE64` | Base64-encoded contents of `AuthKey_<KEY_ID>.p8`: `base64 -i AuthKey_<KEY_ID>.p8 \| tr -d '\n'`. |
+
+2. In **Codemagic → Team/Personal Settings → Integrations → Developer Portal**, add an integration named **`Playbox App Store Connect`** using that same Issuer ID, Key ID, and `AuthKey_<KEY_ID>.p8` file.
+3. Add the `andyhorn/playbox` repository in Codemagic and run the **`TestFlight iOS`** workflow.
 
 #### Versioning Strategy
 
 - **Marketing Version (`CFBundleShortVersionString`)**: Controlled by `version:` in `pubspec.yaml` (e.g., `1.0.0`). Bump when preparing a new App Store release (`1.0.0` → `1.1.0`).
 - **Build Number (`CFBundleVersion`)**: Must strictly increase for every upload under the same marketing version.
   - Local script: defaults to `pubspec.yaml`'s `+<build>` suffix, or pass `--build-number N`.
-  - GitHub Actions: defaults to `${{ github.run_number }}` (or an optional manual input), guaranteeing monotonic build numbers automatically.
+  - Codemagic: uses Codemagic's monotonic `$BUILD_NUMBER` automatically.
 
 ---
 
