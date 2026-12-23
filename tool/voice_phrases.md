@@ -16,6 +16,7 @@ the phone. Missing files are skipped, so you can do a few at a time.
 | `greeting_ocean_reef` | "Ocean Reef!" |
 | `greeting_slime_lab` | "Slime Lab!" |
 | `greeting_train_yard` | "Train Yard!" |
+| `greeting_bug_garden` | "Bug Garden!" |
 | `greeting_shape_sorter` | "Shape Sorter!" |
 | `greeting_move_and_go` | "Move and Go!" |
 

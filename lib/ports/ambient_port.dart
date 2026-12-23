@@ -18,6 +18,9 @@ enum AmbientBed {
   /// Gentle sunny countryside breeze and distant rhythm for Train Yard.
   trainYard,
 
+  /// Warm sunny garden meadow breeze and soft chirps for Bug Garden.
+  bugGarden,
+
   /// Cozy quiet playroom tone for Shape Sorter.
   shapeSorter,
 

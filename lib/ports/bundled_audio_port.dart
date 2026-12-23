@@ -35,6 +35,7 @@ class BundledAudioPort implements AudioPort {
     SoundCue.oceanReefEntry => 'assets/audio/ocean_reef_entry.wav',
     SoundCue.slimeLabEntry => 'assets/audio/slime_lab_entry.wav',
     SoundCue.trainYardEntry => 'assets/audio/train_yard_entry.wav',
+    SoundCue.bugGardenEntry => 'assets/audio/bug_garden_entry.wav',
     SoundCue.shapeSorterEntry => 'assets/audio/shape_sorter_entry.wav',
     SoundCue.moveAndGoEntry => 'assets/audio/move_and_go_entry.wav',
     SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
@@ -68,6 +69,10 @@ class BundledAudioPort implements AudioPort {
     SoundCue.trainBell => 'assets/audio/train_bell.wav',
     SoundCue.trainChug => 'assets/audio/train_chug.wav',
     SoundCue.trainAnimalHop => 'assets/audio/train_animal_hop.wav',
+    SoundCue.bugSplatPop => 'assets/audio/bug_splat_pop.wav',
+    SoundCue.bugShellBonk => 'assets/audio/bug_shell_bonk.wav',
+    SoundCue.bugFlutterChime => 'assets/audio/bug_flutter_chime.wav',
+    SoundCue.bugLeafShake => 'assets/audio/bug_leaf_shake.wav',
     SoundCue.shapeSnapChime => 'assets/audio/shape_snap_chime.wav',
     SoundCue.shapeHintPop => 'assets/audio/shape_hint_pop.wav',
     SoundCue.shapeBounceBack => 'assets/audio/shape_bounce_back.wav',
@@ -95,6 +100,8 @@ class BundledAudioPort implements AudioPort {
       'assets/audio/voice_greeting_slime_lab.wav',
     SoundCue.voiceGreetingTrainYard =>
       'assets/audio/voice_greeting_train_yard.wav',
+    SoundCue.voiceGreetingBugGarden =>
+      'assets/audio/voice_greeting_bug_garden.wav',
     SoundCue.voiceGreetingShapeSorter =>
       'assets/audio/voice_greeting_shape_sorter.wav',
     SoundCue.voiceGreetingMoveAndGo =>

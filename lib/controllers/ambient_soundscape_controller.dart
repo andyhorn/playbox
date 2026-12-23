@@ -49,6 +49,7 @@ class AmbientSoundscapeController {
       WorldId.oceanReef => AmbientBed.oceanReef,
       WorldId.slimeLab => AmbientBed.slimeLab,
       WorldId.trainYard => AmbientBed.trainYard,
+      WorldId.bugGarden => AmbientBed.bugGarden,
       WorldId.shapeSorter => AmbientBed.shapeSorter,
       WorldId.moveAndGo => AmbientBed.moveAndGo,
     };

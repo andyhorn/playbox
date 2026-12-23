@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
+import 'package:playbox/flame/bug_garden_game.dart';
 import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
@@ -57,6 +58,7 @@ void main() {
       'assets/images/home_ocean_reef.png',
       'assets/images/home_slime_lab.png',
       'assets/images/home_train_yard.png',
+      'assets/images/home_bug_garden.png',
       'assets/images/home_shape_sorter.png',
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
@@ -128,6 +130,14 @@ void main() {
       'assets/images/train_animal_bunny.png',
       'assets/images/train_animal_duck.png',
       'assets/images/train_animal_fox.png',
+      'assets/images/bug_garden_backdrop.png',
+      'assets/images/bug_ladybug.png',
+      'assets/images/bug_bee.png',
+      'assets/images/bug_caterpillar.png',
+      'assets/images/bug_beetle.png',
+      'assets/images/bug_ant.png',
+      'assets/images/bug_butterfly.png',
+      'assets/images/bug_spot_leaf.png',
     ];
 
     expect(
@@ -263,7 +273,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(WorldRegistry.allWorlds, hasLength(8));
+    expect(WorldRegistry.allWorlds, hasLength(9));
     final homeToyAssets = WorldId.values.map(WorldAssets.homeCardImageAsset).toSet();
     final renderedAssetNames = [
       for (final image in tester.widgetList<Image>(find.byType(Image)))
@@ -271,7 +281,7 @@ void main() {
             when homeToyAssets.contains(assetName))
           assetName,
     ];
-    expect(renderedAssetNames, hasLength(8));
+    expect(renderedAssetNames, hasLength(9));
     expect(
       renderedAssetNames,
       unorderedEquals(const [
@@ -281,6 +291,7 @@ void main() {
         'assets/images/home_ocean_reef.png',
         'assets/images/home_slime_lab.png',
         'assets/images/home_train_yard.png',
+        'assets/images/home_bug_garden.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
       ]),
@@ -560,11 +571,30 @@ void main() {
 
     expect(trainGame.hasAllSpritesLoaded, isTrue);
 
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    await tester.tap(find.bySemanticsLabel('Bug Garden'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final bugGame = tester
+        .widget<GameWidget<BugGardenGame>>(
+          find.byType(GameWidget<BugGardenGame>),
+        )
+        .game!;
+    await tester.runAsync(() => bugGame.preloadSprites());
+    await tester.pump();
+
+    expect(bugGame.hasAllSpritesLoaded, isTrue);
+
     final loadedStageAssetPaths = {
       WorldAssets.shapeSorterPlaymatAsset,
       ...WorldAssets.oceanReefImageAssetPaths,
       ...WorldAssets.slimeLabImageAssetPaths,
       ...WorldAssets.trainYardImageAssetPaths,
+      ...WorldAssets.bugGardenImageAssetPaths,
       for (final file in {
         for (final backdrop in backdrops) backdrop.spriteAssetFile,
         ...fireSpriteFiles,

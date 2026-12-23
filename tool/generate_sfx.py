@@ -359,6 +359,46 @@ def cue_train_animal_hop(rng):
     return out
 
 
+def cue_bug_garden_entry(rng):
+    out = silence(0.56)
+    for k, freq in enumerate((523, 659, 784, 1047)):
+        add(out, tone(freq, 0.28, MARIMBA, tau=0.09), 0.04 + 0.075 * k, 0.78)
+    add(out, pop(860, 0.10, drop=0.6, tau=0.03), 0.0, 0.55)
+    return out
+
+
+def cue_bug_splat_pop(rng):
+    out = silence(0.22)
+    add(out, pop(760, 0.10, drop=0.52, tau=0.028), 0.0, 0.95)
+    squish = shape(glide(260, 590, 0.12, harmonics=0.28), swell(int(0.12 * RATE), 0.008, 0.04))
+    add(out, squish, 0.02, 0.72)
+    splat = shape(bandpass(noise(rng, 0.14), 500, 1900), swell(int(0.14 * RATE), 0.01, 0.04))
+    add(out, splat, 0.01, 0.45)
+    return out
+
+
+def cue_bug_shell_bonk(rng):
+    out = silence(0.24)
+    add(out, knock(620, 0.10), 0.0, 0.95)
+    add(out, shape(glide(290, 480, 0.15), swell(int(0.15 * RATE), 0.008, 0.055)), 0.02, 0.75)
+    return out
+
+
+def cue_bug_flutter_chime(rng):
+    out = silence(0.44)
+    for k, freq in enumerate((880, 1047, 1319, 1568)):
+        add(out, tone(freq, 0.28, CELESTA, tau=0.10), 0.055 * k, 0.72)
+    return out
+
+
+def cue_bug_leaf_shake(rng):
+    out = silence(0.28)
+    rustle = shape(bandpass(noise(rng, 0.24), 700, 2600), swell(int(0.24 * RATE), 0.02, 0.065))
+    add(out, rustle, 0.0, 0.85)
+    add(out, pop(640, 0.08, drop=0.65, tau=0.025), 0.10, 0.55)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -585,6 +625,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
     "block_knock": (cue_block_knock, 7056, 0.124),
+    "bug_flutter_chime": (cue_bug_flutter_chime, 9702, 0.215),
+    "bug_garden_entry": (cue_bug_garden_entry, 12348, 0.220),
+    "bug_leaf_shake": (cue_bug_leaf_shake, 6174, 0.165),
+    "bug_shell_bonk": (cue_bug_shell_bonk, 5292, 0.215),
+    "bug_splat_pop": (cue_bug_splat_pop, 4851, 0.225),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
@@ -632,6 +677,8 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
+    "bug_leaf_shake": 2600,
+    "bug_splat_pop": 2400,
     "cloud_puff": 1800,
     "dump_truck_load": 1500,
     "excavator_scoop": 2000,

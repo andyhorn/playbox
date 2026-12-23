@@ -16,6 +16,7 @@ const List<String> _topRowWorldLabels = [
   'Ocean Reef',
   'Slime Lab',
   'Train Yard',
+  'Bug Garden',
 ];
 
 const List<String> _bottomRowActivityLabels = [
@@ -86,7 +87,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out all 11 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
+    'lays out all 12 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -101,8 +102,8 @@ void main() {
         for (final label in _allCardLabels)
           tester.getRect(find.bySemanticsLabel(label)),
       ];
-      final row1 = allRects.sublist(0, 6);
-      final row2 = allRects.sublist(6, 11);
+      final row1 = allRects.sublist(0, 7);
+      final row2 = allRects.sublist(7, 12);
 
       // Both rows share a horizontal band, sit left-to-right, and are start-aligned.
       for (var i = 0; i < row1.length; i++) {

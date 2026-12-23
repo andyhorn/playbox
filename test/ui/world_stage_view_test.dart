@@ -18,6 +18,7 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/bug_garden_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
@@ -230,6 +231,7 @@ void main() {
           WorldId.oceanReef,
           WorldId.slimeLab,
           WorldId.trainYard,
+          WorldId.bugGarden,
           WorldId.shapeSorter,
           WorldId.moveAndGo,
         ]),
@@ -327,6 +329,7 @@ void main() {
           case WorldId.oceanReef:
           case WorldId.slimeLab:
           case WorldId.trainYard:
+          case WorldId.bugGarden:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
         }
 
@@ -374,6 +377,7 @@ void main() {
         (WorldId.oceanReef, OceanReefStage),
         (WorldId.slimeLab, SlimeLabStage),
         (WorldId.trainYard, TrainYardStage),
+        (WorldId.bugGarden, BugGardenStage),
       ];
 
       for (final (worldId, stageType) in sandboxStages) {

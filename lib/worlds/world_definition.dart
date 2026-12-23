@@ -22,6 +22,9 @@ enum WorldId {
   /// Train Yard World.
   trainYard,
 
+  /// Bug Garden World.
+  bugGarden,
+
   /// Shape Sorter Activity.
   shapeSorter,
 
@@ -149,6 +152,17 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFBC02D),
       skyColor: Color(0xFFB3E5FC),
       groundColor: Color(0xFF9CCC65),
+    ),
+    WorldDefinition(
+      id: WorldId.bugGarden,
+      accessibilityLabel: 'Bug Garden',
+      entrySound: SoundCue.bugGardenEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingBugGarden,
+      primaryColor: Color(0xFFE53935),
+      accentColor: Color(0xFF66BB6A),
+      skyColor: Color(0xFFC8E6C9),
+      groundColor: Color(0xFFAED581),
     ),
     WorldDefinition(
       id: WorldId.shapeSorter,

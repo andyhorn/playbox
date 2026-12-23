@@ -30,6 +30,9 @@ enum SoundCue {
   /// Entry cue for Train Yard.
   trainYardEntry,
 
+  /// Entry cue for Bug Garden.
+  bugGardenEntry,
+
   /// Entry cue for Shape Sorter.
   shapeSorterEntry,
 
@@ -129,6 +132,18 @@ enum SoundCue {
   /// Train Yard bouncy hop chime when an animal boards or hops in a car.
   trainAnimalHop,
 
+  /// Bug Garden juicy cartoon squish-pop when smashing a bug.
+  bugSplatPop,
+
+  /// Bug Garden bouncy hollow bonk when tapping a big beetle shell.
+  bugShellBonk,
+
+  /// Bug Garden playful flutter chime when tapping a butterfly.
+  bugFlutterChime,
+
+  /// Bug Garden leafy rustle when shaking bugs out from under a garden leaf.
+  bugLeafShake,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 
@@ -191,6 +206,9 @@ enum SoundCue {
 
   /// Spoken "Train Yard" greeting on entering the destination.
   voiceGreetingTrainYard,
+
+  /// Spoken "Bug Garden" greeting on entering the destination.
+  voiceGreetingBugGarden,
 
   /// Spoken "Shape Sorter" greeting on entering the destination.
   voiceGreetingShapeSorter,

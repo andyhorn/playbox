@@ -192,6 +192,13 @@ def train_yard() -> list[float]:
     return mix(meadow, birds(rng, 5, 0.06), tone(130.8, 0.045, 0.4, 2))
 
 
+def bug_garden() -> list[float]:
+    rng = random.Random(97)
+    breeze_soft = scaled(breeze(rng, 520, 8, 0.45), 0.80)
+    leaves = scaled(highpass(breeze(rng, 2800, 4, 0.65), 1100), 0.10)
+    return mix(breeze_soft, leaves, birds(rng, 6, 0.065), tone(146.8, 0.04, 0.45, 2))
+
+
 def wind_down() -> list[float]:
     melody = [(523.25, 0), (659.25, 2), (783.99, 4), (659.25, 6),
               (587.33, 8), (523.25, 10), (440.0, 12), (392.0, 14)]
@@ -211,6 +218,7 @@ BEDS = {
     "ambient_ocean_reef": ocean_reef,
     "ambient_slime_lab": slime_lab,
     "ambient_train_yard": train_yard,
+    "ambient_bug_garden": bug_garden,
     "ambient_wind_down": wind_down,
 }
 

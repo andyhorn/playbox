@@ -279,6 +279,33 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Train Yard baby fox passenger.
   static const String trainAnimalFox = 'train_animal_fox.png';
 
+  /// Filename relative to [imagePrefix] for the Bug Garden meadow backdrop.
+  static const String bugGardenBackdrop = 'bug_garden_backdrop.png';
+
+  /// Flutter asset path for the Bug Garden backdrop.
+  static const String bugGardenBackdropAsset = '$imagePrefix$bugGardenBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden ladybug sprite.
+  static const String bugLadybug = 'bug_ladybug.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden bumblebee sprite.
+  static const String bugBee = 'bug_bee.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden caterpillar sprite.
+  static const String bugCaterpillar = 'bug_caterpillar.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden blue beetle sprite.
+  static const String bugBeetle = 'bug_beetle.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden marching ant sprite.
+  static const String bugAnt = 'bug_ant.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden butterfly sprite.
+  static const String bugButterfly = 'bug_butterfly.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden hiding leaf prop.
+  static const String bugSpotLeaf = 'bug_spot_leaf.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -353,6 +380,17 @@ abstract final class WorldAssets {
     trainAnimalFox,
   ];
 
+  /// Active Flame sprite filenames loaded by the Bug Garden World.
+  static const List<String> bugGardenSpriteFiles = [
+    bugLadybug,
+    bugBee,
+    bugCaterpillar,
+    bugBeetle,
+    bugAnt,
+    bugButterfly,
+    bugSpotLeaf,
+  ];
+
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
@@ -361,6 +399,7 @@ abstract final class WorldAssets {
         WorldId.oceanReef => '${imagePrefix}home_ocean_reef.png',
         WorldId.slimeLab => '${imagePrefix}home_slime_lab.png',
         WorldId.trainYard => '${imagePrefix}home_train_yard.png',
+        WorldId.bugGarden => '${imagePrefix}home_bug_garden.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
@@ -414,6 +453,12 @@ abstract final class WorldAssets {
         for (final file in trainYardSpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Bug Garden image asset paths: backdrop, bugs, and leaf spots.
+  static List<String> get bugGardenImageAssetPaths => [
+        bugGardenBackdropAsset,
+        for (final file in bugGardenSpriteFiles) imageAssetPath(file),
+      ];
+
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
         shapeSorterPlaymatAsset,
@@ -433,6 +478,7 @@ abstract final class WorldAssets {
         ...oceanReefImageAssetPaths,
         ...slimeLabImageAssetPaths,
         ...trainYardImageAssetPaths,
+        ...bugGardenImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
       ];
