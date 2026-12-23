@@ -17,6 +17,7 @@ class BundledAmbientPort implements AmbientPort {
     AmbientBed.airplaneSky => 'assets/audio/ambient_airplane_sky.wav',
     AmbientBed.oceanReef => 'assets/audio/ambient_ocean_reef.wav',
     AmbientBed.slimeLab => 'assets/audio/ambient_slime_lab.wav',
+    AmbientBed.trainYard => 'assets/audio/ambient_train_yard.wav',
     AmbientBed.shapeSorter => 'assets/audio/ambient_shape_sorter.wav',
     AmbientBed.moveAndGo => 'assets/audio/ambient_move_and_go.wav',
     AmbientBed.windDown => 'assets/audio/ambient_wind_down.wav',

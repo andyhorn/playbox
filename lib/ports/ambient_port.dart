@@ -15,6 +15,9 @@ enum AmbientBed {
   /// Cozy sunny craft-room hum with soft playful chimes for Slime Lab.
   slimeLab,
 
+  /// Gentle sunny countryside breeze and distant rhythm for Train Yard.
+  trainYard,
+
   /// Cozy quiet playroom tone for Shape Sorter.
   shapeSorter,
 

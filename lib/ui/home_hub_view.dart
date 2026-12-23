@@ -12,10 +12,10 @@ import 'package:playbox/worlds/world_definition.dart';
 /// Static two-row icon-only Home Hub over the Sunlit Playroom backdrop.
 ///
 /// Top row displays the scenic Worlds (`Fire Station`, `Dig Site`,
-/// `Airplane Sky`, `Ocean Reef`, `Slime Lab`) clear of `ParentGateButton`.
-/// Additional Activities (`Shape Sorter`, `Move & Go`, `Letter Find`,
-/// `Number Find`, `Count Play`) wrap cleanly into the second row with zero
-/// scrolling and zero cross-mode gating.
+/// `Airplane Sky`, `Ocean Reef`, `Slime Lab`, `Train Yard`) clear of
+/// `ParentGateButton`. Additional Activities (`Shape Sorter`, `Move & Go`,
+/// `Letter Find`, `Number Find`, `Count Play`) wrap cleanly into the second
+/// row with zero scrolling and zero cross-mode gating.
 class HomeHubView extends StatefulWidget {
   /// Creates a two-row Home Hub showing [worlds] and [activities].
   ///
@@ -210,12 +210,12 @@ class _HomeHubViewState extends State<HomeHubView>
     final double horizontalPadding;
     final double columnGap;
     final double rowGap;
-    if (count >= 6) {
-      columns = 5;
-      gridTop = _fiveColGridTop;
-      horizontalPadding = _fiveColHorizontalPadding;
-      columnGap = _fiveColColumnGap;
-      rowGap = _fiveColRowGap;
+    if (count >= 7) {
+      columns = 6;
+      gridTop = _sixColGridTop;
+      horizontalPadding = _sixColHorizontalPadding;
+      columnGap = _sixColColumnGap;
+      rowGap = _sixColRowGap;
     } else if (count >= 4) {
       columns = 4;
       gridTop = _gridTop;
@@ -258,10 +258,10 @@ const double _cardHeight = 356;
 const double _denseHorizontalPadding = 68;
 const double _denseColumnGap = 28;
 const double _denseRowGap = 36;
-const double _fiveColGridTop = 324;
-const double _fiveColHorizontalPadding = 56;
-const double _fiveColColumnGap = 24;
-const double _fiveColRowGap = 40;
+const double _sixColGridTop = 324;
+const double _sixColHorizontalPadding = 44;
+const double _sixColColumnGap = 18;
+const double _sixColRowGap = 36;
 
 const Duration _swayPeriod = Duration(seconds: 4);
 const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
@@ -276,6 +276,7 @@ const List<WorldId> _worldOrder = [
   WorldId.airplaneSky,
   WorldId.oceanReef,
   WorldId.slimeLab,
+  WorldId.trainYard,
   WorldId.shapeSorter,
   WorldId.moveAndGo,
 ];

@@ -240,6 +240,45 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Slime Lab googly buddy treasure.
   static const String slimeToyEyes = 'slime_toy_eyes.png';
 
+  /// Filename relative to [imagePrefix] for the Train Yard countryside backdrop.
+  static const String trainYardBackdrop = 'train_yard_backdrop.png';
+
+  /// Flutter asset path for the Train Yard backdrop.
+  static const String trainYardBackdropAsset = '$imagePrefix$trainYardBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Train Yard steam engine Toy.
+  static const String trainEngine = 'train_engine.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard open passenger car.
+  static const String trainCar = 'train_car.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard stone tunnel spot.
+  static const String trainSpotTunnel = 'train_spot_tunnel.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard station spot.
+  static const String trainSpotStation = 'train_spot_station.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard meadow bush spot.
+  static const String trainSpotBush = 'train_spot_bush.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard barn shed spot.
+  static const String trainSpotBarn = 'train_spot_barn.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard golden puppy passenger.
+  static const String trainAnimalPuppy = 'train_animal_puppy.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard teddy bear passenger.
+  static const String trainAnimalBear = 'train_animal_bear.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard bunny passenger.
+  static const String trainAnimalBunny = 'train_animal_bunny.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard duckling passenger.
+  static const String trainAnimalDuck = 'train_animal_duck.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard baby fox passenger.
+  static const String trainAnimalFox = 'train_animal_fox.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -299,6 +338,21 @@ abstract final class WorldAssets {
     slimeToyEyes,
   ];
 
+  /// Active Flame sprite filenames loaded by the Train Yard World.
+  static const List<String> trainYardSpriteFiles = [
+    trainEngine,
+    trainCar,
+    trainSpotTunnel,
+    trainSpotStation,
+    trainSpotBush,
+    trainSpotBarn,
+    trainAnimalPuppy,
+    trainAnimalBear,
+    trainAnimalBunny,
+    trainAnimalDuck,
+    trainAnimalFox,
+  ];
+
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
@@ -306,6 +360,7 @@ abstract final class WorldAssets {
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
         WorldId.oceanReef => '${imagePrefix}home_ocean_reef.png',
         WorldId.slimeLab => '${imagePrefix}home_slime_lab.png',
+        WorldId.trainYard => '${imagePrefix}home_train_yard.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
@@ -353,6 +408,12 @@ abstract final class WorldAssets {
         for (final file in slimeLabSpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Train Yard image asset paths: backdrop, train, spots, and animals.
+  static List<String> get trainYardImageAssetPaths => [
+        trainYardBackdropAsset,
+        for (final file in trainYardSpriteFiles) imageAssetPath(file),
+      ];
+
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
         shapeSorterPlaymatAsset,
@@ -371,6 +432,7 @@ abstract final class WorldAssets {
         ...airplaneSkyImageAssetPaths,
         ...oceanReefImageAssetPaths,
         ...slimeLabImageAssetPaths,
+        ...trainYardImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
       ];

@@ -19,6 +19,9 @@ enum WorldId {
   /// Slime Lab World.
   slimeLab,
 
+  /// Train Yard World.
+  trainYard,
+
   /// Shape Sorter Activity.
   shapeSorter,
 
@@ -135,6 +138,17 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFF4DD0E1),
       skyColor: Color(0xFFF3E5F5),
       groundColor: Color(0xFFE5C8A2),
+    ),
+    WorldDefinition(
+      id: WorldId.trainYard,
+      accessibilityLabel: 'Train Yard',
+      entrySound: SoundCue.trainYardEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingTrainYard,
+      primaryColor: Color(0xFFD84315),
+      accentColor: Color(0xFFFBC02D),
+      skyColor: Color(0xFFB3E5FC),
+      groundColor: Color(0xFF9CCC65),
     ),
     WorldDefinition(
       id: WorldId.shapeSorter,

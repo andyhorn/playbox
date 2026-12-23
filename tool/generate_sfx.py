@@ -312,6 +312,53 @@ def cue_slime_color_splash(rng):
     return out
 
 
+def cue_train_yard_entry(rng):
+    out = silence(0.68)
+    # Warm wooden two-tone train whistle chord (F4 + A4 + C5)
+    for f0, f1, start, dur in ((523, 535, 0.02, 0.24), (440, 448, 0.02, 0.24), (523, 515, 0.30, 0.34), (440, 434, 0.30, 0.34)):
+        n = int(dur * RATE)
+        sig = shape(glide(f0, f1, dur, harmonics=0.18), swell(n, 0.025, dur * 0.65))
+        add(out, sig, start, 0.55)
+    breath = shape(bandpass(noise(rng, 0.56), 600, 1800), swell(int(0.56 * RATE), 0.04, 0.18))
+    add(out, breath, 0.02, 0.16)
+    return out
+
+
+def cue_train_whistle(rng):
+    out = silence(0.62)
+    for start, dur in ((0.02, 0.22), (0.28, 0.31)):
+        n = int(dur * RATE)
+        for freq, gain in ((587.3, 0.55), (740.0, 0.42), (880.0, 0.30)):
+            sig = shape(glide(freq, freq * 1.015, dur, harmonics=0.14), swell(n, 0.02, dur * 0.7))
+            add(out, sig, start, gain)
+    breath = shape(bandpass(noise(rng, 0.55), 700, 2000), swell(int(0.55 * RATE), 0.03, 0.18))
+    add(out, breath, 0.02, 0.15)
+    return out
+
+
+def cue_train_bell(rng):
+    out = silence(0.52)
+    add(out, tone(1175, 0.32, CELESTA, tau=0.12), 0.0, 0.95)
+    add(out, tone(1175, 0.34, CELESTA, tau=0.13), 0.18, 0.90)
+    return out
+
+
+def cue_train_chug(rng):
+    out = silence(0.24)
+    puff = shape(bandpass(noise(rng, 0.18), 320, 1400), swell(int(0.18 * RATE), 0.015, 0.055))
+    add(out, puff, 0.0, 0.9)
+    add(out, thud(160, 0.12, rng), 0.0, 0.55)
+    return out
+
+
+def cue_train_animal_hop(rng):
+    out = silence(0.36)
+    add(out, shape(glide(360, 820, 0.12), swell(int(0.12 * RATE), 0.01, 0.04)), 0.0, 0.7)
+    add(out, tone(659, 0.24, MARIMBA, tau=0.08), 0.06, 0.85)
+    add(out, tone(988, 0.24, MARIMBA, tau=0.08), 0.14, 0.85)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -571,6 +618,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "slime_squish": (cue_slime_squish, 6174, 0.215),
     "slime_treasure_pop": (cue_slime_treasure_pop, 10143, 0.225),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
+    "train_animal_hop": (cue_train_animal_hop, 7938, 0.215),
+    "train_bell": (cue_train_bell, 11466, 0.225),
+    "train_chug": (cue_train_chug, 5292, 0.165),
+    "train_whistle": (cue_train_whistle, 13671, 0.240),
+    "train_yard_entry": (cue_train_yard_entry, 14994, 0.235),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
     "wind_down_yawn": (cue_wind_down_yawn, 14332, 0.220),
@@ -588,6 +640,8 @@ WARMTH = {
     "ocean_whale_song": 2400,
     "slime_color_splash": 2300,
     "slime_squish": 2100,
+    "train_chug": 1600,
+    "train_whistle": 2800,
     "water_spray": 2000,
     "wind_down_chime": 3000,
     "wind_down_yawn": 1500,

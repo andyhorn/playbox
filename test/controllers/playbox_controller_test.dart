@@ -44,6 +44,7 @@ void main() {
         WorldId.airplaneSky,
         WorldId.oceanReef,
         WorldId.slimeLab,
+        WorldId.trainYard,
         WorldId.shapeSorter,
         WorldId.moveAndGo,
       ]),
@@ -72,6 +73,7 @@ void main() {
       WorldId.airplaneSky: SoundCue.voiceGreetingAirplaneSky,
       WorldId.oceanReef: SoundCue.voiceGreetingOceanReef,
       WorldId.slimeLab: SoundCue.voiceGreetingSlimeLab,
+      WorldId.trainYard: SoundCue.voiceGreetingTrainYard,
       WorldId.shapeSorter: SoundCue.voiceGreetingShapeSorter,
       WorldId.moveAndGo: SoundCue.voiceGreetingMoveAndGo,
     };
@@ -92,6 +94,7 @@ void main() {
       (WorldId.airplaneSky, 'Airplane Sky', SoundCue.airplaneSkyEntry),
       (WorldId.oceanReef, 'Ocean Reef', SoundCue.oceanReefEntry),
       (WorldId.slimeLab, 'Slime Lab', SoundCue.slimeLabEntry),
+      (WorldId.trainYard, 'Train Yard', SoundCue.trainYardEntry),
       (WorldId.shapeSorter, 'Shape Sorter', SoundCue.shapeSorterEntry),
       (WorldId.moveAndGo, 'Move & Go', SoundCue.moveAndGoEntry),
     ];

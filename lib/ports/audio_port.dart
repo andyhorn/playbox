@@ -27,6 +27,9 @@ enum SoundCue {
   /// Entry cue for Slime Lab.
   slimeLabEntry,
 
+  /// Entry cue for Train Yard.
+  trainYardEntry,
+
   /// Entry cue for Shape Sorter.
   shapeSorterEntry,
 
@@ -114,6 +117,18 @@ enum SoundCue {
   /// Slime Lab paint/color bottle splash into the slime.
   slimeColorSplash,
 
+  /// Train Yard warm two-tone wooden steam train whistle.
+  trainWhistle,
+
+  /// Train Yard cheerful brass station & crossing bell.
+  trainBell,
+
+  /// Train Yard rhythmic soft chug puff.
+  trainChug,
+
+  /// Train Yard bouncy hop chime when an animal boards or hops in a car.
+  trainAnimalHop,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 
@@ -173,6 +188,9 @@ enum SoundCue {
 
   /// Spoken "Slime Lab" greeting on entering the destination.
   voiceGreetingSlimeLab,
+
+  /// Spoken "Train Yard" greeting on entering the destination.
+  voiceGreetingTrainYard,
 
   /// Spoken "Shape Sorter" greeting on entering the destination.
   voiceGreetingShapeSorter,

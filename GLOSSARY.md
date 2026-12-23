@@ -5,7 +5,7 @@ An ad-free, offline-first iPad play app for a 3-year-old built around open-ended
 ## Language
 
 **World**:
-A themed, landscape play environment (such as Fire Station, Dig Site, Airplane Sky, Ocean Reef, or Slime Lab) presented as one or more fixed interactive scenes (the Fire Station has a town map and its Alarm scenes).
+A themed, landscape play environment (such as Fire Station, Dig Site, Airplane Sky, Ocean Reef, Slime Lab, or Train Yard) presented as one or more fixed interactive scenes (the Fire Station has a town map and its Alarm scenes).
 _Avoid_: Level, screen, mini-game.
 
 **Activity**:

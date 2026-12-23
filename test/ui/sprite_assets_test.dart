@@ -17,6 +17,7 @@ import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
 import 'package:playbox/flame/slime_lab_game.dart';
 import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/flame/train_yard_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -55,6 +56,7 @@ void main() {
       'assets/images/home_airplane_sky.png',
       'assets/images/home_ocean_reef.png',
       'assets/images/home_slime_lab.png',
+      'assets/images/home_train_yard.png',
       'assets/images/home_shape_sorter.png',
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
@@ -114,6 +116,18 @@ void main() {
       'assets/images/slime_toy_shell.png',
       'assets/images/slime_toy_gem.png',
       'assets/images/slime_toy_eyes.png',
+      'assets/images/train_yard_backdrop.png',
+      'assets/images/train_engine.png',
+      'assets/images/train_car.png',
+      'assets/images/train_spot_tunnel.png',
+      'assets/images/train_spot_station.png',
+      'assets/images/train_spot_bush.png',
+      'assets/images/train_spot_barn.png',
+      'assets/images/train_animal_puppy.png',
+      'assets/images/train_animal_bear.png',
+      'assets/images/train_animal_bunny.png',
+      'assets/images/train_animal_duck.png',
+      'assets/images/train_animal_fox.png',
     ];
 
     expect(
@@ -249,7 +263,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(WorldRegistry.allWorlds, hasLength(7));
+    expect(WorldRegistry.allWorlds, hasLength(8));
     final homeToyAssets = WorldId.values.map(WorldAssets.homeCardImageAsset).toSet();
     final renderedAssetNames = [
       for (final image in tester.widgetList<Image>(find.byType(Image)))
@@ -257,7 +271,7 @@ void main() {
             when homeToyAssets.contains(assetName))
           assetName,
     ];
-    expect(renderedAssetNames, hasLength(7));
+    expect(renderedAssetNames, hasLength(8));
     expect(
       renderedAssetNames,
       unorderedEquals(const [
@@ -266,6 +280,7 @@ void main() {
         'assets/images/home_airplane_sky.png',
         'assets/images/home_ocean_reef.png',
         'assets/images/home_slime_lab.png',
+        'assets/images/home_train_yard.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
       ]),
@@ -527,10 +542,29 @@ void main() {
 
     expect(slimeGame.hasAllSpritesLoaded, isTrue);
 
+    await tapHomeToReturn(tester);
+    await pumpStorybookFade(tester);
+    await tester.tap(find.bySemanticsLabel('Train Yard'));
+    await tester.pump();
+    await tester.pump();
+    await pumpStorybookFade(tester);
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final trainGame = tester
+        .widget<GameWidget<TrainYardGame>>(
+          find.byType(GameWidget<TrainYardGame>),
+        )
+        .game!;
+    await tester.runAsync(() => trainGame.preloadSprites());
+    await tester.pump();
+
+    expect(trainGame.hasAllSpritesLoaded, isTrue);
+
     final loadedStageAssetPaths = {
       WorldAssets.shapeSorterPlaymatAsset,
       ...WorldAssets.oceanReefImageAssetPaths,
       ...WorldAssets.slimeLabImageAssetPaths,
+      ...WorldAssets.trainYardImageAssetPaths,
       for (final file in {
         for (final backdrop in backdrops) backdrop.spriteAssetFile,
         ...fireSpriteFiles,
