@@ -4,11 +4,10 @@ import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 void main() {
-  test('defaults all five rough-draft flags to false', () {
+  test('defaults all four rough-draft flags to false', () {
     const flags = DevFlags.fromEnvironment;
 
     expect(flags.showMoveAndGo, isFalse);
-    expect(flags.showColorSort, isFalse);
     expect(flags.showLetterFind, isFalse);
     expect(flags.showNumberFind, isFalse);
     expect(flags.showCountPlay, isFalse);
@@ -21,7 +20,7 @@ void main() {
     expect(flags.isWorldEnabled(WorldId.airplaneSky), isTrue);
     expect(flags.isWorldEnabled(WorldId.shapeSorter), isTrue);
     expect(flags.isWorldEnabled(WorldId.moveAndGo), isFalse);
-    expect(flags.isWorldEnabled(WorldId.colorSort), isFalse);
+    expect(flags.isWorldEnabled(WorldId.colorSort), isTrue);
 
     expect(flags.isActivityEnabled(ActivityId.coloring), isTrue);
     expect(flags.isActivityEnabled(ActivityId.letterFind), isFalse);
@@ -48,12 +47,7 @@ void main() {
     () {
       const moveOnly = DevFlags(showMoveAndGo: true);
       expect(moveOnly.isWorldEnabled(WorldId.moveAndGo), isTrue);
-      expect(moveOnly.isWorldEnabled(WorldId.colorSort), isFalse);
       expect(moveOnly.hasAnyActivitySettings, isFalse);
-
-      const colorSortOnly = DevFlags(showColorSort: true);
-      expect(colorSortOnly.isWorldEnabled(WorldId.colorSort), isTrue);
-      expect(colorSortOnly.isWorldEnabled(WorldId.moveAndGo), isFalse);
 
       const letterOnly = DevFlags(showLetterFind: true);
       expect(letterOnly.isActivityEnabled(ActivityId.letterFind), isTrue);
