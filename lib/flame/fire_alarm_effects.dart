@@ -53,19 +53,31 @@ class FireAlarmEffectPlayer {
       case FireAlarmEffectType.alarmCelebration:
         _alarmCelebration(event);
       case FireAlarmEffectType.sleepyZzz:
-        stageRoot.add(stage.createSleepyZzzParticles(origin: event.position));
+        stage.addCappedParticle(
+          stageRoot,
+          stage.createSleepyZzzParticles(origin: event.position),
+        );
     }
   }
 
-  void _burst(Offset origin, Color color, int count, double lifespan) {
-    stageRoot.add(
-      stage.createBurstParticles(
-        origin: origin,
-        color: color,
-        count: count,
-        lifespan: lifespan,
-      ),
+  void _burst(
+    Offset origin,
+    Color color,
+    int count,
+    double lifespan, {
+    bool uncapped = false,
+  }) {
+    final effect = stage.createBurstParticles(
+      origin: origin,
+      color: color,
+      count: count,
+      lifespan: lifespan,
     );
+    if (uncapped) {
+      stageRoot.add(effect);
+    } else {
+      stage.addCappedParticle(stageRoot, effect);
+    }
   }
 
   void _waterStream(FireAlarmEffectEvent event) {
@@ -104,7 +116,7 @@ class FireAlarmEffectPlayer {
     final count = event.subdued ? 6 : 14;
     final origin = event.position.translate(0, -40);
     for (final color in sparkles) {
-      _burst(origin, color, count, 0.9);
+      _burst(origin, color, count, 0.9, uncapped: true);
     }
     stageRoot.add(
       stage.createFloatingStarParticles(
@@ -138,7 +150,7 @@ class FireAlarmEffectPlayer {
 
   void _burstConfetti(Offset origin, int count) {
     for (final color in _confettiColors) {
-      _burst(origin, color, count, 0.9);
+      _burst(origin, color, count, 0.9, uncapped: true);
     }
   }
 }

@@ -8,6 +8,7 @@ import AVFoundation
 final class PlayboxAudioEngine {
   private static let sampleRate: Double = 22050
   private static let sfxVoiceCount = 12
+  private static let minRetriggerSeconds: TimeInterval = 0.03
   private static let ambientFadeSeconds: TimeInterval = 1.2
   private static let volumeRampSeconds: TimeInterval = 0.3
   private static let fadeTickSeconds: TimeInterval = 1.0 / 30.0
@@ -38,6 +39,7 @@ final class PlayboxAudioEngine {
   private let format: AVAudioFormat
   private let resolve: (String) -> URL?
   private var buffers: [String: AVAudioPCMBuffer] = [:]
+  private var lastPlayedAt: [String: TimeInterval] = [:]
   private let sfxVoices: [SfxVoice]
   private var nextStolenVoice = 0
   private let ambientSlots: [AmbientSlot]
@@ -92,17 +94,25 @@ final class PlayboxAudioEngine {
   // MARK: One-shot effects
 
   func play(asset: String, volume: Float, rate: Float) {
+    let now = CACurrentMediaTime()
+    if let previous = lastPlayedAt[asset], now - previous < PlayboxAudioEngine.minRetriggerSeconds {
+      return
+    }
     guard let buffer = buffer(for: asset), startEngine() else { return }
+    lastPlayedAt[asset] = now
     let voice = acquireVoice()
     voice.generation += 1
     let generation = voice.generation
     voice.busy = true
     voice.varispeed.rate = max(0.5, min(2.0, rate))
     voice.player.volume = max(0, min(1, volume))
+    // Use .interrupts instead of calling stop() on a stolen node so we never
+    // block the main thread waiting on the audio render thread or trip the
+    // "player did not see an IO cycle" exception on rapid multi-touch bursts.
     voice.player.scheduleBuffer(
       buffer,
       at: nil,
-      options: [],
+      options: .interrupts,
       completionCallbackType: .dataPlayedBack
     ) { [weak voice] _ in
       DispatchQueue.main.async {
@@ -111,7 +121,9 @@ final class PlayboxAudioEngine {
         }
       }
     }
-    voice.player.play()
+    if !voice.player.isPlaying {
+      voice.player.play()
+    }
   }
 
   private func acquireVoice() -> SfxVoice {
@@ -120,7 +132,6 @@ final class PlayboxAudioEngine {
     }
     let stolen = sfxVoices[nextStolenVoice]
     nextStolenVoice = (nextStolenVoice + 1) % sfxVoices.count
-    stolen.player.stop()
     return stolen
   }
 
@@ -242,6 +253,7 @@ final class PlayboxAudioEngine {
     for voice in sfxVoices {
       voice.busy = false
     }
+    lastPlayedAt.removeAll()
     guard startEngine() else { return }
     for (index, slot) in ambientSlots.enumerated() where slot.isPlaying {
       guard let asset = slot.asset, let buffer = buffer(for: asset) else { continue }

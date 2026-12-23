@@ -97,6 +97,9 @@ abstract final class ActivityAssets {
   /// Flutter asset path for the Count Play Home Hub illustration.
   static const String homeCountPlayAsset = '${imagePrefix}home_count_play.png';
 
+  /// Flutter asset path for the Coloring Home Hub illustration.
+  static const String homeColoringAsset = '${imagePrefix}home_coloring.png';
+
   /// Full Flutter asset path for a sprite filename relative to [imagePrefix].
   static String imageAssetPath(String spriteFile) => '$imagePrefix$spriteFile';
 

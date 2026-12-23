@@ -235,7 +235,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
         final accent = moveDirectionAccentColor(
           event.direction ?? controller.currentDirection,
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -30),
             color: accent,
@@ -243,7 +244,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.65,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -50),
             color: const Color(0xFFFFD54F),
@@ -255,7 +257,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
         _triggerRunnerBounce(targetScale: Vector2(1.08, 0.94));
       case MoveAndGoEffectType.runnerBounce:
         _triggerRunnerBounce();
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
             color: const Color(0xFFFFEE58),
@@ -265,7 +268,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
         );
       case MoveAndGoEffectType.stumbleBonk:
         _triggerRunnerBounce(targetScale: Vector2(1.18, 0.82));
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -55),
             color: const Color(0xFFFFD54F),
@@ -273,7 +277,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.6,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -30),
             color: const Color(0xFFE0F7FA),
@@ -283,7 +288,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
         );
       case MoveAndGoEffectType.jumpBackUp:
         _triggerRunnerBounce(targetScale: Vector2(0.88, 1.16));
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -40),
             color: const Color(0xFF29B6F6),
@@ -291,7 +297,8 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.55,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position.translate(0, -55),
             color: const Color(0xFFFFEE58),
@@ -309,7 +316,10 @@ class MoveAndGoGame extends FlameGame with RiveSlotOwner {
           ),
         );
       case MoveAndGoEffectType.sleepyZzz:
-        world.add(stage.createSleepyZzzParticles(origin: event.position));
+        stage.addCappedParticle(
+          world,
+          stage.createSleepyZzzParticles(origin: event.position),
+        );
     }
   }
 

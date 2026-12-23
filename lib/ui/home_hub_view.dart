@@ -9,18 +9,17 @@ import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_assets.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-/// Static two-row icon-only Home Hub over the Sunlit Playroom backdrop.
+/// Static wrapping-grid icon-only Home Hub over the Sunlit Playroom backdrop.
 ///
-/// Top row displays the 3 wider scenic Worlds (`Fire Station`, `Dig Site`,
-/// `Airplane Sky`) clear of `ParentGateButton`. Bottom row displays the 5
-/// clean-pastel Activities (`Shape Sorter`, `Move & Go`, `Letter Find`,
-/// `Number Find`, `Count Play`) with zero scrolling and zero cross-mode gating.
+/// Lays out visible Worlds first, followed by Activities, wrapping into
+/// centered rows of up to 4 square cards clear of `ParentGateButton` with
+/// zero scrolling and zero cross-mode gating.
 class HomeHubView extends StatefulWidget {
-  /// Creates a two-row Home Hub showing [worlds] and [activities].
+  /// Creates a Home Hub showing [worlds] and [activities] in a wrapping grid.
   ///
   /// Idle sway stops when [reduceMotion] or [windDownActive] is set, and
-  /// [windDownActive] fades in a starry twilight veil while keeping all 8
-  /// cards tappable straight into their sleeping stages.
+  /// [windDownActive] fades in a starry twilight veil while keeping all cards
+  /// tappable straight into their sleeping stages.
   const HomeHubView({
     super.key,
     required this.worlds,
@@ -119,6 +118,12 @@ class _HomeHubViewState extends State<HomeHubView>
 
   Widget _buildActivityCardArt(ActivityDefinition activity, double scale) {
     return switch (activity.id) {
+      ActivityId.coloring => Image.asset(
+        ActivityAssets.homeColoringAsset,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+      ),
       ActivityId.letterFind => CustomPaint(
         key: const ValueKey('miniChoiceTiles-letterFind'),
         painter: _MiniChoiceTilesPainter(
@@ -161,7 +166,7 @@ class _HomeHubViewState extends State<HomeHubView>
           Offset.zero & screen,
         );
 
-        final cardRects = _wrappedGridRects(
+        final cardRects = _gridRects(
           stageRect: stageRect,
           scale: scale,
           count: cards.length,
@@ -170,9 +175,7 @@ class _HomeHubViewState extends State<HomeHubView>
         return Stack(
           fit: StackFit.expand,
           children: [
-            const RepaintBoundary(
-              child: _PlayroomBackdrop(),
-            ),
+            const RepaintBoundary(child: _PlayroomBackdrop()),
             for (var i = 0; i < cards.length; i++)
               _HomeHubCard(
                 key: ValueKey('homeCard-${cards[i].keySuffix}'),
@@ -198,61 +201,52 @@ class _HomeHubViewState extends State<HomeHubView>
     );
   }
 
-  List<Rect> _wrappedGridRects({
+  List<Rect> _gridRects({
     required Rect stageRect,
     required double scale,
     required int count,
   }) {
     if (count == 0) return const [];
-    final useFourColumns = count > 6;
-    final columns = useFourColumns ? 4 : 3;
-    final horizontalPadding =
-        useFourColumns ? _denseHorizontalPadding : _horizontalPadding;
-    final columnGap = useFourColumns ? _denseColumnGap : _columnGap;
-    final rowGap = useFourColumns ? _denseRowGap : _rowGap;
-    final usableWidth = _stageWidth - horizontalPadding * 2;
-    var cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
-    var cardHeight = useFourColumns ? cardWidth : _cardHeight;
+    final rowCount = (count + _maxCardsPerRow - 1) ~/ _maxCardsPerRow;
+    final widthCap =
+        (_stageWidth - _cardGap * (_maxCardsPerRow - 1)) / _maxCardsPerRow;
+    final usableHeight = _stageHeight - _gridTop - _gridBottomInset;
+    final heightCap = (usableHeight - _rowGap * (rowCount - 1)) / rowCount;
+    final cardSize = math.min(_maxCardSize, math.min(widthCap, heightCap));
+    final totalHeight = rowCount * cardSize + (rowCount - 1) * _rowGap;
+    final bandCenter = (_gridTop + (_stageHeight - _gridBottomInset)) / 2;
+    final startY = bandCenter - totalHeight / 2;
 
-    // A third dense row (9 cards) would spill past the stage bottom, so
-    // shrink the square dense cards until every row fits with margin.
-    final rows = (count + columns - 1) ~/ columns;
-    if (useFourColumns && rows > 2) {
-      final maxCard = (_stageHeight - _bottomMargin - _gridTop -
-              rowGap * (rows - 1)) /
-          rows;
-      if (maxCard < cardWidth) {
-        cardWidth = maxCard;
-        cardHeight = maxCard;
+    final rects = <Rect>[];
+    for (var row = 0; row < rowCount; row++) {
+      final startIndex = row * _maxCardsPerRow;
+      final itemsInRow = math.min(_maxCardsPerRow, count - startIndex);
+      final totalWidth = itemsInRow * cardSize + (itemsInRow - 1) * _cardGap;
+      final startX = (_stageWidth - totalWidth) / 2;
+      final y = startY + row * (cardSize + _rowGap);
+      for (var col = 0; col < itemsInRow; col++) {
+        rects.add(
+          Rect.fromLTWH(
+            stageRect.left + (startX + col * (cardSize + _cardGap)) * scale,
+            stageRect.top + y * scale,
+            cardSize * scale,
+            cardSize * scale,
+          ),
+        );
       }
     }
-
-    return [
-      for (var i = 0; i < count; i++)
-        Rect.fromLTWH(
-          stageRect.left +
-              (horizontalPadding + (i % columns) * (cardWidth + columnGap)) *
-                  scale,
-          stageRect.top +
-              (_gridTop + (i ~/ columns) * (cardHeight + rowGap)) * scale,
-          cardWidth * scale,
-          cardHeight * scale,
-        ),
-    ];
+    return rects;
   }
 }
 
+const int _maxCardsPerRow = 4;
 const double _stageWidth = 1366;
 const double _stageHeight = 1024;
-const double _gridTop = 176;
-const double _horizontalPadding = 112;
-const double _columnGap = 36;
-const double _rowGap = 48;
-const double _cardHeight = 356;
-const double _denseHorizontalPadding = 68;
-const double _denseColumnGap = 28;
-const double _denseRowGap = 36;
-const double _bottomMargin = 48;
+const double _gridTop = 180;
+const double _gridBottomInset = 100;
+const double _maxCardSize = 268;
+const double _cardGap = 28;
+const double _rowGap = 32;
 
 const Duration _swayPeriod = Duration(seconds: 4);
 const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
@@ -271,6 +265,7 @@ const List<WorldId> _worldOrder = [
 ];
 
 const List<ActivityId> _activityOrder = [
+  ActivityId.coloring,
   ActivityId.letterFind,
   ActivityId.numberFind,
   ActivityId.countPlay,
@@ -390,23 +385,26 @@ class _HomeHubCardState extends State<_HomeHubCard> {
                   builder: (context, child) {
                     final angle = widget.swayEnabled
                         ? _swayAmplitudeRadians *
-                            math.sin(
-                              2 * math.pi * (widget.sway.value + widget.phase),
-                            )
+                              math.sin(
+                                2 *
+                                    math.pi *
+                                    (widget.sway.value + widget.phase),
+                              )
                         : 0.0;
-                    final transform = Matrix4.translationValues(
-                      0,
-                      -_liftDistance * scale * lift,
-                      0,
-                    )
-                        .multiplied(
-                          Matrix4.diagonal3Values(
-                            1 + _liftScale * lift,
-                            1 + _liftScale * lift,
-                            1,
-                          ),
-                        )
-                        .multiplied(Matrix4.rotationZ(angle));
+                    final transform =
+                        Matrix4.translationValues(
+                              0,
+                              -_liftDistance * scale * lift,
+                              0,
+                            )
+                            .multiplied(
+                              Matrix4.diagonal3Values(
+                                1 + _liftScale * lift,
+                                1 + _liftScale * lift,
+                                1,
+                              ),
+                            )
+                            .multiplied(Matrix4.rotationZ(angle));
                     return Transform(
                       key: ValueKey('homeCardArt-${spec.keySuffix}'),
                       alignment: Alignment.center,
@@ -595,7 +593,10 @@ class _TwilightStarsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = math.min(size.width / _stageWidth, size.height / _stageHeight);
+    final scale = math.min(
+      size.width / _stageWidth,
+      size.height / _stageHeight,
+    );
     final moonRadius = 26 * scale;
     final moonCenter = Offset(size.width * 0.085, size.height * 0.09);
 
@@ -603,13 +604,12 @@ class _TwilightStarsPainter extends CustomPainter {
     final moonPath = Path.combine(
       PathOperation.difference,
       Path()..addOval(Rect.fromCircle(center: moonCenter, radius: moonRadius)),
-      Path()
-        ..addOval(
-          Rect.fromCircle(
-            center: moonCenter + Offset(moonRadius * 0.42, -moonRadius * 0.18),
-            radius: moonRadius * 0.84,
-          ),
+      Path()..addOval(
+        Rect.fromCircle(
+          center: moonCenter + Offset(moonRadius * 0.42, -moonRadius * 0.18),
+          radius: moonRadius * 0.84,
         ),
+      ),
     );
     canvas.drawPath(
       moonPath,

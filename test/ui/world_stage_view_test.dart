@@ -252,6 +252,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 16));
 
         expect(find.byType(stageType), findsOneWidget);
         expect(find.byKey(ValueKey(worldId)), findsOneWidget);

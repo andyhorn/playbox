@@ -597,6 +597,36 @@ class AmbientSwayComponent extends PositionComponent
   }
 }
 
+/// Default cap on concurrent [ParticleSystemComponent]s per stage so rapid
+/// multi-finger tapping cannot pile up hundreds of live particle systems.
+const int maxActiveParticleSystems = 20;
+
+final Expando<List<ParticleSystemComponent>> _pendingParticleSystems =
+    Expando<List<ParticleSystemComponent>>('pendingParticleSystems');
+
+/// Adds [effect] to [root] unless at least [maxActive] particle systems are
+/// already running or queued on [root].
+void addCappedParticle(
+  Component root,
+  ParticleSystemComponent effect, {
+  int maxActive = maxActiveParticleSystems,
+}) {
+  final pending = _pendingParticleSystems[root] ??= <ParticleSystemComponent>[];
+  pending.removeWhere(
+    (p) => p.isMounted || p.isRemoving || p.isRemoved || root.children.contains(p),
+  );
+  var active = pending.length;
+  if (active >= maxActive) return;
+  for (final child in root.children) {
+    if (child is ParticleSystemComponent && !child.isRemoving) {
+      active++;
+      if (active >= maxActive) return;
+    }
+  }
+  pending.add(effect);
+  root.add(effect);
+}
+
 /// Creates a radial burst of gravity-affected circular particles at [origin].
 ParticleSystemComponent createBurstParticles({
   required Offset origin,

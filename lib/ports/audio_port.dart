@@ -30,6 +30,18 @@ enum SoundCue {
   /// Entry cue for Color Sort.
   colorSortEntry,
 
+  /// Entry cue for Coloring.
+  coloringEntry,
+
+  /// Gentle tap cue when picking a crayon or eraser in Coloring.
+  crayonPick,
+
+  /// Soft papery crayon touch cue when starting a stroke in Coloring.
+  crayonStroke,
+
+  /// Soft paper turn cue when flipping or clearing a Coloring page.
+  coloringPageFlip,
+
   /// Gentle Wind-Down yawn cue.
   windDownYawn,
 

@@ -49,6 +49,7 @@ class AirplaneSkyStage extends StatefulWidget {
 class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
   late AirplaneSkyController _controller;
   late AirplaneSkyGame _game;
+  bool _lastIsSleeping = false;
 
   @override
   void initState() {
@@ -65,6 +66,7 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
         oldWidget.audio != widget.audio ||
         oldWidget.random != widget.random ||
         oldWidget.riveActors != widget.riveActors) {
+      _controller.removeListener(_onControllerChanged);
       _controller.dispose();
       _initGame();
     }
@@ -77,6 +79,8 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
       parentSettings: widget.parentSettings,
       random: widget.random,
     );
+    _lastIsSleeping = _controller.isSleeping;
+    _controller.addListener(_onControllerChanged);
     _game = AirplaneSkyGame(
       controller: _controller,
       skyColor: widget.world.skyColor,
@@ -84,41 +88,45 @@ class _AirplaneSkyStageState extends State<AirplaneSkyStage> {
     );
   }
 
+  // Rebuild when sleep flips so GameWidget re-reads backgroundColor() for the
+  // letterbox strips around the fixed-resolution canvas.
+  void _onControllerChanged() {
+    final sleeping = _controller.isSleeping;
+    if (sleeping == _lastIsSleeping) return;
+    _lastIsSleeping = sleeping;
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return Semantics(
-          label: 'Fly the Plane',
-          container: true,
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (event) =>
-                _game.handlePointerDown(event.pointer, event.localPosition),
-            onPointerMove: (event) =>
-                _game.handlePointerMove(event.pointer, event.localPosition),
-            onPointerUp: (event) =>
-                _game.handlePointerUp(event.pointer, event.localPosition),
-            onPointerCancel: (event) =>
-                _game.handlePointerCancel(event.pointer),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: GameWidget<AirplaneSkyGame>(game: _game),
-                ),
-                const Positioned.fill(child: PaperGrainOverlay()),
-              ],
+    return Semantics(
+      label: 'Fly the Plane',
+      container: true,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) =>
+            _game.handlePointerDown(event.pointer, event.localPosition),
+        onPointerMove: (event) =>
+            _game.handlePointerMove(event.pointer, event.localPosition),
+        onPointerUp: (event) =>
+            _game.handlePointerUp(event.pointer, event.localPosition),
+        onPointerCancel: (event) => _game.handlePointerCancel(event.pointer),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GameWidget<AirplaneSkyGame>(game: _game),
             ),
-          ),
-        );
-      },
+            const Positioned.fill(child: PaperGrainOverlay()),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -9,24 +9,26 @@ import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
-const List<String> _topRowWorldLabels = [
+const List<String> _firstRowLabels = [
   'Fire Station',
   'Dig Site',
   'Airplane Sky',
+  'Shape Sorter',
 ];
 
-const List<String> _bottomRowActivityLabels = [
-  'Shape Sorter',
+const List<String> _secondRowLabels = [
   'Move & Go',
   'Color Sort',
+  'Coloring',
   'Letter Find',
-  'Number Find',
-  'Count Play',
 ];
 
+const List<String> _thirdRowLabels = ['Number Find', 'Count Play'];
+
 const List<String> _allCardLabels = [
-  ..._topRowWorldLabels,
-  ..._bottomRowActivityLabels,
+  ..._firstRowLabels,
+  ..._secondRowLabels,
+  ..._thirdRowLabels,
 ];
 
 Finder _cardArtFinder(String keySuffix) =>
@@ -45,6 +47,8 @@ double _renderedTintOpacity(WidgetTester tester) {
 Future<void> _pumpHub(
   WidgetTester tester, {
   required Size viewport,
+  List<WorldDefinition>? worlds,
+  List<ActivityDefinition>? activities,
   ValueChanged<WorldId>? onSelectWorld,
   ValueChanged<ActivityId>? onSelectActivity,
   bool reduceMotion = false,
@@ -55,8 +59,8 @@ Future<void> _pumpHub(
   await tester.pumpWidget(
     MaterialApp(
       home: HomeHubView(
-        worlds: WorldRegistry.allWorlds,
-        activities: ActivityRegistry.allActivities,
+        worlds: worlds ?? WorldRegistry.allWorlds,
+        activities: activities ?? ActivityRegistry.allActivities,
         onSelectWorld: onSelectWorld ?? (_) {},
         onSelectActivity: onSelectActivity ?? (_) {},
         reduceMotion: reduceMotion,
@@ -65,6 +69,29 @@ Future<void> _pumpHub(
     ),
   );
   await tester.pump();
+}
+
+List<Rect> _expectRow(WidgetTester tester, List<String> labels) {
+  final rects = [
+    for (final label in labels) tester.getRect(find.bySemanticsLabel(label)),
+  ];
+  for (var i = 0; i < rects.length; i++) {
+    expect(rects[i].top, closeTo(rects.first.top, 0.5));
+    expect(rects[i].width, closeTo(rects.first.width, 0.5));
+    expect(rects[i].height, closeTo(rects.first.height, 0.5));
+    expect(rects[i].width, closeTo(rects[i].height, 0.01));
+    if (i > 0) {
+      expect(rects[i].left, greaterThan(rects[i - 1].right));
+    }
+  }
+  return rects;
+}
+
+void _expectCenteredRow(List<Rect> rects, {double viewportWidth = 1366}) {
+  expect(
+    (rects.first.left + rects.last.right) / 2,
+    closeTo(viewportWidth / 2, 0.5),
+  );
 }
 
 void main() {
@@ -84,7 +111,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out all 9 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
+    'wraps all 10 uniform cards into centered rows of up to 4 with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -95,34 +122,14 @@ void main() {
       expect(find.byType(Text), findsNothing);
       expect(find.byType(Scrollable), findsNothing);
 
-      final allRects = [
-        for (final label in _allCardLabels)
-          tester.getRect(find.bySemanticsLabel(label)),
-      ];
-      final row1 = allRects.sublist(0, 4);
-      final row2 = allRects.sublist(4, 8);
-      final row3 = allRects.sublist(8);
-
-      // Rows share a horizontal band, sit left-to-right, and are start-aligned.
-      for (var i = 0; i < 4; i++) {
-        expect(row1[i].top, closeTo(row1.first.top, 1));
-        expect(row2[i].top, closeTo(row2.first.top, 1));
-        expect(row2[i].top, greaterThan(row1.first.bottom));
-        expect(row2[i].left, closeTo(row1[i].left, 1));
-        if (i > 0) {
-          expect(row1[i].left, greaterThan(row1[i - 1].right));
-          expect(row2[i].left, greaterThan(row2[i - 1].right));
-        }
-      }
-      expect(row3, hasLength(1));
-      expect(row3.single.top, greaterThan(row2.first.bottom));
-      expect(row3.single.left, closeTo(row1.first.left, 1));
-
-      // Every card shares identical dimensions and paperCream background color.
-      for (final rect in allRects) {
-        expect(rect.width, closeTo(allRects.first.width, 0.5));
-        expect(rect.height, closeTo(allRects.first.height, 0.5));
-      }
+      final firstRow = _expectRow(tester, _firstRowLabels);
+      final secondRow = _expectRow(tester, _secondRowLabels);
+      final thirdRow = _expectRow(tester, _thirdRowLabels);
+      expect(secondRow.first.top, greaterThan(firstRow.first.bottom));
+      expect(thirdRow.first.top, greaterThan(secondRow.first.bottom));
+      _expectCenteredRow(firstRow);
+      _expectCenteredRow(secondRow);
+      _expectCenteredRow(thirdRow);
       for (final world in WorldRegistry.allWorlds) {
         final box = tester.widget<DecoratedBox>(
           find.descendant(
@@ -149,7 +156,7 @@ void main() {
   );
 
   testWidgets(
-    'keeps all 9 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
+    'keeps all 10 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
     (tester) async {
       const viewports = [
         Size(667, 375),
@@ -209,7 +216,7 @@ void main() {
           }
         }
 
-        // Verify tapping all 6 Worlds and 3 Activities fires the right callback.
+        // Verify tapping all 6 Worlds and 4 Activities fires the right callback.
         for (final world in WorldRegistry.allWorlds) {
           selectedWorlds.clear();
           await tester.tap(find.bySemanticsLabel(world.accessibilityLabel));
@@ -397,46 +404,45 @@ void main() {
     expect(selected, isEmpty);
   });
 
-  testWidgets(
-    'wraps Shape Sorter to the next start-aligned slot at matching size when rough-draft activities are hidden',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1366, 1024));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HomeHubView(
-            worlds: [
-              for (final world in WorldRegistry.allWorlds)
-                if (world.id != WorldId.moveAndGo) world,
-            ],
-            activities: const [],
-            onSelectWorld: (_) {},
-            onSelectActivity: (_) {},
-            reduceMotion: true,
-          ),
-        ),
-      );
-      await tester.pump();
+  testWidgets('keeps 4 cards on one centered row at full size', (tester) async {
+    await _pumpHub(
+      tester,
+      viewport: const Size(1366, 1024),
+      worlds: WorldRegistry.allWorlds.take(4).toList(),
+      activities: const [],
+      reduceMotion: true,
+    );
 
-      final fireStationRect = tester.getRect(
-        find.bySemanticsLabel('Fire Station'),
-      );
-      final shapeSorterRect = tester.getRect(
-        find.bySemanticsLabel('Shape Sorter'),
-      );
-      expect(shapeSorterRect.width, closeTo(fireStationRect.width, 0.5));
-      expect(shapeSorterRect.height, closeTo(fireStationRect.height, 0.5));
-      expect(shapeSorterRect.left, closeTo(fireStationRect.left, 0.5));
-      expect(shapeSorterRect.top, greaterThan(fireStationRect.bottom));
-    },
-  );
+    final firstRow = _expectRow(tester, _firstRowLabels);
+    _expectCenteredRow(firstRow);
+    expect(firstRow.first.size, const Size(268, 268));
+  });
+
+  testWidgets('wraps the 5th card onto a second centered row at full size', (
+    tester,
+  ) async {
+    await _pumpHub(
+      tester,
+      viewport: const Size(1366, 1024),
+      worlds: WorldRegistry.allWorlds.take(4).toList(),
+      activities: [ActivityRegistry.byId(ActivityId.coloring)],
+      reduceMotion: true,
+    );
+
+    final firstRow = _expectRow(tester, _firstRowLabels);
+    final secondRow = _expectRow(tester, const ['Coloring']);
+    expect(secondRow.single.top, greaterThan(firstRow.first.bottom));
+    _expectCenteredRow(firstRow);
+    _expectCenteredRow(secondRow);
+    expect(firstRow.first.size, const Size(268, 268));
+    expect(secondRow.single.size, const Size(268, 268));
+  });
 
   testWidgets(
     'covers wide viewports with the playroom backdrop without letterbox bars',
     (tester) async {
       const viewport = Size(1210, 834);
       await _pumpHub(tester, viewport: viewport, reduceMotion: true);
-
       final backdrop = find.byWidgetPredicate((widget) {
         if (widget is! DecoratedBox) return false;
         final decoration = widget.decoration;

@@ -2,8 +2,11 @@ import 'dart:ui';
 
 import 'package:playbox/ports/audio_port.dart';
 
-/// Canonical identifiers for Playbox v2 Letters & Numbers Activities.
+/// Canonical identifiers for Playbox Activities.
 enum ActivityId {
+  /// Coloring book Activity with magic inside-the-lines crayons.
+  coloring,
+
   /// Letter Find Activity (A–Z letter names and phonics sounds).
   letterFind,
 
@@ -61,6 +64,15 @@ class ActivityDefinition {
 abstract final class ActivityRegistry {
   /// Ordered list of built-in v2 Activities.
   static const List<ActivityDefinition> allActivities = [
+    ActivityDefinition(
+      id: ActivityId.coloring,
+      accessibilityLabel: 'Coloring',
+      entrySound: SoundCue.coloringEntry,
+      primaryColor: Color(0xFFE54B3C),
+      accentColor: Color(0xFFF6C93D),
+      backdropColor: Color(0xFFFDEBD0),
+      groundColor: Color(0xFFE6C99E),
+    ),
     ActivityDefinition(
       id: ActivityId.letterFind,
       accessibilityLabel: 'Letter Find',

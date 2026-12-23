@@ -174,6 +174,8 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
         if (widget.devFlags.isWorldEnabled(world))
           WorldAssets.homeCardImageAsset(world),
       WorldAssets.paperGrainAsset,
+      if (widget.devFlags.isActivityEnabled(ActivityId.coloring))
+        ActivityAssets.homeColoringAsset,
       if (widget.devFlags.isActivityEnabled(ActivityId.countPlay))
         ActivityAssets.homeCountPlayAsset,
     ]) {
