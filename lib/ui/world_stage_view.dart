@@ -11,6 +11,7 @@ import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
+import 'package:playbox/ui/slime_lab_stage.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the active Flame World stage alongside the two-tap Home return button.
@@ -145,6 +146,13 @@ class WorldStageRouter extends StatelessWidget {
       ),
       WorldId.oceanReef => OceanReefStage(
         key: const ValueKey(WorldId.oceanReef),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.slimeLab => SlimeLabStage(
+        key: const ValueKey(WorldId.slimeLab),
         world: world,
         clock: clock,
         parentSettings: parentSettings,

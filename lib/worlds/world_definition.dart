@@ -16,6 +16,9 @@ enum WorldId {
   /// Ocean Reef World.
   oceanReef,
 
+  /// Slime Lab World.
+  slimeLab,
+
   /// Shape Sorter Activity.
   shapeSorter,
 
@@ -121,6 +124,17 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFFB74D),
       skyColor: Color(0xFF80DEEA),
       groundColor: Color(0xFFE6CFA3),
+    ),
+    WorldDefinition(
+      id: WorldId.slimeLab,
+      accessibilityLabel: 'Slime Lab',
+      entrySound: SoundCue.slimeLabEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingSlimeLab,
+      primaryColor: Color(0xFFAB47BC),
+      accentColor: Color(0xFF4DD0E1),
+      skyColor: Color(0xFFF3E5F5),
+      groundColor: Color(0xFFE5C8A2),
     ),
     WorldDefinition(
       id: WorldId.shapeSorter,

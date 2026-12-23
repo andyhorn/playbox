@@ -43,6 +43,7 @@ void main() {
         WorldId.digSite,
         WorldId.airplaneSky,
         WorldId.oceanReef,
+        WorldId.slimeLab,
         WorldId.shapeSorter,
         WorldId.moveAndGo,
       ]),
@@ -70,6 +71,7 @@ void main() {
       WorldId.digSite: SoundCue.voiceGreetingDigSite,
       WorldId.airplaneSky: SoundCue.voiceGreetingAirplaneSky,
       WorldId.oceanReef: SoundCue.voiceGreetingOceanReef,
+      WorldId.slimeLab: SoundCue.voiceGreetingSlimeLab,
       WorldId.shapeSorter: SoundCue.voiceGreetingShapeSorter,
       WorldId.moveAndGo: SoundCue.voiceGreetingMoveAndGo,
     };
@@ -89,6 +91,7 @@ void main() {
     final cases = [
       (WorldId.airplaneSky, 'Airplane Sky', SoundCue.airplaneSkyEntry),
       (WorldId.oceanReef, 'Ocean Reef', SoundCue.oceanReefEntry),
+      (WorldId.slimeLab, 'Slime Lab', SoundCue.slimeLabEntry),
       (WorldId.shapeSorter, 'Shape Sorter', SoundCue.shapeSorterEntry),
       (WorldId.moveAndGo, 'Move & Go', SoundCue.moveAndGoEntry),
     ];

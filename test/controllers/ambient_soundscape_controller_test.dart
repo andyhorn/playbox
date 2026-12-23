@@ -71,6 +71,7 @@ void main() {
       WorldId.digSite: AmbientBed.digSite,
       WorldId.airplaneSky: AmbientBed.airplaneSky,
       WorldId.oceanReef: AmbientBed.oceanReef,
+      WorldId.slimeLab: AmbientBed.slimeLab,
       WorldId.shapeSorter: AmbientBed.shapeSorter,
       WorldId.moveAndGo: AmbientBed.moveAndGo,
     };

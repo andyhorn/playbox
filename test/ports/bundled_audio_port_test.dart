@@ -40,7 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('every SoundCue maps to a bundled offline RIFF/WAVE asset with non-empty PCM data chunk', () async {
-    expect(SoundCue.values, hasLength(65));
+    expect(SoundCue.values, hasLength(71));
 
     final seenPaths = <String>{};
     for (final cue in SoundCue.values) {
@@ -170,7 +170,7 @@ void main() {
   });
 
   test('every AmbientBed maps to a bundled looping WAV with PCM data', () async {
-    expect(AmbientBed.values, hasLength(7));
+    expect(AmbientBed.values, hasLength(8));
     final seen = <String>{};
     for (final bed in AmbientBed.values) {
       final path = BundledAmbientPort.assetForBed(bed);
@@ -231,7 +231,7 @@ void main() {
     final spoken = SoundCue.values.where(
       (cue) => cue.name.startsWith('voice'),
     );
-    expect(spoken, hasLength(21));
+    expect(spoken, hasLength(22));
     for (final cue in spoken) {
       final path = BundledAudioPort.assetForCue(cue);
       expect(path, startsWith('assets/audio/voice_'));

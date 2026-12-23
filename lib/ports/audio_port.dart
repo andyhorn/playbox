@@ -24,6 +24,9 @@ enum SoundCue {
   /// Entry cue for Ocean Reef.
   oceanReefEntry,
 
+  /// Entry cue for Slime Lab.
+  slimeLabEntry,
+
   /// Entry cue for Shape Sorter.
   shapeSorterEntry,
 
@@ -99,6 +102,18 @@ enum SoundCue {
   /// Ocean Reef soft seaweed/shell rustle for an empty hiding spot.
   oceanSpotRustle,
 
+  /// Slime Lab wet squishy poke/stretch sound.
+  slimeSquish,
+
+  /// Slime Lab juicy surface bubble pop sound.
+  slimeBubblePop,
+
+  /// Slime Lab bright chime-pop when uncovering a buried surprise toy.
+  slimeTreasurePop,
+
+  /// Slime Lab paint/color bottle splash into the slime.
+  slimeColorSplash,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 
@@ -155,6 +170,9 @@ enum SoundCue {
 
   /// Spoken "Ocean Reef" greeting on entering the destination.
   voiceGreetingOceanReef,
+
+  /// Spoken "Slime Lab" greeting on entering the destination.
+  voiceGreetingSlimeLab,
 
   /// Spoken "Shape Sorter" greeting on entering the destination.
   voiceGreetingShapeSorter,

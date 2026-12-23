@@ -216,6 +216,30 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Ocean Reef Sea Anemone hiding spot.
   static const String oceanSpotAnemone = 'ocean_spot_anemone.png';
 
+  /// Filename relative to [imagePrefix] for the Slime Lab tabletop backdrop.
+  static const String slimeLabBackdrop = 'slime_lab_backdrop.png';
+
+  /// Flutter asset path for the Slime Lab backdrop.
+  static const String slimeLabBackdropAsset = '$imagePrefix$slimeLabBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab starfish treasure.
+  static const String slimeToyStar = 'slime_toy_star.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab rubber ducky treasure.
+  static const String slimeToyDuck = 'slime_toy_duck.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab baby dino treasure.
+  static const String slimeToyDino = 'slime_toy_dino.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab seashell treasure.
+  static const String slimeToyShell = 'slime_toy_shell.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab crystal gem treasure.
+  static const String slimeToyGem = 'slime_toy_gem.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab googly buddy treasure.
+  static const String slimeToyEyes = 'slime_toy_eyes.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -265,12 +289,23 @@ abstract final class WorldAssets {
     oceanSpotAnemone,
   ];
 
+  /// Active Flame sprite filenames loaded by the Slime Lab World.
+  static const List<String> slimeLabSpriteFiles = [
+    slimeToyStar,
+    slimeToyDuck,
+    slimeToyDino,
+    slimeToyShell,
+    slimeToyGem,
+    slimeToyEyes,
+  ];
+
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
         WorldId.oceanReef => '${imagePrefix}home_ocean_reef.png',
+        WorldId.slimeLab => '${imagePrefix}home_slime_lab.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
@@ -312,6 +347,12 @@ abstract final class WorldAssets {
         for (final file in oceanReefSpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Slime Lab image asset paths: backdrop and hidden surprise toys.
+  static List<String> get slimeLabImageAssetPaths => [
+        slimeLabBackdropAsset,
+        for (final file in slimeLabSpriteFiles) imageAssetPath(file),
+      ];
+
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
         shapeSorterPlaymatAsset,
@@ -329,6 +370,7 @@ abstract final class WorldAssets {
         ...digSiteImageAssetPaths,
         ...airplaneSkyImageAssetPaths,
         ...oceanReefImageAssetPaths,
+        ...slimeLabImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
       ];

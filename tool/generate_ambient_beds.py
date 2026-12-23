@@ -172,6 +172,20 @@ def ocean_reef() -> list[float]:
     return out
 
 
+def slime_lab() -> list[float]:
+    rng = random.Random(79)
+    room = scaled(breeze(rng, 280, 16, 0.35), 0.55)
+    pad = mix(
+        tone(196.0, 0.065, 0.4, 2),
+        tone(293.7, 0.045, 0.45, 3),
+        tone(392.0, 0.028, 0.5, 2),
+    )
+    out = mix(room, pad)
+    for sec, freq in ((2, 783.99), (6, 659.25), (10, 880.0), (14, 587.33)):
+        add(out, bell(freq, 1.8, 0.045), sec * RATE)
+    return out
+
+
 def wind_down() -> list[float]:
     melody = [(523.25, 0), (659.25, 2), (783.99, 4), (659.25, 6),
               (587.33, 8), (523.25, 10), (440.0, 12), (392.0, 14)]
@@ -189,6 +203,7 @@ BEDS = {
     "ambient_shape_sorter": shape_sorter,
     "ambient_move_and_go": move_and_go,
     "ambient_ocean_reef": ocean_reef,
+    "ambient_slime_lab": slime_lab,
     "ambient_wind_down": wind_down,
 }
 

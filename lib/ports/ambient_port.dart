@@ -12,6 +12,9 @@ enum AmbientBed {
   /// Gentle underwater ocean swell and soft shimmer for Ocean Reef.
   oceanReef,
 
+  /// Cozy sunny craft-room hum with soft playful chimes for Slime Lab.
+  slimeLab,
+
   /// Cozy quiet playroom tone for Shape Sorter.
   shapeSorter,
 

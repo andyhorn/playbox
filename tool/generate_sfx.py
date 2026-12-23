@@ -268,6 +268,50 @@ def cue_ocean_spot_rustle(rng):
     return out
 
 
+def cue_slime_lab_entry(rng):
+    out = silence(0.56)
+    add(out, shape(glide(220, 620, 0.16, harmonics=0.25), swell(int(0.16 * RATE), 0.015, 0.06)), 0.0, 0.85)
+    add(out, pop(780, 0.12, drop=0.6, tau=0.03), 0.12, 0.7)
+    for k, freq in enumerate((587, 784, 1047)):
+        add(out, tone(freq, 0.28, CELESTA, tau=0.09), 0.16 + 0.08 * k, 0.72)
+    return out
+
+
+def cue_slime_squish(rng):
+    out = silence(0.28)
+    up = shape(glide(180, 520, 0.13, harmonics=0.35), swell(int(0.13 * RATE), 0.015, 0.05))
+    down = shape(glide(500, 210, 0.15, harmonics=0.3), swell(int(0.15 * RATE), 0.01, 0.055))
+    goo = shape(bandpass(noise(rng, 0.22), 380, 1300), swell(int(0.22 * RATE), 0.02, 0.06))
+    add(out, up, 0.0, 0.85)
+    add(out, down, 0.09, 0.8)
+    add(out, goo, 0.02, 0.48)
+    return out
+
+
+def cue_slime_bubble_pop(rng):
+    out = silence(0.16)
+    add(out, shape(glide(420, 1320, 0.11), swell(int(0.11 * RATE), 0.006, 0.036)), 0.0, 0.95)
+    add(out, pop(1050, 0.07, drop=0.62, tau=0.022), 0.05, 0.7)
+    return out
+
+
+def cue_slime_treasure_pop(rng):
+    out = silence(0.46)
+    add(out, pop(640, 0.12, drop=0.55, tau=0.032), 0.0, 0.85)
+    for k, freq in enumerate((659, 880, 1175, 1319)):
+        add(out, tone(freq, 0.30, CELESTA, tau=0.10), 0.06 + 0.065 * k, 0.75)
+    return out
+
+
+def cue_slime_color_splash(rng):
+    out = silence(0.32)
+    splat = shape(bandpass(noise(rng, 0.24), 450, 1900), swell(int(0.24 * RATE), 0.015, 0.065))
+    add(out, splat, 0.0, 0.7)
+    add(out, shape(glide(280, 740, 0.15, harmonics=0.2), swell(int(0.15 * RATE), 0.012, 0.05)), 0.02, 0.8)
+    add(out, tone(784, 0.20, MARIMBA, tau=0.06), 0.10, 0.55)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -521,6 +565,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
     "shape_sorter_entry": (cue_shape_sorter_entry, 12789, 0.224),
     "sky_star_chime": (cue_sky_star_chime, 12127, 0.210),
+    "slime_bubble_pop": (cue_slime_bubble_pop, 3528, 0.210),
+    "slime_color_splash": (cue_slime_color_splash, 7056, 0.210),
+    "slime_lab_entry": (cue_slime_lab_entry, 12348, 0.220),
+    "slime_squish": (cue_slime_squish, 6174, 0.215),
+    "slime_treasure_pop": (cue_slime_treasure_pop, 10143, 0.225),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
@@ -537,6 +586,8 @@ WARMTH = {
     "ocean_slime_squish": 2200,
     "ocean_spot_rustle": 1700,
     "ocean_whale_song": 2400,
+    "slime_color_splash": 2300,
+    "slime_squish": 2100,
     "water_spray": 2000,
     "wind_down_chime": 3000,
     "wind_down_yawn": 1500,

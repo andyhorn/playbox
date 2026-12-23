@@ -12,10 +12,10 @@ import 'package:playbox/worlds/world_definition.dart';
 /// Static two-row icon-only Home Hub over the Sunlit Playroom backdrop.
 ///
 /// Top row displays the scenic Worlds (`Fire Station`, `Dig Site`,
-/// `Airplane Sky`, `Ocean Reef`) clear of `ParentGateButton`. Additional
-/// Activities (`Shape Sorter`, `Move & Go`, `Letter Find`, `Number Find`,
-/// `Count Play`) wrap cleanly into the second row with zero scrolling and zero
-/// cross-mode gating.
+/// `Airplane Sky`, `Ocean Reef`, `Slime Lab`) clear of `ParentGateButton`.
+/// Additional Activities (`Shape Sorter`, `Move & Go`, `Letter Find`,
+/// `Number Find`, `Count Play`) wrap cleanly into the second row with zero
+/// scrolling and zero cross-mode gating.
 class HomeHubView extends StatefulWidget {
   /// Creates a two-row Home Hub showing [worlds] and [activities].
   ///
@@ -210,7 +210,7 @@ class _HomeHubViewState extends State<HomeHubView>
     final double horizontalPadding;
     final double columnGap;
     final double rowGap;
-    if (count > 8) {
+    if (count >= 6) {
       columns = 5;
       gridTop = _fiveColGridTop;
       horizontalPadding = _fiveColHorizontalPadding;
@@ -275,6 +275,7 @@ const List<WorldId> _worldOrder = [
   WorldId.digSite,
   WorldId.airplaneSky,
   WorldId.oceanReef,
+  WorldId.slimeLab,
   WorldId.shapeSorter,
   WorldId.moveAndGo,
 ];

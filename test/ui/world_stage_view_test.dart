@@ -25,6 +25,7 @@ import 'package:playbox/ui/move_and_go_stage.dart';
 import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
+import 'package:playbox/ui/slime_lab_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -226,6 +227,7 @@ void main() {
           WorldId.digSite,
           WorldId.airplaneSky,
           WorldId.oceanReef,
+          WorldId.slimeLab,
           WorldId.shapeSorter,
           WorldId.moveAndGo,
         ]),
@@ -321,6 +323,7 @@ void main() {
           case WorldId.fireStation:
           case WorldId.digSite:
           case WorldId.oceanReef:
+          case WorldId.slimeLab:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
         }
 
@@ -366,6 +369,7 @@ void main() {
         (WorldId.digSite, DigSiteStage),
         (WorldId.airplaneSky, AirplaneSkyStage),
         (WorldId.oceanReef, OceanReefStage),
+        (WorldId.slimeLab, SlimeLabStage),
       ];
 
       for (final (worldId, stageType) in sandboxStages) {
