@@ -5,6 +5,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/airplane_sky_backdrop.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
 import 'package:playbox/flame/airplane_toy.dart';
+import 'package:playbox/flame/coloring_game.dart';
 import 'package:playbox/flame/dig_site_backdrop.dart';
 import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_backdrops.dart';
@@ -18,6 +19,7 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/coloring_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
@@ -215,6 +217,7 @@ void main() {
       final destinations = [
         (WorldId.airplaneSky, AirplaneSkyStage),
         (WorldId.shapeSorter, ShapeSorterStage),
+        (WorldId.coloring, ColoringStage),
         (WorldId.moveAndGo, MoveAndGoStage),
       ];
 
@@ -225,6 +228,7 @@ void main() {
           WorldId.digSite,
           WorldId.airplaneSky,
           WorldId.shapeSorter,
+          WorldId.coloring,
           WorldId.moveAndGo,
         ]),
       );
@@ -297,6 +301,17 @@ void main() {
               game.world.children.whereType<ShapePieceComponent>(),
               hasLength(3),
             );
+          case WorldId.coloring:
+            final game = tester
+                .widget<GameWidget<ColoringGame>>(
+                  find.byType(GameWidget<ColoringGame>),
+                )
+                .game!;
+            expect(
+              game.world.children.whereType<ColoringSheetComponent>(),
+              hasLength(1),
+            );
+            expect(find.byType(CrayonPaletteBar), findsOneWidget);
           case WorldId.moveAndGo:
             final game = tester
                 .widget<GameWidget<MoveAndGoGame>>(
@@ -329,6 +344,8 @@ void main() {
         await tester.pump();
         if (worldId == WorldId.moveAndGo) {
           expect(find.byType(DirectionalArrowButton), findsNothing);
+        } else if (worldId == WorldId.coloring) {
+          expect(find.byType(CrayonPaletteBar), findsNothing);
         }
 
         await tester.tapAt(const Offset(683, 512));

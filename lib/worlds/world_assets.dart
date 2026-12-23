@@ -209,6 +209,7 @@ abstract final class WorldAssets {
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
+        WorldId.coloring => '${imagePrefix}home_coloring.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
       };
 

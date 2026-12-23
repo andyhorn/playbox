@@ -212,7 +212,13 @@ class _HomeHubViewState extends State<HomeHubView>
     final rowGap = useFourColumns ? _denseRowGap : _rowGap;
     final usableWidth = _stageWidth - horizontalPadding * 2;
     final cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
-    final cardHeight = useFourColumns ? cardWidth : _cardHeight;
+    final rows = (count + columns - 1) ~/ columns;
+    final usableHeight = _stageHeight - _gridTop - _gridBottomPadding;
+    final maxCardHeight = (usableHeight - rowGap * (rows - 1)) / rows;
+    final cardHeight = math.min(
+      useFourColumns ? cardWidth : _cardHeight,
+      maxCardHeight,
+    );
 
     return [
       for (var i = 0; i < count; i++)
@@ -232,11 +238,12 @@ class _HomeHubViewState extends State<HomeHubView>
 const double _stageWidth = 1366;
 const double _stageHeight = 1024;
 const double _gridTop = 176;
+const double _gridBottomPadding = 48;
 const double _horizontalPadding = 112;
 const double _columnGap = 36;
 const double _rowGap = 48;
 const double _cardHeight = 356;
-const double _denseHorizontalPadding = 68;
+const double _denseHorizontalPadding = 96;
 const double _denseColumnGap = 28;
 const double _denseRowGap = 36;
 
@@ -252,6 +259,7 @@ const List<WorldId> _worldOrder = [
   WorldId.digSite,
   WorldId.airplaneSky,
   WorldId.shapeSorter,
+  WorldId.coloring,
   WorldId.moveAndGo,
 ];
 

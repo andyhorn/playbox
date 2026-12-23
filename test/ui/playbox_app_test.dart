@@ -126,6 +126,7 @@ void main() {
       'Dig Site',
       'Airplane Sky',
       'Shape Sorter',
+      'Coloring',
       'Move & Go',
       'Letter Find',
       'Number Find',

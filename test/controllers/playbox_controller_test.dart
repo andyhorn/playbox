@@ -43,6 +43,7 @@ void main() {
         WorldId.digSite,
         WorldId.airplaneSky,
         WorldId.shapeSorter,
+        WorldId.coloring,
         WorldId.moveAndGo,
       ]),
     );

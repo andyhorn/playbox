@@ -91,7 +91,9 @@ class PlayboxController extends ChangeNotifier {
       );
     } else {
       _audio.play(world.entrySound, intensity: world.entrySoundIntensity);
-      _audio.play(world.greetingVoice, intensity: SoundIntensity.spokenPrompt);
+      if (world.greetingVoice case final greeting?) {
+        _audio.play(greeting, intensity: SoundIntensity.spokenPrompt);
+      }
     }
     _activeDestination = ActiveWorld(world);
     notifyListeners();

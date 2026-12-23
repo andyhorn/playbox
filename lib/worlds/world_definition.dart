@@ -16,6 +16,9 @@ enum WorldId {
   /// Shape Sorter Activity.
   shapeSorter,
 
+  /// Coloring book Activity with magic inside-the-lines crayons.
+  coloring,
+
   /// Move & Go directional Activity.
   moveAndGo,
 }
@@ -28,7 +31,7 @@ class WorldDefinition {
     required this.accessibilityLabel,
     required this.entrySound,
     required this.entrySoundIntensity,
-    required this.greetingVoice,
+    this.greetingVoice,
     required this.primaryColor,
     required this.accentColor,
     required this.skyColor,
@@ -49,8 +52,8 @@ class WorldDefinition {
   /// Intensity category used to route [entrySound] through Quiet Mode.
   final SoundIntensity entrySoundIntensity;
 
-  /// Spoken greeting played after [entrySound]; silenced during Wind-Down.
-  final SoundCue greetingVoice;
+  /// Optional spoken greeting played after [entrySound]; silenced during Wind-Down.
+  final SoundCue? greetingVoice;
 
   /// Primary theme color for controls and accents.
   final Color primaryColor;
@@ -118,6 +121,16 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFF7043),
       skyColor: Color(0xFFFFE0B2),
       groundColor: Color(0xFFD7A86E),
+    ),
+    WorldDefinition(
+      id: WorldId.coloring,
+      accessibilityLabel: 'Coloring',
+      entrySound: SoundCue.coloringEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      primaryColor: Color(0xFFE54B3C),
+      accentColor: Color(0xFFF6C93D),
+      skyColor: Color(0xFFFDEBD0),
+      groundColor: Color(0xFFE6C99E),
     ),
     WorldDefinition(
       id: WorldId.moveAndGo,

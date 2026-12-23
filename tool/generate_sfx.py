@@ -385,6 +385,39 @@ def cue_move_and_go_entry(rng):
     return out
 
 
+def cue_coloring_entry(rng):
+    out = silence(0.58)
+    for k, freq in enumerate((523, 659, 784, 1046)):
+        add(out, tone(freq, 0.32, CELESTA, tau=0.11), 0.075 * k, 0.7)
+        add(out, tone(freq * 0.5, 0.25, MARIMBA, tau=0.08), 0.075 * k, 0.4)
+    return out
+
+
+def cue_crayon_pick(rng):
+    out = silence(0.18)
+    add(out, tone(660, 0.14, WOOD, tau=0.045), 0.0, 0.8)
+    add(out, tone(990, 0.12, CELESTA, tau=0.05), 0.025, 0.45)
+    return out
+
+
+def cue_crayon_stroke(rng):
+    out = silence(0.16)
+    paper = bandpass(noise(rng, 0.14), 500, 1800)
+    env = swell(len(paper), 0.015, 0.04)
+    add(out, shape(paper, env), 0.0, 0.75)
+    add(out, tone(784, 0.12, CELESTA, tau=0.04), 0.01, 0.35)
+    return out
+
+
+def cue_coloring_page_flip(rng):
+    out = silence(0.32)
+    swish = bandpass(noise(rng, 0.26), 400, 1600)
+    env = [math.sin(math.pi * i / len(swish)) ** 1.6 for i in range(len(swish))]
+    add(out, shape(swish, env), 0.0, 0.9)
+    add(out, tone(440, 0.16, WOOD, tau=0.045), 0.12, 0.5)
+    return out
+
+
 def cue_wind_down_chime(rng):
     out = silence(1.01)
     add(out, tone(784, 1.0, CELESTA, tau=0.28), 0.0, 0.9)
@@ -411,7 +444,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "block_knock": (cue_block_knock, 7056, 0.124),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
+    "coloring_entry": (cue_coloring_entry, 12789, 0.210),
+    "coloring_page_flip": (cue_coloring_page_flip, 7056, 0.140),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
+    "crayon_pick": (cue_crayon_pick, 3969, 0.175),
+    "crayon_stroke": (cue_crayon_stroke, 3528, 0.130),
     "dig_site_entry": (cue_dig_site_entry, 12347, 0.280),
     "dump_truck_load": (cue_dump_truck_load, 6174, 0.249),
     "dump_truck_rumble": (cue_dump_truck_rumble, 11025, 0.111),
@@ -439,6 +476,8 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 WARMTH = {
     "airplane_barrel_roll": 1800,
     "cloud_puff": 1800,
+    "coloring_page_flip": 1800,
+    "crayon_stroke": 1900,
     "dump_truck_load": 1500,
     "excavator_scoop": 2000,
     "water_spray": 2000,
