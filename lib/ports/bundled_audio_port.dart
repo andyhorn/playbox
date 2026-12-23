@@ -34,6 +34,7 @@ class BundledAudioPort implements AudioPort {
     SoundCue.airplaneSkyEntry => 'assets/audio/airplane_sky_entry.wav',
     SoundCue.shapeSorterEntry => 'assets/audio/shape_sorter_entry.wav',
     SoundCue.moveAndGoEntry => 'assets/audio/move_and_go_entry.wav',
+    SoundCue.colorSortEntry => 'assets/audio/color_sort_entry.wav',
     SoundCue.coloringEntry => 'assets/audio/coloring_entry.wav',
     SoundCue.crayonPick => 'assets/audio/crayon_pick.wav',
     SoundCue.crayonStroke => 'assets/audio/crayon_stroke.wav',
@@ -79,6 +80,8 @@ class BundledAudioPort implements AudioPort {
       'assets/audio/voice_greeting_shape_sorter.wav',
     SoundCue.voiceGreetingMoveAndGo =>
       'assets/audio/voice_greeting_move_and_go.wav',
+    SoundCue.voiceGreetingColorSort =>
+      'assets/audio/voice_greeting_color_sort.wav',
     SoundCue.voiceShapeCircle => 'assets/audio/voice_shape_circle.wav',
     SoundCue.voiceShapeSquare => 'assets/audio/voice_shape_square.wav',
     SoundCue.voiceShapeTriangle => 'assets/audio/voice_shape_triangle.wav',
@@ -91,6 +94,10 @@ class BundledAudioPort implements AudioPort {
     SoundCue.voiceShapeFlower => 'assets/audio/voice_shape_flower.wav',
     SoundCue.voiceShapePlus => 'assets/audio/voice_shape_plus.wav',
     SoundCue.voiceShapeOval => 'assets/audio/voice_shape_oval.wav',
+    SoundCue.voiceColorRed => 'assets/audio/voice_color_red.wav',
+    SoundCue.voiceColorBlue => 'assets/audio/voice_color_blue.wav',
+    SoundCue.voiceColorYellow => 'assets/audio/voice_color_yellow.wav',
+    SoundCue.voiceColorGreen => 'assets/audio/voice_color_green.wav',
     SoundCue.voicePraiseYouDidIt => 'assets/audio/voice_praise_you_did_it.wav',
     SoundCue.voicePraiseNiceJob => 'assets/audio/voice_praise_nice_job.wav',
     SoundCue.voicePraiseWayToGo => 'assets/audio/voice_praise_way_to_go.wav',

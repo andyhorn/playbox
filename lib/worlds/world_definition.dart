@@ -18,6 +18,9 @@ enum WorldId {
 
   /// Move & Go directional Activity.
   moveAndGo,
+
+  /// Color Sort color-matching Activity.
+  colorSort,
 }
 
 /// Declarative definition for a themed Playbox World or Activity.
@@ -129,6 +132,17 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFF5252),
       skyColor: Color(0xFFA5D6A7),
       groundColor: Color(0xFF66BB6A),
+    ),
+    WorldDefinition(
+      id: WorldId.colorSort,
+      accessibilityLabel: 'Color Sort',
+      entrySound: SoundCue.colorSortEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingColorSort,
+      primaryColor: Color(0xFFE53935),
+      accentColor: Color(0xFF1E88E5),
+      skyColor: Color(0xFFFFE0B2),
+      groundColor: Color(0xFFD7A86E),
     ),
   ];
 

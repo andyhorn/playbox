@@ -48,6 +48,7 @@ class AmbientSoundscapeController {
       WorldId.airplaneSky => AmbientBed.airplaneSky,
       WorldId.shapeSorter => AmbientBed.shapeSorter,
       WorldId.moveAndGo => AmbientBed.moveAndGo,
+      WorldId.colorSort => AmbientBed.shapeSorter,
     };
   }
 

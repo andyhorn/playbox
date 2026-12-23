@@ -15,6 +15,7 @@ the phone. Missing files are skipped, so you can do a few at a time.
 | `greeting_airplane_sky` | "Airplane Sky!" |
 | `greeting_shape_sorter` | "Shape Sorter!" |
 | `greeting_move_and_go` | "Move and Go!" |
+| `greeting_color_sort` | "Color Sort!" |
 
 ## Shape names (played when a shape snaps in)
 
@@ -32,6 +33,15 @@ the phone. Missing files are skipped, so you can do a few at a time.
 | `shape_flower` | "Flower!" |
 | `shape_plus` | "Plus!" |
 | `shape_oval` | "Oval!" |
+
+## Color names (played when a Color Sort piece settles into its bin)
+
+| File name | Say |
+|---|---|
+| `color_red` | "Red!" |
+| `color_blue` | "Blue!" |
+| `color_yellow` | "Yellow!" |
+| `color_green` | "Green!" |
 
 ## Praise (played when a Shape Sorter board is finished and after every 5 Move and Go prompts)
 

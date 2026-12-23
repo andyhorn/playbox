@@ -44,6 +44,7 @@ void main() {
         WorldId.airplaneSky,
         WorldId.shapeSorter,
         WorldId.moveAndGo,
+        WorldId.colorSort,
       ]),
     );
     expect(audio.played, isEmpty);
@@ -70,6 +71,7 @@ void main() {
       WorldId.airplaneSky: SoundCue.voiceGreetingAirplaneSky,
       WorldId.shapeSorter: SoundCue.voiceGreetingShapeSorter,
       WorldId.moveAndGo: SoundCue.voiceGreetingMoveAndGo,
+      WorldId.colorSort: SoundCue.voiceGreetingColorSort,
     };
     for (final entry in greetings.entries) {
       final audio = _FakeAudioPort();
@@ -88,6 +90,7 @@ void main() {
       (WorldId.airplaneSky, 'Airplane Sky', SoundCue.airplaneSkyEntry),
       (WorldId.shapeSorter, 'Shape Sorter', SoundCue.shapeSorterEntry),
       (WorldId.moveAndGo, 'Move & Go', SoundCue.moveAndGoEntry),
+      (WorldId.colorSort, 'Color Sort', SoundCue.colorSortEntry),
     ];
 
     for (final (id, label, expectedCue) in cases) {
@@ -104,18 +107,21 @@ void main() {
     }
   });
 
-  test('entering Dig Site plays backup beep and returnToHomeHub exits World', () {
-    final audio = _FakeAudioPort();
-    final controller = PlayboxController(audio: audio);
+  test(
+    'entering Dig Site plays backup beep and returnToHomeHub exits World',
+    () {
+      final audio = _FakeAudioPort();
+      final controller = PlayboxController(audio: audio);
 
-    controller.enterWorld(WorldId.digSite);
-    expect(controller.activeWorld?.id, equals(WorldId.digSite));
-    expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
-    expect(audio.played.first.intensity, equals(SoundIntensity.standard));
+      controller.enterWorld(WorldId.digSite);
+      expect(controller.activeWorld?.id, equals(WorldId.digSite));
+      expect(audio.played.first.cue, equals(SoundCue.digSiteEntry));
+      expect(audio.played.first.intensity, equals(SoundIntensity.standard));
 
-    controller.returnToHomeHub();
-    expect(controller.activeWorld, isNull);
-  });
+      controller.returnToHomeHub();
+      expect(controller.activeWorld, isNull);
+    },
+  );
 
   test('entering a World during Wind-Down plays a gentle chime instead of entry siren', () {
     final audio = _FakeAudioPort();

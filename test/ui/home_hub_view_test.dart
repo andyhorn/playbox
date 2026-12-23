@@ -18,12 +18,12 @@ const List<String> _firstRowLabels = [
 
 const List<String> _secondRowLabels = [
   'Move & Go',
+  'Color Sort',
   'Coloring',
   'Letter Find',
-  'Number Find',
 ];
 
-const List<String> _thirdRowLabels = ['Count Play'];
+const List<String> _thirdRowLabels = ['Number Find', 'Count Play'];
 
 const List<String> _allCardLabels = [
   ..._firstRowLabels,
@@ -111,7 +111,7 @@ void main() {
   });
 
   testWidgets(
-    'wraps all 9 uniform cards into centered rows of up to 4 with zero scrolling and zero Text widgets',
+    'wraps all 10 uniform cards into centered rows of up to 4 with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -126,11 +126,10 @@ void main() {
       final secondRow = _expectRow(tester, _secondRowLabels);
       final thirdRow = _expectRow(tester, _thirdRowLabels);
       expect(secondRow.first.top, greaterThan(firstRow.first.bottom));
-      expect(thirdRow.single.top, greaterThan(secondRow.first.bottom));
+      expect(thirdRow.first.top, greaterThan(secondRow.first.bottom));
       _expectCenteredRow(firstRow);
       _expectCenteredRow(secondRow);
       _expectCenteredRow(thirdRow);
-
       for (final world in WorldRegistry.allWorlds) {
         final box = tester.widget<DecoratedBox>(
           find.descendant(
@@ -157,7 +156,7 @@ void main() {
   );
 
   testWidgets(
-    'keeps all 9 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
+    'keeps all 10 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
     (tester) async {
       const viewports = [
         Size(667, 375),
@@ -217,7 +216,7 @@ void main() {
           }
         }
 
-        // Verify tapping all 5 Worlds and 4 Activities fires the right callback.
+        // Verify tapping all 6 Worlds and 4 Activities fires the right callback.
         for (final world in WorldRegistry.allWorlds) {
           selectedWorlds.clear();
           await tester.tap(find.bySemanticsLabel(world.accessibilityLabel));
@@ -444,7 +443,6 @@ void main() {
     (tester) async {
       const viewport = Size(1210, 834);
       await _pumpHub(tester, viewport: viewport, reduceMotion: true);
-
       final backdrop = find.byWidgetPredicate((widget) {
         if (widget is! DecoratedBox) return false;
         final decoration = widget.decoration;

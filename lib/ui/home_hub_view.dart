@@ -261,6 +261,7 @@ const List<WorldId> _worldOrder = [
   WorldId.airplaneSky,
   WorldId.shapeSorter,
   WorldId.moveAndGo,
+  WorldId.colorSort,
 ];
 
 const List<ActivityId> _activityOrder = [

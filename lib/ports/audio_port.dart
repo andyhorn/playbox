@@ -27,6 +27,9 @@ enum SoundCue {
   /// Entry cue for Move & Go.
   moveAndGoEntry,
 
+  /// Entry cue for Color Sort.
+  colorSortEntry,
+
   /// Entry cue for Coloring.
   coloringEntry,
 
@@ -147,6 +150,9 @@ enum SoundCue {
   /// Spoken "Move and Go" greeting on entering the destination.
   voiceGreetingMoveAndGo,
 
+  /// Spoken "Color Sort" greeting on entering the destination.
+  voiceGreetingColorSort,
+
   /// Spoken "Circle!" when a Shape Sorter shape snaps into place.
   voiceShapeCircle,
 
@@ -182,6 +188,18 @@ enum SoundCue {
 
   /// Spoken "Oval!" when a Shape Sorter shape snaps into place.
   voiceShapeOval,
+
+  /// Spoken "Red!" when a red Color Sort piece settles into its bin.
+  voiceColorRed,
+
+  /// Spoken "Blue!" when a blue Color Sort piece settles into its bin.
+  voiceColorBlue,
+
+  /// Spoken "Yellow!" when a yellow Color Sort piece settles into its bin.
+  voiceColorYellow,
+
+  /// Spoken "Green!" when a green Color Sort piece settles into its bin.
+  voiceColorGreen,
 
   /// Spoken "You did it!" praise when a Shape Sorter board or Move & Go round is completed.
   voicePraiseYouDidIt,

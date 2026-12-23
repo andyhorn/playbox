@@ -385,6 +385,13 @@ def cue_move_and_go_entry(rng):
     return out
 
 
+def cue_color_sort_entry(rng):
+    out = silence(0.58)
+    for k, freq in enumerate((440, 554, 659, 880)):
+        add(out, tone(freq, 0.42, MARIMBA, tau=0.12), 0.09 * k)
+    return out
+
+
 def cue_coloring_entry(rng):
     out = silence(0.58)
     for k, freq in enumerate((523, 659, 784, 1046)):
@@ -444,6 +451,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "block_knock": (cue_block_knock, 7056, 0.124),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
+    "color_sort_entry": (cue_color_sort_entry, 12789, 0.224),
     "coloring_entry": (cue_coloring_entry, 12789, 0.210),
     "coloring_page_flip": (cue_coloring_page_flip, 7056, 0.140),
     "crane_stack": (cue_crane_stack, 6173, 0.286),
