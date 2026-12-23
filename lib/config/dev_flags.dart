@@ -20,7 +20,6 @@ class DevFlags {
   /// when omitted).
   const DevFlags({
     this.showMoveAndGo = const bool.fromEnvironment('SHOW_MOVE_AND_GO'),
-    this.showColorSort = const bool.fromEnvironment('SHOW_COLOR_SORT'),
     this.showLetterFind = const bool.fromEnvironment('SHOW_LETTER_FIND'),
     this.showNumberFind = const bool.fromEnvironment('SHOW_NUMBER_FIND'),
     this.showCountPlay = const bool.fromEnvironment('SHOW_COUNT_PLAY'),
@@ -32,7 +31,6 @@ class DevFlags {
   /// Convenience configuration with every development flag enabled.
   static const DevFlags allEnabled = DevFlags(
     showMoveAndGo: true,
-    showColorSort: true,
     showLetterFind: true,
     showNumberFind: true,
     showCountPlay: true,
@@ -40,9 +38,6 @@ class DevFlags {
 
   /// Shows the Move & Go runner Activity on the Home Hub.
   final bool showMoveAndGo;
-
-  /// Shows the Color Sort Activity on the Home Hub.
-  final bool showColorSort;
 
   /// Shows the Letter Find Activity on the Home Hub.
   final bool showLetterFind;
@@ -66,7 +61,6 @@ class DevFlags {
   /// Returns whether the destination with [id] is enabled.
   bool isWorldEnabled(WorldId id) => switch (id) {
         WorldId.moveAndGo => showMoveAndGo,
-        WorldId.colorSort => showColorSort,
         _ => true,
       };
 
@@ -82,7 +76,6 @@ class DevFlags {
   bool operator ==(Object other) =>
       other is DevFlags &&
       other.showMoveAndGo == showMoveAndGo &&
-      other.showColorSort == showColorSort &&
       other.showLetterFind == showLetterFind &&
       other.showNumberFind == showNumberFind &&
       other.showCountPlay == showCountPlay;
@@ -90,7 +83,6 @@ class DevFlags {
   @override
   int get hashCode => Object.hash(
         showMoveAndGo,
-        showColorSort,
         showLetterFind,
         showNumberFind,
         showCountPlay,

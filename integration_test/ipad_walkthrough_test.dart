@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/controllers/dig_site_controller.dart';
 import 'package:playbox/controllers/find_activity_controller.dart';
@@ -33,6 +32,7 @@ const List<String> _allDestinationLabels = [
   'Airplane Sky',
   'Shape Sorter',
   'Move & Go',
+  'Color Sort',
   'Letter Find',
   'Number Find',
   'Count Play',
@@ -67,9 +67,7 @@ void _expectEightCardHomeHub() {
   expect(find.byType(ParentGateButton), findsOneWidget);
 
   final cardArt = {
-    for (final world in WorldId.values)
-      if (world != WorldId.colorSort || DevFlags.fromEnvironment.showColorSort)
-        WorldAssets.homeCardImageAsset(world),
+    for (final world in WorldId.values) WorldAssets.homeCardImageAsset(world),
   };
   final images = find
       .byType(Image)
