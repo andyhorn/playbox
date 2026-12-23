@@ -60,8 +60,12 @@ class DumpTruckToyComponent extends PositionComponent
     ..color = const Color(0xFF5A4032)
     ..style = PaintingStyle.stroke
     ..strokeWidth = 3;
-  final Paint _huePaint = Paint();
   double _appliedHue = double.nan;
+  double _appliedDim = double.nan;
+  ColorFilter? _combinedFilter;
+  Path? _cachedBedClip;
+  double _cachedBedW = double.nan;
+  double _cachedBedH = double.nan;
 
   @override
   String get spriteAssetFile => WorldAssets.dumpTruckSprite;
@@ -75,19 +79,29 @@ class DumpTruckToyComponent extends PositionComponent
   void render(Canvas canvas) {
     final dim = nightness();
     final hue = controller.truckHueDegrees;
-    if (hue != _appliedHue) {
-      _appliedHue = hue;
-      _huePaint.colorFilter = hue == 0 ? null : _hueRotation(hue);
-    }
 
-    if (hue != 0) {
-      canvas.saveLayer(null, _huePaint);
-      renderSpriteOrFallback(
+    final loaded = sprite;
+    if (loaded != null) {
+      if (hue != _appliedHue || dim != _appliedDim) {
+        _appliedHue = hue;
+        _appliedDim = dim;
+        _combinedFilter = hue == 0
+            ? null
+            : _hueRotation(hue, nightness: dim);
+      }
+      final paint = hue == 0
+          ? nightTintPaint(dim, spriteNightTint)
+          : (Paint()
+            ..filterQuality = FilterQuality.medium
+            ..colorFilter = _combinedFilter);
+      final box = Rect.fromLTWH(0, 0, size.x, size.y);
+      final drawn = fittedSpriteRect(box);
+      loaded.render(
         canvas,
-        nightness: dim,
-        keepAspect: true,
+        position: Vector2(drawn.left, drawn.top),
+        size: Vector2(drawn.width, drawn.height),
+        overridePaint: paint,
       );
-      canvas.restore();
     } else {
       renderSpriteOrFallback(
         canvas,
@@ -105,13 +119,18 @@ class DumpTruckToyComponent extends PositionComponent
   Path _bedInteriorClip() {
     final w = size.x;
     final h = size.y;
-    return Path()
-      ..moveTo(0.03 * w, -0.15 * h)
-      ..lineTo(0.555 * w, -0.15 * h)
-      ..lineTo(0.555 * w, 0.115 * h)
-      ..quadraticBezierTo(0.525 * w, 0.215 * h, 0.465 * w, 0.295 * h)
-      ..lineTo(0.045 * w, 0.295 * h)
-      ..close();
+    if (_cachedBedClip == null || w != _cachedBedW || h != _cachedBedH) {
+      _cachedBedW = w;
+      _cachedBedH = h;
+      _cachedBedClip = Path()
+        ..moveTo(0.03 * w, -0.15 * h)
+        ..lineTo(0.555 * w, -0.15 * h)
+        ..lineTo(0.555 * w, 0.115 * h)
+        ..quadraticBezierTo(0.525 * w, 0.215 * h, 0.465 * w, 0.295 * h)
+        ..lineTo(0.045 * w, 0.295 * h)
+        ..close();
+    }
+    return _cachedBedClip!;
   }
 
   void _renderRocks(Canvas canvas, double dim) {
@@ -148,24 +167,28 @@ class DumpTruckToyComponent extends PositionComponent
     canvas.restore();
   }
 
-  static ColorFilter _hueRotation(double degrees) {
+  static ColorFilter _hueRotation(double degrees, {double nightness = 0}) {
     final radians = degrees * math.pi / 180;
     final c = math.cos(radians);
     final s = math.sin(radians);
+    final modulate = nightTintColor(const Color(0xFFFFFFFF), nightness);
+    final mr = modulate.r;
+    final mg = modulate.g;
+    final mb = modulate.b;
     return ColorFilter.matrix([
-      0.213 + c * 0.787 - s * 0.213,
-      0.715 - c * 0.715 - s * 0.715,
-      0.072 - c * 0.072 + s * 0.928,
+      (0.213 + c * 0.787 - s * 0.213) * mr,
+      (0.715 - c * 0.715 - s * 0.715) * mg,
+      (0.072 - c * 0.072 + s * 0.928) * mb,
       0,
       0,
-      0.213 - c * 0.213 + s * 0.143,
-      0.715 + c * 0.285 + s * 0.140,
-      0.072 - c * 0.072 - s * 0.283,
+      (0.213 - c * 0.213 + s * 0.143) * mr,
+      (0.715 + c * 0.285 + s * 0.140) * mg,
+      (0.072 - c * 0.072 - s * 0.283) * mb,
       0,
       0,
-      0.213 - c * 0.213 - s * 0.787,
-      0.715 - c * 0.715 + s * 0.715,
-      0.072 + c * 0.928 + s * 0.072,
+      (0.213 - c * 0.213 - s * 0.787) * mr,
+      (0.715 - c * 0.715 + s * 0.715) * mg,
+      (0.072 + c * 0.928 + s * 0.072) * mb,
       0,
       0,
       0,

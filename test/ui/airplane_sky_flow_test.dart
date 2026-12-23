@@ -388,6 +388,7 @@ void main() {
       }
 
       expect(audio.played.any((e) => e.cue == SoundCue.cloudPuff), isTrue);
+      await tester.pump(const Duration(milliseconds: 16));
       expect(
         game.world.children.whereType<ParticleSystemComponent>(),
         isNotEmpty,

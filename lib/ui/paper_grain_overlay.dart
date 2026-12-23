@@ -18,12 +18,14 @@ class PaperGrainOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: const AssetImage(WorldAssets.paperGrainAsset),
-            repeat: ImageRepeat.repeat,
-            opacity: opacity,
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            image: DecorationImage(
+              image: const AssetImage(WorldAssets.paperGrainAsset),
+              repeat: ImageRepeat.repeat,
+              opacity: opacity,
+            ),
           ),
         ),
       ),

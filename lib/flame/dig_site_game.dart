@@ -256,7 +256,7 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
   void _handleEffect(DigSiteEffectEvent event) {
     switch (event.type) {
       case DigSiteEffectType.boulderCrack:
-        _addEffect(
+        _addParticleEffect(
           stage.createBurstParticles(
             origin: event.position,
             color: _rubbleColor,
@@ -264,14 +264,14 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
           ),
         );
       case DigSiteEffectType.boulderSmash:
-        _addEffect(
+        _addParticleEffect(
           stage.createBurstParticles(
             origin: event.position,
             color: _rubbleColor,
             count: event.big ? 24 : 18,
           ),
         );
-        _addEffect(
+        _addParticleEffect(
           stage.createBurstParticles(
             origin: event.position.translate(0, -12),
             color: _darkRubbleColor,
@@ -297,14 +297,14 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
           ),
         );
       case DigSiteEffectType.dirtPuff:
-        _addEffect(
+        _addParticleEffect(
           stage.createBurstParticles(
             origin: event.position,
             color: _dirtColor,
             count: 16,
           ),
         );
-        _addEffect(
+        _addParticleEffect(
           stage.createBurstParticles(
             origin: event.position.translate(0, -10),
             color: _dustColor,
@@ -319,7 +319,7 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
       case DigSiteEffectType.loadCelebration:
         _playCelebration(kind: event.celebration, subdued: event.subdued);
       case DigSiteEffectType.sleepyZzz:
-        _addEffect(stage.createSleepyZzzParticles(origin: event.position));
+        _addParticleEffect(stage.createSleepyZzzParticles(origin: event.position));
     }
   }
 
@@ -379,6 +379,10 @@ class DigSiteGame extends FlameGame with RiveSlotOwner {
 
   void _addEffect(Component effect) {
     world.add(effect..priority = _effectPriority);
+  }
+
+  void _addParticleEffect(ParticleSystemComponent effect) {
+    stage.addCappedParticle(world, effect..priority = _effectPriority);
   }
 
   @override

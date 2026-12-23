@@ -882,4 +882,32 @@ void main() {
     }
     expect(litPixels, greaterThan(20));
   });
+
+  testWidgets('addCappedParticle caps concurrent particle systems on a root', (
+    tester,
+  ) async {
+    final game = FlameGame();
+    await tester.pumpWidget(GameWidget<FlameGame>(game: game));
+    await tester.pump();
+    await tester.runAsync(() => game.ready());
+
+    for (var i = 0; i < 6; i++) {
+      addCappedParticle(
+        game.world,
+        createBurstParticles(
+          origin: Offset(i * 10, 10),
+          color: const Color(0xFFFFFFFF),
+          count: 2,
+          lifespan: 2.0,
+        ),
+        maxActive: 4,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(
+      game.world.children.whereType<ParticleSystemComponent>(),
+      hasLength(4),
+    );
+  });
 }
