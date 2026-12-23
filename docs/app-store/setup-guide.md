@@ -92,7 +92,7 @@ The workflow at [codemagic.yaml](../../codemagic.yaml) builds, signs, and upload
 | `ASC_ISSUER_ID` | Issuer ID shown at the top of *Users and Access → Integrations → App Store Connect API*. |
 | `ASC_PRIVATE_KEY_P8_BASE64` | Base64-encoded contents of `AuthKey_<KEY_ID>.p8`: `base64 -i AuthKey_<KEY_ID>.p8 \| tr -d '\n'`. |
 
-2. In **Codemagic → Team/Personal Settings → Integrations → Developer Portal**, add an integration named **`Playbox App Store Connect`** using that same Issuer ID, Key ID, and `AuthKey_<KEY_ID>.p8` file.
+2. In **Codemagic → Team/Personal Settings → Integrations → Developer Portal**, add an integration named **`playbox-profile`** using that same Issuer ID, Key ID, and `AuthKey_<KEY_ID>.p8` file.
 3. Add the `andyhorn/playbox` repository in Codemagic and run the **`TestFlight iOS`** workflow.
 
 #### Versioning Strategy
