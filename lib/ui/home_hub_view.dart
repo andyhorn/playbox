@@ -211,8 +211,21 @@ class _HomeHubViewState extends State<HomeHubView>
     final columnGap = useFourColumns ? _denseColumnGap : _columnGap;
     final rowGap = useFourColumns ? _denseRowGap : _rowGap;
     final usableWidth = _stageWidth - horizontalPadding * 2;
-    final cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
-    final cardHeight = useFourColumns ? cardWidth : _cardHeight;
+    var cardWidth = (usableWidth - columnGap * (columns - 1)) / columns;
+    var cardHeight = useFourColumns ? cardWidth : _cardHeight;
+
+    // A third dense row (9 cards) would spill past the stage bottom, so
+    // shrink the square dense cards until every row fits with margin.
+    final rows = (count + columns - 1) ~/ columns;
+    if (useFourColumns && rows > 2) {
+      final maxCard = (_stageHeight - _bottomMargin - _gridTop -
+              rowGap * (rows - 1)) /
+          rows;
+      if (maxCard < cardWidth) {
+        cardWidth = maxCard;
+        cardHeight = maxCard;
+      }
+    }
 
     return [
       for (var i = 0; i < count; i++)
@@ -239,6 +252,7 @@ const double _cardHeight = 356;
 const double _denseHorizontalPadding = 68;
 const double _denseColumnGap = 28;
 const double _denseRowGap = 36;
+const double _bottomMargin = 48;
 
 const Duration _swayPeriod = Duration(seconds: 4);
 const double _swayAmplitudeRadians = 0.85 * math.pi / 180;
@@ -253,6 +267,7 @@ const List<WorldId> _worldOrder = [
   WorldId.airplaneSky,
   WorldId.shapeSorter,
   WorldId.moveAndGo,
+  WorldId.colorSort,
 ];
 
 const List<ActivityId> _activityOrder = [

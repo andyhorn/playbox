@@ -5,6 +5,7 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/color_sort_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
@@ -158,6 +159,13 @@ class WorldStageRouter extends StatelessWidget {
         riveActors: riveActors,
         initialEnvironment: moveAndGoEnvironment,
         onEnvironmentChanged: onMoveAndGoEnvironmentChanged,
+      ),
+      WorldId.colorSort => ColorSortStage(
+        key: const ValueKey(WorldId.colorSort),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
       ),
     };
   }

@@ -71,6 +71,12 @@ abstract final class WorldAssets {
   /// Flutter asset path for the painted Shape Sorter playmat.
   static const String shapeSorterPlaymatAsset = '$imagePrefix$shapeSorterPlaymat';
 
+  /// Filename relative to [imagePrefix] for the painted Color Sort playmat.
+  static const String colorSortPlaymat = 'color_sort_playmat.png';
+
+  /// Flutter asset path for the painted Color Sort playmat.
+  static const String colorSortPlaymatAsset = '$imagePrefix$colorSortPlaymat';
+
   /// Filename relative to [imagePrefix] for the painted Move & Go forest backdrop.
   static const String moveForestBackdrop = 'move_forest_backdrop.png';
 
@@ -210,6 +216,7 @@ abstract final class WorldAssets {
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
+        WorldId.colorSort => '${imagePrefix}home_color_sort.png',
       };
 
   /// Full Flutter asset path for a sprite filename relative to [imagePrefix].
@@ -253,6 +260,11 @@ abstract final class WorldAssets {
         for (final file in moveAndGoSpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Color Sort image asset paths.
+  static List<String> get colorSortImageAssetPaths => [
+        colorSortPlaymatAsset,
+      ];
+
   /// Every active bundled PNG image used by the Home Hub and active Worlds.
   static List<String> get activeImageAssetPaths => [
         ...homeHubImageAssetPaths,
@@ -261,5 +273,6 @@ abstract final class WorldAssets {
         ...airplaneSkyImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
+        ...colorSortImageAssetPaths,
       ];
 }

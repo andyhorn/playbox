@@ -72,6 +72,7 @@ void main() {
       WorldId.airplaneSky: AmbientBed.airplaneSky,
       WorldId.shapeSorter: AmbientBed.shapeSorter,
       WorldId.moveAndGo: AmbientBed.moveAndGo,
+      WorldId.colorSort: AmbientBed.shapeSorter,
     };
     for (final entry in expected.entries) {
       port.calls.clear();
@@ -91,23 +92,26 @@ void main() {
     expect(port.calls, equals(['volume 0.10']));
   });
 
-  test('Quiet Mode and the Parent Corner toggle silence and restore the bed', () {
-    playbox.enterWorld(WorldId.digSite);
-    port.calls.clear();
+  test(
+    'Quiet Mode and the Parent Corner toggle silence and restore the bed',
+    () {
+      playbox.enterWorld(WorldId.digSite);
+      port.calls.clear();
 
-    settings.setQuietMode(true);
-    expect(port.calls, equals(['stop']));
+      settings.setQuietMode(true);
+      expect(port.calls, equals(['stop']));
 
-    settings.setQuietMode(false);
-    expect(port.calls, equals(['stop', 'play digSite 0.20']));
+      settings.setQuietMode(false);
+      expect(port.calls, equals(['stop', 'play digSite 0.20']));
 
-    port.calls.clear();
-    settings.setAmbientSoundscapesEnabled(false);
-    expect(port.calls, equals(['stop']));
+      port.calls.clear();
+      settings.setAmbientSoundscapesEnabled(false);
+      expect(port.calls, equals(['stop']));
 
-    settings.setAmbientSoundscapesEnabled(true);
-    expect(port.calls, equals(['stop', 'play digSite 0.20']));
-  });
+      settings.setAmbientSoundscapesEnabled(true);
+      expect(port.calls, equals(['stop', 'play digSite 0.20']));
+    },
+  );
 
   test('entering a World while disabled never starts a bed', () {
     settings.setAmbientSoundscapesEnabled(false);
@@ -118,17 +122,20 @@ void main() {
     expect(port.calls, isEmpty);
   });
 
-  test('Wind-Down swaps in the lullaby bed and Wake Up restores the World bed', () {
-    playbox.enterWorld(WorldId.fireStation);
-    port.calls.clear();
+  test(
+    'Wind-Down swaps in the lullaby bed and Wake Up restores the World bed',
+    () {
+      playbox.enterWorld(WorldId.fireStation);
+      port.calls.clear();
 
-    settings.triggerWindDownNow();
-    expect(port.calls, equals(['play windDown 0.20']));
+      settings.triggerWindDownNow();
+      expect(port.calls, equals(['play windDown 0.20']));
 
-    port.calls.clear();
-    settings.wakeUp();
-    expect(port.calls, equals(['play fireStation 0.20']));
-  });
+      port.calls.clear();
+      settings.wakeUp();
+      expect(port.calls, equals(['play fireStation 0.20']));
+    },
+  );
 
   test('unrelated settings changes do not retrigger playback', () {
     playbox.enterWorld(WorldId.digSite);

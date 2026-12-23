@@ -20,7 +20,7 @@ out_dir="assets/audio"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-known=$(grep -o '`\(greeting\|shape\|praise\|move\)_[a-z_]*`' tool/voice_phrases.md | tr -d '`')
+known=$(grep -o '`\(greeting\|shape\|praise\|move\|color\)_[a-z_]*`' tool/voice_phrases.md | tr -d '`')
 
 imported=0
 for file in "$src_dir"/*; do

@@ -18,6 +18,7 @@ const List<String> _topRowWorldLabels = [
 const List<String> _bottomRowActivityLabels = [
   'Shape Sorter',
   'Move & Go',
+  'Color Sort',
   'Letter Find',
   'Number Find',
   'Count Play',
@@ -83,7 +84,7 @@ void main() {
   });
 
   testWidgets(
-    'lays out all 8 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
+    'lays out all 9 uniform cards in a start-aligned wrapping grid with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -100,8 +101,9 @@ void main() {
       ];
       final row1 = allRects.sublist(0, 4);
       final row2 = allRects.sublist(4, 8);
+      final row3 = allRects.sublist(8);
 
-      // Both rows share a horizontal band, sit left-to-right, and are start-aligned.
+      // Rows share a horizontal band, sit left-to-right, and are start-aligned.
       for (var i = 0; i < 4; i++) {
         expect(row1[i].top, closeTo(row1.first.top, 1));
         expect(row2[i].top, closeTo(row2.first.top, 1));
@@ -112,6 +114,9 @@ void main() {
           expect(row2[i].left, greaterThan(row2[i - 1].right));
         }
       }
+      expect(row3, hasLength(1));
+      expect(row3.single.top, greaterThan(row2.first.bottom));
+      expect(row3.single.left, closeTo(row1.first.left, 1));
 
       // Every card shares identical dimensions and paperCream background color.
       for (final rect in allRects) {
@@ -144,7 +149,7 @@ void main() {
   );
 
   testWidgets(
-    'keeps all 8 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
+    'keeps all 9 hit targets non-overlapping, clear of Parent Gate, and meeting minimum sizes across landscape viewports',
     (tester) async {
       const viewports = [
         Size(667, 375),
@@ -204,7 +209,7 @@ void main() {
           }
         }
 
-        // Verify tapping all 5 Worlds and 3 Activities fires the right callback.
+        // Verify tapping all 6 Worlds and 3 Activities fires the right callback.
         for (final world in WorldRegistry.allWorlds) {
           selectedWorlds.clear();
           await tester.tap(find.bySemanticsLabel(world.accessibilityLabel));
@@ -215,11 +220,9 @@ void main() {
           selectedActivities.clear();
           await tester.tap(find.bySemanticsLabel(activity.accessibilityLabel));
           await tester.pump();
-          expect(
-            selectedActivities,
-            [activity.id],
-            reason: '$viewport ${activity.id}',
-          );
+          expect(selectedActivities, [
+            activity.id,
+          ], reason: '$viewport ${activity.id}');
         }
       }
     },
@@ -247,10 +250,7 @@ void main() {
   testWidgets('idle sway gently animates cards while motion is allowed', (
     tester,
   ) async {
-    await _pumpHub(
-      tester,
-      viewport: const Size(1366, 1024),
-    );
+    await _pumpHub(tester, viewport: const Size(1366, 1024));
 
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -261,7 +261,7 @@ void main() {
   });
 
   testWidgets(
-    'wind-down dims Home Hub into starry twilight, stills sway, and keeps all 8 cards tappable',
+    'wind-down dims Home Hub into starry twilight, stills sway, and keeps all 9 cards tappable',
     (tester) async {
       final selectedWorlds = <WorldId>[];
       final selectedActivities = <ActivityId>[];
@@ -380,7 +380,9 @@ void main() {
     final hit = tester.getRect(_cardHitFinder(WorldId.digSite.name));
     final gesture = await tester.startGesture(hit.center);
     await tester.pump();
-    final lifted = tester.widget<Transform>(_cardArtFinder(WorldId.digSite.name));
+    final lifted = tester.widget<Transform>(
+      _cardArtFinder(WorldId.digSite.name),
+    );
     expect(lifted.transform, isNot(equals(Matrix4.identity())));
 
     await gesture.moveBy(Offset(0, hit.height));
@@ -429,19 +431,20 @@ void main() {
     },
   );
 
-  testWidgets('covers wide viewports with the playroom backdrop without letterbox bars', (
-    tester,
-  ) async {
-    const viewport = Size(1210, 834);
-    await _pumpHub(tester, viewport: viewport, reduceMotion: true);
+  testWidgets(
+    'covers wide viewports with the playroom backdrop without letterbox bars',
+    (tester) async {
+      const viewport = Size(1210, 834);
+      await _pumpHub(tester, viewport: viewport, reduceMotion: true);
 
-    final backdrop = find.byWidgetPredicate((widget) {
-      if (widget is! DecoratedBox) return false;
-      final decoration = widget.decoration;
-      return decoration is BoxDecoration &&
-          decoration.image?.fit == BoxFit.cover;
-    });
-    expect(backdrop, findsOneWidget);
-    expect(tester.getRect(backdrop), Offset.zero & viewport);
-  });
+      final backdrop = find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox) return false;
+        final decoration = widget.decoration;
+        return decoration is BoxDecoration &&
+            decoration.image?.fit == BoxFit.cover;
+      });
+      expect(backdrop, findsOneWidget);
+      expect(tester.getRect(backdrop), Offset.zero & viewport);
+    },
+  );
 }

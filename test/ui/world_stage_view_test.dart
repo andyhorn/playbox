@@ -11,6 +11,7 @@ import 'package:playbox/flame/fire_alarm_backdrops.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
 import 'package:playbox/flame/fire_pin_component.dart';
+import 'package:playbox/flame/color_sort_game.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
@@ -18,6 +19,7 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/color_sort_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
@@ -125,10 +127,7 @@ void main() {
       final truckSlots = game.world.children
           .whereType<RiveActorSlot<FireAlarmTruckComponent>>();
       expect(truckSlots, hasLength(1));
-      expect(
-        truckSlots.single.fallback,
-        isA<FireAlarmTruckComponent>(),
-      );
+      expect(truckSlots.single.fallback, isA<FireAlarmTruckComponent>());
       expect(game.world.children.whereType<FirePinComponent>(), hasLength(3));
 
       final homeButton = find.byType(HomeButton);
@@ -191,9 +190,7 @@ void main() {
       expect(find.byType(DigSiteStage), findsOneWidget);
 
       final game = tester
-          .widget<GameWidget<DigSiteGame>>(
-            find.byType(GameWidget<DigSiteGame>),
-          )
+          .widget<GameWidget<DigSiteGame>>(find.byType(GameWidget<DigSiteGame>))
           .game!;
       expect(game.controller.viewportSize, equals(const Size(1366, 1024)));
       expect(game.world.children.whereType<DigSiteBackdrop>(), isNotEmpty);
@@ -216,6 +213,7 @@ void main() {
         (WorldId.airplaneSky, AirplaneSkyStage),
         (WorldId.shapeSorter, ShapeSorterStage),
         (WorldId.moveAndGo, MoveAndGoStage),
+        (WorldId.colorSort, ColorSortStage),
       ];
 
       expect(
@@ -226,6 +224,7 @@ void main() {
           WorldId.airplaneSky,
           WorldId.shapeSorter,
           WorldId.moveAndGo,
+          WorldId.colorSort,
         ]),
       );
 
@@ -308,7 +307,8 @@ void main() {
               hasLength(1),
             );
             expect(
-              game.world.children.whereType<RiveActorSlot<TrailRunnerComponent>>(),
+              game.world.children
+                  .whereType<RiveActorSlot<TrailRunnerComponent>>(),
               hasLength(1),
             );
             expect(
@@ -316,6 +316,24 @@ void main() {
               hasLength(1),
             );
             expect(find.byType(DirectionalArrowButton), findsOneWidget);
+          case WorldId.colorSort:
+            final game = tester
+                .widget<GameWidget<ColorSortGame>>(
+                  find.byType(GameWidget<ColorSortGame>),
+                )
+                .game!;
+            expect(
+              game.world.children.whereType<ColorSortPlaymatComponent>(),
+              hasLength(1),
+            );
+            expect(
+              game.world.children.whereType<ColorSortBinComponent>(),
+              hasLength(3),
+            );
+            expect(
+              game.world.children.whereType<ColorSortPieceComponent>(),
+              hasLength(9),
+            );
           case WorldId.fireStation:
           case WorldId.digSite:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
