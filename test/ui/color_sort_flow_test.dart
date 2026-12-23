@@ -191,7 +191,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(game.controller.hintedBinColor, equals(piece.color));
-      expect(audio.played.single.cue, equals(SoundCue.shapeHintPop));
+      expect(
+        audio.played.map((e) => e.cue),
+        equals([SoundCue.shapeHintPop, voiceCueForSortColor(piece.color)]),
+      );
 
       audio.played.clear();
       final otherBin = game.controller.bins.firstWhere(

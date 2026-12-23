@@ -72,7 +72,11 @@ void main() {
         'assets/images/airplane.png',
         'assets/images/airplane_propeller.png',
         'assets/images/shape_sorter_playmat.png',
-        'assets/images/color_sort_playmat.png',
+        'assets/images/color_sort_backdrop.png',
+        'assets/images/color_sort_bucket_red.png',
+        'assets/images/color_sort_bucket_blue.png',
+        'assets/images/color_sort_bucket_yellow.png',
+        'assets/images/color_sort_bucket_green.png',
         'assets/images/move_forest_backdrop.png',
         'assets/images/move_city_backdrop.png',
         'assets/images/move_forest_pine.png',
@@ -210,8 +214,8 @@ void main() {
     expect(frame.image.height, 1024);
   });
 
-  test('Color Sort playmat matches the 1366x1024 virtual stage', () async {
-    final data = await rootBundle.load(WorldAssets.colorSortPlaymatAsset);
+  test('Color Sort backdrop matches the 1366x1024 virtual stage', () async {
+    final data = await rootBundle.load(WorldAssets.colorSortBackdropAsset);
     final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     addTearDown(frame.image.dispose);
@@ -499,6 +503,7 @@ void main() {
       await tester.pump();
 
       expect(colorSortGame.hasPlaymatSpriteLoaded, isTrue);
+      expect(colorSortGame.hasAllBucketSpritesLoaded, isTrue);
 
       await tapHomeToReturn(tester);
       await pumpStorybookFade(tester);
@@ -522,7 +527,7 @@ void main() {
 
       final loadedStageAssetPaths = {
         WorldAssets.shapeSorterPlaymatAsset,
-        WorldAssets.colorSortPlaymatAsset,
+        ...WorldAssets.colorSortImageAssetPaths,
         for (final file in {
           for (final backdrop in backdrops) backdrop.spriteAssetFile,
           ...fireSpriteFiles,

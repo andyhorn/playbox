@@ -28,15 +28,16 @@ Color _dimColorByNightness(Color dayColor, double nightness) {
 /// Flame game for the Color Sort World.
 ///
 /// Mirrors [ShapeSorterGame]: a cover-stage camera over the virtual
-/// `1366×1024` viewport, procedural bins and pieces on a painted playmat,
-/// tap-to-hint, gentle bounce-back, a calm batch celebration, and
-/// Wind-Down dimming via [WindDownFade].
+/// `1366×1024` viewport, painted meadow backdrop with watercolor buckets on
+/// the grass, floating colorful pieces in the sky, tap-to-hint, gentle
+/// bounce-back, a calm batch celebration, and Wind-Down dimming via
+/// [WindDownFade].
 class ColorSortGame extends FlameGame {
   /// Creates a Color Sort game driven by [controller].
   ColorSortGame({
     required this.controller,
-    this.skyColor = const Color(0xFFFFE0B2),
-    this.boardColor = const Color(0xFFD7A86E),
+    this.skyColor = const Color(0xFFCDE4EE),
+    this.boardColor = const Color(0xFFA8BD88),
   }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
        super(
          camera: createCoverStageCamera(virtualSize: controller.viewportSize),
@@ -57,7 +58,17 @@ class ColorSortGame extends FlameGame {
   StreamSubscription<ColorSortEffectEvent>? _effectsSubscription;
   final List<ColorSortBinComponent> _binComponents = [];
   final List<ColorSortPieceComponent> _pieceComponents = [];
+  final Map<SortColor, Sprite> _bucketSprites = {};
+  Future<void>? _bucketLoadFuture;
   ColorSortCelebrationOverlayComponent? _celebrationOverlay;
+
+  /// Returns the bucket sprite filename for [color].
+  static String bucketSpriteFileFor(SortColor color) => switch (color) {
+    SortColor.red => WorldAssets.colorSortBucketRed,
+    SortColor.blue => WorldAssets.colorSortBucketBlue,
+    SortColor.yellow => WorldAssets.colorSortBucketYellow,
+    SortColor.green => WorldAssets.colorSortBucketGreen,
+  };
 
   /// Night sky color shared with the other Worlds.
   static const Color nightSkyColor = stage.nightSkyColor;
@@ -90,17 +101,12 @@ class ColorSortGame extends FlameGame {
       nightness: () => _fade.nightness,
     );
     world.add(_playmat!);
-    world.add(
-      ColorSortTrayComponent(
-        controller: controller,
-        boardColor: boardColor,
-        nightness: () => _fade.nightness,
-      ),
-    );
+    unawaited(_ensureBucketSpritesLoaded());
     for (var i = 0; i < ColorSortController.binsPerBatch; i++) {
       final component = ColorSortBinComponent(
         slotIndex: i,
         controller: controller,
+        bucketSpriteFor: (color) => _bucketSprites[color],
         nightness: () => _fade.nightness,
       );
       _binComponents.add(component);
@@ -178,11 +184,40 @@ class ColorSortGame extends FlameGame {
     controller.handlePointerCancel(pointerId);
   }
 
-  /// Loads the painted playmat sprite if the game is loaded.
-  Future<void> preloadSprites() async => await _playmat?.ensureSpriteLoaded();
+  /// Loads the painted meadow backdrop and all four bucket sprites.
+  Future<void> preloadSprites() async {
+    await Future.wait([
+      ?_playmat?.ensureSpriteLoaded(),
+      _ensureBucketSpritesLoaded(),
+    ]);
+  }
 
-  /// Whether the painted playmat sprite has loaded.
+  /// Whether the painted meadow backdrop sprite has loaded.
   bool get hasPlaymatSpriteLoaded => _playmat?.hasSprite ?? false;
+
+  /// Whether all four colored bucket sprites have loaded.
+  bool get hasAllBucketSpritesLoaded =>
+      SortColor.values.every(_bucketSprites.containsKey);
+
+  Future<void> _ensureBucketSpritesLoaded() {
+    return _bucketLoadFuture ??= _loadBucketSprites();
+  }
+
+  Future<void> _loadBucketSprites() async {
+    await Future.wait([
+      for (final color in SortColor.values)
+        () async {
+          try {
+            final image = await images.load(bucketSpriteFileFor(color));
+            if (!isRemoved) {
+              _bucketSprites[color] = Sprite(image);
+            }
+          } catch (_) {
+            // Fall back to procedural bucket drawing.
+          }
+        }(),
+    ]);
+  }
 
   ColorSortPieceComponent? _pieceComponentById(int? id) {
     if (id == null) return null;
@@ -340,7 +375,7 @@ class ColorSortPlaymatComponent extends PositionComponent
 
   Future<void> _loadSprite() async {
     try {
-      final image = await game.images.load(WorldAssets.colorSortPlaymat);
+      final image = await game.images.load(WorldAssets.colorSortBackdrop);
       if (!isRemoved) {
         _sprite = Sprite(image);
       }
@@ -411,17 +446,18 @@ class ColorSortTrayComponent extends Component {
   }
 }
 
-/// Open color-matched basket for one dealt color.
+/// Open color-matched bucket resting on the grass for one dealt color.
 class ColorSortBinComponent extends PositionComponent {
-  /// Creates a bin component for the bin at [slotIndex].
+  /// Creates a bucket component for the bin at [slotIndex].
   ColorSortBinComponent({
     required this.slotIndex,
     required this.controller,
+    required this.bucketSpriteFor,
     required this.nightness,
   }) : super(anchor: Anchor.center) {
     final bin = controller.bins[slotIndex];
     position = Vector2(bin.position.dx, bin.position.dy);
-    size = Vector2(280, 240);
+    size = Vector2(280, 290);
     priority = 5;
   }
 
@@ -430,6 +466,9 @@ class ColorSortBinComponent extends PositionComponent {
 
   /// Controller owning bin state.
   final ColorSortController controller;
+
+  /// Lookup returning the loaded bucket sprite for a [SortColor], if ready.
+  final Sprite? Function(SortColor color) bucketSpriteFor;
 
   /// Current Wind-Down nightness.
   final double Function() nightness;
@@ -461,10 +500,56 @@ class ColorSortBinComponent extends PositionComponent {
     final bin = currentBin;
     final color = ColorSortController.colorForSortColor(bin.color);
     final center = Offset(size.x / 2, size.y / 2);
+    final isHinted =
+        !controller.isSleeping && controller.hintedBinColor == bin.color;
+
+    // Soft contact shadow planted on the grass beneath the bucket.
+    final shadowRect = Rect.fromCenter(
+      center: Offset(center.dx, size.y - 18),
+      width: 170,
+      height: 36,
+    );
+    canvas.drawOval(
+      shadowRect,
+      Paint()..color = _deepWalnut.withValues(alpha: 0.22 * (1 - dim * 0.5)),
+    );
+
+    if (isHinted) {
+      final glowPulse = 0.55 + 0.35 * math.sin(_elapsed * 7).abs();
+      final haloRect = Rect.fromCenter(
+        center: center.translate(0, 12),
+        width: 256,
+        height: 274,
+      );
+      canvas.drawOval(
+        haloRect,
+        Paint()..color = _gold.withValues(alpha: 0.38 * glowPulse),
+      );
+      canvas.drawOval(
+        haloRect.deflate(20),
+        Paint()..color = _cream.withValues(alpha: 0.45 * glowPulse),
+      );
+    }
+
+    final sprite = bucketSpriteFor(bin.color);
+    if (sprite != null) {
+      final aspect = sprite.srcSize.x / sprite.srcSize.y;
+      final drawHeight = size.y - 10;
+      final drawWidth = drawHeight * aspect;
+      sprite.render(
+        canvas,
+        position: Vector2((size.x - drawWidth) / 2, 0),
+        size: Vector2(drawWidth, drawHeight),
+        overridePaint: nightTintPaint(dim, const Color(0xFF4A5A7A)),
+      );
+      return;
+    }
+
+    // Procedural fallback when the bucket sprite has not loaded yet.
     final outerRect = Rect.fromCenter(
       center: center,
       width: size.x,
-      height: size.y,
+      height: size.y - 40,
     );
     final innerRect = outerRect.deflate(20);
 
@@ -497,46 +582,6 @@ class ColorSortBinComponent extends PositionComponent {
       RRect.fromRectAndRadius(outerRect, const Radius.circular(36)),
       outlinePaint,
     );
-
-    // Sample disc showing the bin's color inside the rim.
-    final discCenter = center.translate(0, -58);
-    canvas.drawCircle(
-      discCenter,
-      26,
-      Paint()..color = _dimColorByNightness(color, dim),
-    );
-    canvas.drawCircle(
-      discCenter,
-      26,
-      Paint()
-        ..color = Color.lerp(_deepWalnut, _nightOutline, dim)!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
-    );
-
-    final isHinted =
-        !controller.isSleeping && controller.hintedBinColor == bin.color;
-    if (isHinted) {
-      final glowPulse = 0.50 + 0.30 * math.sin(_elapsed * 7).abs();
-      final goldGlow = Paint()
-        ..color = _gold.withValues(alpha: 0.42 * glowPulse)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 28
-        ..strokeJoin = StrokeJoin.round;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(outerRect, const Radius.circular(36)),
-        goldGlow,
-      );
-      final creamGlow = Paint()
-        ..color = _cream.withValues(alpha: 0.78 * glowPulse)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 12
-        ..strokeJoin = StrokeJoin.round;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(outerRect, const Radius.circular(36)),
-        creamGlow,
-      );
-    }
   }
 }
 
@@ -550,7 +595,7 @@ class ColorSortPieceComponent extends PositionComponent {
   }) : super(anchor: Anchor.center) {
     final piece = controller.pieces[slotIndex];
     position = Vector2(piece.position.dx, piece.position.dy);
-    size = Vector2(150, 150);
+    size = Vector2(136, 136);
     priority = 10;
   }
 
@@ -639,16 +684,25 @@ class ColorSortPieceComponent extends PositionComponent {
       return;
     }
 
-    position.setValues(piece.position.dx, piece.position.dy);
+    final isFloating = !piece.isSorted && !controller.isSleeping;
+    if (isFloating) {
+      final bob = math.sin(_elapsed * 1.9 + slotIndex * 1.37) * 8.0;
+      position.setValues(piece.position.dx, piece.position.dy + bob);
+      angle = math.sin(_elapsed * 1.3 + slotIndex * 0.9) * 0.05;
+    } else {
+      position.setValues(piece.position.dx, piece.position.dy);
+      angle = 0;
+    }
     priority = piece.isSorted ? 8 : 10;
     if (!hasScaleEffect) {
+      final baseScale = piece.isSorted ? 0.74 : 1.0;
       final isHinted =
           !controller.isSleeping && controller.hintedPieceId == piece.id;
       if (isHinted) {
-        final pulse = 1.0 + math.sin(_elapsed * 11) * 0.08;
+        final pulse = baseScale * (1.0 + math.sin(_elapsed * 11) * 0.08);
         scale.setValues(pulse, pulse);
       } else {
-        scale.setValues(1.0, 1.0);
+        scale.setValues(baseScale, baseScale);
       }
     }
   }
@@ -690,16 +744,20 @@ class ColorSortPieceComponent extends PositionComponent {
       canvas.drawPath(path, creamHalo);
     }
 
-    if (!piece.isSorted) {
-      final shadowOffset = piece.isDragged
-          ? const Offset(0, 15)
-          : const Offset(0, 6);
-      final shadowAlpha = piece.isDragged ? 0.24 : 0.16;
+    if (piece.isDragged) {
       canvas.save();
-      canvas.translate(shadowOffset.dx, shadowOffset.dy);
+      canvas.translate(0, 15);
       canvas.drawPath(
         path,
-        Paint()..color = _deepWalnut.withValues(alpha: shadowAlpha),
+        Paint()..color = _deepWalnut.withValues(alpha: 0.24),
+      );
+      canvas.restore();
+    } else if (!piece.isSorted) {
+      canvas.save();
+      canvas.translate(0, 5);
+      canvas.drawPath(
+        path,
+        Paint()..color = _deepWalnut.withValues(alpha: 0.12),
       );
       canvas.restore();
     }

@@ -25,8 +25,7 @@ enum SortColor {
   green,
 }
 
-/// Spoken name cue for [color], played when a piece of that color settles
-/// into its bin.
+/// Spoken name cue for [color], played when a colored piece is tapped.
 SoundCue voiceCueForSortColor(SortColor color) => switch (color) {
   SortColor.red => SoundCue.voiceColorRed,
   SortColor.blue => SoundCue.voiceColorBlue,
@@ -202,32 +201,31 @@ class ColorSortController extends ChangeNotifier {
   /// Total pieces presented on each batch.
   static const int piecesPerBatch = binsPerBatch * piecesPerBin;
 
-  /// Three upper-row bin centers clear of the top-left Home and top-right
-  /// Parent Gate.
+  /// Three lower-row bucket centers resting on the grassy clearing.
   static const List<Offset> defaultBinCenters = [
-    Offset(363, 338),
-    Offset(683, 338),
-    Offset(1003, 338),
+    Offset(363, 748),
+    Offset(683, 748),
+    Offset(1003, 748),
   ];
 
-  /// Nine lower-tray resting centers in a 3×3 grid aligned beneath the bins.
+  /// Nine floating sky positions in a 3×3 layout above the buckets.
   static const List<Offset> defaultTrayCenters = [
-    Offset(363, 610),
-    Offset(683, 610),
-    Offset(1003, 610),
-    Offset(363, 740),
-    Offset(683, 740),
-    Offset(1003, 740),
-    Offset(363, 870),
-    Offset(683, 870),
-    Offset(1003, 870),
+    Offset(363, 195),
+    Offset(683, 195),
+    Offset(1003, 195),
+    Offset(363, 330),
+    Offset(683, 330),
+    Offset(1003, 330),
+    Offset(363, 465),
+    Offset(683, 465),
+    Offset(1003, 465),
   ];
 
-  /// Settle slot offsets from a bin center, in arrival order.
+  /// Settle slot offsets from a bucket center, nestled near the open rim.
   static const List<Offset> settleSlotOffsets = [
-    Offset(-62, 28),
-    Offset(62, 28),
-    Offset(0, -38),
+    Offset(-42, -32),
+    Offset(42, -32),
+    Offset(0, -68),
   ];
 
   /// Radial magnetic snap distance around a matching-color bin center.
@@ -407,6 +405,10 @@ class ColorSortController extends ChangeNotifier {
           : (_bins[binIndex].position - position).distance;
       if (sortedDistance < binDistance) {
         _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
+        _audio.play(
+          voiceCueForSortColor(piece.color),
+          intensity: SoundIntensity.spokenPrompt,
+        );
         _effectsController.add(
           ColorSortEffectEvent(
             type: ColorSortEffectType.pieceHintBounce,
@@ -494,6 +496,10 @@ class ColorSortController extends ChangeNotifier {
       _hintedPieceId = null;
       _hintEndsAt = _clock.now().add(hintPulseDuration);
       _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
+      _audio.play(
+        voiceCueForSortColor(piece.color),
+        intensity: SoundIntensity.spokenPrompt,
+      );
       _effectsController.add(
         ColorSortEffectEvent(
           type: ColorSortEffectType.pieceHintBounce,
@@ -671,12 +677,6 @@ class ColorSortController extends ChangeNotifier {
     _clearHints();
 
     _audio.play(SoundCue.shapeSnapChime, intensity: SoundIntensity.standard);
-    if (!_parentSettings.windDownActive) {
-      _audio.play(
-        voiceCueForSortColor(piece.color),
-        intensity: SoundIntensity.spokenPrompt,
-      );
-    }
     _effectsController.add(
       ColorSortEffectEvent(
         type: ColorSortEffectType.pieceSorted,

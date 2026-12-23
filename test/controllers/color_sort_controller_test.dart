@@ -165,7 +165,7 @@ void main() {
     }
   });
 
-  test('dragging a piece within 90 units of its matching bin snaps it into the first settle slot with snap chime and spoken color', () {
+  test('dragging a piece within 90 units of its matching bin snaps it into the first settle slot with snap chime only', () {
     final subject = createSubject(seed: 13, masterVolume: 0.7);
     final controller = subject.controller;
     final effects = <ColorSortEffectEvent>[];
@@ -212,21 +212,13 @@ void main() {
     expect(controller.sortedCount, equals(1));
     expect(controller.activeDragPieceId, isNull);
 
-    expect(subject.audio.played, hasLength(2));
-    expect(subject.audio.played.first.cue, equals(SoundCue.shapeSnapChime));
+    expect(subject.audio.played, hasLength(1));
+    expect(subject.audio.played.single.cue, equals(SoundCue.shapeSnapChime));
     expect(
-      subject.audio.played.first.intensity,
+      subject.audio.played.single.intensity,
       equals(SoundIntensity.standard),
     );
-    expect(subject.audio.played.first.volume, closeTo(0.7, 0.001));
-    expect(
-      subject.audio.played.last.cue,
-      equals(voiceCueForSortColor(piece.color)),
-    );
-    expect(
-      subject.audio.played.last.intensity,
-      equals(SoundIntensity.spokenPrompt),
-    );
+    expect(subject.audio.played.single.volume, closeTo(0.7, 0.001));
     expect(
       effects.map((e) => e.type),
       equals([ColorSortEffectType.pieceSorted]),
@@ -236,7 +228,7 @@ void main() {
 
     // Releasing pointer 1 after the snap is a safe no-op.
     controller.handlePointerUp(1, nearBin);
-    expect(subject.audio.played, hasLength(2));
+    expect(subject.audio.played, hasLength(1));
 
     // Sorting a second piece of the same color reports its own pieceId so
     // the canvas bounces the newly settled piece, not the first one.
@@ -273,7 +265,16 @@ void main() {
     );
     expect(controller.hintedBinColor, equals(piece.color));
     expect(controller.hintedPieceId, isNull);
-    expect(subject.audio.played.single.cue, equals(SoundCue.shapeHintPop));
+    expect(subject.audio.played, hasLength(2));
+    expect(subject.audio.played.first.cue, equals(SoundCue.shapeHintPop));
+    expect(
+      subject.audio.played.last.cue,
+      equals(voiceCueForSortColor(piece.color)),
+    );
+    expect(
+      subject.audio.played.last.intensity,
+      equals(SoundIntensity.spokenPrompt),
+    );
     expect(
       effects.map((e) => e.type),
       equals([ColorSortEffectType.pieceHintBounce]),
@@ -415,7 +416,16 @@ void main() {
         controller.pieceForId(firstPiece.id).position,
         equals(sorted.position),
       );
-      expect(subject.audio.played.single.cue, equals(SoundCue.shapeHintPop));
+      expect(subject.audio.played, hasLength(2));
+      expect(subject.audio.played.first.cue, equals(SoundCue.shapeHintPop));
+      expect(
+        subject.audio.played.last.cue,
+        equals(voiceCueForSortColor(firstPiece.color)),
+      );
+      expect(
+        subject.audio.played.last.intensity,
+        equals(SoundIntensity.spokenPrompt),
+      );
       expect(
         effects.map((e) => e.type),
         equals([ColorSortEffectType.pieceHintBounce]),
@@ -497,7 +507,6 @@ void main() {
       subject.audio.played.map((e) => e.cue),
       equals([
         SoundCue.shapeSnapChime,
-        voiceCueForSortColor(lastPiece.color),
         SoundCue.celebrationFanfare,
         SoundCue.voicePraiseYouDidIt,
       ]),
@@ -561,7 +570,6 @@ void main() {
       subject.audio.played.map((e) => e.cue),
       equals([
         SoundCue.shapeSnapChime,
-        isA<SoundCue>(),
         SoundCue.voicePraiseYouDidIt,
       ]),
     );

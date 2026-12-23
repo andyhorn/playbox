@@ -71,11 +71,34 @@ abstract final class WorldAssets {
   /// Flutter asset path for the painted Shape Sorter playmat.
   static const String shapeSorterPlaymatAsset = '$imagePrefix$shapeSorterPlaymat';
 
-  /// Filename relative to [imagePrefix] for the painted Color Sort playmat.
-  static const String colorSortPlaymat = 'color_sort_playmat.png';
+  /// Filename relative to [imagePrefix] for the painted Color Sort meadow
+  /// backdrop.
+  static const String colorSortBackdrop = 'color_sort_backdrop.png';
 
-  /// Flutter asset path for the painted Color Sort playmat.
-  static const String colorSortPlaymatAsset = '$imagePrefix$colorSortPlaymat';
+  /// Flutter asset path for the painted Color Sort meadow backdrop.
+  static const String colorSortBackdropAsset =
+      '$imagePrefix$colorSortBackdrop';
+
+  /// Filename relative to [imagePrefix] for the red Color Sort bucket sprite.
+  static const String colorSortBucketRed = 'color_sort_bucket_red.png';
+
+  /// Filename relative to [imagePrefix] for the blue Color Sort bucket sprite.
+  static const String colorSortBucketBlue = 'color_sort_bucket_blue.png';
+
+  /// Filename relative to [imagePrefix] for the yellow Color Sort bucket
+  /// sprite.
+  static const String colorSortBucketYellow = 'color_sort_bucket_yellow.png';
+
+  /// Filename relative to [imagePrefix] for the green Color Sort bucket sprite.
+  static const String colorSortBucketGreen = 'color_sort_bucket_green.png';
+
+  /// Active Flame bucket sprite filenames loaded by Color Sort.
+  static const List<String> colorSortBucketFiles = [
+    colorSortBucketRed,
+    colorSortBucketBlue,
+    colorSortBucketYellow,
+    colorSortBucketGreen,
+  ];
 
   /// Filename relative to [imagePrefix] for the painted Move & Go forest backdrop.
   static const String moveForestBackdrop = 'move_forest_backdrop.png';
@@ -262,7 +285,8 @@ abstract final class WorldAssets {
 
   /// Bundled Color Sort image asset paths.
   static List<String> get colorSortImageAssetPaths => [
-        colorSortPlaymatAsset,
+        colorSortBackdropAsset,
+        for (final file in colorSortBucketFiles) imageAssetPath(file),
       ];
 
   /// Every active bundled PNG image used by the Home Hub and active Worlds.
