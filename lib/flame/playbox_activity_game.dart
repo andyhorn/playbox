@@ -148,7 +148,8 @@ class PlayboxActivityGame extends FlameGame {
           : SoundCue.windDownChime;
       _nextSleepCueIsYawn = !_nextSleepCueIsYawn;
       audio.play(cue, intensity: SoundIntensity.standard);
-      world.add(
+      addCappedParticle(
+        world,
         createSleepyZzzParticles(origin: virtualPoint)..priority = 100,
       );
       return;

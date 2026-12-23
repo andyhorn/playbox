@@ -225,7 +225,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
   void _handleEffect(AirplaneSkyEffectEvent event) {
     switch (event.type) {
       case AirplaneSkyEffectType.cloudPuff:
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position,
             color: _cloudPuffColor,
@@ -233,7 +234,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.65,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position,
             color: _cloudPuffShadeColor,
@@ -243,7 +245,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
         );
       case AirplaneSkyEffectType.starBurst:
         final count = event.subdued ? 5 : 10;
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position,
             color: _starBurstColor,
@@ -251,7 +254,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.7,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position,
             color: _starBurstGlowColor,
@@ -262,7 +266,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
       case AirplaneSkyEffectType.rainbowRingBurst:
         final perColor = event.subdued ? 3 : 6;
         for (final color in _ribbonSparkleColors) {
-          world.add(
+          stage.addCappedParticle(
+            world,
             stage.createBurstParticles(
               origin: event.position,
               color: color,
@@ -278,7 +283,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
           orElse: (toy) => toy.playBarrelRollBounce(),
         );
         final trailOrigin = event.position.translate(-70, 0);
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: trailOrigin,
             color: const Color(0xFFFFEE58),
@@ -286,7 +292,8 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
             lifespan: 0.65,
           ),
         );
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: trailOrigin,
             color: const Color(0xFF40C4FF),
@@ -305,7 +312,10 @@ class AirplaneSkyGame extends FlameGame with RiveSlotOwner {
           );
         }
       case AirplaneSkyEffectType.sleepyZzz:
-        world.add(stage.createSleepyZzzParticles(origin: event.position));
+        stage.addCappedParticle(
+          world,
+          stage.createSleepyZzzParticles(origin: event.position),
+        );
     }
   }
 

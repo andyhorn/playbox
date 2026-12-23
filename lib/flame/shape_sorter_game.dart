@@ -460,7 +460,8 @@ class ShapeSorterGame extends FlameGame {
           );
         }
         if (event.targetPosition != null) {
-          world.add(
+          stage.addCappedParticle(
+            world,
             stage.createRisingParticles(
               origin: event.targetPosition!,
               color: const Color(0xFFFFE082),
@@ -474,7 +475,8 @@ class ShapeSorterGame extends FlameGame {
         if (pieceComponent != null) {
           pieceComponent.startBounceBack(from: event.position);
         }
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createBurstParticles(
             origin: event.position,
             color: const Color(0xFFFFF8E1),
@@ -503,7 +505,8 @@ class ShapeSorterGame extends FlameGame {
           );
         }
       case ShapeSorterEffectType.sleepyZzz:
-        world.add(
+        stage.addCappedParticle(
+          world,
           stage.createSleepyZzzParticles(origin: event.position)..priority = 30,
         );
     }
@@ -698,6 +701,26 @@ class ShapeSorterBoardComponent extends Component {
   }
 }
 
+class _SorterShapePathCache {
+  SorterShapeKind? _shape;
+  double _width = double.nan;
+  double _height = double.nan;
+  Path? _path;
+
+  Path resolve(SorterShapeKind shape, Vector2 size) {
+    if (_path == null ||
+        _shape != shape ||
+        _width != size.x ||
+        _height != size.y) {
+      _shape = shape;
+      _width = size.x;
+      _height = size.y;
+      _path = buildSorterShapePath(shape, Size(size.x, size.y));
+    }
+    return _path!;
+  }
+}
+
 /// Warm-outlined recessed silhouette cutout rendered along the upper board row.
 class ShapeCutoutComponent extends PositionComponent {
   /// Creates a silhouette cutout component for board [slotIndex].
@@ -721,6 +744,7 @@ class ShapeCutoutComponent extends PositionComponent {
   final double Function() nightness;
 
   double _elapsed = 0;
+  final _shapePathCache = _SorterShapePathCache();
 
   @override
   void update(double dt) {
@@ -747,7 +771,7 @@ class ShapeCutoutComponent extends PositionComponent {
     final sleeping = controller.isSleeping;
     final isHinted =
         !sleeping && !cutout.isFilled && controller.hintedCutoutShape == cutout.shape;
-    final path = buildSorterShapePath(cutout.shape, Size(size.x, size.y));
+    final path = _shapePathCache.resolve(cutout.shape, size);
 
     if (isHinted) {
       final glowPulse = 0.50 + 0.30 * math.sin(_elapsed * 7).abs();
@@ -833,6 +857,7 @@ class ShapePieceComponent extends PositionComponent {
   double _celebrationElapsed = 0;
   Offset? _bounceBackOrigin;
   double _bounceBackElapsed = 0;
+  final _shapePathCache = _SorterShapePathCache();
 
   /// Returns the current [ShapePiece] snapshot for this slot.
   ShapePiece get currentPiece => controller.pieces[slotIndex];
@@ -924,7 +949,7 @@ class ShapePieceComponent extends PositionComponent {
     final piece = currentPiece;
     final dim = nightness();
     final sleeping = controller.isSleeping;
-    final path = buildSorterShapePath(piece.shape, Size(size.x, size.y));
+    final path = _shapePathCache.resolve(piece.shape, size);
 
     final isHinted =
         !sleeping && !piece.isMatched && controller.hintedTrayShape == piece.shape;
