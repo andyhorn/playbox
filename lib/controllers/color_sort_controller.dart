@@ -65,13 +65,14 @@ class ColorSortEffectEvent {
     required this.position,
     this.targetPosition,
     this.color,
+    this.pieceId,
     this.subdued = false,
   });
 
   /// Kind of visual effect to spawn.
   final ColorSortEffectType type;
 
-  /// Origin coordinate in virtual Activity space.
+  /// Origin coordinate in virtual space.
   final Offset position;
 
   /// Optional destination coordinate (for example, the tray spot on
@@ -80,6 +81,10 @@ class ColorSortEffectEvent {
 
   /// Optional color associated with this effect for bin or piece targeting.
   final SortColor? color;
+
+  /// Optional piece identifier associated with this effect for exact
+  /// component targeting on the canvas.
+  final int? pieceId;
 
   /// Whether Quiet Mode asks the canvas to soften celebratory sparkles.
   final bool subdued;
@@ -97,7 +102,7 @@ class ColorSortBin {
   /// Color this bin accepts.
   final SortColor color;
 
-  /// Center coordinate in virtual Activity space.
+  /// Center coordinate in virtual space.
   final Offset position;
 
   /// Number of pieces already settled into this bin.
@@ -141,7 +146,7 @@ class ColorSortPiece {
   /// Home center coordinate in the lower 3×3 tray.
   final Offset trayPosition;
 
-  /// Current rendered center coordinate in virtual Activity space.
+  /// Current rendered center coordinate in virtual space.
   final Offset position;
 
   /// Whether this piece has already settled into its matching-color bin.
@@ -352,7 +357,7 @@ class ColorSortController extends ChangeNotifier {
   }
 
   /// Handles a raw pointer down for [pointerId] at [position] in virtual
-  /// Activity space.
+  /// space.
   void handlePointerDown(int pointerId, Offset position) {
     if (_isSleeping) {
       _interactDuringSleep(position);
@@ -361,7 +366,7 @@ class ColorSortController extends ChangeNotifier {
     if (_isCelebrating) return;
     if (_activeDragPointerId != null) return;
 
-    final hitIndex = _findClosestUnsortedPieceIndex(position);
+    final hitIndex = _findClosestPieceIndex(position, sorted: false);
     if (hitIndex != null) {
       final piece = _pieces[hitIndex];
       _activeDragPointerId = pointerId;
@@ -390,19 +395,29 @@ class ColorSortController extends ChangeNotifier {
       return;
     }
 
-    final sortedIndex = _findClosestSortedPieceIndex(position);
+    // For a partially filled bin, only treat the tap as a sorted-piece bounce
+    // when it lands closer to that settled piece than to the bin center;
+    // tapping the bin center or open interior hints an unsorted piece.
+    final sortedIndex = _findClosestPieceIndex(position, sorted: true);
     if (sortedIndex != null) {
       final piece = _pieces[sortedIndex];
-      _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
-      _effectsController.add(
-        ColorSortEffectEvent(
-          type: ColorSortEffectType.pieceHintBounce,
-          position: piece.position,
-          color: piece.color,
-        ),
-      );
-      notifyListeners();
-      return;
+      final sortedDistance = (piece.position - position).distance;
+      final binDistance = binIndex == null
+          ? double.infinity
+          : (_bins[binIndex].position - position).distance;
+      if (sortedDistance < binDistance) {
+        _audio.play(SoundCue.shapeHintPop, intensity: SoundIntensity.standard);
+        _effectsController.add(
+          ColorSortEffectEvent(
+            type: ColorSortEffectType.pieceHintBounce,
+            position: piece.position,
+            color: piece.color,
+            pieceId: piece.id,
+          ),
+        );
+        notifyListeners();
+        return;
+      }
     }
 
     if (binIndex == null) return;
@@ -422,13 +437,14 @@ class ColorSortController extends ChangeNotifier {
         position: bin.position,
         targetPosition: matchingPiece.trayPosition,
         color: bin.color,
+        pieceId: matchingPiece.id,
       ),
     );
     notifyListeners();
   }
 
   /// Handles raw pointer movement for [pointerId] at [position] in virtual
-  /// Activity space.
+  /// space.
   void handlePointerMove(int pointerId, Offset position) {
     if (_activeDragPointerId != pointerId || _activeDragPieceId == null) {
       return;
@@ -468,11 +484,7 @@ class ColorSortController extends ChangeNotifier {
 
     if (!_hasDraggedBeyondThreshold) {
       final bin = binForColor(piece.color);
-      _pieces[pieceIndex] = piece.copyWith(
-        position: piece.trayPosition,
-        isDragged: false,
-      );
-      _clearActiveDrag();
+      _resetActivePieceToTray(pieceIndex);
       if (_parentSettings.windDownActive) {
         _enterSleepMode();
         notifyListeners();
@@ -488,6 +500,7 @@ class ColorSortController extends ChangeNotifier {
           position: piece.trayPosition,
           targetPosition: bin.position,
           color: piece.color,
+          pieceId: piece.id,
         ),
       );
       notifyListeners();
@@ -498,11 +511,7 @@ class ColorSortController extends ChangeNotifier {
       return;
     }
 
-    _pieces[pieceIndex] = piece.copyWith(
-      position: piece.trayPosition,
-      isDragged: false,
-    );
-    _clearActiveDrag();
+    _resetActivePieceToTray(pieceIndex);
     _audio.play(SoundCue.shapeBounceBack, intensity: SoundIntensity.standard);
     _effectsController.add(
       ColorSortEffectEvent(
@@ -510,6 +519,7 @@ class ColorSortController extends ChangeNotifier {
         position: releasePosition,
         targetPosition: piece.trayPosition,
         color: piece.color,
+        pieceId: piece.id,
       ),
     );
     if (_parentSettings.windDownActive) {
@@ -523,12 +533,7 @@ class ColorSortController extends ChangeNotifier {
     if (_activeDragPointerId != pointerId || _activeDragPieceId == null) {
       return;
     }
-    final pieceIndex = _indexOfPiece(_activeDragPieceId!);
-    _pieces[pieceIndex] = _pieces[pieceIndex].copyWith(
-      position: _pieces[pieceIndex].trayPosition,
-      isDragged: false,
-    );
-    _clearActiveDrag();
+    _resetActivePieceToTray(_indexOfPiece(_activeDragPieceId!));
     if (_parentSettings.windDownActive) {
       _enterSleepMode();
     }
@@ -582,12 +587,12 @@ class ColorSortController extends ChangeNotifier {
     );
   }
 
-  int? _findClosestUnsortedPieceIndex(Offset position) {
+  int? _findClosestPieceIndex(Offset position, {required bool sorted}) {
     int? bestIndex;
     var bestDistance = grabHitRadius;
     for (var i = 0; i < _pieces.length; i++) {
       final piece = _pieces[i];
-      if (piece.isSorted) continue;
+      if (piece.isSorted != sorted) continue;
       final distance = (piece.position - position).distance;
       if (distance <= bestDistance) {
         bestDistance = distance;
@@ -597,19 +602,13 @@ class ColorSortController extends ChangeNotifier {
     return bestIndex;
   }
 
-  int? _findClosestSortedPieceIndex(Offset position) {
-    int? bestIndex;
-    var bestDistance = grabHitRadius;
-    for (var i = 0; i < _pieces.length; i++) {
-      final piece = _pieces[i];
-      if (!piece.isSorted) continue;
-      final distance = (piece.position - position).distance;
-      if (distance <= bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
-      }
-    }
-    return bestIndex;
+  void _resetActivePieceToTray(int pieceIndex) {
+    final piece = _pieces[pieceIndex];
+    _pieces[pieceIndex] = piece.copyWith(
+      position: piece.trayPosition,
+      isDragged: false,
+    );
+    _clearActiveDrag();
   }
 
   int? _findClosestBinIndex(Offset position) {
@@ -683,6 +682,7 @@ class ColorSortController extends ChangeNotifier {
         type: ColorSortEffectType.pieceSorted,
         position: settlePosition,
         color: piece.color,
+        pieceId: piece.id,
         subdued: isQuietMode,
       ),
     );
@@ -788,15 +788,23 @@ class ColorSortController extends ChangeNotifier {
     }
     dealt.shuffle(_random);
 
-    // Keep tray order shuffled, but swap pieces until no piece starts in
-    // the tray column directly beneath its own bin.
-    for (var attempt = 0; attempt < 50; attempt++) {
-      final violationIndex = _firstPieceUnderOwnBin(dealt);
-      if (violationIndex == null) break;
-      final swapWith = _random.nextInt(dealt.length);
-      if (swapWith == violationIndex) continue;
-      final piece = dealt[violationIndex];
-      dealt[violationIndex] = dealt[swapWith];
+    // Keep tray order shuffled, but deterministically swap any piece sitting
+    // in the tray column directly beneath its own bin with a piece of another
+    // color in a different column. Because bin colors are distinct and only 2
+    // other pieces share the violating piece's color, a valid swap partner
+    // always exists and strictly reduces the violation count.
+    for (var i = 0; i < dealt.length; i++) {
+      final bin = binForColor(dealt[i].color);
+      if (defaultTrayCenters[i].dx != bin.position.dx) continue;
+      final candidates = [
+        for (var j = 0; j < dealt.length; j++)
+          if (defaultTrayCenters[j].dx != defaultTrayCenters[i].dx &&
+              dealt[j].color != dealt[i].color)
+            j,
+      ];
+      final swapWith = candidates[_random.nextInt(candidates.length)];
+      final piece = dealt[i];
+      dealt[i] = dealt[swapWith];
       dealt[swapWith] = piece;
     }
 
@@ -809,16 +817,6 @@ class ColorSortController extends ChangeNotifier {
             position: defaultTrayCenters[i],
           ),
       ]);
-  }
-
-  /// Returns the index of the first piece whose tray column sits directly
-  /// beneath its own bin, or `null` when no piece does.
-  int? _firstPieceUnderOwnBin(List<ColorSortPiece> pieces) {
-    for (var i = 0; i < pieces.length; i++) {
-      final bin = binForColor(pieces[i].color);
-      if (defaultTrayCenters[i].dx == bin.position.dx) return i;
-    }
-    return null;
   }
 
   void _handleParentSettingsChanged() {

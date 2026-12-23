@@ -124,14 +124,14 @@ class ColorSortGame extends FlameGame {
       stage.SleepAtmosphereComponent(
         viewportSize: controller.viewportSize,
         nightness: () => _fade.nightness,
-      ),
+      )..priority = 24,
     );
     world.add(
       stage.NightSkyComponent(
         viewportSize: controller.viewportSize,
         opacity: () => _fade.nightness,
         veilColor: nightSkyColor.withValues(alpha: 0.28),
-      ),
+      )..priority = 25,
     );
     _effectsSubscription = controller.effects.listen(_handleEffect);
   }
@@ -184,20 +184,12 @@ class ColorSortGame extends FlameGame {
   /// Whether the painted playmat sprite has loaded.
   bool get hasPlaymatSpriteLoaded => _playmat?.hasSprite ?? false;
 
-  ColorSortPieceComponent? _pieceComponentNear(
-    Offset position, {
-    double radius = 90,
-  }) {
-    ColorSortPieceComponent? best;
-    var bestDistance = radius;
+  ColorSortPieceComponent? _pieceComponentById(int? id) {
+    if (id == null) return null;
     for (final component in _pieceComponents) {
-      final distance = (component.position.toOffset() - position).distance;
-      if (distance <= bestDistance) {
-        bestDistance = distance;
-        best = component;
-      }
+      if (component.currentPiece.id == id) return component;
     }
-    return best;
+    return null;
   }
 
   ColorSortBinComponent? _binComponentFor(SortColor color) {
@@ -207,18 +199,28 @@ class ColorSortGame extends FlameGame {
     return null;
   }
 
+  void _playHintBounceForPiece(int? pieceId, Offset particleOrigin) {
+    final pieceComponent = _pieceComponentById(pieceId);
+    if (pieceComponent != null) {
+      stage.playBounceEffect(
+        pieceComponent,
+        targetScale: Vector2(1.16, 0.88),
+      );
+    }
+    world.add(
+      stage.createRisingParticles(
+        origin: particleOrigin,
+        color: const Color(0xFFFFE082),
+        count: 5,
+        lifespan: 0.65,
+      )..priority = 30,
+    );
+  }
+
   void _handleEffect(ColorSortEffectEvent event) {
     switch (event.type) {
       case ColorSortEffectType.pieceSorted:
-        final pieceComponent = event.color == null
-            ? null
-            : _pieceComponents
-                  .where(
-                    (component) =>
-                        component.currentPiece.color == event.color &&
-                        component.currentPiece.isSorted,
-                  )
-                  .firstOrNull;
+        final pieceComponent = _pieceComponentById(event.pieceId);
         pieceComponent?.cancelBounceBack();
         if (pieceComponent != null) {
           stage.playBounceEffect(
@@ -234,14 +236,14 @@ class ColorSortGame extends FlameGame {
           )..priority = 30,
         );
       case ColorSortEffectType.pieceHintBounce:
-        final pieceComponent = _pieceComponentNear(event.position);
+        final target = event.targetPosition;
+        final pieceComponent = _pieceComponentById(event.pieceId);
         if (pieceComponent != null) {
           stage.playBounceEffect(
             pieceComponent,
             targetScale: Vector2(1.16, 0.88),
           );
         }
-        final target = event.targetPosition;
         if (target != null) {
           world.add(
             stage.createRisingParticles(
@@ -255,21 +257,7 @@ class ColorSortGame extends FlameGame {
       case ColorSortEffectType.binHintPulse:
         final target = event.targetPosition;
         if (target != null) {
-          final pieceComponent = _pieceComponentNear(target);
-          if (pieceComponent != null) {
-            stage.playBounceEffect(
-              pieceComponent,
-              targetScale: Vector2(1.16, 0.88),
-            );
-          }
-          world.add(
-            stage.createRisingParticles(
-              origin: target,
-              color: const Color(0xFFFFE082),
-              count: 5,
-              lifespan: 0.65,
-            )..priority = 30,
-          );
+          _playHintBounceForPiece(event.pieceId, target);
         } else if (event.color != null) {
           final binComponent = _binComponentFor(event.color!);
           if (binComponent != null) {
@@ -280,10 +268,7 @@ class ColorSortGame extends FlameGame {
           }
         }
       case ColorSortEffectType.pieceBounceBack:
-        final target = event.targetPosition;
-        final pieceComponent = target == null
-            ? null
-            : _pieceComponentNear(target);
+        final pieceComponent = _pieceComponentById(event.pieceId);
         pieceComponent?.startBounceBack(from: event.position);
         world.add(
           stage.createBurstParticles(
@@ -733,7 +718,7 @@ class ColorSortPieceComponent extends PositionComponent {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 14,
       );
-      canvas.translate(21, 27);
+      canvas.translate(14, 18);
       canvas.drawPath(
         path,
         Paint()
@@ -905,7 +890,10 @@ class ColorSortCelebrationOverlayComponent extends Component {
     double bloom,
     double alphaScale,
   ) {
-    final center = Offset(viewportSize.width / 2, viewportSize.height / 2);
+    final center = Offset(
+      viewportSize.width / 2,
+      ColorSortController.defaultBinCenters.first.dy,
+    );
     canvas.drawCircle(
       center,
       420.0 * (0.65 + 0.35 * bloom),
@@ -956,23 +944,28 @@ class ColorSortCelebrationOverlayComponent extends Component {
     );
     for (final star in _heroStars) {
       final localT = ((progress - star.delay) / 0.32).clamp(0.0, 1.0);
+      if (localT <= 0.0) continue;
       final eased = (1 - math.pow(1 - localT, 3)).toDouble();
-      var position = Offset.lerp(origin, star.target, eased)!;
-      if (localT < 0.75) {
-        final overshoot = 1 + math.sin(localT / 0.75 * math.pi) * 0.16;
-        position = origin + (position - origin) * overshoot;
-      }
+      final position = Offset.lerp(origin, star.target, eased)!;
+      final overshoot = localT < 0.75
+          ? 1.0 + math.sin(localT / 0.75 * math.pi) * 0.16
+          : 1.0;
+      final starScale = (eased * overshoot * (0.85 + 0.15 * fadeOut)).clamp(
+        0.0,
+        1.25,
+      );
       final alpha = (eased * fadeOut * (controller.isQuietMode ? 0.55 : 1.0))
           .clamp(0.0, 1.0)
           .toDouble();
-      canvas.drawCircle(
-        position,
-        star.outerRadius * 1.15,
-        Paint()..color = _cream.withValues(alpha: 0.32 * alpha),
-      );
       canvas.save();
       canvas.translate(position.dx, position.dy);
       canvas.rotate(progress * star.spinRate);
+      canvas.scale(starScale, starScale);
+      canvas.drawCircle(
+        Offset.zero,
+        star.outerRadius * 1.15,
+        Paint()..color = _cream.withValues(alpha: 0.32 * alpha),
+      );
       final starPath = stage.buildStarPath(
         Offset.zero,
         outerRadius: star.outerRadius,

@@ -232,10 +232,22 @@ void main() {
       equals([ColorSortEffectType.pieceSorted]),
     );
     expect(effects.single.color, equals(piece.color));
+    expect(effects.single.pieceId, equals(piece.id));
 
     // Releasing pointer 1 after the snap is a safe no-op.
     controller.handlePointerUp(1, nearBin);
     expect(subject.audio.played, hasLength(2));
+
+    // Sorting a second piece of the same color reports its own pieceId so
+    // the canvas bounces the newly settled piece, not the first one.
+    final secondPiece = controller.pieces.firstWhere(
+      (p) => p.color == piece.color && !p.isSorted,
+    );
+    effects.clear();
+    sortPiece(controller, secondPiece, pointerId: 3);
+    expect(effects.single.type, equals(ColorSortEffectType.pieceSorted));
+    expect(effects.single.pieceId, equals(secondPiece.id));
+    expect(effects.single.pieceId, isNot(equals(piece.id)));
   });
 
   test('tapping a loose piece hints its matching bin and tapping an unfilled bin hints a matching piece', () {
@@ -371,12 +383,32 @@ void main() {
 
       final firstPiece = controller.pieces.first;
       sortPiece(controller, firstPiece);
+      final bin = controller.binForColor(firstPiece.color);
 
+      // Tapping the center of a partially filled bin hints an unsorted piece
+      // of that color instead of being swallowed by the settled piece.
+      subject.audio.played.clear();
+      effects.clear();
+      controller.handlePointerDown(2, bin.position);
+      controller.handlePointerUp(2, bin.position);
+      expect(controller.hintedPieceId, isNotNull);
+      expect(
+        controller.pieceForId(controller.hintedPieceId!).color,
+        equals(firstPiece.color),
+      );
+      expect(controller.pieceForId(controller.hintedPieceId!).isSorted, isFalse);
+      expect(
+        effects.map((e) => e.type),
+        equals([ColorSortEffectType.binHintPulse]),
+      );
+      expect(effects.single.pieceId, equals(controller.hintedPieceId));
+
+      // Tapping directly on the settled piece still bounces it gently.
       subject.audio.played.clear();
       effects.clear();
       final sorted = controller.pieceForId(firstPiece.id);
-      controller.handlePointerDown(2, sorted.position);
-      controller.handlePointerUp(2, sorted.position);
+      controller.handlePointerDown(3, sorted.position);
+      controller.handlePointerUp(3, sorted.position);
 
       expect(controller.pieceForId(firstPiece.id).isSorted, isTrue);
       expect(
@@ -388,13 +420,28 @@ void main() {
         effects.map((e) => e.type),
         equals([ColorSortEffectType.pieceHintBounce]),
       );
+      expect(effects.single.pieceId, equals(firstPiece.id));
+
+      // Fill the bin to 2 of 3, then tapping its center still hints the 3rd.
+      final secondPiece = controller.pieces.firstWhere(
+        (p) => p.color == firstPiece.color && !p.isSorted,
+      );
+      final thirdPiece = controller.pieces.firstWhere(
+        (p) => p.color == firstPiece.color && !p.isSorted && p.id != secondPiece.id,
+      );
+      sortPiece(controller, secondPiece, pointerId: 10);
+      subject.audio.played.clear();
+      effects.clear();
+      controller.handlePointerDown(11, bin.position);
+      controller.handlePointerUp(11, bin.position);
+      expect(controller.hintedPieceId, equals(thirdPiece.id));
+      expect(
+        effects.map((e) => e.type),
+        equals([ColorSortEffectType.binHintPulse]),
+      );
 
       // Fill the bin, then tapping the full bin bounces with no hint state.
-      for (final piece in controller.pieces.where(
-        (p) => p.color == firstPiece.color && !p.isSorted,
-      )) {
-        sortPiece(controller, piece, pointerId: 10 + piece.id);
-      }
+      sortPiece(controller, thirdPiece, pointerId: 12);
       final fullBin = controller.binForColor(firstPiece.color);
       expect(fullBin.isFull, isTrue);
 

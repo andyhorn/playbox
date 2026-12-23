@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/color_sort_controller.dart';
 import 'package:playbox/flame/color_sort_game.dart';
+import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
@@ -111,6 +112,14 @@ void main() {
       expect(celebrationOverlays, hasLength(1));
       expect(celebrationOverlays.single.isCelebrationVisible, isFalse);
       expect(celebrationOverlays.single.priority, equals(22));
+      final sleepAtmosphere = game.world.children
+          .whereType<SleepAtmosphereComponent>()
+          .single;
+      final nightSky = game.world.children
+          .whereType<NightSkyComponent>()
+          .single;
+      expect(sleepAtmosphere.priority, equals(24));
+      expect(nightSky.priority, equals(25));
       expect(game.controller.pieces, hasLength(9));
       expect(game.controller.bins, hasLength(3));
       expect(audio.played.first.cue, equals(SoundCue.colorSortEntry));
