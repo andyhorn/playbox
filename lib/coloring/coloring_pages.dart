@@ -14,7 +14,7 @@ enum ColoringPageId {
   /// Sailboat bobbing on ocean waves.
   sailboat,
 
-  /// Chunky space rocket blasting past a planet.
+  /// Chunky space rocket blasting past a bright star.
   rocket,
 
   /// Happy long-neck dinosaur on a hill.

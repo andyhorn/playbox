@@ -5,7 +5,6 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
-import 'package:playbox/ui/coloring_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
@@ -145,13 +144,6 @@ class WorldStageRouter extends StatelessWidget {
       ),
       WorldId.shapeSorter => ShapeSorterStage(
         key: const ValueKey(WorldId.shapeSorter),
-        world: world,
-        clock: clock,
-        parentSettings: parentSettings,
-        audio: audio,
-      ),
-      WorldId.coloring => ColoringStage(
-        key: const ValueKey(WorldId.coloring),
         world: world,
         clock: clock,
         parentSettings: parentSettings,

@@ -52,7 +52,6 @@ void main() {
       'assets/images/home_dig_site.png',
       'assets/images/home_airplane_sky.png',
       'assets/images/home_shape_sorter.png',
-      'assets/images/home_coloring.png',
       'assets/images/home_move_and_go.png',
       'assets/images/fire_truck.png',
       'assets/images/popup_flames.png',
@@ -225,7 +224,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(WorldRegistry.allWorlds, hasLength(6));
+    expect(WorldRegistry.allWorlds, hasLength(5));
     final homeToyAssets = WorldId.values.map(WorldAssets.homeCardImageAsset).toSet();
     final renderedAssetNames = [
       for (final image in tester.widgetList<Image>(find.byType(Image)))
@@ -233,7 +232,7 @@ void main() {
             when homeToyAssets.contains(assetName))
           assetName,
     ];
-    expect(renderedAssetNames, hasLength(6));
+    expect(renderedAssetNames, hasLength(5));
     expect(
       renderedAssetNames,
       unorderedEquals(const [
@@ -241,7 +240,6 @@ void main() {
         'assets/images/home_dig_site.png',
         'assets/images/home_airplane_sky.png',
         'assets/images/home_shape_sorter.png',
-        'assets/images/home_coloring.png',
         'assets/images/home_move_and_go.png',
       ]),
     );

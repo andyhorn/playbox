@@ -119,6 +119,12 @@ class _HomeHubViewState extends State<HomeHubView>
 
   Widget _buildActivityCardArt(ActivityDefinition activity, double scale) {
     return switch (activity.id) {
+      ActivityId.coloring => Image.asset(
+        ActivityAssets.homeColoringAsset,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+      ),
       ActivityId.letterFind => CustomPaint(
         key: const ValueKey('miniChoiceTiles-letterFind'),
         painter: _MiniChoiceTilesPainter(
@@ -259,11 +265,11 @@ const List<WorldId> _worldOrder = [
   WorldId.digSite,
   WorldId.airplaneSky,
   WorldId.shapeSorter,
-  WorldId.coloring,
   WorldId.moveAndGo,
 ];
 
 const List<ActivityId> _activityOrder = [
+  ActivityId.coloring,
   ActivityId.letterFind,
   ActivityId.numberFind,
   ActivityId.countPlay,

@@ -13,6 +13,7 @@ import 'package:playbox/flame/playbox_activity_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/voice_port.dart';
+import 'package:playbox/ui/coloring_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/speaker_button.dart';
 
@@ -79,7 +80,7 @@ class ActivityStageView extends StatefulWidget {
 }
 
 class _ActivityStageViewState extends State<ActivityStageView> {
-  late PlayboxActivityGame _game;
+  PlayboxActivityGame? _game;
   FindActivityController? _findController;
   CountPlayController? _countPlayController;
   bool _internalSpeaking = false;
@@ -96,12 +97,13 @@ class _ActivityStageViewState extends State<ActivityStageView> {
     widget.activitySettings?.addListener(_onActivitySettingsChanged);
   }
 
-  PlayboxActivityGame _createOrAttachGame() {
+  PlayboxActivityGame? _createOrAttachGame() {
     _disposeOwnedControllers();
     if (widget.game != null) {
       return widget.game!;
     }
     return switch (widget.activity.id) {
+      ActivityId.coloring => null,
       ActivityId.letterFind => _createFindGame(FindActivityMode.letters),
       ActivityId.numberFind => _createFindGame(FindActivityMode.numbers),
       ActivityId.countPlay => _createCountPlayGame(),
@@ -257,13 +259,15 @@ class _ActivityStageViewState extends State<ActivityStageView> {
   }
 
   VoiceCue _defaultSmokeCue() => switch (widget.activity.id) {
+        ActivityId.coloring => const LetterNamePromptCue('A'),
         ActivityId.letterFind => const LetterNamePromptCue('A'),
         ActivityId.numberFind => const NumberFindPromptCue(4),
         ActivityId.countPlay => const CountPlayPromptCue(4),
       };
 
   void _handleReplayPrompt() {
-    if (_game.isSleeping) return;
+    final game = _game;
+    if (game == null || game.isSleeping) return;
     if (widget.onReplayPrompt != null) {
       widget.onReplayPrompt!();
       return;
@@ -303,7 +307,36 @@ class _ActivityStageViewState extends State<ActivityStageView> {
 
   @override
   Widget build(BuildContext context) {
-    final isSleeping = _game.isSleeping;
+    if (widget.activity.id == ActivityId.coloring && widget.game == null) {
+      return Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: ColoringStage(
+                key: const ValueKey(ActivityId.coloring),
+                activity: widget.activity,
+                clock: widget.clock,
+                parentSettings: widget.parentSettings,
+                audio: widget.audio,
+              ),
+            ),
+            Positioned(
+              top: 16,
+              left: 16,
+              child: SafeArea(
+                child: HomeButton(
+                  clock: widget.clock,
+                  onReturnHome: _handleReturnHome,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final game = _game!;
+    final isSleeping = game.isSleeping;
     final speaking = !isSleeping &&
         (widget.isSpeaking ??
             _findController?.isSpeaking ??
@@ -316,21 +349,21 @@ class _ActivityStageViewState extends State<ActivityStageView> {
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (event) => _game.handleStagePointerDown(
+              onPointerDown: (event) => game.handleStagePointerDown(
                 event.pointer,
                 event.localPosition,
               ),
-              onPointerMove: (event) => _game.handleStagePointerMove(
+              onPointerMove: (event) => game.handleStagePointerMove(
                 event.pointer,
                 event.localPosition,
               ),
-              onPointerUp: (event) => _game.handleStagePointerUp(
+              onPointerUp: (event) => game.handleStagePointerUp(
                 event.pointer,
                 event.localPosition,
               ),
               onPointerCancel: (event) =>
-                  _game.handleStagePointerCancel(event.pointer),
-              child: GameWidget<PlayboxActivityGame>(game: _game),
+                  game.handleStagePointerCancel(event.pointer),
+              child: GameWidget<PlayboxActivityGame>(game: game),
             ),
           ),
           Positioned(

@@ -4,44 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/coloring/coloring_pages.dart';
 import 'package:playbox/flame/coloring_game.dart';
 import 'package:playbox/ports/audio_port.dart';
-import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/coloring_stage.dart';
 import 'package:playbox/ui/playbox_app.dart';
 
+import '../helpers/fake_audio_port.dart';
+import '../helpers/fake_clock.dart';
 import '../helpers/home_button.dart';
 import '../helpers/storybook_fade.dart';
 
-class _FakeClock implements Clock {
-  _FakeClock(this._now);
-
-  DateTime _now;
-
-  void advance(Duration delta) {
-    _now = _now.add(delta);
-  }
-
-  @override
-  DateTime now() => _now;
-}
-
-class _FakeAudioPort implements AudioPort {
-  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
-      [];
-
-  @override
-  void play(
-    SoundCue cue, {
-    SoundIntensity intensity = SoundIntensity.standard,
-    double volume = 1.0,
-  }) {
-    played.add((cue: cue, intensity: intensity, volume: volume));
-  }
-}
-
 Future<void> _holdAndAdvance(
   WidgetTester tester,
-  _FakeClock clock,
+  FakeClock clock,
   Finder target,
   Duration duration,
 ) async {
@@ -60,8 +34,8 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final audio = _FakeAudioPort();
-      final clock = _FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
       final store = InMemorySettingsStore();
 
       await tester.pumpWidget(

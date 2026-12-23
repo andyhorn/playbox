@@ -2,32 +2,31 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:playbox/activities/activity_definition.dart';
 import 'package:playbox/coloring/coloring_pages.dart';
 import 'package:playbox/controllers/coloring_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
-import 'package:playbox/controllers/tap_confirm_controller.dart';
 import 'package:playbox/flame/coloring_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
-import 'package:playbox/worlds/world_definition.dart';
+import 'package:playbox/ui/two_tap_confirm_button.dart';
 
 /// Hosts the Coloring Flame canvas alongside icon-only page arrows,
 /// a toddler-safe two-tap Clear Page button, and a tactile bottom crayon tray.
 class ColoringStage extends StatefulWidget {
-  /// Creates a Coloring stage backed by [world] and shared shell ports.
+  /// Creates a Coloring stage backed by [activity] and shared shell ports.
   const ColoringStage({
     super.key,
-    required this.world,
+    required this.activity,
     required this.clock,
     required this.parentSettings,
     required this.audio,
   });
 
   /// Coloring destination metadata supplying palette and virtual size.
-  final WorldDefinition world;
+  final ActivityDefinition activity;
 
   /// Clock used for stroke cue cooldown, celebration window, and Clear confirm ring.
   final Clock clock;
@@ -55,7 +54,7 @@ class _ColoringStageState extends State<ColoringStage> {
   @override
   void didUpdateWidget(covariant ColoringStage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.world.id != widget.world.id ||
+    if (oldWidget.activity.id != widget.activity.id ||
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio) {
@@ -72,7 +71,7 @@ class _ColoringStageState extends State<ColoringStage> {
     );
     _game = ColoringGame(
       controller: _controller,
-      skyColor: widget.world.skyColor,
+      skyColor: widget.activity.backdropColor,
     );
   }
 
@@ -213,7 +212,7 @@ class _ClearPagePosition extends StatelessWidget {
 }
 
 /// Toddler-safe two-tap Clear Page button (tap once to arm, tap again to clear).
-class _ClearPageConfirmButton extends StatefulWidget {
+class _ClearPageConfirmButton extends StatelessWidget {
   const _ClearPageConfirmButton({
     required this.clock,
     required this.compact,
@@ -227,180 +226,82 @@ class _ClearPageConfirmButton extends StatefulWidget {
   final VoidCallback onConfirmed;
 
   @override
-  State<_ClearPageConfirmButton> createState() =>
-      _ClearPageConfirmButtonState();
-}
-
-class _ClearPageConfirmButtonState extends State<_ClearPageConfirmButton>
-    with SingleTickerProviderStateMixin {
-  late TapConfirmController _confirm;
-  late final Ticker _ticker;
-  int? _activePointer;
-  bool _pressed = false;
-  bool _disposed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker((_) => _confirm.advance());
-    _initConfirm();
-  }
-
-  void _initConfirm() {
-    _confirm = TapConfirmController(
-      clock: widget.clock,
-      armDuration: const Duration(seconds: 3),
-      onConfirmed: () {
-        _activePointer = null;
-        if (_pressed && mounted) {
-          setState(() => _pressed = false);
-        }
-        widget.onConfirmed();
-      },
-    );
-    _confirm.addListener(_syncTicker);
-  }
-
-  void _syncTicker() {
-    if (_disposed) return;
-    if (_confirm.isArmed) {
-      if (!_ticker.isActive) _ticker.start();
-    } else if (_ticker.isActive) {
-      _ticker.stop();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _ClearPageConfirmButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.clock != widget.clock) {
-      if (_ticker.isActive) _ticker.stop();
-      _confirm.removeListener(_syncTicker);
-      _confirm.dispose();
-      _initConfirm();
-    } else if (oldWidget.enabled && !widget.enabled && _confirm.isArmed) {
-      _confirm.reset();
-    }
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    _confirm.removeListener(_syncTicker);
-    _ticker.dispose();
-    _confirm.dispose();
-    super.dispose();
-  }
-
-  void _handlePointerDown(PointerDownEvent event) {
-    if (!widget.enabled || _activePointer != null) return;
-    _activePointer = event.pointer;
-    setState(() => _pressed = true);
-  }
-
-  void _handlePointerUp(PointerUpEvent event) {
-    if (event.pointer != _activePointer) return;
-    _activePointer = null;
-    if (_pressed) setState(() => _pressed = false);
-    if (widget.enabled) {
-      _confirm.tap();
-    }
-  }
-
-  void _handlePointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _activePointer) return;
-    _activePointer = null;
-    if (_pressed) setState(() => _pressed = false);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final faceSize = widget.compact ? 44.0 : 76.0;
-    final iconSize = widget.compact ? 24.0 : 40.0;
+    final faceSize = compact ? 44.0 : 76.0;
+    final iconSize = compact ? 24.0 : 40.0;
     const ringGap = 4.0;
     const ringStroke = 7.0;
     final outerSize = faceSize + 2 * (ringGap + ringStroke);
 
-    return ListenableBuilder(
-      listenable: _confirm,
-      builder: (context, _) {
-        final armed = _confirm.isArmed;
-        final faceColor = !widget.enabled
+    return TwoTapConfirmButton(
+      clock: clock,
+      enabled: enabled,
+      onConfirmed: onConfirmed,
+      hitSize: outerSize,
+      semanticsLabel: 'Clear Page',
+      armedHint: 'Tap again to clear this picture',
+      idleHint: 'Tap twice to clear this picture',
+      builder: (context, state) {
+        final armed = state.isArmed;
+        final pressed = state.isPressed;
+        final faceColor = !state.enabled
             ? StorybookPalette.paperCream.withValues(alpha: 0.55)
-            : switch ((armed, _pressed)) {
+            : switch ((armed, pressed)) {
                 (true, true) => StorybookPalette.terracottaRed,
                 (true, false) => StorybookPalette.marigoldOchre,
                 (false, true) => StorybookPalette.birchWood,
                 (false, false) =>
                   StorybookPalette.paperCream.withValues(alpha: 0.92),
               };
-        final iconColor = !widget.enabled
+        final iconColor = !state.enabled
             ? StorybookPalette.deepWalnut.withValues(alpha: 0.35)
-            : armed && _pressed
+            : armed && pressed
                 ? StorybookPalette.paperCream
                 : StorybookPalette.deepWalnut;
 
-        return Semantics(
-          button: true,
-          enabled: widget.enabled,
-          label: 'Clear Page',
-          hint: armed
-              ? 'Tap again to clear this picture'
-              : 'Tap twice to clear this picture',
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: _handlePointerDown,
-            onPointerUp: _handlePointerUp,
-            onPointerCancel: _handlePointerCancel,
-            child: SizedBox(
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: faceColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: StorybookPalette.deepWalnut.withValues(
+                    alpha: state.enabled ? 1.0 : 0.4,
+                  ),
+                  width: 2.5,
+                ),
+                boxShadow: state.enabled
+                    ? [
+                        BoxShadow(
+                          color: StorybookPalette.birchLedge,
+                          offset: Offset(0, pressed ? 1 : 3),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: SizedBox(width: faceSize, height: faceSize),
+            ),
+            SizedBox(
               width: outerSize,
               height: outerSize,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: faceColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: StorybookPalette.deepWalnut.withValues(
-                          alpha: widget.enabled ? 1.0 : 0.4,
-                        ),
-                        width: 2.5,
-                      ),
-                      boxShadow: widget.enabled
-                          ? [
-                              BoxShadow(
-                                color: StorybookPalette.birchLedge,
-                                offset: Offset(0, _pressed ? 1 : 3),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: SizedBox(width: faceSize, height: faceSize),
-                  ),
-                  SizedBox(
-                    width: outerSize,
-                    height: outerSize,
-                    child: CircularProgressIndicator(
-                      value: _confirm.remainingProgress,
-                      strokeWidth: ringStroke,
-                      strokeAlign: CircularProgressIndicator.strokeAlignInside,
-                      backgroundColor: Colors.transparent,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        StorybookPalette.terracottaRed,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.refresh_rounded,
-                    size: iconSize,
-                    color: iconColor,
-                  ),
-                ],
+              child: CircularProgressIndicator(
+                value: state.remainingProgress,
+                strokeWidth: ringStroke,
+                strokeAlign: CircularProgressIndicator.strokeAlignInside,
+                backgroundColor: Colors.transparent,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  StorybookPalette.terracottaRed,
+                ),
               ),
             ),
-          ),
+            Icon(
+              Icons.refresh_rounded,
+              size: iconSize,
+              color: iconColor,
+            ),
+          ],
         );
       },
     );

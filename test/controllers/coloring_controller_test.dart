@@ -5,45 +5,20 @@ import 'package:playbox/coloring/coloring_pages.dart';
 import 'package:playbox/controllers/coloring_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
-import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 
-class _FakeClock implements Clock {
-  _FakeClock(this._now);
-
-  DateTime _now;
-
-  void advance(Duration delta) {
-    _now = _now.add(delta);
-  }
-
-  @override
-  DateTime now() => _now;
-}
-
-class _FakeAudioPort implements AudioPort {
-  final List<({SoundCue cue, SoundIntensity intensity, double volume})> played =
-      [];
-
-  @override
-  void play(
-    SoundCue cue, {
-    SoundIntensity intensity = SoundIntensity.standard,
-    double volume = 1.0,
-  }) {
-    played.add((cue: cue, intensity: intensity, volume: volume));
-  }
-}
+import '../helpers/fake_audio_port.dart';
+import '../helpers/fake_clock.dart';
 
 void main() {
-  late _FakeClock clock;
-  late _FakeAudioPort audio;
+  late FakeClock clock;
+  late FakeAudioPort audio;
   late ParentSettingsController parentSettings;
   late ColoringController controller;
 
   setUp(() {
-    clock = _FakeClock(DateTime(2026, 12, 22, 10, 0));
-    audio = _FakeAudioPort();
+    clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+    audio = FakeAudioPort();
     parentSettings = ParentSettingsController(
       settings: InMemorySettingsStore(),
       clock: clock,
@@ -76,10 +51,16 @@ void main() {
       final ids = page.regions.map((r) => r.id).toSet();
       expect(ids.length, equals(page.regions.length), reason: page.id.name);
       for (final region in page.regions) {
+        final bounds = region.path.getBounds();
         expect(
-          region.path.getBounds().overlaps(ColoringPageCatalog.paperRect),
+          ColoringPageCatalog.paperRect.contains(bounds.topLeft),
           isTrue,
-          reason: '${page.id.name}.${region.id} must lie within paperRect',
+          reason: '${page.id.name}.${region.id} topLeft must lie within paperRect',
+        );
+        expect(
+          ColoringPageCatalog.paperRect.contains(bounds.bottomRight),
+          isTrue,
+          reason: '${page.id.name}.${region.id} bottomRight must lie within paperRect',
         );
       }
     }
@@ -300,5 +281,26 @@ void main() {
 
     parentSettings.wakeUp();
     expect(controller.isSleeping, isFalse);
+  });
+
+  test('Wind-Down enters sleep when clearing or flipping pages during an active stroke', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    parentSettings.triggerWindDownNow();
+    expect(controller.isWindDownPending, isTrue);
+
+    controller.nextPage();
+    expect(controller.isSleeping, isTrue);
+    expect(controller.isWindDownPending, isFalse);
+    expect(controller.hasActiveStroke, isFalse);
+
+    parentSettings.wakeUp();
+    controller.handlePointerDown(2, const Offset(683, 360));
+    parentSettings.triggerWindDownNow();
+    expect(controller.isWindDownPending, isTrue);
+
+    controller.clearCurrentPage();
+    expect(controller.isSleeping, isTrue);
+    expect(controller.isWindDownPending, isFalse);
+    expect(controller.hasActiveStroke, isFalse);
   });
 }

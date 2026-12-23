@@ -43,7 +43,6 @@ void main() {
         WorldId.digSite,
         WorldId.airplaneSky,
         WorldId.shapeSorter,
-        WorldId.coloring,
         WorldId.moveAndGo,
       ]),
     );
@@ -166,6 +165,7 @@ void main() {
     expect(
       controller.activities.map((a) => a.id),
       equals([
+        ActivityId.coloring,
         ActivityId.letterFind,
         ActivityId.numberFind,
         ActivityId.countPlay,

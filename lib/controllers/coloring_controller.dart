@@ -292,6 +292,9 @@ class ColoringController extends ChangeNotifier {
     _activePointers.clear();
     _celebrationEndsAt = null;
     _artworkFor(currentPage.id).clear();
+    if (_parentSettings.windDownActive) {
+      _enterSleepMode();
+    }
     _audio.play(SoundCue.coloringPageFlip, intensity: SoundIntensity.standard);
     _effectsController.add(
       ColoringEffectEvent(
@@ -357,15 +360,7 @@ class ColoringController extends ChangeNotifier {
   void handlePointerMove(int pointerId, Offset stagePosition) {
     final stroke = _activePointers[pointerId];
     if (stroke == null) return;
-
-    final previous = stroke.lastPoint;
-    if ((stagePosition - previous).distance < minPointSpacing) return;
-
-    stroke._addPoint(stagePosition);
-    final region = _regionById(currentPage, stroke.regionId);
-    if (region != null) {
-      _applyCoverageSegment(region, previous, stagePosition, stroke);
-    }
+    if (!_appendStrokePoint(stroke, stagePosition)) return;
     notifyListeners();
   }
 
@@ -374,17 +369,23 @@ class ColoringController extends ChangeNotifier {
     final stroke = _activePointers.remove(pointerId);
     if (stroke == null) return;
 
-    if (stagePosition != null &&
-        (stagePosition - stroke.lastPoint).distance >= minPointSpacing) {
-      final previous = stroke.lastPoint;
-      stroke._addPoint(stagePosition);
-      final region = _regionById(currentPage, stroke.regionId);
-      if (region != null) {
-        _applyCoverageSegment(region, previous, stagePosition, stroke);
-      }
+    if (stagePosition != null) {
+      _appendStrokePoint(stroke, stagePosition);
     }
 
     _finishPointerInteraction();
+  }
+
+  bool _appendStrokePoint(ColoringStroke stroke, Offset stagePosition) {
+    final previous = stroke.lastPoint;
+    if ((stagePosition - previous).distance < minPointSpacing) return false;
+
+    stroke._addPoint(stagePosition);
+    final region = _regionById(currentPage, stroke.regionId);
+    if (region != null) {
+      _applyCoverageSegment(region, previous, stagePosition, stroke);
+    }
+    return true;
   }
 
   /// Handles raw pointer cancel for [pointerId].
@@ -406,6 +407,9 @@ class ColoringController extends ChangeNotifier {
     _activePointers.clear();
     _celebrationEndsAt = null;
     _currentPageIndex = nextIndex;
+    if (_parentSettings.windDownActive) {
+      _enterSleepMode();
+    }
     _audio.play(SoundCue.coloringPageFlip, intensity: SoundIntensity.standard);
     _effectsController.add(
       ColoringEffectEvent(

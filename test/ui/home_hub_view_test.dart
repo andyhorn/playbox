@@ -13,12 +13,12 @@ const List<String> _topRowWorldLabels = [
   'Fire Station',
   'Dig Site',
   'Airplane Sky',
+  'Shape Sorter',
+  'Move & Go',
 ];
 
 const List<String> _bottomRowActivityLabels = [
-  'Shape Sorter',
   'Coloring',
-  'Move & Go',
   'Letter Find',
   'Number Find',
   'Count Play',
@@ -411,7 +411,7 @@ void main() {
               for (final world in WorldRegistry.allWorlds)
                 if (world.id != WorldId.moveAndGo) world,
             ],
-            activities: const [],
+            activities: [ActivityRegistry.byId(ActivityId.coloring)],
             onSelectWorld: (_) {},
             onSelectActivity: (_) {},
             reduceMotion: true,
