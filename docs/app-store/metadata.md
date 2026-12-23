@@ -65,9 +65,9 @@ toddler,preschool,kids,fire truck,dig site,airplane,coloring,shapes,offline,calm
 
 ### URLs
 
-- **Privacy Policy URL**: `https://<your-domain>/playbox/privacy` *(host [privacy-policy.html](privacy-policy.html) — required before App Store submission)*
-- **Support URL**: `https://<your-domain>/playbox/support` *(can point to the same static page or a GitHub Pages URL / contact page)*
-- **Marketing URL** *(optional)*: leave blank or link to `https://<your-domain>/playbox`
+- **Privacy Policy URL**: `https://andyhorn.github.io/playbox/` *(also served at `https://andyhorn.github.io/playbox/privacy-policy.html`, deployed from [privacy-policy.html](privacy-policy.html) via [.github/workflows/pages.yml](../../.github/workflows/pages.yml))*
+- **Support URL**: `https://andyhorn.github.io/playbox/#support`
+- **Marketing URL** *(optional)*: leave blank or link to `https://andyhorn.github.io/playbox/`
 
 ### Copyright
 

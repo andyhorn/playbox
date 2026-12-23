@@ -42,7 +42,7 @@ Even for TestFlight, filling these in now avoids blockers later:
 
 1. **App Privacy** (left sidebar → *App Privacy*):
    - Click **Get Started** → select **No, we do not collect data from this app** → **Save**.
-   - Add your hosted **Privacy Policy URL** (host [privacy-policy.html](privacy-policy.html) on your domain or GitHub Pages after replacing the placeholder support email).
+   - Add your hosted **Privacy Policy URL** (`https://andyhorn.github.io/playbox/` — see [Host the Privacy Policy on GitHub Pages](#host-the-privacy-policy-on-github-pages) below; remember to replace the placeholder support email before public launch).
    - Click **Publish**.
 2. **App Information** (left sidebar → *App Information*):
    - Set **Category** (`Games` or `Education`) and check **Made for Kids → Ages 5 & Under**.
@@ -101,6 +101,19 @@ Add these secrets under **GitHub Repo → Settings → Secrets and variables →
 - **Build Number (`CFBundleVersion`)**: Must strictly increase for every upload under the same marketing version.
   - Local script: defaults to `pubspec.yaml`'s `+<build>` suffix, or pass `--build-number N`.
   - GitHub Actions: defaults to `${{ github.run_number }}` (or an optional manual input), guaranteeing monotonic build numbers automatically.
+
+---
+
+### Host the Privacy Policy on GitHub Pages
+
+The workflow at [.github/workflows/pages.yml](../../.github/workflows/pages.yml) publishes **only** [privacy-policy.html](privacy-policy.html) (not the rest of `docs/`) to GitHub Pages whenever it or the workflow file changes on `main`, or when triggered manually.
+
+1. In GitHub: **Settings → Pages → Build and deployment → Source** → select **GitHub Actions**.
+   *(Note: on GitHub Free, GitHub Pages requires a public repository; GitHub Pro/Team/Enterprise supports private repos.)*
+2. Merge or push `.github/workflows/pages.yml` to `main` (or run **Actions → Deploy Privacy Policy (GitHub Pages) → Run workflow**).
+3. Verify both URLs load over HTTPS:
+   - Privacy Policy URL: `https://andyhorn.github.io/playbox/`
+   - Support URL: `https://andyhorn.github.io/playbox/#support`
 
 ---
 
