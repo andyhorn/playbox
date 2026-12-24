@@ -13,22 +13,30 @@ const List<String> _firstRowLabels = [
   'Fire Station',
   'Dig Site',
   'Airplane Sky',
-  'Shape Sorter',
+  'Ocean Reef',
 ];
 
 const List<String> _secondRowLabels = [
+  'Slime Lab',
+  'Train Yard',
+  'Bug Garden',
+  'Shape Sorter',
+];
+
+const List<String> _thirdRowLabels = [
   'Move & Go',
   'Color Sort',
   'Coloring',
   'Letter Find',
 ];
 
-const List<String> _thirdRowLabels = ['Number Find', 'Count Play'];
+const List<String> _fourthRowLabels = ['Number Find', 'Count Play'];
 
 const List<String> _allCardLabels = [
   ..._firstRowLabels,
   ..._secondRowLabels,
   ..._thirdRowLabels,
+  ..._fourthRowLabels,
 ];
 
 Finder _cardArtFinder(String keySuffix) =>
@@ -111,7 +119,7 @@ void main() {
   });
 
   testWidgets(
-    'wraps all 10 uniform cards into centered rows of up to 4 with zero scrolling and zero Text widgets',
+    'wraps all 14 uniform cards into centered rows of up to 4 with zero scrolling and zero Text widgets',
     (tester) async {
       await _pumpHub(
         tester,
@@ -125,11 +133,14 @@ void main() {
       final firstRow = _expectRow(tester, _firstRowLabels);
       final secondRow = _expectRow(tester, _secondRowLabels);
       final thirdRow = _expectRow(tester, _thirdRowLabels);
+      final fourthRow = _expectRow(tester, _fourthRowLabels);
       expect(secondRow.first.top, greaterThan(firstRow.first.bottom));
       expect(thirdRow.first.top, greaterThan(secondRow.first.bottom));
+      expect(fourthRow.first.top, greaterThan(thirdRow.first.bottom));
       _expectCenteredRow(firstRow);
       _expectCenteredRow(secondRow);
       _expectCenteredRow(thirdRow);
+      _expectCenteredRow(fourthRow);
       for (final world in WorldRegistry.allWorlds) {
         final box = tester.widget<DecoratedBox>(
           find.descendant(

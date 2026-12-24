@@ -19,13 +19,17 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/bug_garden_stage.dart';
 import 'package:playbox/ui/color_sort_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
+import 'package:playbox/ui/slime_lab_stage.dart';
+import 'package:playbox/ui/train_yard_stage.dart';
 import 'package:playbox/ui/world_stage_view.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
@@ -222,6 +226,10 @@ void main() {
           WorldId.fireStation,
           WorldId.digSite,
           WorldId.airplaneSky,
+          WorldId.oceanReef,
+          WorldId.slimeLab,
+          WorldId.trainYard,
+          WorldId.bugGarden,
           WorldId.shapeSorter,
           WorldId.moveAndGo,
           WorldId.colorSort,
@@ -337,6 +345,10 @@ void main() {
             );
           case WorldId.fireStation:
           case WorldId.digSite:
+          case WorldId.oceanReef:
+          case WorldId.slimeLab:
+          case WorldId.trainYard:
+          case WorldId.bugGarden:
             fail('Unexpected Phase 1 world in Phase 2 loop: $worldId');
         }
 
@@ -381,6 +393,10 @@ void main() {
         (WorldId.fireStation, FireAlarmStage),
         (WorldId.digSite, DigSiteStage),
         (WorldId.airplaneSky, AirplaneSkyStage),
+        (WorldId.oceanReef, OceanReefStage),
+        (WorldId.slimeLab, SlimeLabStage),
+        (WorldId.trainYard, TrainYardStage),
+        (WorldId.bugGarden, BugGardenStage),
       ];
 
       for (final (worldId, stageType) in sandboxStages) {

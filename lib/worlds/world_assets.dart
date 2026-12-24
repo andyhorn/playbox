@@ -200,6 +200,141 @@ abstract final class WorldAssets {
   /// Filename relative to [imagePrefix] for the Airplane Sky ribbon Hotspot.
   static const String skyRibbon = 'sky_ribbon.png';
 
+  /// Filename relative to [imagePrefix] for the Ocean Reef backdrop.
+  static const String oceanReefBackdrop = 'ocean_reef_backdrop.png';
+
+  /// Flutter asset path for the Ocean Reef backdrop.
+  static const String oceanReefBackdropAsset = '$imagePrefix$oceanReefBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Octopus sprite.
+  static const String oceanOctopus = 'ocean_octopus.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Pufferfish sprite.
+  static const String oceanPufferfish = 'ocean_pufferfish.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Crab sprite.
+  static const String oceanCrab = 'ocean_crab.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Sea Turtle sprite.
+  static const String oceanTurtle = 'ocean_turtle.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Baby Shark sprite.
+  static const String oceanShark = 'ocean_shark.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Clownfish sprite.
+  static const String oceanClownfish = 'ocean_clownfish.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Friendly Whale sprite.
+  static const String oceanWhale = 'ocean_whale.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Kelp hiding spot.
+  static const String oceanSpotKelp = 'ocean_spot_kelp.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Coral hiding spot.
+  static const String oceanSpotCoral = 'ocean_spot_coral.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Clamshell hiding spot.
+  static const String oceanSpotClam = 'ocean_spot_clam.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Treasure Chest hiding spot.
+  static const String oceanSpotChest = 'ocean_spot_chest.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Rock Cave hiding spot.
+  static const String oceanSpotRock = 'ocean_spot_rock.png';
+
+  /// Filename relative to [imagePrefix] for the Ocean Reef Sea Anemone hiding spot.
+  static const String oceanSpotAnemone = 'ocean_spot_anemone.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab tabletop backdrop.
+  static const String slimeLabBackdrop = 'slime_lab_backdrop.png';
+
+  /// Flutter asset path for the Slime Lab backdrop.
+  static const String slimeLabBackdropAsset = '$imagePrefix$slimeLabBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab starfish treasure.
+  static const String slimeToyStar = 'slime_toy_star.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab rubber ducky treasure.
+  static const String slimeToyDuck = 'slime_toy_duck.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab baby dino treasure.
+  static const String slimeToyDino = 'slime_toy_dino.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab seashell treasure.
+  static const String slimeToyShell = 'slime_toy_shell.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab crystal gem treasure.
+  static const String slimeToyGem = 'slime_toy_gem.png';
+
+  /// Filename relative to [imagePrefix] for the Slime Lab googly buddy treasure.
+  static const String slimeToyEyes = 'slime_toy_eyes.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard countryside backdrop.
+  static const String trainYardBackdrop = 'train_yard_backdrop.png';
+
+  /// Flutter asset path for the Train Yard backdrop.
+  static const String trainYardBackdropAsset = '$imagePrefix$trainYardBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Train Yard steam engine Toy.
+  static const String trainEngine = 'train_engine.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard open passenger car.
+  static const String trainCar = 'train_car.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard stone tunnel spot.
+  static const String trainSpotTunnel = 'train_spot_tunnel.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard station spot.
+  static const String trainSpotStation = 'train_spot_station.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard meadow bush spot.
+  static const String trainSpotBush = 'train_spot_bush.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard barn shed spot.
+  static const String trainSpotBarn = 'train_spot_barn.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard golden puppy passenger.
+  static const String trainAnimalPuppy = 'train_animal_puppy.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard teddy bear passenger.
+  static const String trainAnimalBear = 'train_animal_bear.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard bunny passenger.
+  static const String trainAnimalBunny = 'train_animal_bunny.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard duckling passenger.
+  static const String trainAnimalDuck = 'train_animal_duck.png';
+
+  /// Filename relative to [imagePrefix] for the Train Yard baby fox passenger.
+  static const String trainAnimalFox = 'train_animal_fox.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden meadow backdrop.
+  static const String bugGardenBackdrop = 'bug_garden_backdrop.png';
+
+  /// Flutter asset path for the Bug Garden backdrop.
+  static const String bugGardenBackdropAsset = '$imagePrefix$bugGardenBackdrop';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden ladybug sprite.
+  static const String bugLadybug = 'bug_ladybug.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden bumblebee sprite.
+  static const String bugBee = 'bug_bee.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden caterpillar sprite.
+  static const String bugCaterpillar = 'bug_caterpillar.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden blue beetle sprite.
+  static const String bugBeetle = 'bug_beetle.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden marching ant sprite.
+  static const String bugAnt = 'bug_ant.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden butterfly sprite.
+  static const String bugButterfly = 'bug_butterfly.png';
+
+  /// Filename relative to [imagePrefix] for the Bug Garden hiding leaf prop.
+  static const String bugSpotLeaf = 'bug_spot_leaf.png';
+
   /// Active Flame sprite filenames loaded by the Fire Station World.
   static const List<String> fireStationSpriteFiles = [
     fireTruckSprite,
@@ -232,11 +367,68 @@ abstract final class WorldAssets {
     airplaneSkyHillsNear,
   ];
 
+  /// Active Flame sprite filenames loaded by the Ocean Reef World.
+  static const List<String> oceanReefSpriteFiles = [
+    oceanOctopus,
+    oceanPufferfish,
+    oceanCrab,
+    oceanTurtle,
+    oceanShark,
+    oceanClownfish,
+    oceanWhale,
+    oceanSpotKelp,
+    oceanSpotCoral,
+    oceanSpotClam,
+    oceanSpotChest,
+    oceanSpotRock,
+    oceanSpotAnemone,
+  ];
+
+  /// Active Flame sprite filenames loaded by the Slime Lab World.
+  static const List<String> slimeLabSpriteFiles = [
+    slimeToyStar,
+    slimeToyDuck,
+    slimeToyDino,
+    slimeToyShell,
+    slimeToyGem,
+    slimeToyEyes,
+  ];
+
+  /// Active Flame sprite filenames loaded by the Train Yard World.
+  static const List<String> trainYardSpriteFiles = [
+    trainEngine,
+    trainCar,
+    trainSpotTunnel,
+    trainSpotStation,
+    trainSpotBush,
+    trainSpotBarn,
+    trainAnimalPuppy,
+    trainAnimalBear,
+    trainAnimalBunny,
+    trainAnimalDuck,
+    trainAnimalFox,
+  ];
+
+  /// Active Flame sprite filenames loaded by the Bug Garden World.
+  static const List<String> bugGardenSpriteFiles = [
+    bugLadybug,
+    bugBee,
+    bugCaterpillar,
+    bugBeetle,
+    bugAnt,
+    bugButterfly,
+    bugSpotLeaf,
+  ];
+
   /// Flutter asset path for a [WorldId] playroom toy on the Home Hub.
   static String homeCardImageAsset(WorldId id) => switch (id) {
         WorldId.fireStation => '${imagePrefix}home_fire_station.png',
         WorldId.digSite => '${imagePrefix}home_dig_site.png',
         WorldId.airplaneSky => '${imagePrefix}home_airplane_sky.png',
+        WorldId.oceanReef => '${imagePrefix}home_ocean_reef.png',
+        WorldId.slimeLab => '${imagePrefix}home_slime_lab.png',
+        WorldId.trainYard => '${imagePrefix}home_train_yard.png',
+        WorldId.bugGarden => '${imagePrefix}home_bug_garden.png',
         WorldId.shapeSorter => '${imagePrefix}home_shape_sorter.png',
         WorldId.moveAndGo => '${imagePrefix}home_move_and_go.png',
         WorldId.colorSort => '${imagePrefix}home_color_sort.png',
@@ -273,6 +465,30 @@ abstract final class WorldAssets {
         for (final file in airplaneSkySpriteFiles) imageAssetPath(file),
       ];
 
+  /// Bundled Ocean Reef image asset paths: backdrop, sea animals, and spots.
+  static List<String> get oceanReefImageAssetPaths => [
+        oceanReefBackdropAsset,
+        for (final file in oceanReefSpriteFiles) imageAssetPath(file),
+      ];
+
+  /// Bundled Slime Lab image asset paths: backdrop and hidden surprise toys.
+  static List<String> get slimeLabImageAssetPaths => [
+        slimeLabBackdropAsset,
+        for (final file in slimeLabSpriteFiles) imageAssetPath(file),
+      ];
+
+  /// Bundled Train Yard image asset paths: backdrop, train, spots, and animals.
+  static List<String> get trainYardImageAssetPaths => [
+        trainYardBackdropAsset,
+        for (final file in trainYardSpriteFiles) imageAssetPath(file),
+      ];
+
+  /// Bundled Bug Garden image asset paths: backdrop, bugs, and leaf spots.
+  static List<String> get bugGardenImageAssetPaths => [
+        bugGardenBackdropAsset,
+        for (final file in bugGardenSpriteFiles) imageAssetPath(file),
+      ];
+
   /// Bundled Shape Sorter image asset paths.
   static List<String> get shapeSorterImageAssetPaths => [
         shapeSorterPlaymatAsset,
@@ -295,6 +511,10 @@ abstract final class WorldAssets {
         ...fireStationImageAssetPaths,
         ...digSiteImageAssetPaths,
         ...airplaneSkyImageAssetPaths,
+        ...oceanReefImageAssetPaths,
+        ...slimeLabImageAssetPaths,
+        ...trainYardImageAssetPaths,
+        ...bugGardenImageAssetPaths,
         ...shapeSorterImageAssetPaths,
         ...moveAndGoImageAssetPaths,
         ...colorSortImageAssetPaths,

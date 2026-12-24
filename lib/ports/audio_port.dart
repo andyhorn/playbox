@@ -21,6 +21,18 @@ enum SoundCue {
   /// Entry cue for Airplane Sky.
   airplaneSkyEntry,
 
+  /// Entry cue for Ocean Reef.
+  oceanReefEntry,
+
+  /// Entry cue for Slime Lab.
+  slimeLabEntry,
+
+  /// Entry cue for Train Yard.
+  trainYardEntry,
+
+  /// Entry cue for Bug Garden.
+  bugGardenEntry,
+
   /// Entry cue for Shape Sorter.
   shapeSorterEntry,
 
@@ -90,6 +102,63 @@ enum SoundCue {
   /// Airplane Sky direct Airplane tap barrel roll cue.
   airplaneBarrelRoll,
 
+  /// Ocean Reef crisp water-bubble pop cue.
+  oceanBubblePop,
+
+  /// Ocean Reef squishy octopus ink-slime squish cue.
+  oceanSlimeSquish,
+
+  /// Ocean Reef cheerful splash when a hiding sea animal pops out.
+  oceanRevealSplash,
+
+  /// Ocean Reef bouncy inflation boing for the pufferfish.
+  oceanPufferBoing,
+
+  /// Ocean Reef playful wooden claw snap for the crab.
+  oceanCrabSnap,
+
+  /// Ocean Reef gentle friendly melodic whale call for the Whale Parade.
+  oceanWhaleSong,
+
+  /// Ocean Reef soft seaweed/shell rustle for an empty hiding spot.
+  oceanSpotRustle,
+
+  /// Slime Lab wet squishy poke/stretch sound.
+  slimeSquish,
+
+  /// Slime Lab juicy surface bubble pop sound.
+  slimeBubblePop,
+
+  /// Slime Lab bright chime-pop when uncovering a buried surprise toy.
+  slimeTreasurePop,
+
+  /// Slime Lab paint/color bottle splash into the slime.
+  slimeColorSplash,
+
+  /// Train Yard warm two-tone wooden steam train whistle.
+  trainWhistle,
+
+  /// Train Yard cheerful brass station & crossing bell.
+  trainBell,
+
+  /// Train Yard rhythmic soft chug puff.
+  trainChug,
+
+  /// Train Yard bouncy hop chime when an animal boards or hops in a car.
+  trainAnimalHop,
+
+  /// Bug Garden juicy cartoon squish-pop when smashing a bug.
+  bugSplatPop,
+
+  /// Bug Garden bouncy hollow bonk when tapping a big beetle shell.
+  bugShellBonk,
+
+  /// Bug Garden playful flutter chime when tapping a butterfly.
+  bugFlutterChime,
+
+  /// Bug Garden leafy rustle when shaking bugs out from under a garden leaf.
+  bugLeafShake,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 
@@ -143,6 +212,18 @@ enum SoundCue {
 
   /// Spoken "Airplane Sky" greeting on entering the destination.
   voiceGreetingAirplaneSky,
+
+  /// Spoken "Ocean Reef" greeting on entering the destination.
+  voiceGreetingOceanReef,
+
+  /// Spoken "Slime Lab" greeting on entering the destination.
+  voiceGreetingSlimeLab,
+
+  /// Spoken "Train Yard" greeting on entering the destination.
+  voiceGreetingTrainYard,
+
+  /// Spoken "Bug Garden" greeting on entering the destination.
+  voiceGreetingBugGarden,
 
   /// Spoken "Shape Sorter" greeting on entering the destination.
   voiceGreetingShapeSorter,

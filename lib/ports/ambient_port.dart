@@ -9,6 +9,18 @@ enum AmbientBed {
   /// Airy sky wind with a soft chime pad for Airplane Sky.
   airplaneSky,
 
+  /// Gentle underwater ocean swell and soft shimmer for Ocean Reef.
+  oceanReef,
+
+  /// Cozy sunny craft-room hum with soft playful chimes for Slime Lab.
+  slimeLab,
+
+  /// Gentle sunny countryside breeze and distant rhythm for Train Yard.
+  trainYard,
+
+  /// Warm sunny garden meadow breeze and soft chirps for Bug Garden.
+  bugGarden,
+
   /// Cozy quiet playroom tone for Shape Sorter.
   shapeSorter,
 

@@ -13,6 +13,18 @@ enum WorldId {
   /// Airplane Sky World.
   airplaneSky,
 
+  /// Ocean Reef World.
+  oceanReef,
+
+  /// Slime Lab World.
+  slimeLab,
+
+  /// Train Yard World.
+  trainYard,
+
+  /// Bug Garden World.
+  bugGarden,
+
   /// Shape Sorter Activity.
   shapeSorter,
 
@@ -110,6 +122,50 @@ abstract final class WorldRegistry {
       accentColor: Color(0xFFFFCA28),
       skyColor: Color(0xFF81D4FA),
       groundColor: Color(0xFFE1F5FE),
+    ),
+    WorldDefinition(
+      id: WorldId.oceanReef,
+      accessibilityLabel: 'Ocean Reef',
+      entrySound: SoundCue.oceanReefEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingOceanReef,
+      primaryColor: Color(0xFF00897B),
+      accentColor: Color(0xFFFFB74D),
+      skyColor: Color(0xFF80DEEA),
+      groundColor: Color(0xFFE6CFA3),
+    ),
+    WorldDefinition(
+      id: WorldId.slimeLab,
+      accessibilityLabel: 'Slime Lab',
+      entrySound: SoundCue.slimeLabEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingSlimeLab,
+      primaryColor: Color(0xFFAB47BC),
+      accentColor: Color(0xFF4DD0E1),
+      skyColor: Color(0xFFF3E5F5),
+      groundColor: Color(0xFFE5C8A2),
+    ),
+    WorldDefinition(
+      id: WorldId.trainYard,
+      accessibilityLabel: 'Train Yard',
+      entrySound: SoundCue.trainYardEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingTrainYard,
+      primaryColor: Color(0xFFD84315),
+      accentColor: Color(0xFFFBC02D),
+      skyColor: Color(0xFFB3E5FC),
+      groundColor: Color(0xFF9CCC65),
+    ),
+    WorldDefinition(
+      id: WorldId.bugGarden,
+      accessibilityLabel: 'Bug Garden',
+      entrySound: SoundCue.bugGardenEntry,
+      entrySoundIntensity: SoundIntensity.standard,
+      greetingVoice: SoundCue.voiceGreetingBugGarden,
+      primaryColor: Color(0xFFE53935),
+      accentColor: Color(0xFF66BB6A),
+      skyColor: Color(0xFFC8E6C9),
+      groundColor: Color(0xFFAED581),
     ),
     WorldDefinition(
       id: WorldId.shapeSorter,

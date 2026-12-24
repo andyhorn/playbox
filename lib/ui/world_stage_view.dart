@@ -5,12 +5,16 @@ import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
 import 'package:playbox/ui/airplane_sky_stage.dart';
+import 'package:playbox/ui/bug_garden_stage.dart';
 import 'package:playbox/ui/color_sort_stage.dart';
 import 'package:playbox/ui/dig_site_stage.dart';
 import 'package:playbox/ui/fire_alarm_stage.dart';
 import 'package:playbox/ui/home_button.dart';
 import 'package:playbox/ui/move_and_go_stage.dart';
+import 'package:playbox/ui/ocean_reef_stage.dart';
 import 'package:playbox/ui/shape_sorter_stage.dart';
+import 'package:playbox/ui/slime_lab_stage.dart';
+import 'package:playbox/ui/train_yard_stage.dart';
 import 'package:playbox/worlds/world_definition.dart';
 
 /// Hosts the active Flame World stage alongside the two-tap Home return button.
@@ -142,6 +146,34 @@ class WorldStageRouter extends StatelessWidget {
         parentSettings: parentSettings,
         audio: audio,
         riveActors: riveActors,
+      ),
+      WorldId.oceanReef => OceanReefStage(
+        key: const ValueKey(WorldId.oceanReef),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.slimeLab => SlimeLabStage(
+        key: const ValueKey(WorldId.slimeLab),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.trainYard => TrainYardStage(
+        key: const ValueKey(WorldId.trainYard),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
+      ),
+      WorldId.bugGarden => BugGardenStage(
+        key: const ValueKey(WorldId.bugGarden),
+        world: world,
+        clock: clock,
+        parentSettings: parentSettings,
+        audio: audio,
       ),
       WorldId.shapeSorter => ShapeSorterStage(
         key: const ValueKey(WorldId.shapeSorter),

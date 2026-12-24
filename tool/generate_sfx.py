@@ -183,6 +183,222 @@ def beep(freq: float, seconds: float) -> Signal:
     return out
 
 
+def cue_ocean_reef_entry(rng):
+    out = silence(0.60)
+    splash = shape(bandpass(noise(rng, 0.34), 350, 1800), swell(int(0.34 * RATE), 0.03, 0.09))
+    add(out, splash, 0.0, 0.55)
+    for k, freq in enumerate((523, 659, 784, 1047)):
+        add(out, tone(freq, 0.34, CELESTA, tau=0.11), 0.06 + 0.07 * k, 0.72)
+    add(out, glide(340, 820, 0.14), 0.04, 0.35)
+    return out
+
+
+def cue_ocean_bubble_pop(rng):
+    out = silence(0.16)
+    bloop = shape(glide(380, 1180, 0.12), swell(int(0.12 * RATE), 0.008, 0.04))
+    add(out, bloop, 0.0, 0.95)
+    add(out, pop(920, 0.07, drop=0.65, tau=0.022), 0.055, 0.65)
+    return out
+
+
+def cue_ocean_slime_squish(rng):
+    out = silence(0.28)
+    wobble = shape(glide(210, 560, 0.14, harmonics=0.3), swell(int(0.14 * RATE), 0.015, 0.055))
+    squish = shape(glide(540, 240, 0.15, harmonics=0.25), swell(int(0.15 * RATE), 0.01, 0.06))
+    goo = shape(bandpass(noise(rng, 0.22), 450, 1400), swell(int(0.22 * RATE), 0.02, 0.06))
+    add(out, wobble, 0.0, 0.8)
+    add(out, squish, 0.10, 0.75)
+    add(out, goo, 0.02, 0.45)
+    return out
+
+
+def cue_ocean_reveal_splash(rng):
+    out = silence(0.42)
+    splash = shape(bandpass(noise(rng, 0.26), 400, 2200), swell(int(0.26 * RATE), 0.015, 0.07))
+    add(out, splash, 0.0, 0.55)
+    add(out, shape(glide(320, 960, 0.14), swell(int(0.14 * RATE), 0.01, 0.045)), 0.0, 0.65)
+    add(out, tone(659, 0.28, MARIMBA, tau=0.09), 0.08, 0.85)
+    add(out, tone(988, 0.26, MARIMBA, tau=0.09), 0.15, 0.8)
+    return out
+
+
+def cue_ocean_puffer_boing(rng):
+    out = silence(0.38)
+    n = int(0.34 * RATE)
+    phase, boing = 0.0, []
+    for i in range(n):
+        t = i / RATE
+        f = 240 + 210 * math.exp(-t / 0.12) + 55 * math.sin(2 * math.pi * 16 * t) * math.exp(-t / 0.16)
+        phase += 2 * math.pi * f / RATE
+        env = min(1.0, t / 0.012) * math.exp(-t / 0.14)
+        boing.append(env * (math.sin(phase) + 0.22 * math.sin(2 * phase)))
+    add(out, boing, 0.0, 0.95)
+    add(out, pop(720, 0.09, drop=0.7, tau=0.03), 0.0, 0.45)
+    return out
+
+
+def cue_ocean_crab_snap(rng):
+    out = silence(0.26)
+    add(out, knock(980, 0.08), 0.0, 0.95)
+    add(out, knock(1240, 0.09), 0.10, 1.0)
+    return out
+
+
+def cue_ocean_whale_song(rng):
+    out = silence(0.95)
+    n = int(0.88 * RATE)
+    phase, call = 0.0, []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        # Warm friendly ascending-then-gentle-descending melodic hum
+        f = 220 + 165 * math.sin(math.pi * (u ** 0.85)) + 14 * math.sin(2 * math.pi * 5 * u)
+        phase += 2 * math.pi * f / RATE
+        env = (math.sin(math.pi * u) ** 1.2)
+        call.append(env * (math.sin(phase) + 0.28 * math.sin(2 * phase) + 0.08 * math.sin(3 * phase)))
+    add(out, call, 0.03, 0.9)
+    add(out, tone(523, 0.45, CELESTA, tau=0.18), 0.30, 0.25)
+    return out
+
+
+def cue_ocean_spot_rustle(rng):
+    out = silence(0.26)
+    swish = shape(bandpass(noise(rng, 0.22), 280, 1300), swell(int(0.22 * RATE), 0.03, 0.06))
+    add(out, swish, 0.0, 0.85)
+    add(out, shape(glide(420, 760, 0.09), swell(int(0.09 * RATE), 0.008, 0.03)), 0.09, 0.5)
+    return out
+
+
+def cue_slime_lab_entry(rng):
+    out = silence(0.56)
+    add(out, shape(glide(220, 620, 0.16, harmonics=0.25), swell(int(0.16 * RATE), 0.015, 0.06)), 0.0, 0.85)
+    add(out, pop(780, 0.12, drop=0.6, tau=0.03), 0.12, 0.7)
+    for k, freq in enumerate((587, 784, 1047)):
+        add(out, tone(freq, 0.28, CELESTA, tau=0.09), 0.16 + 0.08 * k, 0.72)
+    return out
+
+
+def cue_slime_squish(rng):
+    out = silence(0.28)
+    up = shape(glide(180, 520, 0.13, harmonics=0.35), swell(int(0.13 * RATE), 0.015, 0.05))
+    down = shape(glide(500, 210, 0.15, harmonics=0.3), swell(int(0.15 * RATE), 0.01, 0.055))
+    goo = shape(bandpass(noise(rng, 0.22), 380, 1300), swell(int(0.22 * RATE), 0.02, 0.06))
+    add(out, up, 0.0, 0.85)
+    add(out, down, 0.09, 0.8)
+    add(out, goo, 0.02, 0.48)
+    return out
+
+
+def cue_slime_bubble_pop(rng):
+    out = silence(0.16)
+    add(out, shape(glide(420, 1320, 0.11), swell(int(0.11 * RATE), 0.006, 0.036)), 0.0, 0.95)
+    add(out, pop(1050, 0.07, drop=0.62, tau=0.022), 0.05, 0.7)
+    return out
+
+
+def cue_slime_treasure_pop(rng):
+    out = silence(0.46)
+    add(out, pop(640, 0.12, drop=0.55, tau=0.032), 0.0, 0.85)
+    for k, freq in enumerate((659, 880, 1175, 1319)):
+        add(out, tone(freq, 0.30, CELESTA, tau=0.10), 0.06 + 0.065 * k, 0.75)
+    return out
+
+
+def cue_slime_color_splash(rng):
+    out = silence(0.32)
+    splat = shape(bandpass(noise(rng, 0.24), 450, 1900), swell(int(0.24 * RATE), 0.015, 0.065))
+    add(out, splat, 0.0, 0.7)
+    add(out, shape(glide(280, 740, 0.15, harmonics=0.2), swell(int(0.15 * RATE), 0.012, 0.05)), 0.02, 0.8)
+    add(out, tone(784, 0.20, MARIMBA, tau=0.06), 0.10, 0.55)
+    return out
+
+
+def cue_train_yard_entry(rng):
+    out = silence(0.68)
+    # Warm wooden two-tone train whistle chord (F4 + A4 + C5)
+    for f0, f1, start, dur in ((523, 535, 0.02, 0.24), (440, 448, 0.02, 0.24), (523, 515, 0.30, 0.34), (440, 434, 0.30, 0.34)):
+        n = int(dur * RATE)
+        sig = shape(glide(f0, f1, dur, harmonics=0.18), swell(n, 0.025, dur * 0.65))
+        add(out, sig, start, 0.55)
+    breath = shape(bandpass(noise(rng, 0.56), 600, 1800), swell(int(0.56 * RATE), 0.04, 0.18))
+    add(out, breath, 0.02, 0.16)
+    return out
+
+
+def cue_train_whistle(rng):
+    out = silence(0.62)
+    for start, dur in ((0.02, 0.22), (0.28, 0.31)):
+        n = int(dur * RATE)
+        for freq, gain in ((587.3, 0.55), (740.0, 0.42), (880.0, 0.30)):
+            sig = shape(glide(freq, freq * 1.015, dur, harmonics=0.14), swell(n, 0.02, dur * 0.7))
+            add(out, sig, start, gain)
+    breath = shape(bandpass(noise(rng, 0.55), 700, 2000), swell(int(0.55 * RATE), 0.03, 0.18))
+    add(out, breath, 0.02, 0.15)
+    return out
+
+
+def cue_train_bell(rng):
+    out = silence(0.52)
+    add(out, tone(1175, 0.32, CELESTA, tau=0.12), 0.0, 0.95)
+    add(out, tone(1175, 0.34, CELESTA, tau=0.13), 0.18, 0.90)
+    return out
+
+
+def cue_train_chug(rng):
+    out = silence(0.24)
+    puff = shape(bandpass(noise(rng, 0.18), 320, 1400), swell(int(0.18 * RATE), 0.015, 0.055))
+    add(out, puff, 0.0, 0.9)
+    add(out, thud(160, 0.12, rng), 0.0, 0.55)
+    return out
+
+
+def cue_train_animal_hop(rng):
+    out = silence(0.36)
+    add(out, shape(glide(360, 820, 0.12), swell(int(0.12 * RATE), 0.01, 0.04)), 0.0, 0.7)
+    add(out, tone(659, 0.24, MARIMBA, tau=0.08), 0.06, 0.85)
+    add(out, tone(988, 0.24, MARIMBA, tau=0.08), 0.14, 0.85)
+    return out
+
+
+def cue_bug_garden_entry(rng):
+    out = silence(0.56)
+    for k, freq in enumerate((523, 659, 784, 1047)):
+        add(out, tone(freq, 0.28, MARIMBA, tau=0.09), 0.04 + 0.075 * k, 0.78)
+    add(out, pop(860, 0.10, drop=0.6, tau=0.03), 0.0, 0.55)
+    return out
+
+
+def cue_bug_splat_pop(rng):
+    out = silence(0.22)
+    add(out, pop(760, 0.10, drop=0.52, tau=0.028), 0.0, 0.95)
+    squish = shape(glide(260, 590, 0.12, harmonics=0.28), swell(int(0.12 * RATE), 0.008, 0.04))
+    add(out, squish, 0.02, 0.72)
+    splat = shape(bandpass(noise(rng, 0.14), 500, 1900), swell(int(0.14 * RATE), 0.01, 0.04))
+    add(out, splat, 0.01, 0.45)
+    return out
+
+
+def cue_bug_shell_bonk(rng):
+    out = silence(0.24)
+    add(out, knock(620, 0.10), 0.0, 0.95)
+    add(out, shape(glide(290, 480, 0.15), swell(int(0.15 * RATE), 0.008, 0.055)), 0.02, 0.75)
+    return out
+
+
+def cue_bug_flutter_chime(rng):
+    out = silence(0.44)
+    for k, freq in enumerate((880, 1047, 1319, 1568)):
+        add(out, tone(freq, 0.28, CELESTA, tau=0.10), 0.055 * k, 0.72)
+    return out
+
+
+def cue_bug_leaf_shake(rng):
+    out = silence(0.28)
+    rustle = shape(bandpass(noise(rng, 0.24), 700, 2600), swell(int(0.24 * RATE), 0.02, 0.065))
+    add(out, rustle, 0.0, 0.85)
+    add(out, pop(640, 0.08, drop=0.65, tau=0.025), 0.10, 0.55)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -449,6 +665,11 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "airplane_barrel_roll": (cue_airplane_barrel_roll, 12348, 0.183),
     "airplane_sky_entry": (cue_airplane_sky_entry, 14332, 0.167),
     "block_knock": (cue_block_knock, 7056, 0.124),
+    "bug_flutter_chime": (cue_bug_flutter_chime, 9702, 0.215),
+    "bug_garden_entry": (cue_bug_garden_entry, 12348, 0.220),
+    "bug_leaf_shake": (cue_bug_leaf_shake, 6174, 0.165),
+    "bug_shell_bonk": (cue_bug_shell_bonk, 5292, 0.215),
+    "bug_splat_pop": (cue_bug_splat_pop, 4851, 0.225),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
     "cloud_puff": (cue_cloud_puff, 7497, 0.103),
     "color_sort_entry": (cue_color_sort_entry, 12789, 0.224),
@@ -467,13 +688,31 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "move_and_go_entry": (cue_move_and_go_entry, 13230, 0.197),
     "move_gentle_wiggle": (cue_move_gentle_wiggle, 5733, 0.153),
     "move_step_reward": (cue_move_step_reward, 10584, 0.216),
+    "ocean_bubble_pop": (cue_ocean_bubble_pop, 3528, 0.210),
+    "ocean_crab_snap": (cue_ocean_crab_snap, 5733, 0.195),
+    "ocean_puffer_boing": (cue_ocean_puffer_boing, 8379, 0.225),
+    "ocean_reef_entry": (cue_ocean_reef_entry, 13230, 0.225),
+    "ocean_reveal_splash": (cue_ocean_reveal_splash, 9261, 0.220),
+    "ocean_slime_squish": (cue_ocean_slime_squish, 6174, 0.215),
+    "ocean_spot_rustle": (cue_ocean_spot_rustle, 5733, 0.155),
+    "ocean_whale_song": (cue_ocean_whale_song, 20947, 0.235),
     "rainbow_ring_chime": (cue_rainbow_ring_chime, 14112, 0.214),
     "shape_bounce_back": (cue_shape_bounce_back, 6174, 0.167),
     "shape_hint_pop": (cue_shape_hint_pop, 3969, 0.177),
     "shape_snap_chime": (cue_shape_snap_chime, 9261, 0.226),
     "shape_sorter_entry": (cue_shape_sorter_entry, 12789, 0.224),
     "sky_star_chime": (cue_sky_star_chime, 12127, 0.210),
+    "slime_bubble_pop": (cue_slime_bubble_pop, 3528, 0.210),
+    "slime_color_splash": (cue_slime_color_splash, 7056, 0.210),
+    "slime_lab_entry": (cue_slime_lab_entry, 12348, 0.220),
+    "slime_squish": (cue_slime_squish, 6174, 0.215),
+    "slime_treasure_pop": (cue_slime_treasure_pop, 10143, 0.225),
     "traffic_cone_beep": (cue_traffic_cone_beep, 7054, 0.268),
+    "train_animal_hop": (cue_train_animal_hop, 7938, 0.215),
+    "train_bell": (cue_train_bell, 11466, 0.225),
+    "train_chug": (cue_train_chug, 5292, 0.165),
+    "train_whistle": (cue_train_whistle, 13671, 0.240),
+    "train_yard_entry": (cue_train_yard_entry, 14994, 0.235),
     "water_spray": (cue_water_spray, 12127, 0.107),
     "wind_down_chime": (cue_wind_down_chime, 22269, 0.274),
     "wind_down_yawn": (cue_wind_down_yawn, 14332, 0.220),
@@ -483,11 +722,20 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 # One-pole lowpass cutoff (Hz) per cue; noise-based Foley is darkened the most.
 WARMTH = {
     "airplane_barrel_roll": 1800,
+    "bug_leaf_shake": 2600,
+    "bug_splat_pop": 2400,
     "cloud_puff": 1800,
     "coloring_page_flip": 1800,
     "crayon_stroke": 1900,
     "dump_truck_load": 1500,
     "excavator_scoop": 2000,
+    "ocean_slime_squish": 2200,
+    "ocean_spot_rustle": 1700,
+    "ocean_whale_song": 2400,
+    "slime_color_splash": 2300,
+    "slime_squish": 2100,
+    "train_chug": 1600,
+    "train_whistle": 2800,
     "water_spray": 2000,
     "wind_down_chime": 3000,
     "wind_down_yawn": 1500,

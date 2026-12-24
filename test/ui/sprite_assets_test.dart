@@ -7,15 +7,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/airplane_sky_controller.dart';
 import 'package:playbox/flame/airplane_sky_game.dart';
+import 'package:playbox/flame/bug_garden_game.dart';
 import 'package:playbox/flame/color_sort_game.dart';
 import 'package:playbox/flame/dig_site_game.dart';
 import 'package:playbox/flame/fire_alarm_game.dart';
 import 'package:playbox/flame/fire_alarm_truck_component.dart';
 import 'package:playbox/flame/move_and_go_game.dart';
+import 'package:playbox/flame/ocean_reef_game.dart';
 import 'package:playbox/flame/painted_backdrop.dart';
 import 'package:playbox/flame/rive_actor_slot.dart';
 import 'package:playbox/flame/shape_sorter_game.dart';
+import 'package:playbox/flame/slime_lab_game.dart';
 import 'package:playbox/flame/sprite_loader.dart';
+import 'package:playbox/flame/train_yard_game.dart';
 import 'package:playbox/flame/world_stage_primitives.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
@@ -54,6 +58,10 @@ void main() {
         'assets/images/home_fire_station.png',
         'assets/images/home_dig_site.png',
         'assets/images/home_airplane_sky.png',
+        'assets/images/home_ocean_reef.png',
+        'assets/images/home_slime_lab.png',
+        'assets/images/home_train_yard.png',
+        'assets/images/home_bug_garden.png',
         'assets/images/home_shape_sorter.png',
         'assets/images/home_move_and_go.png',
         'assets/images/home_color_sort.png',
@@ -98,6 +106,47 @@ void main() {
         'assets/images/sky_cloud_2.png',
         'assets/images/sky_star.png',
         'assets/images/sky_ribbon.png',
+        'assets/images/ocean_reef_backdrop.png',
+        'assets/images/ocean_octopus.png',
+        'assets/images/ocean_pufferfish.png',
+        'assets/images/ocean_crab.png',
+        'assets/images/ocean_turtle.png',
+        'assets/images/ocean_shark.png',
+        'assets/images/ocean_clownfish.png',
+        'assets/images/ocean_whale.png',
+        'assets/images/ocean_spot_kelp.png',
+        'assets/images/ocean_spot_coral.png',
+        'assets/images/ocean_spot_clam.png',
+        'assets/images/ocean_spot_chest.png',
+        'assets/images/ocean_spot_rock.png',
+        'assets/images/ocean_spot_anemone.png',
+        'assets/images/slime_lab_backdrop.png',
+        'assets/images/slime_toy_star.png',
+        'assets/images/slime_toy_duck.png',
+        'assets/images/slime_toy_dino.png',
+        'assets/images/slime_toy_shell.png',
+        'assets/images/slime_toy_gem.png',
+        'assets/images/slime_toy_eyes.png',
+        'assets/images/train_yard_backdrop.png',
+        'assets/images/train_engine.png',
+        'assets/images/train_car.png',
+        'assets/images/train_spot_tunnel.png',
+        'assets/images/train_spot_station.png',
+        'assets/images/train_spot_bush.png',
+        'assets/images/train_spot_barn.png',
+        'assets/images/train_animal_puppy.png',
+        'assets/images/train_animal_bear.png',
+        'assets/images/train_animal_bunny.png',
+        'assets/images/train_animal_duck.png',
+        'assets/images/train_animal_fox.png',
+        'assets/images/bug_garden_backdrop.png',
+        'assets/images/bug_ladybug.png',
+        'assets/images/bug_bee.png',
+        'assets/images/bug_caterpillar.png',
+        'assets/images/bug_beetle.png',
+        'assets/images/bug_ant.png',
+        'assets/images/bug_butterfly.png',
+        'assets/images/bug_spot_leaf.png',
       ];
 
       expect(
@@ -238,7 +287,7 @@ void main() {
   );
 
   testWidgets(
-    'Home Hub cards render bundled 2D artwork images for all 6 destinations',
+    'Home Hub cards render bundled 2D artwork images for all 10 destinations',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -253,7 +302,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(WorldRegistry.allWorlds, hasLength(6));
+      expect(WorldRegistry.allWorlds, hasLength(10));
       final homeToyAssets = WorldId.values
           .map(WorldAssets.homeCardImageAsset)
           .toSet();
@@ -263,13 +312,17 @@ void main() {
               when homeToyAssets.contains(assetName))
             assetName,
       ];
-      expect(renderedAssetNames, hasLength(6));
+      expect(renderedAssetNames, hasLength(10));
       expect(
         renderedAssetNames,
         unorderedEquals(const [
           'assets/images/home_fire_station.png',
           'assets/images/home_dig_site.png',
           'assets/images/home_airplane_sky.png',
+          'assets/images/home_ocean_reef.png',
+          'assets/images/home_slime_lab.png',
+          'assets/images/home_train_yard.png',
+          'assets/images/home_bug_garden.png',
           'assets/images/home_shape_sorter.png',
           'assets/images/home_move_and_go.png',
           'assets/images/home_color_sort.png',
@@ -525,9 +578,85 @@ void main() {
       expect(moveAndGoGame.hasCityBackdropLoaded, isTrue);
       expect(moveAndGoGame.loadedObstacleSpriteCount, equals(9));
 
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      await tester.tap(find.bySemanticsLabel('Ocean Reef'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final oceanGame = tester
+          .widget<GameWidget<OceanReefGame>>(
+            find.byType(GameWidget<OceanReefGame>),
+          )
+          .game!;
+      await tester.runAsync(() => oceanGame.preloadSprites());
+      await tester.pump();
+
+      expect(oceanGame.hasAllSpritesLoaded, isTrue);
+
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      await tester.tap(find.bySemanticsLabel('Slime Lab'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final slimeGame = tester
+          .widget<GameWidget<SlimeLabGame>>(
+            find.byType(GameWidget<SlimeLabGame>),
+          )
+          .game!;
+      await tester.runAsync(() => slimeGame.preloadSprites());
+      await tester.pump();
+
+      expect(slimeGame.hasAllSpritesLoaded, isTrue);
+
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      await tester.tap(find.bySemanticsLabel('Train Yard'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final trainGame = tester
+          .widget<GameWidget<TrainYardGame>>(
+            find.byType(GameWidget<TrainYardGame>),
+          )
+          .game!;
+      await tester.runAsync(() => trainGame.preloadSprites());
+      await tester.pump();
+
+      expect(trainGame.hasAllSpritesLoaded, isTrue);
+
+      await tapHomeToReturn(tester);
+      await pumpStorybookFade(tester);
+      await tester.tap(find.bySemanticsLabel('Bug Garden'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      final bugGame = tester
+          .widget<GameWidget<BugGardenGame>>(
+            find.byType(GameWidget<BugGardenGame>),
+          )
+          .game!;
+      await tester.runAsync(() => bugGame.preloadSprites());
+      await tester.pump();
+
+      expect(bugGame.hasAllSpritesLoaded, isTrue);
+
       final loadedStageAssetPaths = {
         WorldAssets.shapeSorterPlaymatAsset,
         ...WorldAssets.colorSortImageAssetPaths,
+        ...WorldAssets.oceanReefImageAssetPaths,
+        ...WorldAssets.slimeLabImageAssetPaths,
+        ...WorldAssets.trainYardImageAssetPaths,
+        ...WorldAssets.bugGardenImageAssetPaths,
         for (final file in {
           for (final backdrop in backdrops) backdrop.spriteAssetFile,
           ...fireSpriteFiles,
