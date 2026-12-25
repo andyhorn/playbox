@@ -93,7 +93,7 @@ The branch track joining a siding to the main line; an open spur diverts the tra
 _Avoid_: Branch, siding track.
 
 **Switch**:
-The lever at a siding's junction that opens or closes its spur; it can be pulled only while the train is stopped, and its setting persists until pulled again.
+The lever at a siding's junction that opens or closes its spur; it can be pulled only while the train is stopped, and its setting persists until pulled again, but a spur auto-closes as the train leaves its siding.
 _Avoid_: Destination selector, button.
 
 **Train Yard**:
