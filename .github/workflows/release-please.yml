@@ -1,0 +1,25 @@
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    steps:
+      # release-please parses Conventional Commits on main, opens/updates a
+      # Release PR (bumping pubspec.yaml's version and +build number and
+      # generating CHANGELOG.md), and on merge creates the vX.Y.Z tag and
+      # GitHub Release. Never bump pubspec.yaml or edit CHANGELOG.md by hand.
+      # Uses the default GITHUB_TOKEN: no PAT secret is needed. See
+      # docs/conventional-commits.md.
+      - uses: googleapis/release-please-action@v4
+        with:
+          release-type: dart
