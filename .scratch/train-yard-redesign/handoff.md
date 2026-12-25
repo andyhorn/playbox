@@ -4,7 +4,7 @@ Next session focus: **build a throwaway logic prototype of the new Train Yard ya
 
 ## Already recorded (do not duplicate — read these first)
 
-- `docs/adr/0003-train-yard-switch-driven-yard.md` — the yard/switch shape decision, rejected alternatives, and consequences. Status: accepted, not yet implemented or playtested.
+- `docs/adr/0003-train-yard-switch-driven-yard.md` — the yard/switch shape decision, rejected alternatives, and consequences. Status: accepted, not yet implemented or playtested. Read it first; the full agreed decision list below restates its shape decisions so this handoff also stands alone on another machine.
 - `GLOSSARY.md` — new terms: **Parade**, **Siding**, **Spur**, **Switch**, **Train Yard**, **Visit** (with `_Avoid_` terms). Use this vocabulary throughout; “level” is an avoided term for a World.
 - `AGENTS.md` — Flutter (FVM, pinned in `.fvmrc`) + Flame; Home Hub / Parent Corner are Flutter widgets. Issue tracker: GitHub Issues in `andyhorn/playbox` via `gh`.
 
@@ -33,7 +33,12 @@ Next session focus: **build a throwaway logic prototype of the new Train Yard ya
 19. Celebration: victory lap — engine with all cars runs siding-to-siding through all four at parade speed with rainbow steam/bursts, then cars clear, animals refill, visited set resets, train stops at the last siding.
 20. Secondary taps: cars hop, meadow/sky puff, waiting animals bounce/wave but do **not** board.
 21. Switch reach: any switch, while stopped.
-22. Switch definition: a spur lever / turnout — each siding is a spur off a main track; an open spur diverts the train in, a closed one lets it pass. Several spurs may be open (first junction encountered wins); a spur auto-closes as the train leaves its siding; with every spur closed the train loops the main line until the engine is tapped to stop it. Corollary: switch+go at the current siding always continues to the next open spur — never a no-op, never a loop back.
+22. Switch definition: a spur lever / turnout — each siding is a spur off a main track; an open spur diverts the train in, a closed one lets it pass.
+    - 22(a) The switch is a spur lever/turnout, not a destination selector (destination-selector and single-junction-switch models were considered and rejected).
+    - 22(b) Several spurs may be open at once; the first open spur encountered wins.
+    - 22(c) A spur auto-closes as the train leaves its siding, so switch+go at the current siding always continues to the next open spur — never a no-op, never a loop back.
+    - 22(d) With every spur closed, the train loops the main line until the engine is tapped to stop it.
+    - 22(e) Stopping on the main line (all spurs closed, engine tapped) boards no animal and counts as no visit; only stopping at a siding counts (Item 17).
 23. Wind-Down: park where it is, clear cars/animals, reset the visited set, keep switch settings.
 
 ## Current code state (verified 2026-12-24; the redesign is NOT implemented)
@@ -49,7 +54,7 @@ Next session focus: **build a throwaway logic prototype of the new Train Yard ya
 - What a switch lever looks like and reads as open/closed; whether any-switch-while-stopped is discoverable.
 - Initial spur state on entry (what makes the entry run auto-stop at the first stop?).
 - Victory-lap route through four sidings on a branching track.
-- Engine-stop anywhere on the main line (all spurs closed): does stopping mid-main-line board/count anything? (Decided: no boarding, no visit — confirm it feels right.)
+- Engine-stop anywhere on the main line (all spurs closed): Item 22(e) decides no boarding and no visit — prototype must only confirm that feels right, not whether it is true.
 - Animal rotation rule when refilling (which of the 5 animals goes to which siding, avoiding duplicates already hidden/riding — cf. current `_refillOneSpot`).
 
 ## Suggested skills for the next session
