@@ -79,3 +79,27 @@ _Avoid_: Lockout, timeout, screen block.
 **Nightness**:
 The 0-1 eased value by which a World's or Activity's visuals have dimmed into Wind-Down; 0 is day, 1 is full night. Components such as `NightSkyComponent` may take it through a general-purpose parameter, for example `opacity`.
 _Avoid_: dim level, fade value.
+
+**Parade**:
+The Train Yard celebration when every siding has been visited: the train runs a victory lap through all four sidings, then cars clear and animals refill.
+_Avoid_: Round, win screen, level complete.
+
+**Siding**:
+One of the four places in the Train Yard (tunnel, station, bush, barn), joined to the main line by a spur and holding one waiting animal.
+_Avoid_: Stop, spot, hiding spot.
+
+**Spur**:
+The branch track joining a siding to the main line; an open spur diverts the train into its siding, a closed one lets the train pass on the main line.
+_Avoid_: Branch, siding track.
+
+**Switch**:
+The lever at a siding's junction that opens or closes its spur; it can be pulled only while the train is stopped, and its setting persists until pulled again.
+_Avoid_: Destination selector, button.
+
+**Train Yard**:
+A World in which the child pulls switches and drives the engine between sidings, with waiting animals boarding on arrival and cars following the engine.
+_Avoid_: Level, train game, mini-game.
+
+**Visit**:
+A stop at a siding in the Train Yard; passing through a siding without stopping is not a visit.
+_Avoid_: Pass-through, round.
