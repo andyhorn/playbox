@@ -76,6 +76,12 @@ branch, must be conventional: release-please reads the individual commits on
 `main`, not PR titles. Write PR titles in the same format anyway, so the
 history stays conventional if the merge strategy ever changes.
 
+PR titles are enforced by `.github/workflows/pr-title.yml`, which runs on
+`opened`, `edited`, and `reopened` and fails the check unless the title
+matches `<type>[(scope)][!]: <description>` using one of the types above, an
+optional kebab-case scope, and a non-empty lowercase description. It checks
+the prefix only — it does not validate the commits in the PR.
+
 ## How a release happens
 
 1. Merge conventional commits to `main`. The `release-please` workflow runs
