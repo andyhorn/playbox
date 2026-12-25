@@ -478,9 +478,132 @@ void main() {
     );
     expect(controller.powerUps, hasLength(1));
 
-    // Ticking through the next respawn window while one is active spawns none.
-    controller.tick(12);
+    // Ticking through the next respawn window while one is active spawns
+    // none and the original is still on stage. Step in small ticks so the
+    // power-up drifts like it does in real time.
+    final first = controller.powerUps.single;
+    for (var i = 0; i < 24; i++) {
+      controller.tick(0.5);
+    }
     expect(controller.powerUps, hasLength(1));
+    expect(controller.powerUps.single, same(first));
+  });
+
+  test('detonation keeps wave overflow instead of resetting to zero', () {
+    // Clear the seeded bugs first so poppedInWave and the stage are known.
+    var guard = 0;
+    while (controller.bugs.isNotEmpty && guard++ < 30) {
+      final bug = controller.bugs.first;
+      controller.handlePointerDown(1, bug.position);
+      controller.handlePointerEnd(1);
+    }
+    expect(controller.bugs, isEmpty);
+
+    // Bring the wave to 7, then detonate 6 bugs: 7 + 6 = 13 rolls over
+    // once (waveTarget 8) leaving 5 toward the next wave.
+    for (final x in [300.0, 500.0]) {
+      final bug = controller.spawnBugForTest(
+        kind: GardenBugKind.ladybug,
+        position: Offset(x, 400),
+      );
+      controller.handlePointerDown(1, bug.position);
+      controller.handlePointerEnd(1);
+    }
+    expect(controller.poppedInWave, equals(7));
+
+    for (var i = 0; i < 6; i++) {
+      controller.spawnBugForTest(
+        kind: GardenBugKind.ladybug,
+        position: Offset(200 + i * 100, 600),
+      );
+    }
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(683, 512),
+    );
+    controller.handlePointerDown(1, powerUp.position);
+    controller.handlePointerEnd(1);
+
+    expect(controller.bugs, isEmpty);
+    expect(controller.completedWaves, equals(1));
+    expect(controller.poppedInWave, equals(5));
+  });
+
+  test('a power-up bounces off the far edge before its lifetime ends', () {
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.heart,
+      position: const Offset(-48, 512),
+      direction: 1.0,
+    );
+    var sawBounce = false;
+    for (var i = 0; i < 28; i++) {
+      controller.tick(0.5);
+      if (powerUp.direction < 0) sawBounce = true;
+    }
+    expect(sawBounce, isTrue);
+  });
+
+  test('a power-up wanders off after its lifetime', () {
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(-48, 512),
+      direction: 1.0,
+    );
+    for (var i = 0; i < 60; i++) {
+      controller.tick(0.5);
+    }
+    expect(controller.powerUps, isNot(contains(powerUp)));
+    expect(controller.powerUps.length, lessThanOrEqualTo(1));
+  });
+
+  test('respawn countdown runs while a power-up is active', () {
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(683, 512),
+      direction: 1.0,
+    );
+    // 14s of drift: still on stage, but most of the 16–26s respawn
+    // countdown has already elapsed.
+    for (var i = 0; i < 28; i++) {
+      controller.tick(0.5);
+    }
+    expect(controller.powerUps, contains(powerUp));
+
+    controller.handlePointerDown(1, powerUp.position);
+    controller.handlePointerEnd(1);
+    expect(controller.powerUps, isEmpty);
+
+    // Only the remainder of the countdown is left, so a fresh power-up
+    // appears well before a full respawn window would elapse.
+    controller.tick(BugGardenTuning.powerUpRespawnMaxSeconds + 0.5 - 14);
+    expect(controller.powerUps, hasLength(1));
+  });
+
+  test('an off-screen power-up cannot be tapped or swiped through', () {
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(-48, 512),
+      direction: 1.0,
+    );
+
+    controller.handlePointerDown(1, const Offset(0, 512));
+    controller.handlePointerMove(1, const Offset(48, 512));
+    controller.handlePointerEnd(1);
+
+    expect(controller.powerUps, contains(powerUp));
+  });
+
+  test('Wind-Down clears active power-ups', () {
+    controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.heart,
+      position: const Offset(683, 512),
+    );
+    expect(controller.powerUps, hasLength(1));
+
+    settings.triggerWindDownNow();
+
+    expect(controller.isSleeping, isTrue);
+    expect(controller.powerUps, isEmpty);
   });
 
   test('Quiet Mode softens the explosion and suppresses the fanfare', () {

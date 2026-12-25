@@ -80,7 +80,8 @@ abstract final class BugGardenTuning {
   /// Display size of a surprise bomb or heart, in stage units.
   static const Size powerUpSize = Size(132, 132);
 
-  /// Seconds a surprise power-up drifts across the garden before wandering off.
+  /// Seconds a surprise power-up drifts across the garden before wandering
+  /// off toward the nearest edge (spawn speeds are tuned to bounce first).
   static const double powerUpLifetimeSeconds = 14.0;
 
   /// Earliest seconds after entering (or waking) before the first power-up appears.
@@ -89,10 +90,12 @@ abstract final class BugGardenTuning {
   /// Latest seconds after entering (or waking) before the first power-up appears.
   static const double powerUpFirstSpawnMaxSeconds = 10.0;
 
-  /// Earliest seconds between surprise power-ups after the first one.
+  /// Earliest seconds after a power-up spawns before the next one, once the
+  /// stage is free (the countdown runs even while one is active).
   static const double powerUpRespawnMinSeconds = 16.0;
 
-  /// Latest seconds between surprise power-ups after the first one.
+  /// Latest seconds after a power-up spawns before the next one, once the
+  /// stage is free (the countdown runs even while one is active).
   static const double powerUpRespawnMaxSeconds = 26.0;
 
   /// How far a finger must move from landing before drag-swiping activates.

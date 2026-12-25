@@ -262,9 +262,6 @@ class GardenPowerUp {
   /// Seconds remaining before this power-up happily exits off-screen.
   double lifetimeRemaining;
 
-  /// Horizontal facing direction (`true` faces right).
-  bool get facingRight => direction >= 0;
-
   /// Toddler-generous hit radius in stage units.
   double get reach => BugGardenTuning.powerUpHitRadius;
 }
@@ -525,8 +522,9 @@ class BugGardenController extends ChangeNotifier {
     // clears every bug before any individual bug hit can register.
     final crossedPowerUps = [
       for (final powerUp in _powerUps)
-        if (_distanceToSegment(powerUp.position, previous, point) <=
-            powerUp.reach)
+        if (_isPowerUpOnScreen(powerUp) &&
+            _distanceToSegment(powerUp.position, previous, point) <=
+                powerUp.reach)
           powerUp,
     ];
     final alreadyContactedPowerUps = _dragContactPowerUpIds.putIfAbsent(
@@ -753,9 +751,15 @@ class BugGardenController extends ChangeNotifier {
         } else if (powerUp.direction < 0 && powerUp.position.dx <= 70) {
           powerUp.direction = 1.0;
         }
-      } else if (powerUp.position.dx < -140 ||
-          powerUp.position.dx > viewportSize.width + 140) {
-        expired.add(powerUp);
+      } else {
+        // Lifetime over: head for the nearest edge so it wanders off
+        // promptly instead of coasting across the whole stage.
+        powerUp.direction =
+            powerUp.position.dx < viewportSize.width / 2 ? -1.0 : 1.0;
+        if (powerUp.position.dx < -140 ||
+            powerUp.position.dx > viewportSize.width + 140) {
+          expired.add(powerUp);
+        }
       }
     }
     for (final powerUp in expired) {
@@ -763,21 +767,24 @@ class BugGardenController extends ChangeNotifier {
     }
 
     // Occasionally surprise the child with one drifting bomb or heart.
-    if (_powerUps.isNotEmpty) return;
+    // The countdown runs even while one is active, so the next spawn lands
+    // 16–26s after the previous one as soon as the stage is free.
     _nextPowerUpIn -= dt;
-    if (_nextPowerUpIn <= 0) {
-      final fromLeft = _random.nextBool();
-      _addPowerUp(
-        kind: _random.nextBool()
-            ? GardenPowerUpKind.bomb
-            : GardenPowerUpKind.heart,
-        position: Offset(
-          fromLeft ? -48.0 : viewportSize.width + 48.0,
-          280 + _random.nextDouble() * 480,
-        ),
-        direction: fromLeft ? 1.0 : -1.0,
-      );
+    if (_powerUps.length >= BugGardenTuning.maxActivePowerUps ||
+        _nextPowerUpIn > 0) {
+      return;
     }
+    final fromLeft = _random.nextBool();
+    _addPowerUp(
+      kind: _random.nextBool()
+          ? GardenPowerUpKind.bomb
+          : GardenPowerUpKind.heart,
+      position: Offset(
+        fromLeft ? -48.0 : viewportSize.width + 48.0,
+        280 + _random.nextDouble() * 480,
+      ),
+      direction: fromLeft ? 1.0 : -1.0,
+    );
   }
 
   GardenPowerUp _addPowerUp({
@@ -793,9 +800,11 @@ class BugGardenController extends ChangeNotifier {
         BugGardenTuning.minBugY,
         BugGardenTuning.maxBugY,
       ),
+      // Fast enough to reach a bounce edge (1,344 units) within the
+      // 14s lifetime, so it turns around before wandering off.
       speed: kind == GardenPowerUpKind.bomb
-          ? 58 + _random.nextDouble() * 14
-          : 68 + _random.nextDouble() * 14,
+          ? 102 + _random.nextDouble() * 14
+          : 116 + _random.nextDouble() * 14,
       direction: direction,
       animPhase: _random.nextDouble() * math.pi * 2,
       waveAmplitude: kind == GardenPowerUpKind.bomb ? 18.0 : 38.0,
@@ -1130,9 +1139,10 @@ class BugGardenController extends ChangeNotifier {
     );
 
     // The explosion itself is the celebration, so reaching the wave target
-    // here just rolls the wave over without a second fanfare.
-    if (_poppedInWave >= BugGardenTuning.waveTarget) {
-      _poppedInWave = 0;
+    // here just rolls the wave over without a second fanfare. Keep any
+    // overflow toward the next wave instead of discarding it.
+    while (_poppedInWave >= BugGardenTuning.waveTarget) {
+      _poppedInWave -= BugGardenTuning.waveTarget;
       _completedWaves += 1;
     }
 
@@ -1323,12 +1333,23 @@ class BugGardenController extends ChangeNotifier {
     }
   }
 
+  /// Whether [powerUp] is at least partly on stage. Power-ups spawn just
+  /// off-edge, so taps near the edge must not detonate one the child has
+  /// not seen yet.
+  bool _isPowerUpOnScreen(GardenPowerUp powerUp) =>
+      powerUp.position.dx >= 0 &&
+      powerUp.position.dx <= viewportSize.width &&
+      powerUp.position.dy >= 0 &&
+      powerUp.position.dy <= viewportSize.height;
+
   GardenPowerUp? _nearestPowerUpWithinReach(Offset point) {
     GardenPowerUp? best;
     var bestDist = double.infinity;
     for (final powerUp in _powerUps) {
       final d = (powerUp.position - point).distance;
-      if (d <= powerUp.reach && d < bestDist) {
+      if (_isPowerUpOnScreen(powerUp) &&
+          d <= powerUp.reach &&
+          d < bestDist) {
         best = powerUp;
         bestDist = d;
       }
