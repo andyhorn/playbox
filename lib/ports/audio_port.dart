@@ -159,6 +159,9 @@ enum SoundCue {
   /// Bug Garden leafy rustle when shaking bugs out from under a garden leaf.
   bugLeafShake,
 
+  /// Bug Garden friendly big explosion when tapping a bomb or heart power-up.
+  bugPowerUpExplosion,
+
   /// Shape Sorter magnetic snap match chime cue.
   shapeSnapChime,
 

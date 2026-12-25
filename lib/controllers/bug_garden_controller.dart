@@ -29,6 +29,16 @@ enum GardenBugKind {
   butterfly,
 }
 
+/// Rare surprise power-ups that drift across the garden. Tapping either one
+/// triggers a big friendly explosion that clears every bug with a celebration.
+enum GardenPowerUpKind {
+  /// Friendly cartoon bomb — tapping explodes and clears all bugs.
+  bomb,
+
+  /// Cheerful heart — tapping bursts and clears all bugs.
+  heart,
+}
+
 /// Visual effect events emitted by [BugGardenController] for the Flame canvas.
 enum BugGardenEffectType {
   /// A bug popped into a colorful pastel paint/pollen/jelly splat.
@@ -54,6 +64,9 @@ enum BugGardenEffectType {
 
   /// Rising sleepy Zzz particles during Wind-Down.
   sleepyZzz,
+
+  /// A tapped bomb or heart exploded and cleared every bug with celebration.
+  powerUpExplosion,
 }
 
 /// Transient visual effect event emitted by [BugGardenController].
@@ -63,6 +76,7 @@ class BugGardenEffectEvent {
     required this.type,
     required this.position,
     this.bugKind,
+    this.powerUpKind,
     this.splatColor,
     this.isBig = false,
     this.subdued = false,
@@ -76,6 +90,9 @@ class BugGardenEffectEvent {
 
   /// Optional bug species associated with this effect.
   final GardenBugKind? bugKind;
+
+  /// Optional surprise power-up kind associated with this effect.
+  final GardenPowerUpKind? powerUpKind;
 
   /// Optional pastel splat or stardust color for particles.
   final Color? splatColor;
@@ -199,6 +216,56 @@ class GardenBug {
       : BugGardenTuning.bugHitRadius;
 }
 
+/// One rare surprise power-up (bomb or heart) drifting across the garden.
+class GardenPowerUp {
+  /// Creates a power-up of [kind] starting at [position].
+  GardenPowerUp({
+    required this.id,
+    required this.kind,
+    required this.position,
+    required this.baseY,
+    required this.speed,
+    required this.direction,
+    required this.animPhase,
+    required this.waveAmplitude,
+    required this.waveFrequency,
+    required this.lifetimeRemaining,
+  });
+
+  /// Unique id within this session.
+  final int id;
+
+  /// Whether this is a friendly bomb or a cheerful heart.
+  final GardenPowerUpKind kind;
+
+  /// Current center coordinate in virtual stage units.
+  Offset position;
+
+  /// Baseline vertical lane coordinate for the gentle wave path.
+  double baseY;
+
+  /// Horizontal drift speed in stage units per second.
+  final double speed;
+
+  /// Horizontal travel direction (`1.0` moving right, `-1.0` moving left).
+  double direction;
+
+  /// Continuous animation phase for pulsing and wave motion.
+  double animPhase;
+
+  /// Vertical sine-wave amplitude in stage units.
+  final double waveAmplitude;
+
+  /// Vertical sine-wave angular frequency in radians per second.
+  final double waveFrequency;
+
+  /// Seconds remaining before this power-up happily exits off-screen.
+  double lifetimeRemaining;
+
+  /// Toddler-generous hit radius in stage units.
+  double get reach => BugGardenTuning.powerUpHitRadius;
+}
+
 /// A colorful pastel watercolor-jelly splat left on the garden floor.
 class GardenSplat {
   /// Creates a splat puddle at [position].
@@ -298,6 +365,12 @@ class BugGardenController extends ChangeNotifier {
     defaultViewportHeight,
   );
 
+  /// Returns the cheerful splat color left by a detonated power-up of [kind].
+  static Color powerUpSplatColorFor(GardenPowerUpKind kind) => switch (kind) {
+    GardenPowerUpKind.bomb => const Color(0xFFFF8F3A),
+    GardenPowerUpKind.heart => const Color(0xFFFF6B9D),
+  };
+
   /// Returns the cheerful storybook pastel splat/sparkle color for [kind].
   static Color splatColorFor(GardenBugKind kind) => switch (kind) {
     GardenBugKind.ladybug => const Color(0xFFFF6B7A),
@@ -322,10 +395,12 @@ class BugGardenController extends ChangeNotifier {
   final List<BugLeafSpot> _leaves = [];
   final List<GardenBug> _bugs = [];
   final List<GardenSplat> _splats = [];
+  final List<GardenPowerUp> _powerUps = [];
 
   final Map<int, Offset> _pointers = {};
   final Map<int, Offset> _landingPoints = {};
   final Map<int, Set<int>> _dragContactBugIds = {};
+  final Map<int, Set<int>> _dragContactPowerUpIds = {};
 
   int _nextEntityId = 1;
   int _nextParadeGroupId = 1;
@@ -333,6 +408,7 @@ class BugGardenController extends ChangeNotifier {
   int _totalPopped = 0;
   int _completedWaves = 0;
   double _autoSpawnClock = 0;
+  double _nextPowerUpIn = BugGardenTuning.powerUpFirstSpawnMinSeconds;
   DateTime? _lastBareGrassAudioAt;
   bool _wasSleeping;
   bool _nextSleepCueIsChime = false;
@@ -346,6 +422,9 @@ class BugGardenController extends ChangeNotifier {
 
   /// Active pastel watercolor splat puddles on the garden floor.
   List<GardenSplat> get splats => List.unmodifiable(_splats);
+
+  /// Surprise power-ups (bombs / hearts) currently drifting on stage.
+  List<GardenPowerUp> get powerUps => List.unmodifiable(_powerUps);
 
   /// Bugs popped in the current wave toward [BugGardenTuning.waveTarget].
   int get poppedInWave => _poppedInWave;
@@ -371,6 +450,7 @@ class BugGardenController extends ChangeNotifier {
 
     _tickLeaves(dt);
     _tickBugs(dt);
+    _tickPowerUps(dt);
     _tickSplats(dt);
     _tickAutoSpawn(dt);
 
@@ -388,8 +468,18 @@ class BugGardenController extends ChangeNotifier {
     _pointers[pointer] = point;
     _landingPoints[pointer] = point;
     _dragContactBugIds[pointer] = {};
+    _dragContactPowerUpIds[pointer] = {};
 
-    // 1. Bugs within toddler reach (top priority for joyful smashing).
+    // 1. Surprise power-ups within toddler reach (top priority — tap for a
+    //    big friendly explosion that clears every bug with celebration).
+    final powerUp = _nearestPowerUpWithinReach(point);
+    if (powerUp != null) {
+      _dragContactPowerUpIds[pointer]!.add(powerUp.id);
+      _detonatePowerUp(powerUp);
+      return;
+    }
+
+    // 2. Bugs within toddler reach (top priority for joyful smashing).
     final bug = _nearestBugWithinReach(point);
     if (bug != null) {
       _dragContactBugIds[pointer]!.add(bug.id);
@@ -397,21 +487,21 @@ class BugGardenController extends ChangeNotifier {
       return;
     }
 
-    // 2. Interactive hiding garden leaves (shake to scatter 2-3 new bugs!).
+    // 3. Interactive hiding garden leaves (shake to scatter 2-3 new bugs!).
     final leaf = _nearestLeafWithinReach(point);
     if (leaf != null) {
       _shakeLeaf(leaf);
       return;
     }
 
-    // 3. Existing watercolor splats (squish-wiggle playfully!).
+    // 4. Existing watercolor splats (squish-wiggle playfully!).
     final splat = _nearestSplatWithinReach(point);
     if (splat != null) {
       _squishSplat(splat);
       return;
     }
 
-    // 4. Bare meadow grass (gentle dandelion & clover puff — no dead taps).
+    // 5. Bare meadow grass (gentle dandelion & clover puff — no dead taps).
     _puffBareGrass(point);
   }
 
@@ -427,6 +517,28 @@ class BugGardenController extends ChangeNotifier {
       _landingPoints.remove(pointer);
     }
     _pointers[pointer] = point;
+
+    // Power-ups first: a swipe through a bomb or heart detonates it and
+    // clears every bug before any individual bug hit can register.
+    final crossedPowerUps = [
+      for (final powerUp in _powerUps)
+        if (_isPowerUpOnScreen(powerUp) &&
+            _distanceToSegment(powerUp.position, previous, point) <=
+                powerUp.reach)
+          powerUp,
+    ];
+    final alreadyContactedPowerUps = _dragContactPowerUpIds.putIfAbsent(
+      pointer,
+      () => {},
+    );
+    final newlyCrossedPowerUps = [
+      for (final powerUp in crossedPowerUps)
+        if (!alreadyContactedPowerUps.contains(powerUp.id)) powerUp,
+    ];
+    if (newlyCrossedPowerUps.isNotEmpty) {
+      _detonatePowerUp(newlyCrossedPowerUps.first);
+      return;
+    }
 
     final crossed = [
       for (final bug in _bugs)
@@ -457,6 +569,7 @@ class BugGardenController extends ChangeNotifier {
     _pointers.remove(pointer);
     _landingPoints.remove(pointer);
     _dragContactBugIds.remove(pointer);
+    _dragContactPowerUpIds.remove(pointer);
   }
 
   /// Spawns a specific bug at [position] for deterministic tests.
@@ -489,6 +602,16 @@ class BugGardenController extends ChangeNotifier {
     );
     notifyListeners();
     return parade;
+  }
+
+  /// Spawns a surprise power-up at [position] for deterministic tests.
+  @visibleForTesting
+  GardenPowerUp spawnPowerUpForTest({
+    required GardenPowerUpKind kind,
+    required Offset position,
+    double direction = 1.0,
+  }) {
+    return _addPowerUp(kind: kind, position: position, direction: direction);
   }
 
   void _initLeaves() {
@@ -530,6 +653,7 @@ class BugGardenController extends ChangeNotifier {
       );
     }
     _autoSpawnClock = 0;
+    _scheduleFirstPowerUp();
     if (notify) {
       notifyListeners();
     }
@@ -602,6 +726,109 @@ class BugGardenController extends ChangeNotifier {
     for (final bug in expired) {
       _bugs.remove(bug);
     }
+  }
+
+  void _tickPowerUps(double dt) {
+    final expired = <GardenPowerUp>[];
+    for (final powerUp in _powerUps) {
+      powerUp.animPhase +=
+          dt * (powerUp.kind == GardenPowerUpKind.bomb ? 4.5 : 5.8);
+      powerUp.lifetimeRemaining -= dt;
+      final nextX = powerUp.position.dx + powerUp.direction * powerUp.speed * dt;
+      final waveOffset =
+          math.sin(powerUp.animPhase * powerUp.waveFrequency) *
+          powerUp.waveAmplitude;
+      final nextY = (powerUp.baseY + waveOffset).clamp(
+        BugGardenTuning.minBugY,
+        BugGardenTuning.maxBugY,
+      );
+      powerUp.position = Offset(nextX, nextY);
+
+      if (powerUp.lifetimeRemaining > 0) {
+        if (powerUp.direction > 0 &&
+            powerUp.position.dx >= viewportSize.width - 70) {
+          powerUp.direction = -1.0;
+        } else if (powerUp.direction < 0 && powerUp.position.dx <= 70) {
+          powerUp.direction = 1.0;
+        }
+      } else {
+        // Lifetime over: head for the nearest edge so it wanders off
+        // promptly instead of coasting across the whole stage.
+        powerUp.direction =
+            powerUp.position.dx < viewportSize.width / 2 ? -1.0 : 1.0;
+        if (powerUp.position.dx < -140 ||
+            powerUp.position.dx > viewportSize.width + 140) {
+          expired.add(powerUp);
+        }
+      }
+    }
+    for (final powerUp in expired) {
+      _powerUps.remove(powerUp);
+    }
+
+    // Occasionally surprise the child with one drifting bomb or heart.
+    // The countdown runs even while one is active, so the next spawn lands
+    // 16–26s after the previous one as soon as the stage is free.
+    _nextPowerUpIn -= dt;
+    if (_powerUps.length >= BugGardenTuning.maxActivePowerUps ||
+        _nextPowerUpIn > 0) {
+      return;
+    }
+    final fromLeft = _random.nextBool();
+    _addPowerUp(
+      kind: _random.nextBool()
+          ? GardenPowerUpKind.bomb
+          : GardenPowerUpKind.heart,
+      position: Offset(
+        fromLeft ? -48.0 : viewportSize.width + 48.0,
+        280 + _random.nextDouble() * 480,
+      ),
+      direction: fromLeft ? 1.0 : -1.0,
+    );
+  }
+
+  GardenPowerUp _addPowerUp({
+    required GardenPowerUpKind kind,
+    required Offset position,
+    required double direction,
+  }) {
+    final powerUp = GardenPowerUp(
+      id: _nextEntityId++,
+      kind: kind,
+      position: position,
+      baseY: position.dy.clamp(
+        BugGardenTuning.minBugY,
+        BugGardenTuning.maxBugY,
+      ),
+      // Fast enough to reach a bounce edge (1,344 units) within the
+      // 14s lifetime, so it turns around before wandering off.
+      speed: kind == GardenPowerUpKind.bomb
+          ? 102 + _random.nextDouble() * 14
+          : 116 + _random.nextDouble() * 14,
+      direction: direction,
+      animPhase: _random.nextDouble() * math.pi * 2,
+      waveAmplitude: kind == GardenPowerUpKind.bomb ? 18.0 : 38.0,
+      waveFrequency: kind == GardenPowerUpKind.bomb ? 0.5 : 0.7,
+      lifetimeRemaining: BugGardenTuning.powerUpLifetimeSeconds,
+    );
+    _powerUps.add(powerUp);
+    _scheduleNextPowerUp();
+    notifyListeners();
+    return powerUp;
+  }
+
+  void _scheduleFirstPowerUp() {
+    _nextPowerUpIn = BugGardenTuning.powerUpFirstSpawnMinSeconds +
+        _random.nextDouble() *
+            (BugGardenTuning.powerUpFirstSpawnMaxSeconds -
+                BugGardenTuning.powerUpFirstSpawnMinSeconds);
+  }
+
+  void _scheduleNextPowerUp() {
+    _nextPowerUpIn = BugGardenTuning.powerUpRespawnMinSeconds +
+        _random.nextDouble() *
+            (BugGardenTuning.powerUpRespawnMaxSeconds -
+                BugGardenTuning.powerUpRespawnMinSeconds);
   }
 
   void _tickSplats(double dt) {
@@ -836,6 +1063,92 @@ class BugGardenController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _detonatePowerUp(GardenPowerUp powerUp) {
+    if (!_powerUps.contains(powerUp)) return;
+    _powerUps.remove(powerUp);
+
+    // One big friendly explosion + celebration, not one cue per cleared bug.
+    _audio.play(
+      SoundCue.bugPowerUpExplosion,
+      volume: quietMode ? 0.35 : 1.0,
+    );
+    if (!quietMode) {
+      _audio.play(SoundCue.celebrationFanfare);
+    }
+    _audio.play(SoundCue.bugFlutterChime);
+
+    // Every bug on stage pops into its usual splat (butterflies sparkle
+    // instead), so the garden clears with color everywhere at once.
+    final cleared = List<GardenBug>.of(_bugs);
+    _bugs.clear();
+    for (final bug in cleared) {
+      _poppedInWave += 1;
+      _totalPopped += 1;
+      final color = splatColorFor(bug.kind);
+      if (bug.kind == GardenBugKind.butterfly) {
+        _emit(
+          BugGardenEffectEvent(
+            type: BugGardenEffectType.butterflyStardust,
+            position: bug.position,
+            bugKind: bug.kind,
+            splatColor: color,
+            subdued: quietMode,
+          ),
+        );
+      } else {
+        _addSplat(
+          position: bug.position,
+          color: color,
+          radius: switch (bug.kind) {
+            GardenBugKind.beetle => BugGardenTuning.bigSplatRadius,
+            GardenBugKind.ant => BugGardenTuning.antSplatRadius,
+            _ => BugGardenTuning.normalSplatRadius,
+          },
+          isBig: bug.isBigBeetle,
+          isRainbow: bug.isBigBeetle,
+        );
+        _emit(
+          BugGardenEffectEvent(
+            type: BugGardenEffectType.bugSplat,
+            position: bug.position,
+            bugKind: bug.kind,
+            splatColor: color,
+            isBig: bug.isBigBeetle,
+            subdued: quietMode,
+          ),
+        );
+      }
+    }
+
+    _addSplat(
+      position: powerUp.position,
+      color: powerUpSplatColorFor(powerUp.kind),
+      radius: BugGardenTuning.bigSplatRadius,
+      isBig: true,
+      isRainbow: true,
+    );
+    _emit(
+      BugGardenEffectEvent(
+        type: BugGardenEffectType.powerUpExplosion,
+        position: powerUp.position,
+        powerUpKind: powerUp.kind,
+        splatColor: powerUpSplatColorFor(powerUp.kind),
+        isBig: true,
+        subdued: quietMode,
+      ),
+    );
+
+    // The explosion itself is the celebration, so reaching the wave target
+    // here just rolls the wave over without a second fanfare. Keep any
+    // overflow toward the next wave instead of discarding it.
+    while (_poppedInWave >= BugGardenTuning.waveTarget) {
+      _poppedInWave -= BugGardenTuning.waveTarget;
+      _completedWaves += 1;
+    }
+
+    notifyListeners();
+  }
+
   void _addSplat({
     required Offset position,
     required Color color,
@@ -1002,9 +1315,12 @@ class BugGardenController extends ChangeNotifier {
     _pointers.clear();
     _landingPoints.clear();
     _dragContactBugIds.clear();
+    _dragContactPowerUpIds.clear();
 
     if (sleepingNow) {
       _bugs.clear();
+      _powerUps.clear();
+      _scheduleFirstPowerUp();
       _splats.clear();
       for (final leaf in _leaves) {
         leaf.shakeTimer = 0;
@@ -1015,6 +1331,30 @@ class BugGardenController extends ChangeNotifier {
     } else {
       _seedInitialBugs(notify: true);
     }
+  }
+
+  /// Whether [powerUp] is at least partly on stage. Power-ups spawn just
+  /// off-edge, so taps near the edge must not detonate one the child has
+  /// not seen yet.
+  bool _isPowerUpOnScreen(GardenPowerUp powerUp) =>
+      powerUp.position.dx >= 0 &&
+      powerUp.position.dx <= viewportSize.width &&
+      powerUp.position.dy >= 0 &&
+      powerUp.position.dy <= viewportSize.height;
+
+  GardenPowerUp? _nearestPowerUpWithinReach(Offset point) {
+    GardenPowerUp? best;
+    var bestDist = double.infinity;
+    for (final powerUp in _powerUps) {
+      final d = (powerUp.position - point).distance;
+      if (_isPowerUpOnScreen(powerUp) &&
+          d <= powerUp.reach &&
+          d < bestDist) {
+        best = powerUp;
+        bestDist = d;
+      }
+    }
+    return best;
   }
 
   GardenBug? _nearestBugWithinReach(Offset point) {

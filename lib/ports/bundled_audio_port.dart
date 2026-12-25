@@ -78,6 +78,7 @@ class BundledAudioPort implements AudioPort {
     SoundCue.bugShellBonk => 'assets/audio/bug_shell_bonk.wav',
     SoundCue.bugFlutterChime => 'assets/audio/bug_flutter_chime.wav',
     SoundCue.bugLeafShake => 'assets/audio/bug_leaf_shake.wav',
+    SoundCue.bugPowerUpExplosion => 'assets/audio/bug_power_up_explosion.wav',
     SoundCue.shapeSnapChime => 'assets/audio/shape_snap_chime.wav',
     SoundCue.shapeHintPop => 'assets/audio/shape_hint_pop.wav',
     SoundCue.shapeBounceBack => 'assets/audio/shape_bounce_back.wav',

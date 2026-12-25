@@ -518,3 +518,148 @@ class GardenBugComponent extends PositionComponent {
     }
   }
 }
+
+/// Renders one rare surprise power-up: a friendly pulsing bomb or heart.
+/// Vector-only (like the bug fallbacks) so it always reads at a glance and
+/// invites a tap. A soft pulsing halo keeps it noticeable among the bugs.
+class GardenPowerUpComponent extends PositionComponent {
+  /// Creates a power-up component bound to [powerUp].
+  GardenPowerUpComponent({
+    required this.powerUp,
+    required this.nightness,
+  }) : super(
+          anchor: Anchor.center,
+          position: powerUp.position.toVector2(),
+          size: BugGardenTuning.powerUpSize.toVector2(),
+          priority: 26,
+        );
+
+  /// Pure-Dart power-up model.
+  final GardenPowerUp powerUp;
+
+  /// Current Wind-Down dim factor (`0` day, `1` night).
+  final double Function() nightness;
+
+  static final Paint _shadowPaint = Paint()..color = const Color(0x26334D2B);
+  final Paint _haloPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 5.0;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    position.setValues(powerUp.position.dx, powerUp.position.dy);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final dim = nightness();
+    final pulse = 1.0 + 0.07 * math.sin(powerUp.animPhase * 2.0);
+    final haloAlpha = (0.35 + 0.30 * (0.5 + 0.5 * math.sin(powerUp.animPhase * 2.0)))
+        .clamp(0.0, 0.8);
+
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.x * 0.5, size.y * 0.88),
+        width: size.x * 0.6,
+        height: size.y * 0.16,
+      ),
+      _shadowPaint,
+    );
+
+    canvas.save();
+    canvas.translate(size.x * 0.5, size.y * 0.5);
+    canvas.scale(pulse, pulse);
+    canvas.rotate(math.sin(powerUp.animPhase * 0.8) * 0.08);
+
+    final accent = nightTintColor(
+      BugGardenController.powerUpSplatColorFor(powerUp.kind),
+      dim,
+    );
+    _haloPaint.color = accent.withValues(alpha: haloAlpha);
+    canvas.drawCircle(Offset.zero, size.x * 0.46, _haloPaint);
+
+    switch (powerUp.kind) {
+      case GardenPowerUpKind.bomb:
+        _renderBomb(canvas, dim, accent);
+      case GardenPowerUpKind.heart:
+        _renderHeart(canvas, dim, accent);
+    }
+
+    canvas.restore();
+  }
+
+  void _renderBomb(Canvas canvas, double dim, Color accent) {
+    final r = size.x * 0.32;
+    final bodyPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF37474F), dim);
+    final capPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF8D6E63), dim);
+    final fusePaint = Paint()
+      ..color = nightTintColor(const Color(0xFF6D4C41), dim)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.0
+      ..strokeCap = StrokeCap.round;
+    final glossPaint = Paint()
+      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.55);
+
+    canvas.drawCircle(Offset(0, 10), r, bodyPaint);
+    canvas.drawCircle(Offset(-r * 0.38, 10 - r * 0.38), r * 0.24, glossPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(0, -r * 0.82), width: 26, height: 18),
+        const Radius.circular(5),
+      ),
+      capPaint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(10, -r * 0.92)
+        ..quadraticBezierTo(26, -r * 1.28, 40, -r * 1.16),
+      fusePaint,
+    );
+
+    // Friendly star spark at the fuse tip.
+    final spark = Path();
+    for (var i = 0; i < 8; i++) {
+      final angle = -math.pi / 2 + i * math.pi / 4;
+      final radius = i.isEven ? 15.0 : 6.0;
+      final point = Offset.fromDirection(angle, radius).translate(40, -r * 1.16);
+      if (i == 0) {
+        spark.moveTo(point.dx, point.dy);
+      } else {
+        spark.lineTo(point.dx, point.dy);
+      }
+    }
+    spark.close();
+    canvas.drawPath(spark, Paint()..color = accent);
+  }
+
+  void _renderHeart(Canvas canvas, double dim, Color accent) {
+    final w = size.x * 0.78;
+    final h = size.y * 0.72;
+    final path = Path()
+      ..moveTo(0, h * 0.38)
+      ..quadraticBezierTo(-w * 0.5, -h * 0.22, -w * 0.36, -h * 0.28)
+      ..quadraticBezierTo(-w * 0.18, -h * 0.44, 0, -h * 0.18)
+      ..quadraticBezierTo(w * 0.18, -h * 0.44, w * 0.36, -h * 0.28)
+      ..quadraticBezierTo(w * 0.5, -h * 0.22, 0, h * 0.38)
+      ..close();
+    canvas.drawPath(path, Paint()..color = accent);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = nightTintColor(const Color(0xFFC2185B), dim)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.0,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(-w * 0.22, -h * 0.16),
+        width: w * 0.24,
+        height: h * 0.20,
+      ),
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.5),
+    );
+  }
+}

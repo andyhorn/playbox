@@ -399,6 +399,20 @@ def cue_bug_leaf_shake(rng):
     return out
 
 
+def cue_bug_power_up_explosion(rng):
+    out = silence(0.55)
+    add(out, thud(120, 0.35, rng), 0.0, 1.0)
+    boom = shape(
+        bandpass(noise(rng, 0.35), 300, 2400),
+        swell(int(0.35 * RATE), 0.01, 0.09),
+    )
+    add(out, boom, 0.0, 0.85)
+    add(out, pop(420, 0.12, drop=0.5, tau=0.03), 0.0, 0.9)
+    for k, freq in enumerate((784, 1047, 1319)):
+        add(out, tone(freq, 0.3, CELESTA, tau=0.10), 0.12 + 0.06 * k, 0.6)
+    return out
+
+
 def cue_shape_hint_pop(rng):
     return pop(540, 0.18)
 
@@ -668,6 +682,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "bug_flutter_chime": (cue_bug_flutter_chime, 9702, 0.215),
     "bug_garden_entry": (cue_bug_garden_entry, 12348, 0.220),
     "bug_leaf_shake": (cue_bug_leaf_shake, 6174, 0.165),
+    "bug_power_up_explosion": (cue_bug_power_up_explosion, 12105, 0.22),
     "bug_shell_bonk": (cue_bug_shell_bonk, 5292, 0.215),
     "bug_splat_pop": (cue_bug_splat_pop, 4851, 0.225),
     "celebration_fanfare": (cue_celebration_fanfare, 18742, 0.172),
@@ -723,6 +738,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
 WARMTH = {
     "airplane_barrel_roll": 1800,
     "bug_leaf_shake": 2600,
+    "bug_power_up_explosion": 2400,
     "bug_splat_pop": 2400,
     "cloud_puff": 1800,
     "coloring_page_flip": 1800,
