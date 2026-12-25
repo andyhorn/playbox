@@ -55,6 +55,18 @@ EOF
   esac
 done
 
+if [[ "$DO_UPLOAD" == true ]]; then
+  if [[ -z "${FIREBASE_APP_ID:-}" ]]; then
+    echo "Error: Set FIREBASE_APP_ID to upload via Firebase App Distribution." >&2
+    exit 1
+  fi
+
+  if ! command -v firebase >/dev/null 2>&1; then
+    echo "Error: Firebase CLI not found. Install it with: npm install -g firebase-tools" >&2
+    exit 1
+  fi
+fi
+
 BUILD_ARGS=(
   build xcarchive
   --release
@@ -71,6 +83,9 @@ fi
 echo "Archiving Playbox..."
 fvm flutter "${BUILD_ARGS[@]}"
 
+# Split archive and export because `flutter build ipa` does not pass
+# -allowProvisioningUpdates, which Xcode needs to fetch/create Ad Hoc
+# signing assets automatically on a local machine.
 echo "Exporting Ad Hoc IPA..."
 rm -rf build/ios/ipa
 xcodebuild -exportArchive \
@@ -88,16 +103,6 @@ fi
 echo "Built IPA: $IPA_PATH"
 
 if [[ "$DO_UPLOAD" == true ]]; then
-  if [[ -z "${FIREBASE_APP_ID:-}" ]]; then
-    echo "Error: Set FIREBASE_APP_ID to upload via Firebase App Distribution." >&2
-    exit 1
-  fi
-
-  if ! command -v firebase >/dev/null 2>&1; then
-    echo "Error: Firebase CLI not found. Install it with: npm install -g firebase-tools" >&2
-    exit 1
-  fi
-
   UPLOAD_ARGS=(
     appdistribution:distribute "$IPA_PATH"
     --app "$FIREBASE_APP_ID"
