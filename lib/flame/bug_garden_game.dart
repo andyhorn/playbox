@@ -63,6 +63,7 @@ class BugGardenGame extends FlameGame {
   final List<BugLeafSpotComponent> _leafComponents = [];
   final Map<int, GardenBugComponent> _bugComponents = {};
   final Map<int, GardenSplatComponent> _splatComponents = {};
+  final Map<int, GardenPowerUpComponent> _powerUpComponents = {};
   StreamSubscription<BugGardenEffectEvent>? _effectsSubscription;
 
   late final BugGardenBackdrop _backdrop = BugGardenBackdrop(
@@ -87,6 +88,11 @@ class BugGardenGame extends FlameGame {
   @visibleForTesting
   List<GardenSplatComponent> get splatComponents =>
       _splatComponents.values.toList();
+
+  /// Active power-up components currently mounted on stage, for tests.
+  @visibleForTesting
+  List<GardenPowerUpComponent> get powerUpComponents =>
+      _powerUpComponents.values.toList();
 
   /// Bundled sprites of the scene's interactive leaf props, without backdrop.
   Iterable<BundledSprite> get spriteComponents => _leafComponents;
@@ -239,6 +245,23 @@ class BugGardenGame extends FlameGame {
       _bugComponents[bug.id] = component;
       world.add(component);
     }
+
+    // Sync active surprise power-ups (bombs / hearts).
+    final activePowerUpIds = {for (final p in controller.powerUps) p.id};
+    for (final id in _powerUpComponents.keys.toList()) {
+      if (!activePowerUpIds.contains(id)) {
+        _powerUpComponents.remove(id)?.removeFromParent();
+      }
+    }
+    for (final powerUp in controller.powerUps) {
+      if (_powerUpComponents.containsKey(powerUp.id)) continue;
+      final component = GardenPowerUpComponent(
+        powerUp: powerUp,
+        nightness: () => _fade.nightness,
+      );
+      _powerUpComponents[powerUp.id] = component;
+      world.add(component);
+    }
   }
 
   void _handleEffect(BugGardenEffectEvent event) {
@@ -374,6 +397,45 @@ class BugGardenGame extends FlameGame {
             );
           }
         }
+      case BugGardenEffectType.powerUpExplosion:
+        final primary = event.splatColor ?? const Color(0xFFFF8F3A);
+        _addEffect(
+          stage.createBurstParticles(
+            origin: event.position,
+            color: primary,
+            count: event.subdued ? 12 : 24,
+            lifespan: 0.85,
+            random: _random,
+          ),
+        );
+        _addEffect(
+          stage.createBurstParticles(
+            origin: event.position,
+            color: const Color(0xFFFFF3C4),
+            count: event.subdued ? 6 : 12,
+            lifespan: 0.65,
+            random: _random,
+          ),
+        );
+        for (final rainbowColor in bugGardenRainbowColors) {
+          _addEffect(
+            stage.createBurstParticles(
+              origin: event.position,
+              color: rainbowColor,
+              count: event.subdued ? 4 : 8,
+              lifespan: 0.85,
+              random: _random,
+            ),
+          );
+        }
+        _addEffect(
+          stage.createFloatingStarParticles(
+            origin: event.position,
+            count: event.subdued ? 6 : 12,
+            lifespan: 1.6,
+            random: _random,
+          ),
+        );
       case BugGardenEffectType.sleepyZzz:
         _addEffect(stage.createSleepyZzzParticles(origin: event.position));
     }

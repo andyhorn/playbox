@@ -148,6 +148,69 @@ void main() {
     },
   );
 
+  testWidgets('tapping a surprise bomb or heart explodes and clears all bugs', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final clock = _FakeClock(DateTime(2026, 12, 23, 10, 0));
+    final audio = _FakeAudioPort();
+    final settings = ParentSettingsController(
+      settings: InMemorySettingsStore(),
+      clock: clock,
+    );
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BugGardenStage(
+          world: WorldRegistry.byId(WorldId.bugGarden),
+          clock: clock,
+          parentSettings: settings,
+          audio: audio,
+          random: math.Random(23),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final game = tester
+        .widget<GameWidget<BugGardenGame>>(
+          find.byType(GameWidget<BugGardenGame>),
+        )
+        .game!;
+    await tester.runAsync(() => game.preloadSprites());
+
+    for (final kind in GardenPowerUpKind.values) {
+      final powerUp = game.controller.spawnPowerUpForTest(
+        kind: kind,
+        position: const Offset(683, 512),
+      );
+      await tester.pump();
+      expect(game.powerUpComponents, hasLength(1));
+
+      final beforeBugs = game.controller.bugs.toList();
+      expect(beforeBugs, isNotEmpty);
+      audio.played.clear();
+      await tester.tapAt(powerUp.position);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(game.controller.powerUps, isEmpty);
+      expect(game.powerUpComponents, isEmpty);
+      // Every pre-tap bug was cleared (auto-spawn may refill new ones).
+      for (final bug in beforeBugs) {
+        expect(game.controller.bugs, isNot(contains(bug)));
+      }
+      expect(
+        audio.played.map((c) => c.cue),
+        contains(SoundCue.bugPowerUpExplosion),
+      );
+    }
+  });
+
   testWidgets('dims smoothly into Wind-Down and emits sleepy cues on tap', (
     tester,
   ) async {

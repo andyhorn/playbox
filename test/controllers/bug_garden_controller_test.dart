@@ -381,6 +381,129 @@ void main() {
     expect(audio.played.map((c) => c.cue), contains(SoundCue.bugFlutterChime));
   });
 
+  test('tapping a bomb or heart explodes and clears all bugs with celebration', () async {
+    final events = <BugGardenEffectEvent>[];
+    final subscription = controller.effects.listen(events.add);
+    for (final kind in GardenPowerUpKind.values) {
+      // A butterfly among the bugs must sparkle, not splat, on explosion.
+      final butterfly = controller.spawnBugForTest(
+        kind: GardenBugKind.butterfly,
+        position: const Offset(300, 400),
+      );
+      final powerUp = controller.spawnPowerUpForTest(
+        kind: kind,
+        position: const Offset(683, 512),
+      );
+      audio.played.clear();
+      events.clear();
+
+      controller.handlePointerDown(1, powerUp.position);
+      controller.handlePointerEnd(1);
+
+      expect(controller.powerUps, isNot(contains(powerUp)));
+      expect(controller.bugs, isEmpty);
+      expect(controller.bugs, isNot(contains(butterfly)));
+      expect(
+        audio.played.map((c) => c.cue),
+        containsAll([
+          SoundCue.bugPowerUpExplosion,
+          SoundCue.celebrationFanfare,
+          SoundCue.bugFlutterChime,
+        ]),
+      );
+      expect(events.last.type, equals(BugGardenEffectType.powerUpExplosion));
+      expect(events.last.powerUpKind, equals(kind));
+      expect(
+        events.map((e) => e.type),
+        contains(BugGardenEffectType.butterflyStardust),
+      );
+      // A big rainbow splat marks the detonation point.
+      expect(controller.splats.last.position, equals(powerUp.position));
+      expect(controller.splats.last.isBig, isTrue);
+      expect(controller.splats.last.isRainbow, isTrue);
+      expect(
+        controller.splats.last.color,
+        equals(BugGardenController.powerUpSplatColorFor(kind)),
+      );
+    }
+    await subscription.cancel();
+  });
+
+  test('swiping across a heart detonates it and clears all bugs', () {
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.heart,
+      position: const Offset(683, 512),
+    );
+    audio.played.clear();
+
+    controller.handlePointerDown(7, const Offset(520, 512));
+    controller.handlePointerMove(7, const Offset(683, 512));
+    controller.handlePointerEnd(7);
+
+    expect(controller.powerUps, isEmpty);
+    expect(controller.bugs, isEmpty);
+    expect(
+      audio.played.map((c) => c.cue),
+      contains(SoundCue.bugPowerUpExplosion),
+    );
+    expect(powerUp.position.dx, greaterThan(520));
+  });
+
+  test('a power-up takes priority over a bug tapped at the same spot', () {
+    final bug = controller.spawnBugForTest(
+      kind: GardenBugKind.ladybug,
+      position: const Offset(683, 512),
+    );
+    controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(683, 512),
+    );
+
+    controller.handlePointerDown(1, const Offset(683, 512));
+    controller.handlePointerEnd(1);
+
+    expect(controller.bugs, isNot(contains(bug)));
+    expect(controller.powerUps, isEmpty);
+    expect(
+      audio.played.map((c) => c.cue),
+      contains(SoundCue.bugPowerUpExplosion),
+    );
+  });
+
+  test('power-ups appear occasionally and only one is active at a time', () {
+    expect(controller.powerUps, isEmpty);
+    // First surprise arrives within the first-spawn window.
+    controller.tick(
+      BugGardenTuning.powerUpFirstSpawnMaxSeconds + 0.5,
+    );
+    expect(controller.powerUps, hasLength(1));
+
+    // Ticking through the next respawn window while one is active spawns none.
+    controller.tick(12);
+    expect(controller.powerUps, hasLength(1));
+  });
+
+  test('Quiet Mode softens the explosion and suppresses the fanfare', () {
+    settings.setQuietMode(true);
+    final powerUp = controller.spawnPowerUpForTest(
+      kind: GardenPowerUpKind.bomb,
+      position: const Offset(683, 512),
+    );
+    audio.played.clear();
+
+    controller.handlePointerDown(1, powerUp.position);
+    controller.handlePointerEnd(1);
+
+    expect(controller.bugs, isEmpty);
+    expect(
+      audio.played.map((c) => c.cue),
+      isNot(contains(SoundCue.celebrationFanfare)),
+    );
+    final explosion = audio.played
+        .singleWhere((c) => c.cue == SoundCue.bugPowerUpExplosion);
+    expect(explosion.volume, lessThan(1.0));
+  });
+
   test('auto-spawning keeps 4-6 lively bugs on stage after popping', () {
     // Pop all currently active bugs (some may be 3-touch beetles).
     var pointer = 500;
