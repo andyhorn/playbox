@@ -117,6 +117,43 @@ The workflow at [.github/workflows/pages.yml](../../.github/workflows/pages.yml)
 
 ---
 
+## Firebase App Distribution (Direct iPad Install)
+
+Use Firebase App Distribution alongside TestFlight for iPads that can't use TestFlight (e.g., child Apple IDs or Screen Time restrictions). No Firebase SDK is added to the app itself.
+
+### Firebase Project Details
+
+- **Project ID**: `playbox-ajh` (`https://console.firebase.google.com/project/playbox-ajh/overview`)
+- **iOS Bundle ID**: `com.embercitystudio.playbox`
+- **Firebase iOS App ID**: `1:964955153297:ios:efc8438405fe461c4bb030`
+- **Tester Group**: `Family` (alias: `family`)
+- *(No `GoogleService-Info.plist` or `firebase_core` SDK needed in the app.)*
+
+### Remaining One-Time Setup
+
+1. Open the invite link in **Safari** on your son's iPad (once you add your email to the `family` group in Firebase Console → **App Distribution**) to install Firebase's one-time configuration profile and capture its UDID.
+2. Add that UDID under **Apple Developer → Certificates, Identifiers & Profiles → Devices** (Team `SVZHR7Q497`).
+3. On iPadOS 16+, enable **Settings → Privacy & Security → Developer Mode**.
+
+### Local Build & Upload
+
+```bash
+FIREBASE_APP_ID=1:964955153297:ios:efc8438405fe461c4bb030 ./tool/build_firebase.sh --groups family --upload
+```
+
+Uses [ios/ExportOptions-adhoc.plist](../../ios/ExportOptions-adhoc.plist) (`method: release-testing`, `teamID: SVZHR7Q497`) and [tool/build_firebase.sh](../../tool/build_firebase.sh).
+
+### Automated Upload via Codemagic
+
+The `ios-firebase` workflow in [codemagic.yaml](../../codemagic.yaml) builds and signs an Ad Hoc IPA and publishes it to the `family` group.
+
+1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key.
+2. In **Codemagic → Environment variables**, create a group named **`firebase`** with:
+   - `FIREBASE_SERVICE_ACCOUNT`: full contents of the service account JSON key (mark **Secure**).
+3. Run the **`Firebase App Distribution iOS`** workflow in Codemagic.
+
+---
+
 ## Step 5: Promote from TestFlight to Public App Store
 
 When ready for public release:
