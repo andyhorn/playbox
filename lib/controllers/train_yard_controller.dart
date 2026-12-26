@@ -447,7 +447,12 @@ class TrainYardController extends ChangeNotifier {
       return;
     }
     if (_mainStopTarget != null) return;
-    _mainStopTarget = _nextStopJunctionAhead(_engineLocation.distance);
+    // While returning from a spur, the next main-line position is the
+    // junction we are heading back to, not the spur offset.
+    final baseDistance = _returningFromSiding != null
+        ? TrainYardTuning.trackGraph.junctionDistance(_returningFromSiding!)
+        : _engineLocation.distance;
+    _mainStopTarget = _nextStopJunctionAhead(baseDistance);
     notifyListeners();
   }
 
@@ -529,6 +534,21 @@ class TrainYardController extends ChangeNotifier {
     var remaining = currentTrainSpeed * dt;
     var guard = 0;
     while (remaining > 0 && guard++ < 8) {
+      if (_returningFromSiding != null) {
+        final siding = _returningFromSiding!;
+        final offset = _engineLocation.distance;
+        if (remaining >= offset) {
+          remaining -= offset;
+          _engineLocation = TrainTrackLocation.main(
+            TrainYardTuning.trackGraph.junctionDistance(siding),
+          );
+          _returningFromSiding = null;
+        } else {
+          _engineLocation = TrainTrackLocation.spur(siding, offset - remaining);
+          remaining = 0;
+        }
+        continue;
+      }
       if (_mainStopTarget != null) {
         final target = _mainStopDistance(_mainStopTarget!);
         final delta = _forwardDistance(_engineLocation.distance, target);
@@ -547,21 +567,6 @@ class TrainYardController extends ChangeNotifier {
         }
         remaining = 0;
         break;
-      }
-      if (_returningFromSiding != null) {
-        final siding = _returningFromSiding!;
-        final offset = _engineLocation.distance;
-        if (remaining >= offset) {
-          remaining -= offset;
-          _engineLocation = TrainTrackLocation.main(
-            TrainYardTuning.trackGraph.junctionDistance(siding),
-          );
-          _returningFromSiding = null;
-        } else {
-          _engineLocation = TrainTrackLocation.spur(siding, offset - remaining);
-          remaining = 0;
-        }
-        continue;
       }
       if (!_engineLocation.isMain) {
         final siding = _engineLocation.siding!;
@@ -895,22 +900,37 @@ class TrainYardController extends ChangeNotifier {
             TrainYardTuning.mainStopMargin,
       );
 
+  /// The junction nearest ahead of [distance] (smallest positive forward
+  /// arc length). Enum order is not arc order, so scanning in enum order
+  /// would pick a junction just behind the train as "next".
   TrainSiding _nextJunctionAhead(double distance) {
+    TrainSiding? best;
+    var bestForward = double.infinity;
     for (final siding in TrainSiding.values) {
-      if (_forwardDistance(distance, TrainYardTuning.trackGraph.junctionDistance(siding)) > 1e-9) {
-        return siding;
+      final forward = _forwardDistance(
+        distance,
+        TrainYardTuning.trackGraph.junctionDistance(siding),
+      );
+      if (forward > 1e-9 && forward < bestForward) {
+        best = siding;
+        bestForward = forward;
       }
     }
-    return TrainSiding.values.first;
+    return best ?? TrainSiding.values.first;
   }
 
+  /// The junction whose main-stop point is nearest ahead of [distance].
   TrainSiding _nextStopJunctionAhead(double distance) {
+    TrainSiding? best;
+    var bestForward = double.infinity;
     for (final siding in TrainSiding.values) {
-      if (_forwardDistance(distance, _mainStopDistance(siding)) > 1.0) {
-        return siding;
+      final forward = _forwardDistance(distance, _mainStopDistance(siding));
+      if (forward > 1.0 && forward < bestForward) {
+        best = siding;
+        bestForward = forward;
       }
     }
-    return TrainSiding.values.first;
+    return best ?? TrainSiding.values.first;
   }
 
   TrainSiding? _nearestSwitchWithinReach(Offset point) {

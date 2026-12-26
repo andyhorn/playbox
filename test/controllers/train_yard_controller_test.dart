@@ -141,13 +141,16 @@ void main() {
     expect(controller.phase, equals(TrainYardPhase.stopped));
     expect(controller.currentSiding, isNull);
     expect(controller.nextJunction, isNotNull);
+    // Next junction ahead of the tunnel departure is the station; the stop
+    // lands exactly one mainStopMargin before its junction.
+    expect(controller.nextJunction, equals(TrainSiding.station));
     final junction = TrainYardTuning.trackGraph.junctionDistance(controller.nextJunction!);
     expect(controller.engineLocation.isMain, isTrue);
     expect(controller.engineLocation.distance, lessThan(junction));
-    // Stop is behind the junction but ahead of the previous junction.
-    final prev = TrainSiding.values[(TrainSiding.values.indexOf(controller.nextJunction!) + 3) % 4];
-    expect(controller.engineLocation.distance,
-        greaterThan(TrainYardTuning.trackGraph.junctionDistance(prev)));
+    expect(
+      (junction - TrainYardTuning.mainStopMargin - controller.engineLocation.distance).abs(),
+      lessThan(0.001),
+    );
     // No board, no visit.
     expect(controller.coupledCars, hasLength(1));
     expect(controller.visitedSidings, equals([TrainSiding.tunnel]));
