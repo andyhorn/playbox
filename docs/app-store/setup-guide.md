@@ -154,12 +154,17 @@ Uses [ios/ExportOptions-adhoc.plist](../../ios/ExportOptions-adhoc.plist) (`meth
 
 #### Automated Upload via Codemagic
 
-The `ios-firebase` workflow in [codemagic.yaml](../../codemagic.yaml) builds and signs an Ad Hoc IPA and publishes it to the `family` group.
+The `ios-firebase` workflow in [codemagic.yaml](../../codemagic.yaml) builds and signs an Ad Hoc IPA and publishes it to the `family` group. It runs automatically on every `vX.Y.Z` tag created by release-please (the GitHub webhook must be set up in Codemagic → Settings → Webhooks, with tag push events enabled); it can also be run manually.
 
-1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key.
-2. In **Codemagic → Environment variables**, create a group named **`firebase`** with:
-   - `FIREBASE_SERVICE_ACCOUNT`: full contents of the service account JSON key (mark **Secure**).
-3. Run the **`Firebase App Distribution iOS`** workflow in Codemagic.
+The Firebase service account JSON lives in 1Password, not in Codemagic — the workflow fetches it at build time with the 1Password CLI:
+
+1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key. Store the key as a file attachment named **`playbox-ajh-firebase-adminsdk.json`** on the **`firebase`** item in the **`playbox`** 1Password vault:
+   - Reference: `op://playbox/firebase/playbox-ajh-firebase-adminsdk.json`
+2. Create a 1Password service account with read-only (`read_items`) access to the `playbox` vault, and save its token as the `service_account_token` field on the **`one_password`** item in the same vault:
+   - Reference: `op://playbox/one_password/service_account_token`
+3. In **Codemagic → Environment variables**, create a group named **`one-password`** with:
+   - `OP_SERVICE_ACCOUNT_TOKEN`: the service account token from step 2 (mark **Secure**).
+4. Run the **`Firebase App Distribution iOS`** workflow in Codemagic once manually to verify the 1Password fetch and Firebase upload, then delete any old `firebase` group / `FIREBASE_SERVICE_ACCOUNT` variable if one still exists.
 
 ---
 

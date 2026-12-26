@@ -94,8 +94,9 @@ not validate the commits in the PR.
    any other PR; don't edit the version or changelog inside it.
 3. Merge the Release PR. release-please then creates the `vX.Y.Z` tag at that
    commit and publishes a GitHub Release with the changelog entry.
-4. Distribution (TestFlight / Firebase) stays on Codemagic and is triggered
-   separately — merging a Release PR does not build or upload an app.
+4. Distribution stays on Codemagic. The `ios-firebase` workflow runs
+   automatically on the new `vX.Y.Z` tag and publishes to Firebase App
+   Distribution; TestFlight (`ios-testflight`) is still triggered manually.
 
 ## Do not
 

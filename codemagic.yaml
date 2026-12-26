@@ -43,16 +43,57 @@ workflows:
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: Codemagic
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v+([0-9]).+([0-9]).+([0-9])'
+          include: true
     environment:
       groups:
-        - firebase
+        - one-password
       ios_signing:
         distribution_type: ad_hoc
         bundle_identifier: com.embercitystudio.playbox
       flutter: 3.47.8
       xcode: latest
       cocoapods: default
-    scripts: *ios_common_scripts
+    # The two 1Password steps must precede the build, so this workflow
+    # duplicates the shared steps (YAML anchors can't prepend to a list).
+    # Keep the steps below in sync with ios-testflight's &ios_common_scripts.
+    scripts:
+      - name: Install 1Password CLI
+        script: |
+          brew install --cask 1password-cli
+          op --version
+      - name: Fetch Firebase service account from 1Password
+        script: |
+          set -eu
+          test -n "${OP_SERVICE_ACCOUNT_TOKEN:-}"
+          op read 'op://playbox/firebase/playbox-ajh-firebase-adminsdk.json' \
+            --out-file "$CM_BUILD_DIR/firebase_service_account.json" --force
+          chmod 600 "$CM_BUILD_DIR/firebase_service_account.json"
+          python3 -m json.tool "$CM_BUILD_DIR/firebase_service_account.json" >/dev/null
+          {
+            echo 'FIREBASE_SERVICE_ACCOUNT<<FIREBASE_SERVICE_ACCOUNT_EOF'
+            cat "$CM_BUILD_DIR/firebase_service_account.json"
+            echo 'FIREBASE_SERVICE_ACCOUNT_EOF'
+          } >> "$CM_ENV"
+          rm -f "$CM_BUILD_DIR/firebase_service_account.json"
+      - name: Install dependencies
+        script: flutter pub get
+      - name: Analyze & test
+        script: |
+          flutter analyze
+          flutter test
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Build iPad IPA
+        script: |
+          flutter build ipa \
+            --release \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
     artifacts: *ios_common_artifacts
     publishing:
       firebase:
