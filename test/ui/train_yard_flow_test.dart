@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/controllers/train_yard_controller.dart';
 import 'package:playbox/controllers/train_yard_tuning.dart';
 import 'package:playbox/flame/train_yard_backdrop.dart';
 import 'package:playbox/flame/train_yard_components.dart';
@@ -92,31 +93,23 @@ void main() {
         game.world.children.whereType<TrainTrackComponent>(),
         hasLength(1),
       );
-      expect(game.spotComponents, hasLength(4));
+      expect(game.sidingComponents, hasLength(4));
 
-      // 1. Tap the Steam Engine to blow its whistle & boost speed.
-      audio.played.clear();
-      await tester.tapAt(game.controller.enginePosition);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(audio.played.map((c) => c.cue), contains(SoundCue.trainWhistle));
-      expect(game.controller.isBoosted, isTrue);
-      expect(game.puffComponents, isNotEmpty);
-
-      // 2. Tap an occupied hiding spot to board an animal onto a coupled car.
-      final occupied = game.controller.spots.firstWhere((s) => s.isOccupied);
+      // 1. Tap a waiting siding: the animal bounces but never boards on tap.
+      final occupied = game.controller.sidings.firstWhere((s) => s.isOccupied);
       audio.played.clear();
       await tester.tapAt(occupied.position);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(game.controller.passengersBoarded, equals(1));
-      expect(game.carComponents, hasLength(1));
-      expect(
-        audio.played.map((c) => c.cue),
-        contains(SoundCue.trainAnimalHop),
-      );
+      expect(game.controller.coupledCars, isEmpty);
+
+      // 2. Let the entry run auto-stop at the tunnel and board its animal.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(game.controller.phase, equals(TrainYardPhase.stopped));
+      expect(game.controller.coupledCars, hasLength(1));
 
       // 3. Tap the coupled passenger car to make it hop!
       await tester.pump(

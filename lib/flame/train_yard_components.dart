@@ -21,12 +21,12 @@ String trainAnimalSpriteFile(TrainAnimalKind kind) => switch (kind) {
   TrainAnimalKind.fox => WorldAssets.trainAnimalFox,
 };
 
-/// Maps a [TrainSpotKind] to its bundled hiding-spot sprite filename.
-String trainSpotSpriteFile(TrainSpotKind kind) => switch (kind) {
-  TrainSpotKind.tunnel => WorldAssets.trainSpotTunnel,
-  TrainSpotKind.station => WorldAssets.trainSpotStation,
-  TrainSpotKind.bush => WorldAssets.trainSpotBush,
-  TrainSpotKind.barn => WorldAssets.trainSpotBarn,
+/// Maps a [TrainSiding] to its bundled siding prop sprite filename.
+String trainSpotSpriteFile(TrainSiding kind) => switch (kind) {
+  TrainSiding.tunnel => WorldAssets.trainSpotTunnel,
+  TrainSiding.station => WorldAssets.trainSpotStation,
+  TrainSiding.bush => WorldAssets.trainSpotBush,
+  TrainSiding.barn => WorldAssets.trainSpotBarn,
 };
 
 /// Warm storybook fallback colors for each animal passenger kind.
@@ -38,12 +38,12 @@ Color _animalFallbackColor(TrainAnimalKind kind) => switch (kind) {
   TrainAnimalKind.fox => const Color(0xFFE66C37),
 };
 
-/// Warm storybook fallback colors for each trackside hiding spot kind.
-Color _spotFallbackColor(TrainSpotKind kind) => switch (kind) {
-  TrainSpotKind.tunnel => const Color(0xFF8D99AE),
-  TrainSpotKind.station => const Color(0xFFE9C46A),
-  TrainSpotKind.bush => const Color(0xFF52B788),
-  TrainSpotKind.barn => const Color(0xFFD64545),
+/// Warm storybook fallback colors for each siding kind.
+Color _spotFallbackColor(TrainSiding kind) => switch (kind) {
+  TrainSiding.tunnel => const Color(0xFF8D99AE),
+  TrainSiding.station => const Color(0xFFE9C46A),
+  TrainSiding.bush => const Color(0xFF52B788),
+  TrainSiding.barn => const Color(0xFFD64545),
 };
 
 /// Pastel storybook rainbow colors for Whistle Parade celebration steam puffs.
@@ -173,25 +173,25 @@ class TrainTrackComponent extends Component {
 
 /// Renders one trackside hiding spot plus an animated peek-a-boo animal friend
 /// bobbing and glinting behind it whenever occupied.
-class TrainHidingSpotComponent extends PositionComponent
+class TrainSidingComponent extends PositionComponent
     with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
-  /// Creates a hiding spot component bound to [spot].
-  TrainHidingSpotComponent({
-    required this.spot,
+  /// Creates a siding component bound to [siding].
+  TrainSidingComponent({
+    required this.siding,
     required this.nightness,
     required this.animalSpriteFor,
   }) : super(
          anchor: Anchor.center,
-         position: spot.position.toVector2(),
+         position: siding.position.toVector2(),
          size:
              (TrainYardTuning.spotSize *
-                     TrainYardTuning.spotDepthScales[spot.id])
+                     TrainYardTuning.spotDepthScales[siding.id])
                  .toVector2(),
-         priority: spot.position.dy < TrainYardTuning.track.center.dy ? 14 : 26,
+         priority: siding.position.dy < TrainYardTuning.track.center.dy ? 14 : 26,
        );
 
-  /// Pure-Dart hiding spot model.
-  final TrainHidingSpot spot;
+  /// Pure-Dart siding model.
+  final TrainSidingState siding;
 
   /// Current Wind-Down dim factor (`0` day, `1` night).
   final double Function() nightness;
@@ -203,7 +203,7 @@ class TrainHidingSpotComponent extends PositionComponent
   static final Paint _glintPaint = Paint()..color = const Color(0x99FFFDF2);
 
   @override
-  String get spriteAssetFile => trainSpotSpriteFile(spot.kind);
+  String get spriteAssetFile => trainSpotSpriteFile(siding.kind);
 
   @override
   Future<void> ensureSpriteLoaded() async {
@@ -229,7 +229,7 @@ class TrainHidingSpotComponent extends PositionComponent
     canvas.drawOval(shadowRect, _shadowPaint);
 
     // 1. Peeking animal clue behind the top edge when occupied.
-    final hidden = spot.hiddenAnimal;
+    final hidden = siding.waitingAnimal;
     if (hidden != null && settle > 0.05) {
       _renderPeekingAnimal(canvas, hidden, dim, settle);
     }
@@ -239,18 +239,18 @@ class TrainHidingSpotComponent extends PositionComponent
     var scaleY = 1.0;
     var swayAngle = 0.0;
 
-    if (spot.kind == TrainSpotKind.bush) {
-      swayAngle = math.sin(spot.peekPhase * 0.65) * 0.025 * settle;
+    if (siding.kind == TrainSiding.bush) {
+      swayAngle = math.sin(siding.peekPhase * 0.65) * 0.025 * settle;
     }
 
-    if (spot.bounceTimer > 0) {
-      final t = (spot.bounceTimer / TrainYardTuning.spotBounceSeconds)
+    if (siding.bounceTimer > 0) {
+      final t = (siding.bounceTimer / TrainYardTuning.sidingBounceSeconds)
           .clamp(0.0, 1.0);
       final pulse = math.sin(t * math.pi * 2) * t;
       scaleX = 1.0 + 0.16 * pulse;
       scaleY = 1.0 - 0.12 * pulse;
     } else if (hidden != null && settle > 0.05) {
-      final wiggle = math.pow(math.max(0.0, math.sin(spot.peekPhase * 0.95)), 6);
+      final wiggle = math.pow(math.max(0.0, math.sin(siding.peekPhase * 0.95)), 6);
       scaleX = 1.0 + 0.045 * wiggle * settle;
       scaleY = 1.0 - 0.032 * wiggle * settle;
     }
@@ -275,14 +275,14 @@ class TrainHidingSpotComponent extends PositionComponent
     double dim,
     double settle,
   ) {
-    final peekWave = 0.5 + 0.5 * math.sin(spot.peekPhase * 1.2);
+    final peekWave = 0.5 + 0.5 * math.sin(siding.peekPhase * 1.2);
     final peekLift = 18.0 + peekWave * 34.0;
-    final peekSide = math.sin(spot.peekPhase * 0.6) * 12.0;
+    final peekSide = math.sin(siding.peekPhase * 0.6) * 12.0;
     final peekSprite = animalSpriteFor(hidden);
 
     canvas.save();
     canvas.translate(size.x * 0.5 + peekSide, size.y * 0.30 - peekLift);
-    canvas.rotate(math.sin(spot.peekPhase * 1.05) * 0.12);
+    canvas.rotate(math.sin(siding.peekPhase * 1.05) * 0.12);
 
     if (peekSprite != null) {
       final box = Vector2(size.x * 0.54, size.y * 0.52);
@@ -312,7 +312,7 @@ class TrainHidingSpotComponent extends PositionComponent
   }
 
   void _renderSpotFallback(Canvas canvas, double dim) {
-    final fill = Paint()..color = nightTintColor(_spotFallbackColor(spot.kind), dim);
+    final fill = Paint()..color = nightTintColor(_spotFallbackColor(siding.kind), dim);
     final outline = Paint()
       ..color = nightTintColor(const Color(0xFF5A4032), dim)
       ..style = PaintingStyle.stroke

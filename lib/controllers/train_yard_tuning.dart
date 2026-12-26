@@ -335,14 +335,11 @@ class TrainTrackGraph {
 
 /// Tuning constants for the Train Yard looping train & peek-a-boo World.
 abstract final class TrainYardTuning {
-  /// Fewest animal passengers to board before the Whistle Parade celebration.
-  static const int smallestRoundTarget = 4;
+  /// Distance before the tunnel junction at which the train starts, moving.
+  static const double entryApproachDistance = 120;
 
-  /// Most animal passengers to board before the Whistle Parade celebration.
-  static const int largestRoundTarget = 5;
-
-  /// Number of the four hiding spots occupied at any time during play.
-  static const int activeHiddenCount = 3;
+  /// Distance before a junction at which a looping train stops on the main line.
+  static const double mainStopMargin = 70;
 
   /// Closed looping wooden track centered cleanly inside the 1366x1024 stage.
   static const TrainTrackLoop track = TrainTrackLoop(
@@ -420,8 +417,8 @@ abstract final class TrainYardTuning {
   /// Duration of the engine's joyful bounce animation after a tap.
   static const double engineBounceSeconds = 0.45;
 
-  /// Duration of a trackside hiding spot's bounce/rustle animation.
-  static const double spotBounceSeconds = 0.45;
+  /// Duration of a siding's bounce/rustle animation.
+  static const double sidingBounceSeconds = 0.45;
 
   /// Duration of a coupled passenger car's hop animation after a tap.
   static const double carHopSeconds = 0.55;
