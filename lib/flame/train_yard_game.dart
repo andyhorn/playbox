@@ -6,6 +6,7 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/train_yard_controller.dart';
+import 'package:playbox/controllers/train_yard_tuning.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/train_yard_backdrop.dart';
@@ -63,6 +64,7 @@ class TrainYardGame extends FlameGame {
   final Map<TrainAnimalKind, Sprite> _animalSprites = {};
   Sprite? _carSprite;
   final List<TrainSidingComponent> _sidingComponents = [];
+  final List<TrainSwitchLeverComponent> _switchLeverComponents = [];
   final Map<int, CoupledTrainCarComponent> _carComponents = {};
   final Map<int, TrainSteamPuffComponent> _puffComponents = {};
   StreamSubscription<TrainYardEffectEvent>? _effectsSubscription;
@@ -92,6 +94,11 @@ class TrainYardGame extends FlameGame {
   @visibleForTesting
   List<CoupledTrainCarComponent> get carComponents =>
       _carComponents.values.toList();
+
+  /// Switch lever components currently mounted on stage, for tests.
+  @visibleForTesting
+  List<TrainSwitchLeverComponent> get switchLeverComponents =>
+      List.unmodifiable(_switchLeverComponents);
 
   /// Active drifting steam/meadow puff components on stage, for tests.
   @visibleForTesting
@@ -192,11 +199,23 @@ class TrainYardGame extends FlameGame {
       );
     }
 
+    _switchLeverComponents.clear();
+    for (final siding in TrainSiding.values) {
+      _switchLeverComponents.add(
+        TrainSwitchLeverComponent(
+          controller: controller,
+          siding: siding,
+          nightness: () => _fade.nightness,
+        ),
+      );
+    }
+
     world.add(_backdrop);
     world.add(pollen);
     world.add(nightSky);
     world.add(atmosphere);
     world.add(_track);
+    world.addAll(_switchLeverComponents);
     world.addAll(_sidingComponents);
     world.add(_engine);
 

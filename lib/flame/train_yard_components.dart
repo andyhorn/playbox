@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/train_yard_controller.dart';
 import 'package:playbox/controllers/train_yard_tuning.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -71,6 +72,12 @@ class TrainTrackComponent extends Component {
   late final Path _outerRailPath;
   late final List<(Offset, Offset)> _ties;
 
+  /// Spur geometry: (inner rail, outer rail, crossties) per siding.
+  late final List<_SpurGeometry> _spurs;
+
+  @visibleForTesting
+  int get spurCount => _spurs.length;
+
   final Paint _bedPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = 54
@@ -123,6 +130,28 @@ class TrainTrackComponent extends Component {
           return (start, end);
         }(),
     ];
+
+    _spurs = [
+      for (final spur in TrainYardTuning.trackGraph.spurs)
+        _SpurGeometry(
+          center: (spur.junctionPosition, spur.stopPosition),
+          inner: (
+            spur.junctionPosition - spur.normal * gauge,
+            spur.stopPosition - spur.normal * gauge,
+          ),
+          outer: (
+            spur.junctionPosition + spur.normal * gauge,
+            spur.stopPosition + spur.normal * gauge,
+          ),
+          ties: [
+            for (var d = 8.0; d < spur.length - 4; d += 22.0)
+              (
+                spur.junctionPosition + spur.tangent * d - spur.normal * tieHalfWidth,
+                spur.junctionPosition + spur.tangent * d + spur.normal * tieHalfWidth,
+              ),
+          ],
+        ),
+    ];
   }
 
   static Path _stadiumPath(Offset center, double rx, double ry) {
@@ -138,12 +167,15 @@ class TrainTrackComponent extends Component {
   void render(Canvas canvas) {
     final dim = nightness();
 
-    // Soft warm gravel trackbed beneath ties.
+    // Soft warm gravel trackbed beneath ties (main loop + spurs).
     _bedPaint.color = nightTintColor(
       const Color(0x88C8B496),
       dim,
     ).withValues(alpha: 0.42);
     canvas.drawPath(_centerPath, _bedPaint);
+    for (final spur in _spurs) {
+      canvas.drawLine(spur.center.$1, spur.center.$2, _bedPaint);
+    }
 
     // Warm wooden crossties with subtle ground shadow.
     _tieShadowPaint.color = nightTintColor(
@@ -159,15 +191,146 @@ class TrainTrackComponent extends Component {
       );
       canvas.drawLine(start, end, _tiePaint);
     }
+    for (final spur in _spurs) {
+      for (final (start, end) in spur.ties) {
+        canvas.drawLine(
+          start.translate(0, 2.5),
+          end.translate(0, 2.5),
+          _tieShadowPaint,
+        );
+        canvas.drawLine(start, end, _tiePaint);
+      }
+    }
 
     // Twin soft steel rails with a gentle sunlit highlight.
     _railBasePaint.color = nightTintColor(const Color(0xFF5C6B78), dim);
     _railSheenPaint.color = nightTintColor(const Color(0xFFE6EEF2), dim);
 
+    for (final spur in _spurs) {
+      canvas.drawLine(spur.inner.$1, spur.inner.$2, _railBasePaint);
+      canvas.drawLine(spur.outer.$1, spur.outer.$2, _railBasePaint);
+      canvas.drawLine(spur.inner.$1, spur.inner.$2, _railSheenPaint);
+      canvas.drawLine(spur.outer.$1, spur.outer.$2, _railSheenPaint);
+    }
     canvas.drawPath(_outerRailPath, _railBasePaint);
     canvas.drawPath(_innerRailPath, _railBasePaint);
     canvas.drawPath(_outerRailPath, _railSheenPaint);
     canvas.drawPath(_innerRailPath, _railSheenPaint);
+  }
+}
+
+class _SpurGeometry {
+  const _SpurGeometry({
+    required this.center,
+    required this.inner,
+    required this.outer,
+    required this.ties,
+  });
+
+  final (Offset, Offset) center;
+  final (Offset, Offset) inner;
+  final (Offset, Offset) outer;
+  final List<(Offset, Offset)> ties;
+}
+
+/// A switch lever at a junction. Open: the arm points outward along the
+/// spur and the knob is bright green. Closed: the arm lies along the main
+/// line and the knob is muted brown-grey. No text.
+class TrainSwitchLeverComponent extends PositionComponent {
+  /// Creates a lever for [siding] driven by [controller]'s spur state.
+  TrainSwitchLeverComponent({
+    required this.controller,
+    required this.siding,
+    required this.nightness,
+  }) : super(
+         anchor: Anchor.center,
+         position: leverBasePosition(siding).toVector2(),
+         size: Vector2.all(120),
+         priority: 13,
+       );
+
+  /// Controller providing spur open/closed state.
+  final TrainYardController controller;
+
+  /// Junction this lever controls.
+  final TrainSiding siding;
+
+  /// Current Wind-Down dim factor (`0` day, `1` night).
+  final double Function() nightness;
+
+  /// Arm length in stage units.
+  static const double armLength = 48;
+
+  /// Base offset from the junction, outward perpendicular to the spur.
+  static const double baseOffset = 42;
+
+  /// Stage position of this lever's pivot.
+  static Offset leverBasePosition(TrainSiding siding) {
+    final spur = TrainYardTuning.trackGraph.spur(siding);
+    return spur.junctionPosition + spur.normal * baseOffset;
+  }
+
+  /// Whether this siding's spur is currently open.
+  bool get isOpen => controller.isSpurOpen(siding);
+
+  /// Direction the arm points: along the spur when open, along the main
+  /// line at the junction when closed.
+  Offset get leverDirection {
+    final spur = TrainYardTuning.trackGraph.spur(siding);
+    if (isOpen) return spur.tangent;
+    return TrainYardTuning.trackGraph
+        .sampleMain(spur.junctionDistance)
+        .tangent;
+  }
+
+  /// Stage position of the lever knob.
+  Offset get leverTip => leverBasePosition(siding) + leverDirection * armLength;
+
+  @override
+  void render(Canvas canvas) {
+    final dim = nightness();
+    final center = Offset(size.x * 0.5, size.y * 0.5);
+    final tip = center + leverDirection * armLength;
+
+    // Wooden post.
+    final postPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF8D6E63), dim);
+    final postRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.x * 0.5 - 9, size.y * 0.5 + 6, 18, 34),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(postRect, postPaint);
+
+    // Arm.
+    final armPaint = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF43A047) : const Color(0xFF6D4C41),
+        dim,
+      )
+      ..strokeWidth = 11
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center, tip, armPaint);
+
+    // Pivot.
+    final pivotPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF37474F), dim);
+    canvas.drawCircle(center, 14, pivotPaint);
+
+    // Knob: bright green ring when open, muted when closed.
+    final knobPaint = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF66BB6A) : const Color(0xFFB0BEC5),
+        dim,
+      )
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6;
+    canvas.drawCircle(tip, 18, knobPaint);
+    final knobCore = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF2E7D32) : const Color(0xFF78909C),
+        dim,
+      );
+    canvas.drawCircle(tip, 10, knobCore);
   }
 }
 
