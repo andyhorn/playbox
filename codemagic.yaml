@@ -66,6 +66,11 @@ workflows:
         script: |
           brew install --cask 1password-cli
           op --version
+      # Keep the fetched file for the distribute step below: Codemagic
+      # validates `publishing:` against pre-defined environment variables
+      # only, so a variable set via $CM_ENV in a script step is rejected
+      # ("not accessible ... available via groups") and no build starts.
+      # Distribution therefore runs as an explicit script step instead.
       - name: Fetch Firebase service account from 1Password
         script: |
           set -eu
@@ -74,12 +79,7 @@ workflows:
             --out-file "$CM_BUILD_DIR/firebase_service_account.json" --force
           chmod 600 "$CM_BUILD_DIR/firebase_service_account.json"
           python3 -m json.tool "$CM_BUILD_DIR/firebase_service_account.json" >/dev/null
-          {
-            echo 'FIREBASE_SERVICE_ACCOUNT<<FIREBASE_SERVICE_ACCOUNT_EOF'
-            cat "$CM_BUILD_DIR/firebase_service_account.json"
-            echo 'FIREBASE_SERVICE_ACCOUNT_EOF'
-          } >> "$CM_ENV"
-          rm -f "$CM_BUILD_DIR/firebase_service_account.json"
+          python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit("service account JSON missing client_email/private_key") if not isinstance(d, dict) or not {"client_email", "private_key"}.issubset(d) else None' "$CM_BUILD_DIR/firebase_service_account.json"
       - name: Install dependencies
         script: flutter pub get
       - name: Analyze & test
@@ -94,11 +94,16 @@ workflows:
             --release \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
+      - name: Distribute to Firebase App Distribution
+        script: |
+          set -eu
+          trap 'rm -f "$CM_BUILD_DIR/firebase_service_account.json"' EXIT
+          npm install -g firebase-tools
+          test -f "$CM_BUILD_DIR/firebase_service_account.json"
+          IPA_PATH="$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | head -n 1)"
+          test -n "$IPA_PATH"
+          GOOGLE_APPLICATION_CREDENTIALS="$CM_BUILD_DIR/firebase_service_account.json" \
+            firebase appdistribution:distribute "$IPA_PATH" \
+              --app 1:964955153297:ios:efc8438405fe461c4bb030 \
+              --groups family
     artifacts: *ios_common_artifacts
-    publishing:
-      firebase:
-        firebase_service_account: $FIREBASE_SERVICE_ACCOUNT
-        ios:
-          app_id: 1:964955153297:ios:efc8438405fe461c4bb030
-          groups:
-            - family
