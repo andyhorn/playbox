@@ -52,13 +52,20 @@ workflows:
     environment:
       groups:
         - one-password
-      ios_signing:
-        distribution_type: ad_hoc
-        bundle_identifier: com.embercitystudio.playbox
+        - code-signing
+      # No `ios_signing:` here: Codemagic only fetches certificates and
+      # profiles already uploaded to Code signing identities, and none
+      # existed for ad_hoc — so every build failed before any script ran.
+      # Instead, the "Fetch ad hoc signing files" step below fetches (and
+      # creates, if missing) the Apple Distribution certificate and ad hoc
+      # provisioning profile via the App Store Connect API. That requires
+      # the `code-signing` group (CERTIFICATE_PRIVATE_KEY) and an Admin-role
+      # App Store Connect API key on the `Codemagic` integration — see
+      # docs/app-store/setup-guide.md (Firebase → Automated Upload).
       flutter: 3.47.8
       xcode: latest
       cocoapods: default
-    # The two 1Password steps must precede the build, so this workflow
+    # The 1Password steps must precede the build, so this workflow
     # duplicates the shared steps (YAML anchors can't prepend to a list).
     # Keep the steps below in sync with ios-testflight's &ios_common_scripts.
     scripts:
@@ -86,8 +93,29 @@ workflows:
         script: |
           flutter analyze
           flutter test
+      - name: Set up keychain for code signing
+        script: keychain initialize
+      # Creates the Apple Distribution certificate (from
+      # CERTIFICATE_PRIVATE_KEY) and an ad hoc profile covering every
+      # enabled iOS device registered in Apple Developer if neither exists
+      # yet, then saves both to the default Xcode signing directories.
+      # The `Codemagic` App Store Connect integration supplies the API
+      # credentials; the key must have the Admin role to create resources.
+      - name: Fetch ad hoc signing files
+        script: |
+          set -eu
+          if [ -z "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            echo "::error::CERTIFICATE_PRIVATE_KEY is not set. Add it to the 'code-signing' environment variable group in Codemagic (see docs/app-store/setup-guide.md)."
+            exit 1
+          fi
+          app-store-connect fetch-signing-files com.embercitystudio.playbox \
+            --type IOS_APP_ADHOC \
+            --create \
+            --delete-stale-profiles
+      - name: Add signing certificate to keychain
+        script: keychain add-certificates
       - name: Set up code signing settings on Xcode project
-        script: xcode-project use-profiles
+        script: xcode-project use-profiles --archive-method ad-hoc
       - name: Build iPad IPA
         script: |
           flutter build ipa \
