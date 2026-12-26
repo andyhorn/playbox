@@ -156,15 +156,16 @@ Uses [ios/ExportOptions-adhoc.plist](../../ios/ExportOptions-adhoc.plist) (`meth
 
 The `ios-firebase` workflow in [codemagic.yaml](../../codemagic.yaml) builds and signs an Ad Hoc IPA and publishes it to the `family` group. It runs automatically on every `vX.Y.Z` tag created by release-please (the GitHub webhook must be set up in Codemagic → Settings → Webhooks, with tag push events enabled); it can also be run manually.
 
-The Firebase service account JSON lives in 1Password, not in Codemagic — the workflow fetches it at build time with the 1Password CLI:
+The Firebase service account JSON lives in 1Password, not in Codemagic — the workflow fetches it at build time with the 1Password CLI and distributes with an explicit `firebase appdistribution:distribute` script step (authenticated via `GOOGLE_APPLICATION_CREDENTIALS`). The `publishing: firebase:` section cannot be used here: Codemagic validates it against pre-defined environment variables only, so a value set at run time via `$CM_ENV` is rejected as "not accessible" and no build starts.
 
-1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key. Store the key as a file attachment named **`playbox-ajh-firebase-adminsdk.json`** on the **`firebase`** item in the **`playbox`** 1Password vault:
+1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key. Enable **Service Account Access** on the **`playbox`** vault first (Vault → Manage → Service Account Access), otherwise the service account in step 2 cannot read it. Store the key as a file attachment named **`playbox-ajh-firebase-adminsdk.json`** on a **`firebase`** item (a Secure Note works) in the **`playbox`** vault:
    - Reference: `op://playbox/firebase/playbox-ajh-firebase-adminsdk.json`
-2. Create a 1Password service account with read-only (`read_items`) access to the `playbox` vault, and save its token as the `service_account_token` field on the **`one_password`** item in the same vault:
+2. Create a 1Password service account with read-only (`read_items`) access to the `playbox` vault only. Save its token as the `service_account_token` field on the **`one_password`** item in the same vault — this is a storage/source-of-truth copy only; the workflow does **not** read this reference, it authenticates with the Codemagic variable copied by hand in step 3:
    - Reference: `op://playbox/one_password/service_account_token`
+   - Service-account tokens can expire or be revoked. If builds start failing with an `op` authentication error, create a replacement token and update both the `one_password` item and the Codemagic `one-password` group below.
 3. In **Codemagic → Environment variables**, create a group named **`one-password`** with:
    - `OP_SERVICE_ACCOUNT_TOKEN`: the service account token from step 2 (mark **Secure**).
-4. Run the **`Firebase App Distribution iOS`** workflow in Codemagic once manually to verify the 1Password fetch and Firebase upload, then delete any old `firebase` group / `FIREBASE_SERVICE_ACCOUNT` variable if one still exists.
+4. Run the **`Firebase App Distribution iOS`** workflow in Codemagic once manually to verify the 1Password fetch and Firebase upload. Then, as optional hygiene only (the workflow no longer uses it), delete any old `firebase` group / `FIREBASE_SERVICE_ACCOUNT` variable if one still exists.
 
 ---
 
