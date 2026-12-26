@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:playbox/ports/app_version_port.dart';
 import 'package:playbox/ports/bundled_ambient_port.dart';
 import 'package:playbox/ports/bundled_audio_port.dart';
 import 'package:playbox/ports/bundled_rive_actor_port.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   ]);
   final settings = await SharedPreferencesSettingsStore.create();
   final riveActors = await BundledRiveActorPort.create();
+  final appVersion = await _loadAppVersion();
   runApp(
     PlayboxApp(
       audio: const BundledAudioPort(),
@@ -24,6 +26,18 @@ Future<void> main() async {
       clock: const SystemClock(),
       settings: settings,
       riveActors: riveActors,
+      appVersion: appVersion,
     ),
   );
+}
+
+Future<AppVersion?> _loadAppVersion() async {
+  try {
+    return await PackageInfoAppVersionPort().load();
+  } on Object catch (error) {
+    debugPrint(
+      '[app_version] PackageInfo lookup failed ($error); hiding version.',
+    );
+    return null;
+  }
 }

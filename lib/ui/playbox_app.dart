@@ -10,6 +10,7 @@ import 'package:playbox/controllers/move_and_go_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/controllers/playbox_controller.dart';
 import 'package:playbox/ports/ambient_port.dart';
+import 'package:playbox/ports/app_version_port.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/rive_actor_port.dart';
@@ -39,6 +40,7 @@ class PlayboxApp extends StatefulWidget {
     this.voice = const SilentVoicePort(),
     this.ambient = const SilentAmbientPort(),
     this.devFlags = DevFlags.fromEnvironment,
+    this.appVersion,
   });
 
   final AudioPort audio;
@@ -56,6 +58,9 @@ class PlayboxApp extends StatefulWidget {
 
   /// Compile-time development flags hiding rough-draft destinations.
   final DevFlags devFlags;
+
+  /// App version shown in Parent Corner, or `null` to hide it.
+  final AppVersion? appVersion;
 
   @override
   State<PlayboxApp> createState() => _PlayboxAppState();
@@ -323,6 +328,7 @@ class _PlayboxAppState extends State<PlayboxApp> with WidgetsBindingObserver {
                 settings: _parentSettings,
                 activitySettings: _activitySettings,
                 devFlags: widget.devFlags,
+                appVersion: widget.appVersion,
                 onClose: _closeParentCorner,
               ),
             ),
