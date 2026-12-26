@@ -32,14 +32,12 @@ const Offset _nightMoonCenter = Offset(
   102 / stage.worldStageVirtualHeight,
 );
 
-/// Flame 2D canvas rendering the Train Yard looping train & peek-a-boo World.
+/// Flame 2D canvas rendering the Train Yard switch-driven yard.
 class TrainYardGame extends FlameGame {
   /// Creates a Train Yard canvas driven by [controller].
-  TrainYardGame({
-    required this.controller,
-    this.skyColor = defaultSkyColor,
-  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
-       super(camera: createCoverStageCamera());
+  TrainYardGame({required this.controller, this.skyColor = defaultSkyColor})
+    : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+      super(camera: createCoverStageCamera());
 
   /// Default Train Yard daytime sky fallback color.
   static const Color defaultSkyColor = Color(0xFFB3E5FC);
@@ -110,7 +108,10 @@ class TrainYardGame extends FlameGame {
   TrainEngineComponent get engineComponent => _engine;
 
   /// Bundled sprites of the scene's props & Engine Toy, without backdrop.
-  Iterable<BundledSprite> get spriteComponents => [..._sidingComponents, _engine];
+  Iterable<BundledSprite> get spriteComponents => [
+    ..._sidingComponents,
+    _engine,
+  ];
 
   /// Whether every bundled sprite in this scene has finished decoding.
   bool get hasAllSpritesLoaded =>

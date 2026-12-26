@@ -13,7 +13,7 @@ void main() {
       expect(TrainYardTuning.paradeSpeedMultiplier, 1.85);
       expect(TrainYardTuning.engineHitRadius, 92);
       expect(TrainYardTuning.carHitRadius, 78);
-      expect(TrainYardTuning.spotHitRadius, 98);
+      expect(TrainYardTuning.sidingHitRadius, 98);
       expect(TrainYardTuning.switchHitRadius, greaterThanOrEqualTo(98));
       expect(TrainYardTuning.firstCarSpacing, 132);
       expect(TrainYardTuning.carSpacing, 114);
@@ -96,7 +96,7 @@ void main() {
   });
 
   group('spurs', () {
-    test('end at the existing prop positions and branch outward', () {
+    test('end at the existing prop positions and spur outward', () {
       const expectedStops = {
         TrainSiding.tunnel: Offset(255, 290),
         TrainSiding.station: Offset(1100, 285),
@@ -234,6 +234,44 @@ void main() {
       final car = graph.locationBehind(TrainTrackLocation.main(40), 132);
       expect(car, TrainTrackLocation.main(graph.perimeter - 92));
     });
+
+    test('exiting car trails at a higher spur offset toward the stop', () {
+      const graph = TrainYardTuning.trackGraph;
+      final engine = TrainTrackLocation.spur(TrainSiding.barn, 50);
+      final car = graph.locationBehind(engine, 30, exiting: true);
+      expect(car, TrainTrackLocation.spur(TrainSiding.barn, 80));
+      expect(
+        graph.sampleAtLocation(car).position,
+        graph.sampleSpur(TrainSiding.barn, 80).position,
+      );
+    });
+
+    test(
+      'exiting car past the stop trails onto the main line behind the junction',
+      () {
+        const graph = TrainYardTuning.trackGraph;
+        final length = graph.spurLength(TrainSiding.tunnel);
+        final engine = TrainTrackLocation.spur(TrainSiding.tunnel, 90);
+        final car = graph.locationBehind(engine, 30, exiting: true);
+        expect(
+          car,
+          TrainTrackLocation.main(
+            graph.junctionDistance(TrainSiding.tunnel) - (120 - length),
+          ),
+        );
+      },
+    );
+
+    test(
+      'exiting car on the main line re-enters the spur behind the junction',
+      () {
+        const graph = TrainYardTuning.trackGraph;
+        final junction = graph.junctionDistance(TrainSiding.barn);
+        final engine = TrainTrackLocation.main(junction + 10);
+        final car = graph.locationBehind(engine, 40, exiting: true);
+        expect(car, TrainTrackLocation.spur(TrainSiding.barn, 30));
+      },
+    );
 
     test('second car trails a further carSpacing behind the first', () {
       const graph = TrainYardTuning.trackGraph;

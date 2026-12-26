@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+/// Gentle storybook curve lean that keeps the train upright on bends.
+double _trackTiltAngle(bool facingRight, double tangentDy) =>
+    (facingRight ? 1.0 : -1.0) * tangentDy * 0.22;
+
 /// A sampled point along the closed Train Yard wooden track loop.
 class TrainTrackSample {
   /// Creates a sampled track pose at [position] with unit [tangent] and [normal].
@@ -118,8 +122,7 @@ class TrainTrackLoop {
     }
 
     final facingRight = tan.dx >= 0;
-    // Gentle storybook curve lean that keeps the train upright on bends.
-    final tiltAngle = (facingRight ? 1.0 : -1.0) * tan.dy * 0.22;
+    final tiltAngle = _trackTiltAngle(facingRight, tan.dy);
 
     return TrainTrackSample(
       position: pos,
@@ -128,12 +131,6 @@ class TrainTrackLoop {
       facingRight: facingRight,
       tiltAngle: tiltAngle,
     );
-  }
-
-  /// Approximate smokestack tip coordinate above an engine at [sample].
-  Offset smokestackPosition(TrainTrackSample sample) {
-    final dx = sample.facingRight ? 34.0 : -34.0;
-    return sample.position.translate(dx, -54);
   }
 }
 
@@ -197,7 +194,7 @@ class TrainSpur {
       tangent: tangent,
       normal: normal,
       facingRight: facingRight,
-      tiltAngle: (facingRight ? 1.0 : -1.0) * tangent.dy * 0.22,
+      tiltAngle: _trackTiltAngle(facingRight, tangent.dy),
     );
   }
 }
@@ -299,32 +296,82 @@ class TrainTrackGraph {
       : sampleSpur(location.siding!, location.distance);
 
   /// The location [offsetBehind] units of arc length behind [from] along
-  /// travel direction: on a spur, cars first travel back toward the junction
-  /// and then continue behind it on the main line.
+  /// travel direction.
+  ///
+  /// Inbound ([exiting] false, main line -> spur): on a spur, cars first
+  /// travel back toward the junction and then continue behind it on the
+  /// main line.
+  ///
+  /// Exiting ([exiting] true, spur -> main line): cars trail at higher spur
+  /// offsets (toward the stop) than the engine, then onto the main line
+  /// behind the junction once they pass the stop offset.
   TrainTrackLocation locationBehind(
     TrainTrackLocation from,
-    double offsetBehind,
-  ) {
-    if (from.isMain) {
+    double offsetBehind, {
+    bool exiting = false,
+  }) {
+    if (!exiting) {
+      if (from.isMain) {
+        return TrainTrackLocation.main(
+          wrapMainDistance(from.distance - offsetBehind),
+        );
+      }
+      final junction = junctionDistance(from.siding!);
+      if (offsetBehind <= from.distance) {
+        return TrainTrackLocation.spur(
+          from.siding!,
+          from.distance - offsetBehind,
+        );
+      }
+      return TrainTrackLocation.main(
+        wrapMainDistance(junction - (offsetBehind - from.distance)),
+      );
+    }
+    // Exiting: behind runs toward the stop, then onto the main line.
+    if (!from.isMain) {
+      final siding = from.siding!;
+      final length = spurLength(siding);
+      final junction = junctionDistance(siding);
+      if (offsetBehind <= length - from.distance) {
+        return TrainTrackLocation.spur(siding, from.distance + offsetBehind);
+      }
+      return TrainTrackLocation.main(
+        wrapMainDistance(junction - (offsetBehind - (length - from.distance))),
+      );
+    }
+    // Use the junction nearest behind on the main line, walking back first
+    // to that junction, then up its spur, then behind it on the main.
+    TrainSpur? nearest;
+    var nearestBack = double.infinity;
+    for (final spur in spurs) {
+      final back = (from.distance - spur.junctionDistance) % perimeter;
+      if (back < nearestBack) {
+        nearestBack = back;
+        nearest = spur;
+      }
+    }
+    final spur = nearest!;
+    if (offsetBehind <= nearestBack) {
       return TrainTrackLocation.main(
         wrapMainDistance(from.distance - offsetBehind),
       );
     }
-    final junction = junctionDistance(from.siding!);
-    if (offsetBehind <= from.distance) {
-      return TrainTrackLocation.spur(
-        from.siding!,
-        from.distance - offsetBehind,
-      );
+    if (offsetBehind <= nearestBack + spur.length) {
+      return TrainTrackLocation.spur(spur.siding, offsetBehind - nearestBack);
     }
     return TrainTrackLocation.main(
-      wrapMainDistance(junction - (offsetBehind - from.distance)),
+      wrapMainDistance(
+        spur.junctionDistance - (offsetBehind - nearestBack - spur.length),
+      ),
     );
   }
 
   /// Samples the pose [offsetBehind] units of arc length behind [from].
-  TrainTrackSample sampleBehind(TrainTrackLocation from, double offsetBehind) =>
-      sampleAtLocation(locationBehind(from, offsetBehind));
+  TrainTrackSample sampleBehind(
+    TrainTrackLocation from,
+    double offsetBehind, {
+    bool exiting = false,
+  }) => sampleAtLocation(locationBehind(from, offsetBehind, exiting: exiting));
 
   /// Approximate smokestack tip coordinate above a train at [sample].
   Offset smokestackPosition(TrainTrackSample sample) {
@@ -333,7 +380,7 @@ class TrainTrackGraph {
   }
 }
 
-/// Tuning constants for the Train Yard looping train & peek-a-boo World.
+/// Tuning constants for the Train Yard switch-driven yard.
 abstract final class TrainYardTuning {
   /// Distance before the tunnel junction at which the train starts, moving.
   static const double entryApproachDistance = 120;
@@ -390,8 +437,8 @@ abstract final class TrainYardTuning {
   );
 
   /// Generous hit radius around each switch lever at a junction, in stage
-  /// units; at least the existing hiding-spot radius.
-  static const double switchHitRadius = spotHitRadius;
+  /// units; at least the siding hit radius.
+  static const double switchHitRadius = sidingHitRadius;
 
   /// Half-distance between the inner and outer steel rails in stage units.
   static const double railHalfGauge = 14;
@@ -405,14 +452,8 @@ abstract final class TrainYardTuning {
   /// Steady cruising speed of the steam engine in stage units per second.
   static const double baseTrainSpeed = 155;
 
-  /// Speed multiplier during a cheerful whistle tap boost.
-  static const double boostSpeedMultiplier = 1.65;
-
   /// Speed multiplier during the All Aboard Whistle Parade celebration.
   static const double paradeSpeedMultiplier = 1.85;
-
-  /// Duration of the temporary speed boost after tapping the engine.
-  static const double speedBoostSeconds = 1.8;
 
   /// Duration of the engine's joyful bounce animation after a tap.
   static const double engineBounceSeconds = 0.45;
@@ -425,9 +466,6 @@ abstract final class TrainYardTuning {
 
   /// Duration of the parabolic hop arc when an animal boards its new car.
   static const double boardingHopSeconds = 0.48;
-
-  /// Duration of the All Aboard Whistle Parade celebration in seconds.
-  static const double paradeDurationSeconds = 3.8;
 
   /// Seconds between rainbow star/steam celebration bursts during the parade.
   static const double paradeBurstIntervalSeconds = 0.42;
@@ -450,8 +488,8 @@ abstract final class TrainYardTuning {
   /// Generous hit radius around each coupled passenger car, in stage units.
   static const double carHitRadius = 78;
 
-  /// Generous hit radius around each trackside hiding spot, in stage units.
-  static const double spotHitRadius = 98;
+  /// Generous hit radius around each siding prop, in stage units.
+  static const double sidingHitRadius = 98;
 
   /// Minimum interval between open-meadow/sky chug sound cues.
   static const Duration meadowChugCooldown = Duration(milliseconds: 220);
@@ -465,23 +503,13 @@ abstract final class TrainYardTuning {
   /// Display size of each coupled open passenger car in stage units.
   static const Size carSize = Size(124, 96);
 
-  /// Base display size of each trackside hiding spot prop in stage units.
-  static const Size spotSize = Size(176, 160);
+  /// Base display size of each siding prop in stage units.
+  static const Size sidingSize = Size(176, 160);
 
-  /// Display size of an animal passenger peeking or riding in stage units.
+  /// Display size of an animal passenger waiting or riding in stage units.
   static const Size animalSize = Size(92, 92);
 
-  /// Grounded centers of the four trackside hiding spots (tunnel, station,
-  /// bush, barn), clear of the Home button, Parent Gate, track rails, and
-  /// bottom iPad home indicator safe area.
-  static const List<Offset> spotPositions = [
-    Offset(255, 290), // tunnel (upper-left)
-    Offset(1100, 285), // station (upper-right)
-    Offset(255, 820), // bush (lower-left)
-    Offset(1110, 815), // barn (lower-right)
-  ];
-
-  /// Subtle depth scale per hiding spot (farther top spots slightly smaller,
-  /// closer foreground spots slightly larger).
-  static const List<double> spotDepthScales = [0.94, 0.94, 1.04, 1.04];
+  /// Subtle depth scale per siding (farther top sidings slightly smaller,
+  /// closer foreground sidings slightly larger).
+  static const List<double> sidingDepthScales = [0.94, 0.94, 1.04, 1.04];
 }

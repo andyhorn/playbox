@@ -80,9 +80,7 @@ Future<TrainYardGame> _pumpStage(
   await tester.pump(const Duration(milliseconds: 50));
 
   final game = tester
-      .widget<GameWidget<TrainYardGame>>(
-        find.byType(GameWidget<TrainYardGame>),
-      )
+      .widget<GameWidget<TrainYardGame>>(find.byType(GameWidget<TrainYardGame>))
       .game!;
   await tester.runAsync(() => game.preloadSprites());
   await tester.pump();
@@ -100,9 +98,7 @@ Future<bool> _pumpUntilStopped(WidgetTester tester, TrainYardGame game) async {
 }
 
 Future<void> _tapSwitch(WidgetTester tester, TrainSiding siding) async {
-  await tester.tapAt(
-    TrainYardTuning.trackGraph.junctionPosition(siding),
-  );
+  await tester.tapAt(TrainYardTuning.trackGraph.junctionPosition(siding));
   await tester.pump();
 }
 
@@ -113,7 +109,11 @@ Future<void> _tapEngine(WidgetTester tester, TrainYardGame game) async {
 
 /// Pulls [siding]'s switch open, taps the engine (GO), and waits for the
 /// train to stop at that siding.
-Future<void> _visit(WidgetTester tester, TrainYardGame game, TrainSiding siding) async {
+Future<void> _visit(
+  WidgetTester tester,
+  TrainYardGame game,
+  TrainSiding siding,
+) async {
   await _tapSwitch(tester, siding);
   await _tapEngine(tester, game);
   expect(await _pumpUntilStopped(tester, game), isTrue);
@@ -127,17 +127,14 @@ void main() {
 
       expect(find.byType(TrainYardStage), findsOneWidget);
       expect(find.byType(Text), findsNothing);
-      expect(
-        game.world.children.whereType<TrainYardBackdrop>(),
-        hasLength(1),
-      );
+      expect(game.world.children.whereType<TrainYardBackdrop>(), hasLength(1));
       final track = game.world.children.whereType<TrainTrackComponent>().single;
       expect(track.spurCount, equals(4));
       expect(game.switchLeverComponents, hasLength(4));
       expect(game.sidingComponents, hasLength(4));
       expect(
         TrainYardTuning.switchHitRadius,
-        greaterThanOrEqualTo(TrainYardTuning.spotHitRadius),
+        greaterThanOrEqualTo(TrainYardTuning.sidingHitRadius),
       );
     },
   );
@@ -180,49 +177,52 @@ void main() {
     },
   );
 
-  testWidgets('tapping a waiting animal never boards; car hops and meadow puffs', (
-    tester,
-  ) async {
-    final clock = _FakeClock(DateTime(2026, 12, 23, 10, 0));
-    final audio = _FakeAudioPort();
-    final game = await _pumpStage(
-      tester,
-      seed: 11,
-      clock: clock,
-      audio: audio,
-    );
-    final controller = game.controller;
-    expect(await _pumpUntilStopped(tester, game), isTrue);
-    expect(controller.coupledCars, hasLength(1));
+  testWidgets(
+    'tapping a waiting animal never boards; car hops and meadow puffs',
+    (tester) async {
+      final clock = _FakeClock(DateTime(2026, 12, 23, 10, 0));
+      final audio = _FakeAudioPort();
+      final game = await _pumpStage(
+        tester,
+        seed: 11,
+        clock: clock,
+        audio: audio,
+      );
+      final controller = game.controller;
+      expect(await _pumpUntilStopped(tester, game), isTrue);
+      expect(controller.coupledCars, hasLength(1));
 
-    // Tap a waiting animal at another siding: bounce only, no boarding.
-    final station = controller.sidings.firstWhere(
-      (s) => s.kind == TrainSiding.station,
-    );
-    expect(station.waitingAnimal, isNotNull);
-    audio.played.clear();
-    await tester.tapAt(station.position);
-    await tester.pump();
-    expect(controller.coupledCars, hasLength(1));
-    expect(controller.currentSiding, equals(TrainSiding.tunnel));
+      // Tap a waiting animal at another siding: bounce only, no boarding.
+      final station = controller.sidings.firstWhere(
+        (s) => s.kind == TrainSiding.station,
+      );
+      expect(station.waitingAnimal, isNotNull);
+      audio.played.clear();
+      await tester.tapAt(station.position);
+      await tester.pump();
+      expect(controller.coupledCars, hasLength(1));
+      expect(controller.currentSiding, equals(TrainSiding.tunnel));
 
-    // Tap the coupled car to make it hop.
-    await tester.pump(
-      Duration(milliseconds: (TrainYardTuning.boardingHopSeconds * 1000).round()),
-    );
-    audio.played.clear();
-    await tester.tapAt(controller.sampleForCar(0).position);
-    await tester.pump();
-    expect(controller.coupledCars.first.hopCount, equals(1));
-    expect(audio.played.map((c) => c.cue), contains(SoundCue.trainAnimalHop));
+      // Tap the coupled car to make it hop.
+      await tester.pump(
+        Duration(
+          milliseconds: (TrainYardTuning.boardingHopSeconds * 1000).round(),
+        ),
+      );
+      audio.played.clear();
+      await tester.tapAt(controller.sampleForCar(0).position);
+      await tester.pump();
+      expect(controller.coupledCars.first.hopCount, equals(1));
+      expect(audio.played.map((c) => c.cue), contains(SoundCue.trainAnimalHop));
 
-    // Tap open meadow centre to spawn a cheerful puff cloud.
-    audio.played.clear();
-    clock.advance(TrainYardTuning.meadowChugCooldown);
-    await tester.tapAt(const Offset(683, 555));
-    await tester.pump();
-    expect(audio.played.map((c) => c.cue), contains(SoundCue.trainChug));
-  });
+      // Tap open meadow centre to spawn a cheerful puff cloud.
+      audio.played.clear();
+      clock.advance(TrainYardTuning.meadowChugCooldown);
+      await tester.tapAt(const Offset(683, 555));
+      await tester.pump();
+      expect(audio.played.map((c) => c.cue), contains(SoundCue.trainChug));
+    },
+  );
 
   testWidgets(
     'all spurs closed: GO loops the main line and tapping the engine stops just before the next junction',
