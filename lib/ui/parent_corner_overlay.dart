@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/ports/app_version_port.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 
 /// Parent-only settings overlay for Audio & Wind-Down and Activity controls.
@@ -12,12 +13,16 @@ class ParentCornerOverlay extends StatelessWidget {
     required this.activitySettings,
     required this.onClose,
     this.devFlags = DevFlags.fromEnvironment,
+    this.appVersion,
   });
 
   final ParentSettingsController settings;
   final ActivitySettingsController activitySettings;
   final VoidCallback onClose;
   final DevFlags devFlags;
+
+  /// App version shown as a footer, or `null` to hide it.
+  final AppVersion? appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +74,7 @@ class ParentCornerOverlay extends StatelessWidget {
                             activitySettings,
                           ]),
                           builder: (context, _) {
+                            final version = appVersion;
                             return SingleChildScrollView(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -90,6 +96,20 @@ class ParentCornerOverlay extends StatelessWidget {
                                     _ActivitiesSection(
                                       activitySettings: activitySettings,
                                       devFlags: devFlags,
+                                    ),
+                                  ],
+                                  if (version != null) ...[
+                                    const Divider(height: 28),
+                                    Text(
+                                      version.display,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.6,
+                                        color: StorybookPalette.deepWalnut
+                                            .withValues(alpha: 0.72),
+                                      ),
                                     ),
                                   ],
                                 ],

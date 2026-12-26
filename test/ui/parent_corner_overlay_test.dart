@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playbox/config/dev_flags.dart';
 import 'package:playbox/controllers/activity_settings_controller.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
+import 'package:playbox/ports/app_version_port.dart';
 import 'package:playbox/ports/clock.dart';
 import 'package:playbox/ports/settings_store.dart';
 import 'package:playbox/ui/parent_corner_overlay.dart';
@@ -211,6 +212,67 @@ void main() {
       ),
     );
   }
+
+  testWidgets('shows the app version as a footer when provided', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 1024));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          appVersion: const AppVersion(version: '1.0.0', buildNumber: '1'),
+          onClose: () {},
+        ),
+      ),
+    );
+
+    final footer = find.text('Version 1.0.0+1');
+    expect(footer, findsOneWidget);
+    await tester.ensureVisible(footer);
+    await tester.pump();
+    // The footer sits below the last setting.
+    expect(
+      tester.getTopLeft(footer).dy,
+      greaterThan(tester.getTopLeft(find.text('Wind-Down').first).dy),
+    );
+  });
+
+  testWidgets('hides the version footer when no app version is provided', (
+    tester,
+  ) async {
+    final store = InMemorySettingsStore();
+    final settings = ParentSettingsController(
+      settings: store,
+      clock: _FixedClock(),
+    );
+    final activitySettings = ActivitySettingsController(settings: store);
+    addTearDown(settings.dispose);
+    addTearDown(activitySettings.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ParentCornerOverlay(
+          settings: settings,
+          activitySettings: activitySettings,
+          onClose: () {},
+        ),
+      ),
+    );
+
+    expect(find.textContaining('Version '), findsNothing);
+  });
 
   testWidgets('hides Activities section when all activity flags are off', (
     tester,

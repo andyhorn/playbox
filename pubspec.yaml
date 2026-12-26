@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flame: ^1.38.2
   flame_rive: 1.11.2
+  package_info_plus: ^10.2.2
   rive: 0.14.11
   shared_preferences: ^2.5.6
 
