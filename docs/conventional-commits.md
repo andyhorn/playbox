@@ -98,6 +98,24 @@ not validate the commits in the PR.
    automatically on the new `vX.Y.Z` tag and publishes to Firebase App
    Distribution; TestFlight (`ios-testflight`) is still triggered manually.
 
+## Authentication
+
+The workflow authenticates as the `playbox-release-please` GitHub App
+(via [`actions/create-github-app-token`](https://github.com/actions/create-github-app-token))
+instead of the default `GITHUB_TOKEN`, so that Release PRs and releases
+trigger downstream workflows — events created with `GITHUB_TOKEN` do not.
+The App's client ID and private key live only in the `playbox` 1Password
+vault, on the `release-please` item:
+
+- Client ID: `op://playbox/release-please/client-id`
+- Private key: `op://playbox/release-please/playbox-release-please.private-key.pem`
+
+The workflow fetches both at run time with the `OP_SERVICE_ACCOUNT_TOKEN`
+repository secret (a 1Password service account token with read access to
+the `playbox` vault) and never writes them to disk. The App must be
+installed on this repo with `contents`, `issues`, and `pull-requests`
+write permissions.
+
 ## Do not
 
 - Bump `version:` in `pubspec.yaml` by hand, or create version tags by hand.

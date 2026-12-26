@@ -18,8 +18,62 @@ jobs:
       # Release PR (bumping pubspec.yaml's version and +build number and
       # generating CHANGELOG.md), and on merge creates the vX.Y.Z tag and
       # GitHub Release. Never bump pubspec.yaml or edit CHANGELOG.md by hand.
-      # Uses the default GITHUB_TOKEN: no PAT secret is needed. See
-      # docs/conventional-commits.md.
+      # See docs/conventional-commits.md.
+      #
+      # Authenticate as the playbox-release-please GitHub App instead of the
+      # default GITHUB_TOKEN: resources created with GITHUB_TOKEN do not
+      # trigger other workflows, so the App token is needed for Release PRs
+      # and releases to run downstream CI. The App's client ID and private
+      # key live only in the playbox 1Password vault (item `release-please`);
+      # they are fetched at run time with the OP_SERVICE_ACCOUNT_TOKEN
+      # GitHub secret and never written to disk or committed. The App must
+      # be installed on this repo with contents, issues, and
+      # pull-requests write permissions.
+      - name: Install 1Password CLI
+        run: |
+          set -eu
+          arch="$(dpkg --print-architecture)"
+          curl -fsSLO "https://downloads.1password.com/linux/debian/${arch}/stable/1password-cli-${arch}-latest.deb"
+          sudo apt-get install -y "./1password-cli-${arch}-latest.deb"
+          rm -f "./1password-cli-${arch}-latest.deb"
+          op --version
+
+      - name: Fetch playbox-release-please App credentials from 1Password
+        id: app-credentials
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          set -eu
+          test -n "${OP_SERVICE_ACCOUNT_TOKEN:-}"
+          client_id="$(op read 'op://playbox/release-please/client-id')"
+          test -n "$client_id"
+          private_key="$(op read 'op://playbox/release-please/playbox-release-please.private-key.pem')"
+          test -n "$private_key"
+          if ! printf '%s\n' "$private_key" | grep -q -- '-----BEGIN .*PRIVATE KEY-----'; then
+            echo 'Fetched release-please private key is not a PEM private key' >&2
+            exit 1
+          fi
+          while IFS= read -r line; do
+            printf '::add-mask::%s\n' "$line"
+          done <<< "$private_key"
+          echo "client_id=$client_id" >> "$GITHUB_OUTPUT"
+          {
+            echo 'private_key<<RELEASE_PLEASE_APP_PRIVATE_KEY_EOF'
+            printf '%s\n' "$private_key"
+            echo 'RELEASE_PLEASE_APP_PRIVATE_KEY_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ steps.app-credentials.outputs.client_id }}
+          private-key: ${{ steps.app-credentials.outputs.private_key }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - uses: googleapis/release-please-action@v4
         with:
+          token: ${{ steps.app-token.outputs.token }}
           release-type: dart
