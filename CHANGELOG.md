@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/andyhorn/playbox/compare/v1.0.0...v1.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ci:** distribute Firebase builds via script step instead of publishing ([#93](https://github.com/andyhorn/playbox/issues/93)) ([cecdf41](https://github.com/andyhorn/playbox/commit/cecdf41eddb52724394fcdf3dd58475f311baa8b))
+
 ## 1.0.0 (2026-12-26)
 
 
