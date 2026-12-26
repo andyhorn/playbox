@@ -309,7 +309,7 @@ class TrainYardController extends ChangeNotifier {
 
   /// Sampled track pose of the steam engine at [engineDistance].
   TrainTrackSample get engineSample =>
-      TrainYardTuning.track.sampleAtDistance(_engineDistance);
+      TrainYardTuning.trackGraph.sampleMain(_engineDistance);
 
   /// Current center position of the steam engine in stage units.
   Offset get enginePosition => engineSample.position;
@@ -331,8 +331,7 @@ class TrainYardController extends ChangeNotifier {
 
   /// Normalized progress (`0..1`) of the active Whistle Parade celebration.
   double get paradeProgress => _phase == TrainYardPhase.parade
-      ? (_paradeElapsed / TrainYardTuning.paradeDurationSeconds)
-            .clamp(0.0, 1.0)
+      ? (_paradeElapsed / TrainYardTuning.paradeDurationSeconds).clamp(0.0, 1.0)
       : 0.0;
 
   /// Current forward travel speed of the train in stage units per second.
@@ -365,12 +364,17 @@ class TrainYardController extends ChangeNotifier {
   double carDistanceAt(int index) {
     final trailOffset =
         TrainYardTuning.firstCarSpacing + index * TrainYardTuning.carSpacing;
-    return TrainYardTuning.track.wrapDistance(_engineDistance - trailOffset);
+    return TrainYardTuning.trackGraph.wrapMainDistance(
+      _engineDistance - trailOffset,
+    );
   }
 
   /// Sampled track pose of the coupled car at [index].
   TrainTrackSample sampleForCar(int index) =>
-      TrainYardTuning.track.sampleAtDistance(carDistanceAt(index));
+      TrainYardTuning.trackGraph.sampleBehind(
+        TrainTrackLocation.main(_engineDistance),
+        TrainYardTuning.firstCarSpacing + index * TrainYardTuning.carSpacing,
+      );
 
   /// Advances train motion, peeking clues, cars, steam puffs, and parade by [dt].
   void tick(double dt) {
@@ -378,7 +382,7 @@ class TrainYardController extends ChangeNotifier {
     _elapsedTime += dt;
 
     final speed = currentTrainSpeed;
-    _engineDistance = TrainYardTuning.track.wrapDistance(
+    _engineDistance = TrainYardTuning.trackGraph.wrapMainDistance(
       _engineDistance + speed * dt,
     );
 
@@ -519,7 +523,7 @@ class TrainYardController extends ChangeNotifier {
     _speedBoostTimer = TrainYardTuning.speedBoostSeconds;
     _audio.play(SoundCue.trainWhistle);
 
-    final stack = TrainYardTuning.track.smokestackPosition(engineSample);
+    final stack = TrainYardTuning.trackGraph.smokestackPosition(engineSample);
     for (var i = 0; i < 4; i++) {
       _spawnSteamPuff(
         stack.translate((_random.nextDouble() - 0.5) * 32, -i * 14.0),
@@ -694,7 +698,7 @@ class TrainYardController extends ChangeNotifier {
       );
     }
 
-    final stack = TrainYardTuning.track.smokestackPosition(engineSample);
+    final stack = TrainYardTuning.trackGraph.smokestackPosition(engineSample);
     for (var i = 0; i < 5; i++) {
       _spawnSteamPuff(
         stack.translate((_random.nextDouble() - 0.5) * 48, -i * 12.0),
@@ -723,7 +727,7 @@ class TrainYardController extends ChangeNotifier {
 
     if (_paradeBurstCooldown <= 0) {
       _paradeBurstCooldown = TrainYardTuning.paradeBurstIntervalSeconds;
-      final stack = TrainYardTuning.track.smokestackPosition(engineSample);
+      final stack = TrainYardTuning.trackGraph.smokestackPosition(engineSample);
       _spawnSteamPuff(
         stack,
         velocity: Offset(
@@ -795,7 +799,7 @@ class TrainYardController extends ChangeNotifier {
     _steamPuffCooldown = interval;
 
     final sample = engineSample;
-    final stack = TrainYardTuning.track.smokestackPosition(sample);
+    final stack = TrainYardTuning.trackGraph.smokestackPosition(sample);
     _spawnSteamPuff(
       stack,
       velocity: Offset(
