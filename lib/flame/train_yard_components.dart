@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/train_yard_controller.dart';
 import 'package:playbox/controllers/train_yard_tuning.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -21,12 +22,12 @@ String trainAnimalSpriteFile(TrainAnimalKind kind) => switch (kind) {
   TrainAnimalKind.fox => WorldAssets.trainAnimalFox,
 };
 
-/// Maps a [TrainSpotKind] to its bundled hiding-spot sprite filename.
-String trainSpotSpriteFile(TrainSpotKind kind) => switch (kind) {
-  TrainSpotKind.tunnel => WorldAssets.trainSpotTunnel,
-  TrainSpotKind.station => WorldAssets.trainSpotStation,
-  TrainSpotKind.bush => WorldAssets.trainSpotBush,
-  TrainSpotKind.barn => WorldAssets.trainSpotBarn,
+/// Maps a [TrainSiding] to its bundled siding prop sprite filename.
+String trainSidingSpriteFile(TrainSiding kind) => switch (kind) {
+  TrainSiding.tunnel => WorldAssets.trainSpotTunnel,
+  TrainSiding.station => WorldAssets.trainSpotStation,
+  TrainSiding.bush => WorldAssets.trainSpotBush,
+  TrainSiding.barn => WorldAssets.trainSpotBarn,
 };
 
 /// Warm storybook fallback colors for each animal passenger kind.
@@ -38,12 +39,12 @@ Color _animalFallbackColor(TrainAnimalKind kind) => switch (kind) {
   TrainAnimalKind.fox => const Color(0xFFE66C37),
 };
 
-/// Warm storybook fallback colors for each trackside hiding spot kind.
-Color _spotFallbackColor(TrainSpotKind kind) => switch (kind) {
-  TrainSpotKind.tunnel => const Color(0xFF8D99AE),
-  TrainSpotKind.station => const Color(0xFFE9C46A),
-  TrainSpotKind.bush => const Color(0xFF52B788),
-  TrainSpotKind.barn => const Color(0xFFD64545),
+/// Warm storybook fallback colors for each siding kind.
+Color _sidingFallbackColor(TrainSiding kind) => switch (kind) {
+  TrainSiding.tunnel => const Color(0xFF8D99AE),
+  TrainSiding.station => const Color(0xFFE9C46A),
+  TrainSiding.bush => const Color(0xFF52B788),
+  TrainSiding.barn => const Color(0xFFD64545),
 };
 
 /// Pastel storybook rainbow colors for Whistle Parade celebration steam puffs.
@@ -70,6 +71,12 @@ class TrainTrackComponent extends Component {
   late final Path _innerRailPath;
   late final Path _outerRailPath;
   late final List<(Offset, Offset)> _ties;
+
+  /// Spur geometry: (inner rail, outer rail, crossties) per siding.
+  late final List<_SpurGeometry> _spurs;
+
+  @visibleForTesting
+  int get spurCount => _spurs.length;
 
   final Paint _bedPaint = Paint()
     ..style = PaintingStyle.stroke
@@ -123,14 +130,36 @@ class TrainTrackComponent extends Component {
           return (start, end);
         }(),
     ];
+
+    _spurs = [
+      for (final spur in TrainYardTuning.trackGraph.spurs)
+        _SpurGeometry(
+          center: (spur.junctionPosition, spur.stopPosition),
+          inner: (
+            spur.junctionPosition - spur.normal * gauge,
+            spur.stopPosition - spur.normal * gauge,
+          ),
+          outer: (
+            spur.junctionPosition + spur.normal * gauge,
+            spur.stopPosition + spur.normal * gauge,
+          ),
+          ties: [
+            for (var d = 8.0; d < spur.length - 4; d += 22.0)
+              (
+                spur.junctionPosition +
+                    spur.tangent * d -
+                    spur.normal * tieHalfWidth,
+                spur.junctionPosition +
+                    spur.tangent * d +
+                    spur.normal * tieHalfWidth,
+              ),
+          ],
+        ),
+    ];
   }
 
   static Path _stadiumPath(Offset center, double rx, double ry) {
-    final rect = Rect.fromCenter(
-      center: center,
-      width: rx * 2,
-      height: ry * 2,
-    );
+    final rect = Rect.fromCenter(center: center, width: rx * 2, height: ry * 2);
     return Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(ry)));
   }
 
@@ -138,12 +167,15 @@ class TrainTrackComponent extends Component {
   void render(Canvas canvas) {
     final dim = nightness();
 
-    // Soft warm gravel trackbed beneath ties.
+    // Soft warm gravel trackbed beneath ties (main loop + spurs).
     _bedPaint.color = nightTintColor(
       const Color(0x88C8B496),
       dim,
     ).withValues(alpha: 0.42);
     canvas.drawPath(_centerPath, _bedPaint);
+    for (final spur in _spurs) {
+      canvas.drawLine(spur.center.$1, spur.center.$2, _bedPaint);
+    }
 
     // Warm wooden crossties with subtle ground shadow.
     _tieShadowPaint.color = nightTintColor(
@@ -159,11 +191,27 @@ class TrainTrackComponent extends Component {
       );
       canvas.drawLine(start, end, _tiePaint);
     }
+    for (final spur in _spurs) {
+      for (final (start, end) in spur.ties) {
+        canvas.drawLine(
+          start.translate(0, 2.5),
+          end.translate(0, 2.5),
+          _tieShadowPaint,
+        );
+        canvas.drawLine(start, end, _tiePaint);
+      }
+    }
 
     // Twin soft steel rails with a gentle sunlit highlight.
     _railBasePaint.color = nightTintColor(const Color(0xFF5C6B78), dim);
     _railSheenPaint.color = nightTintColor(const Color(0xFFE6EEF2), dim);
 
+    for (final spur in _spurs) {
+      canvas.drawLine(spur.inner.$1, spur.inner.$2, _railBasePaint);
+      canvas.drawLine(spur.outer.$1, spur.outer.$2, _railBasePaint);
+      canvas.drawLine(spur.inner.$1, spur.inner.$2, _railSheenPaint);
+      canvas.drawLine(spur.outer.$1, spur.outer.$2, _railSheenPaint);
+    }
     canvas.drawPath(_outerRailPath, _railBasePaint);
     canvas.drawPath(_innerRailPath, _railBasePaint);
     canvas.drawPath(_outerRailPath, _railSheenPaint);
@@ -171,39 +219,154 @@ class TrainTrackComponent extends Component {
   }
 }
 
-/// Renders one trackside hiding spot plus an animated peek-a-boo animal friend
-/// bobbing and glinting behind it whenever occupied.
-class TrainHidingSpotComponent extends PositionComponent
-    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
-  /// Creates a hiding spot component bound to [spot].
-  TrainHidingSpotComponent({
-    required this.spot,
+class _SpurGeometry {
+  const _SpurGeometry({
+    required this.center,
+    required this.inner,
+    required this.outer,
+    required this.ties,
+  });
+
+  final (Offset, Offset) center;
+  final (Offset, Offset) inner;
+  final (Offset, Offset) outer;
+  final List<(Offset, Offset)> ties;
+}
+
+/// A switch lever at a junction. Open: the arm points outward along the
+/// spur and the knob is bright green. Closed: the arm lies along the main
+/// line and the knob is muted brown-grey. No text.
+class TrainSwitchLeverComponent extends PositionComponent {
+  /// Creates a lever for [siding] driven by [controller]'s spur state.
+  TrainSwitchLeverComponent({
+    required this.controller,
+    required this.siding,
     required this.nightness,
-    required this.animalSpriteFor,
   }) : super(
          anchor: Anchor.center,
-         position: spot.position.toVector2(),
-         size:
-             (TrainYardTuning.spotSize *
-                     TrainYardTuning.spotDepthScales[spot.id])
-                 .toVector2(),
-         priority: spot.position.dy < TrainYardTuning.track.center.dy ? 14 : 26,
+         position: leverBasePosition(siding).toVector2(),
+         size: Vector2.all(120),
+         priority: 13,
        );
 
-  /// Pure-Dart hiding spot model.
-  final TrainHidingSpot spot;
+  /// Controller providing spur open/closed state.
+  final TrainYardController controller;
+
+  /// Junction this lever controls.
+  final TrainSiding siding;
 
   /// Current Wind-Down dim factor (`0` day, `1` night).
   final double Function() nightness;
 
-  /// Looks up a preloaded sprite for a peeking [TrainAnimalKind].
+  /// Arm length in stage units.
+  static const double armLength = 48;
+
+  /// Base offset from the junction, outward perpendicular to the spur.
+  static const double baseOffset = 42;
+
+  /// Stage position of this lever's pivot.
+  static Offset leverBasePosition(TrainSiding siding) {
+    final spur = TrainYardTuning.trackGraph.spur(siding);
+    return spur.junctionPosition + spur.normal * baseOffset;
+  }
+
+  /// Whether this siding's spur is currently open.
+  bool get isOpen => controller.isSpurOpen(siding);
+
+  /// Direction the arm points: along the spur when open, along the main
+  /// line at the junction when closed.
+  Offset get leverDirection {
+    final spur = TrainYardTuning.trackGraph.spur(siding);
+    if (isOpen) return spur.tangent;
+    return TrainYardTuning.trackGraph.sampleMain(spur.junctionDistance).tangent;
+  }
+
+  /// Stage position of the lever knob.
+  Offset get leverTip => leverBasePosition(siding) + leverDirection * armLength;
+
+  @override
+  void render(Canvas canvas) {
+    final dim = nightness();
+    final center = Offset(size.x * 0.5, size.y * 0.5);
+    final tip = center + leverDirection * armLength;
+
+    // Wooden post.
+    final postPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF8D6E63), dim);
+    final postRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.x * 0.5 - 9, size.y * 0.5 + 6, 18, 34),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(postRect, postPaint);
+
+    // Arm.
+    final armPaint = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF43A047) : const Color(0xFF6D4C41),
+        dim,
+      )
+      ..strokeWidth = 11
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center, tip, armPaint);
+
+    // Pivot.
+    final pivotPaint = Paint()
+      ..color = nightTintColor(const Color(0xFF37474F), dim);
+    canvas.drawCircle(center, 14, pivotPaint);
+
+    // Knob: bright green ring when open, muted when closed.
+    final knobPaint = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF66BB6A) : const Color(0xFFB0BEC5),
+        dim,
+      )
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6;
+    canvas.drawCircle(tip, 18, knobPaint);
+    final knobCore = Paint()
+      ..color = nightTintColor(
+        isOpen ? const Color(0xFF2E7D32) : const Color(0xFF78909C),
+        dim,
+      );
+    canvas.drawCircle(tip, 10, knobCore);
+  }
+}
+
+/// Renders one siding plus a waiting animal bobbing and waving at its top
+/// edge whenever occupied.
+class TrainSidingComponent extends PositionComponent
+    with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
+  /// Creates a siding component bound to [siding].
+  TrainSidingComponent({
+    required this.siding,
+    required this.nightness,
+    required this.animalSpriteFor,
+  }) : super(
+         anchor: Anchor.center,
+         position: siding.position.toVector2(),
+         size:
+             (TrainYardTuning.sidingSize *
+                     TrainYardTuning.sidingDepthScales[siding.id])
+                 .toVector2(),
+         priority: siding.position.dy < TrainYardTuning.track.center.dy
+             ? 14
+             : 26,
+       );
+
+  /// Pure-Dart siding model.
+  final TrainSidingState siding;
+
+  /// Current Wind-Down dim factor (`0` day, `1` night).
+  final double Function() nightness;
+
+  /// Looks up a preloaded sprite for a waiting [TrainAnimalKind].
   final Sprite? Function(TrainAnimalKind kind) animalSpriteFor;
 
   static final Paint _shadowPaint = Paint()..color = const Color(0x283B2F2F);
   static final Paint _glintPaint = Paint()..color = const Color(0x99FFFDF2);
 
   @override
-  String get spriteAssetFile => trainSpotSpriteFile(spot.kind);
+  String get spriteAssetFile => trainSidingSpriteFile(siding.kind);
 
   @override
   Future<void> ensureSpriteLoaded() async {
@@ -228,29 +391,32 @@ class TrainHidingSpotComponent extends PositionComponent
     );
     canvas.drawOval(shadowRect, _shadowPaint);
 
-    // 1. Peeking animal clue behind the top edge when occupied.
-    final hidden = spot.hiddenAnimal;
-    if (hidden != null && settle > 0.05) {
-      _renderPeekingAnimal(canvas, hidden, dim, settle);
+    // 1. Waiting animal clue behind the top edge when occupied.
+    final waitingAnimal = siding.waitingAnimal;
+    if (waitingAnimal != null && settle > 0.05) {
+      _renderWaitingAnimal(canvas, waitingAnimal, dim, settle);
     }
 
-    // 2. Hiding spot prop with gentle sway + tap bounce.
+    // 2. Siding prop with gentle sway + tap bounce.
     var scaleX = 1.0;
     var scaleY = 1.0;
     var swayAngle = 0.0;
 
-    if (spot.kind == TrainSpotKind.bush) {
-      swayAngle = math.sin(spot.peekPhase * 0.65) * 0.025 * settle;
+    if (siding.kind == TrainSiding.bush) {
+      swayAngle = math.sin(siding.wavePhase * 0.65) * 0.025 * settle;
     }
 
-    if (spot.bounceTimer > 0) {
-      final t = (spot.bounceTimer / TrainYardTuning.spotBounceSeconds)
+    if (siding.bounceTimer > 0) {
+      final t = (siding.bounceTimer / TrainYardTuning.sidingBounceSeconds)
           .clamp(0.0, 1.0);
       final pulse = math.sin(t * math.pi * 2) * t;
       scaleX = 1.0 + 0.16 * pulse;
       scaleY = 1.0 - 0.12 * pulse;
-    } else if (hidden != null && settle > 0.05) {
-      final wiggle = math.pow(math.max(0.0, math.sin(spot.peekPhase * 0.95)), 6);
+    } else if (waitingAnimal != null && settle > 0.05) {
+      final wiggle = math.pow(
+        math.max(0.0, math.sin(siding.wavePhase * 0.95)),
+        6,
+      );
       scaleX = 1.0 + 0.045 * wiggle * settle;
       scaleY = 1.0 - 0.032 * wiggle * settle;
     }
@@ -264,44 +430,44 @@ class TrainHidingSpotComponent extends PositionComponent
     if (hasSprite) {
       renderSpriteOrFallback(canvas, nightness: dim, keepAspect: true);
     } else {
-      _renderSpotFallback(canvas, dim);
+      _renderSidingFallback(canvas, dim);
     }
     canvas.restore();
   }
 
-  void _renderPeekingAnimal(
+  void _renderWaitingAnimal(
     Canvas canvas,
-    TrainAnimalKind hidden,
+    TrainAnimalKind waitingAnimal,
     double dim,
     double settle,
   ) {
-    final peekWave = 0.5 + 0.5 * math.sin(spot.peekPhase * 1.2);
-    final peekLift = 18.0 + peekWave * 34.0;
-    final peekSide = math.sin(spot.peekPhase * 0.6) * 12.0;
-    final peekSprite = animalSpriteFor(hidden);
+    final waveAmount = 0.5 + 0.5 * math.sin(siding.wavePhase * 1.2);
+    final waveLift = 18.0 + waveAmount * 34.0;
+    final waveSide = math.sin(siding.wavePhase * 0.6) * 12.0;
+    final waitingSprite = animalSpriteFor(waitingAnimal);
 
     canvas.save();
-    canvas.translate(size.x * 0.5 + peekSide, size.y * 0.30 - peekLift);
-    canvas.rotate(math.sin(spot.peekPhase * 1.05) * 0.12);
+    canvas.translate(size.x * 0.5 + waveSide, size.y * 0.30 - waveLift);
+    canvas.rotate(math.sin(siding.wavePhase * 1.05) * 0.12);
 
-    if (peekSprite != null) {
+    if (waitingSprite != null) {
       final box = Vector2(size.x * 0.54, size.y * 0.52);
-      final src = peekSprite.srcSize;
+      final src = waitingSprite.srcSize;
       final fitScale = math.min(box.x / src.x, box.y / src.y);
       final drawSize = src * fitScale;
-      peekSprite.render(
+      waitingSprite.render(
         canvas,
         position: Vector2(-drawSize.x / 2, -drawSize.y / 2),
         size: drawSize,
         overridePaint: nightTintPaint(dim, spriteNightTint),
       );
     } else {
-      _renderAnimalFallback(canvas, hidden, dim, radius: 28);
+      _renderAnimalFallback(canvas, waitingAnimal, dim, radius: 28);
     }
 
-    // Warm sparkle glint above an occupied hiding spot so toddlers notice it.
-    if (peekWave > 0.68) {
-      final glintAlpha = ((peekWave - 0.68) / 0.32 * 0.72 * settle).clamp(
+    // Warm sparkle glint above an occupied siding so toddlers notice it.
+    if (waveAmount > 0.68) {
+      final glintAlpha = ((waveAmount - 0.68) / 0.32 * 0.72 * settle).clamp(
         0.0,
         1.0,
       );
@@ -311,8 +477,9 @@ class TrainHidingSpotComponent extends PositionComponent
     canvas.restore();
   }
 
-  void _renderSpotFallback(Canvas canvas, double dim) {
-    final fill = Paint()..color = nightTintColor(_spotFallbackColor(spot.kind), dim);
+  void _renderSidingFallback(Canvas canvas, double dim) {
+    final fill = Paint()
+      ..color = nightTintColor(_sidingFallbackColor(siding.kind), dim);
     final outline = Paint()
       ..color = nightTintColor(const Color(0xFF5A4032), dim)
       ..style = PaintingStyle.stroke
@@ -333,15 +500,13 @@ class TrainHidingSpotComponent extends PositionComponent
 class TrainEngineComponent extends PositionComponent
     with HasGameReference<FlameGame>, SpriteLoader, BundledSprite {
   /// Creates a steam engine visual driven by [controller].
-  TrainEngineComponent({
-    required this.controller,
-    required this.nightness,
-  }) : super(
-         anchor: Anchor.center,
-         position: controller.enginePosition.toVector2(),
-         size: TrainYardTuning.engineSize.toVector2(),
-         priority: 24,
-       );
+  TrainEngineComponent({required this.controller, required this.nightness})
+    : super(
+        anchor: Anchor.center,
+        position: controller.enginePosition.toVector2(),
+        size: TrainYardTuning.engineSize.toVector2(),
+        priority: 24,
+      );
 
   /// Controller providing train position, speed, bounce, and sleep state.
   final TrainYardController controller;
@@ -406,10 +571,7 @@ class TrainEngineComponent extends PositionComponent
     canvas.save();
     canvas.translate(size.x * 0.5, size.y * 0.5 + hopOffsetY);
     canvas.rotate(sample.tiltAngle);
-    canvas.scale(
-      (sample.facingRight ? 1.0 : -1.0) * bounceX,
-      bounceY,
-    );
+    canvas.scale((sample.facingRight ? 1.0 : -1.0) * bounceX, bounceY);
     canvas.translate(-size.x * 0.5, -size.y * 0.5);
 
     if (hasSprite) {
@@ -426,9 +588,8 @@ class TrainEngineComponent extends PositionComponent
         rightCenter: Offset(size.x * 0.78, size.y * 0.46),
         radius: 6.0,
         strokeWidth: 2.8,
-        color: const Color(0xFF1F2937).withValues(
-          alpha: ((dim - 0.45) / 0.55).clamp(0.0, 1.0),
-        ),
+        color: const Color(0xFF1F2937)
+            .withValues(alpha: ((dim - 0.45) / 0.55).clamp(0.0, 1.0)),
       );
     }
 
@@ -569,7 +730,7 @@ class CoupledTrainCarComponent extends PositionComponent {
     canvas.save();
     canvas.translate(size.x * 0.5, size.y * 0.5 + hopY);
 
-    // 1. Render the animal passenger (either arcing from spot or seated in car).
+    // 1. Render the animal passenger (either arcing from a siding or seated in car).
     if (boardT < 1.0) {
       // Compute arc offset relative to this car's current stage center.
       final seatStage = Offset(position.x, position.y - 26);
@@ -597,10 +758,7 @@ class CoupledTrainCarComponent extends PositionComponent {
     // 2. Render the open passenger car body in front of the animal's lower half.
     canvas.save();
     canvas.rotate(sample.tiltAngle);
-    canvas.scale(
-      (sample.facingRight ? 1.0 : -1.0) * bounceX,
-      bounceY,
-    );
+    canvas.scale((sample.facingRight ? 1.0 : -1.0) * bounceX, bounceY);
     canvas.translate(-size.x * 0.5, -size.y * 0.5);
 
     final loadedCar = carSprite();
@@ -675,15 +833,13 @@ class CoupledTrainCarComponent extends PositionComponent {
 /// Renders one rising watercolor-style steam or meadow puff cloud.
 class TrainSteamPuffComponent extends PositionComponent {
   /// Creates a steam puff cloud mirroring [puff].
-  TrainSteamPuffComponent({
-    required this.puff,
-    required this.nightness,
-  }) : super(
-         anchor: Anchor.center,
-         position: puff.position.toVector2(),
-         size: Vector2.all(puff.baseRadius * 4),
-         priority: 30,
-       );
+  TrainSteamPuffComponent({required this.puff, required this.nightness})
+    : super(
+        anchor: Anchor.center,
+        position: puff.position.toVector2(),
+        size: Vector2.all(puff.baseRadius * 4),
+        priority: 30,
+      );
 
   /// Pure-Dart steam puff model.
   final TrainSteamPuff puff;
@@ -728,8 +884,7 @@ void _renderAnimalFallback(
   double dim, {
   required double radius,
 }) {
-  final fill = Paint()
-    ..color = nightTintColor(_animalFallbackColor(kind), dim);
+  final fill = Paint()..color = nightTintColor(_animalFallbackColor(kind), dim);
   final outline = Paint()
     ..color = nightTintColor(const Color(0xFF4A3423), dim)
     ..style = PaintingStyle.stroke

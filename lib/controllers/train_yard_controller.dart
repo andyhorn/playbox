@@ -10,29 +10,20 @@ import 'package:playbox/ports/clock.dart';
 
 /// Current phase of the Train Yard World.
 enum TrainYardPhase {
-  /// The steam engine loops around the track picking up peeking animal friends.
-  chugging,
+  /// The train is parked at a siding or just before a junction.
+  stopped,
 
-  /// All aboard! The full multi-car train celebrates with whistle & sparkles.
+  /// The train is moving (either diverting to a siding or looping the main line).
+  looping,
+
+  /// The four-leg Parade circuit is running.
   parade,
+
+  /// Wind-Down is active; the train is parked.
+  windDown,
 }
 
-/// The four trackside hiding-spot Hotspots around the Train Yard loop.
-enum TrainSpotKind {
-  /// Cozy stone hill tunnel on the upper-left bend.
-  tunnel,
-
-  /// Sunny wooden train station on the upper-right bend.
-  station,
-
-  /// Leafy flowering meadow bush on the lower-left bend.
-  bush,
-
-  /// Cheerful red countryside barn shed on the lower-right bend.
-  barn,
-}
-
-/// Storybook animal passengers that peek out and hop aboard the train cars.
+/// Storybook animal passengers that ride in coupled cars.
 enum TrainAnimalKind {
   /// Cheerful golden puppy.
   puppy,
@@ -52,14 +43,20 @@ enum TrainAnimalKind {
 
 /// Transient visual effect types emitted by [TrainYardController].
 enum TrainYardEffectType {
-  /// The steam engine blew its whistle with a burst of steam and stars.
+  /// The steam engine blew its whistle.
   engineWhistle,
 
-  /// A peeking animal hopped joyfully from a hiding spot onto a new car.
+  /// An animal boarded a new car on stopping at a siding.
   animalBoarded,
 
-  /// An empty hiding spot rustled or rang with a puff of clouds/sparkles.
-  spotRustle,
+  /// A switch lever was pulled.
+  switchPulled,
+
+  /// A waiting animal bounced/waved at a siding tap (never boards).
+  sidingBounce,
+
+  /// An empty siding rustled on tap.
+  sidingRustle,
 
   /// A coupled train car & its riding animal hopped happily on tap.
   carHop,
@@ -67,10 +64,10 @@ enum TrainYardEffectType {
   /// A cheerful puff cloud popped into open meadow or sky on tap.
   meadowPuff,
 
-  /// The All Aboard Whistle Parade celebration started.
+  /// The Parade celebration started.
   paradeStart,
 
-  /// Periodic rainbow sparkles burst from the celebrating parade train.
+  /// Periodic rainbow sparkles burst from the parade train.
   paradeBurst,
 
   /// Rising sleepy Zzz particles during Wind-Down.
@@ -84,7 +81,7 @@ class TrainYardEffectEvent {
     required this.type,
     required this.position,
     this.animalKind,
-    this.spotKind,
+    this.siding,
     this.subdued = false,
   });
 
@@ -97,44 +94,44 @@ class TrainYardEffectEvent {
   /// Optional animal passenger associated with this effect.
   final TrainAnimalKind? animalKind;
 
-  /// Optional hiding spot associated with this effect.
-  final TrainSpotKind? spotKind;
+  /// Optional siding associated with this effect.
+  final TrainSiding? siding;
 
   /// Whether Quiet Mode asks the canvas to soften celebratory sparkles.
   final bool subdued;
 }
 
-/// One of the four trackside hiding-spot Hotspots around the Train Yard.
-class TrainHidingSpot {
-  /// Creates a hiding spot of [kind] grounded at [position].
-  TrainHidingSpot({
+/// One siding prop (tunnel, station, barn, bush) with its waiting animal.
+class TrainSidingState {
+  /// Creates a siding state for [kind] grounded at [position].
+  TrainSidingState({
     required this.id,
     required this.kind,
     required this.position,
-    required this.peekPhase,
-    this.hiddenAnimal,
+    required this.wavePhase,
+    this.waitingAnimal,
   });
 
-  /// Unique index (`0..3`) for this hiding spot.
+  /// Unique index in clockwise travel order (`0..3`).
   final int id;
 
-  /// Visual prop type of this hiding spot.
-  final TrainSpotKind kind;
+  /// Siding this prop serves.
+  final TrainSiding kind;
 
-  /// Center coordinate in virtual stage units.
+  /// Center coordinate in virtual stage units (the spur stop).
   final Offset position;
 
-  /// Animal currently peeking behind this spot, or `null` when empty.
-  TrainAnimalKind? hiddenAnimal;
+  /// Animal currently waiting at this siding, or `null` when empty.
+  TrainAnimalKind? waitingAnimal;
 
-  /// Continuous phase driving gentle peek-a-boo bobbing and waving clues.
-  double peekPhase;
+  /// Continuous phase driving gentle bobbing and waving clues.
+  double wavePhase;
 
-  /// Remaining seconds of bounce/rustle animation after a tap.
+  /// Remaining seconds of bounce animation after a tap.
   double bounceTimer = 0;
 
-  /// Whether an animal passenger is currently hiding here.
-  bool get isOccupied => hiddenAnimal != null;
+  /// Whether an animal passenger is currently waiting here.
+  bool get isOccupied => waitingAnimal != null;
 }
 
 /// A coupled open passenger car trailing behind the steam engine.
@@ -153,7 +150,7 @@ class CoupledTrainCar {
   /// Animal passenger riding happily in this open car.
   final TrainAnimalKind animal;
 
-  /// Stage coordinate of the hiding spot where this animal hopped from.
+  /// Stage coordinate of the siding where this animal boarded.
   final Offset boardOrigin;
 
   /// Palette index giving each coupled car a cheerful storybook trim accent.
@@ -171,7 +168,7 @@ class CoupledTrainCar {
   /// Continuous phase driving gentle riding bob of the passenger.
   double bobPhase = 0;
 
-  /// Normalized boarding progress (`0` at spot -> `1` seated in car).
+  /// Normalized boarding progress (`0` at siding -> `1` seated in car).
   double get boardingProgress {
     if (boardingTimer <= 0) return 1.0;
     return (1.0 - boardingTimer / TrainYardTuning.boardingHopSeconds).clamp(
@@ -208,7 +205,7 @@ class TrainSteamPuff {
   /// Total seconds before this puff fades completely.
   final double lifetime;
 
-  /// Optional rainbow tint index used during the Whistle Parade celebration.
+  /// Optional rainbow tint index used during the Parade celebration.
   final int? rainbowTintIndex;
 
   /// Seconds elapsed since this puff spawned.
@@ -218,7 +215,7 @@ class TrainSteamPuff {
   double get progress => (age / lifetime).clamp(0.0, 1.0);
 }
 
-/// Pure-Dart controller for the Train Yard looping train & peek-a-boo World.
+/// Pure-Dart controller for the switch-driven Train Yard.
 class TrainYardController extends ChangeNotifier {
   /// Creates a Train Yard controller backed by [audio], [clock], and
   /// [parentSettings].
@@ -232,9 +229,27 @@ class TrainYardController extends ChangeNotifier {
        _random = random ?? math.Random(),
        _wasSleeping = parentSettings.windDownActive {
     _parentSettings.addListener(_handleParentSettingsChanged);
-    _initSpots();
-    if (!_wasSleeping) {
-      _startRound(notify: false);
+    _initSidings();
+    _spurs = {for (final s in TrainSiding.values) s: s == TrainSiding.tunnel};
+    if (_wasSleeping) {
+      _phase = TrainYardPhase.windDown;
+      _engineLocation = TrainTrackLocation.main(
+        TrainYardTuning.initialEngineDistance,
+      );
+      _nextJunction = _nextJunctionAhead(_engineLocation.distance);
+      for (final siding in _sidings) {
+        siding.waitingAnimal = null;
+      }
+    } else {
+      _refillAll();
+      _phase = TrainYardPhase.looping;
+      _destination = TrainSiding.tunnel;
+      _engineLocation = TrainTrackLocation.main(
+        TrainYardTuning.trackGraph.wrapMainDistance(
+          TrainYardTuning.trackGraph.junctionDistance(TrainSiding.tunnel) -
+              TrainYardTuning.entryApproachDistance,
+        ),
+      );
     }
   }
 
@@ -261,21 +276,27 @@ class TrainYardController extends ChangeNotifier {
   final StreamController<TrainYardEffectEvent> _effectsController =
       StreamController<TrainYardEffectEvent>.broadcast(sync: true);
 
-  final List<TrainHidingSpot> _spots = [];
+  final List<TrainSidingState> _sidings = [];
   final List<CoupledTrainCar> _coupledCars = [];
   final List<TrainSteamPuff> _steamPuffs = [];
   final Map<int, Offset> _lastTrailPoints = {};
+  late final Map<TrainSiding, bool> _spurs;
+  final List<TrainSiding> _visitedOrder = [];
 
-  TrainYardPhase _phase = TrainYardPhase.chugging;
+  TrainYardPhase _phase = TrainYardPhase.stopped;
+  TrainTrackLocation _engineLocation = const TrainTrackLocation.main(0);
+  TrainSiding? _currentSiding;
+  TrainSiding? _nextJunction;
+  TrainSiding? _destination;
+  TrainSiding? _returningFromSiding;
+  TrainSiding? _exitSiding;
+  TrainSiding? _mainStopTarget;
+  TrainSiding? _loopNextJunction;
+  int _paradeLegsRemaining = 0;
   int _nextEntityId = 1;
-  int _passengersBoarded = 0;
-  int _roundTarget = TrainYardTuning.smallestRoundTarget;
-  int _completedRounds = 0;
-  double _engineDistance = TrainYardTuning.initialEngineDistance;
   double _engineBounceTimer = 0;
-  double _speedBoostTimer = 0;
   double _steamPuffCooldown = 0.2;
-  double _paradeElapsed = 0;
+  int _paradeLegsCompleted = 0;
   double _paradeBurstCooldown = 0;
   double _elapsedTime = 0;
   DateTime? _lastMeadowChugAt;
@@ -283,11 +304,11 @@ class TrainYardController extends ChangeNotifier {
   bool _nextSleepCueIsChime = false;
   bool _disposed = false;
 
-  /// Current World phase (`chugging` or `parade`).
+  /// Current World phase.
   TrainYardPhase get phase => _phase;
 
-  /// All four trackside hiding spots (`tunnel`, `station`, `bush`, `barn`).
-  List<TrainHidingSpot> get spots => List.unmodifiable(_spots);
+  /// All four siding props in clockwise travel order.
+  List<TrainSidingState> get sidings => List.unmodifiable(_sidings);
 
   /// Open passenger cars currently coupled behind the steam engine.
   List<CoupledTrainCar> get coupledCars => List.unmodifiable(_coupledCars);
@@ -295,26 +316,45 @@ class TrainYardController extends ChangeNotifier {
   /// Active drifting watercolor steam and meadow puff clouds.
   List<TrainSteamPuff> get steamPuffs => List.unmodifiable(_steamPuffs);
 
-  /// Number of animal passengers boarded in the current round.
-  int get passengersBoarded => _passengersBoarded;
+  /// Current engine location on the track graph.
+  TrainTrackLocation get engineLocation => _engineLocation;
 
-  /// Target passenger count before triggering the Whistle Parade (`4..5`).
-  int get roundTarget => _roundTarget;
+  /// Whether the engine is on a spur at its stop for [currentSiding].
+  TrainSiding? get currentSiding => _currentSiding;
 
-  /// Number of Whistle Parade rounds completed in this visit.
-  int get completedRounds => _completedRounds;
+  /// Next junction ahead when stopped on (or looping along) the main line.
+  TrainSiding? get nextJunction => _nextJunction ?? _loopNextJunction;
 
-  /// Current arc-length distance of the steam engine along [TrainYardTuning.track].
-  double get engineDistance => _engineDistance;
+  /// Sidings visited in this Parade cycle, in visit order.
+  List<TrainSiding> get visitedSidings => List.unmodifiable(_visitedOrder);
 
-  /// Sampled track pose of the steam engine at [engineDistance].
+  /// Whether [siding]'s spur is currently open.
+  bool isSpurOpen(TrainSiding siding) => _spurs[siding] ?? false;
+
+  /// All spur settings.
+  Map<TrainSiding, bool> get spurOpen => Map.unmodifiable(_spurs);
+
+  /// Animal waiting at [siding], or `null` when empty.
+  TrainAnimalKind? waitingAnimalFor(TrainSiding siding) =>
+      _sidings.firstWhere((s) => s.kind == siding).waitingAnimal;
+
+  /// Whether the train is currently moving.
+  bool get isMoving =>
+      _phase == TrainYardPhase.looping || _phase == TrainYardPhase.parade;
+
+  /// Main-loop arc length when on the main line; the junction distance when on a spur.
+  double get engineDistance => _engineLocation.isMain
+      ? _engineLocation.distance
+      : TrainYardTuning.trackGraph.junctionDistance(_engineLocation.siding!);
+
+  /// Sampled track pose of the steam engine.
   TrainTrackSample get engineSample =>
-      TrainYardTuning.track.sampleAtDistance(_engineDistance);
+      TrainYardTuning.trackGraph.sampleAtLocation(_engineLocation);
 
   /// Current center position of the steam engine in stage units.
   Offset get enginePosition => engineSample.position;
 
-  /// Whether the steam engine is currently facing right (`true`) or left.
+  /// Whether the steam engine is currently facing right.
   bool get engineFacingRight => engineSample.facingRight;
 
   /// Current gentle curve tilt angle of the steam engine in radians.
@@ -323,16 +363,10 @@ class TrainYardController extends ChangeNotifier {
   /// Remaining seconds of the engine's tap bounce animation.
   double get engineBounceTimer => _engineBounceTimer;
 
-  /// Remaining seconds of the engine's temporary whistle speed boost.
-  double get speedBoostTimer => _speedBoostTimer;
-
-  /// Whether the engine is currently travelling with a whistle speed boost.
-  bool get isBoosted => _speedBoostTimer > 0;
-
-  /// Normalized progress (`0..1`) of the active Whistle Parade celebration.
+  /// Normalized progress (`0..1`) of the active Parade circuit: legs
+  /// completed of the four-leg circuit.
   double get paradeProgress => _phase == TrainYardPhase.parade
-      ? (_paradeElapsed / TrainYardTuning.paradeDurationSeconds)
-            .clamp(0.0, 1.0)
+      ? (_paradeLegsCompleted / TrainSiding.values.length).clamp(0.0, 1.0)
       : 0.0;
 
   /// Current forward travel speed of the train in stage units per second.
@@ -342,11 +376,8 @@ class TrainYardController extends ChangeNotifier {
       return TrainYardTuning.baseTrainSpeed *
           TrainYardTuning.paradeSpeedMultiplier;
     }
-    if (_speedBoostTimer > 0) {
-      return TrainYardTuning.baseTrainSpeed *
-          TrainYardTuning.boostSpeedMultiplier;
-    }
-    return TrainYardTuning.baseTrainSpeed;
+    if (_phase == TrainYardPhase.looping) return TrainYardTuning.baseTrainSpeed;
+    return 0;
   }
 
   /// Whether Wind-Down sleep mode is active.
@@ -361,43 +392,86 @@ class TrainYardController extends ChangeNotifier {
   /// Cumulative active simulation time in seconds.
   double get elapsedTime => _elapsedTime;
 
-  /// Arc-length distance of the coupled car at [index] (`0` is first behind engine).
-  double carDistanceAt(int index) {
-    final trailOffset =
-        TrainYardTuning.firstCarSpacing + index * TrainYardTuning.carSpacing;
-    return TrainYardTuning.track.wrapDistance(_engineDistance - trailOffset);
-  }
-
   /// Sampled track pose of the coupled car at [index].
   TrainTrackSample sampleForCar(int index) =>
-      TrainYardTuning.track.sampleAtDistance(carDistanceAt(index));
+      TrainYardTuning.trackGraph.sampleBehind(
+        _engineLocation,
+        TrainYardTuning.firstCarSpacing + index * TrainYardTuning.carSpacing,
+        exiting: _exitSiding != null,
+      );
 
-  /// Advances train motion, peeking clues, cars, steam puffs, and parade by [dt].
+  /// Pulls the switch for [siding]. Only works while stopped.
+  void pullSwitch(TrainSiding siding) {
+    if (_disposed || _phase != TrainYardPhase.stopped) return;
+    _spurs[siding] = !_spurs[siding]!;
+    _audio.play(SoundCue.trainChug, volume: 0.75);
+    _emit(
+      TrainYardEffectEvent(
+        type: TrainYardEffectType.switchPulled,
+        position: TrainYardTuning.trackGraph.junctionPosition(siding),
+        siding: siding,
+        subdued: quietMode,
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// GO: tap the engine while stopped. Diverts at the first open spur,
+  /// or loops the main line when every spur is closed.
+  void go() {
+    if (_disposed || _phase != TrainYardPhase.stopped) return;
+    final int startIndex;
+    if (_currentSiding != null) {
+      // Auto-close the current siding's spur before scanning.
+      _spurs[_currentSiding!] = false;
+      startIndex = (_indexOf(_currentSiding!) + 1) % TrainSiding.values.length;
+    } else {
+      startIndex = _indexOf(_nextJunction!);
+    }
+    _destination = _firstOpenSpurFrom(startIndex);
+    _phase = TrainYardPhase.looping;
+    _paradeLegsCompleted = 0;
+    if (_currentSiding != null) {
+      _returningFromSiding = _currentSiding;
+      _exitSiding = _currentSiding;
+      _currentSiding = null;
+    }
+    if (_destination == null) {
+      _loopNextJunction = TrainSiding.values[startIndex];
+    }
+    notifyListeners();
+  }
+
+  /// Stop on the main line, just before the next junction ahead.
+  void stopOnMain() {
+    if (_disposed || _phase != TrainYardPhase.looping || _destination != null) {
+      return;
+    }
+    if (_mainStopTarget != null) return;
+    // While returning from a spur, the next main-line position is the
+    // junction we are heading back to, not the spur offset.
+    final baseDistance = _returningFromSiding != null
+        ? TrainYardTuning.trackGraph.junctionDistance(_returningFromSiding!)
+        : _engineLocation.distance;
+    _mainStopTarget = _nextStopJunctionAhead(baseDistance);
+    notifyListeners();
+  }
+
+  /// Advances train motion, siding clues, cars, and steam puffs by [dt].
   void tick(double dt) {
     if (_disposed || dt <= 0 || isSleeping) return;
     _elapsedTime += dt;
-
-    final speed = currentTrainSpeed;
-    _engineDistance = TrainYardTuning.track.wrapDistance(
-      _engineDistance + speed * dt,
-    );
-
     if (_engineBounceTimer > 0) {
       _engineBounceTimer = math.max(0, _engineBounceTimer - dt);
     }
-    if (_speedBoostTimer > 0) {
-      _speedBoostTimer = math.max(0, _speedBoostTimer - dt);
-    }
-
-    _tickSpots(dt);
+    _tickSidings(dt);
     _tickCoupledCars(dt);
     _tickSteamPuffs(dt);
-    _tickEngineSteam(dt);
-
-    if (_phase == TrainYardPhase.parade) {
-      _tickParade(dt);
+    if (_phase == TrainYardPhase.looping || _phase == TrainYardPhase.parade) {
+      _advance(dt);
+      _tickEngineSteam(dt);
+      if (_phase == TrainYardPhase.parade) _tickParade(dt);
     }
-
     notifyListeners();
   }
 
@@ -408,37 +482,27 @@ class TrainYardController extends ChangeNotifier {
       _interactDuringSleep(point);
       return;
     }
-
     _lastTrailPoints[pointer] = point;
 
-    // 1. Steam Engine: whistle, steam burst, bounce & temporary speed boost!
     if ((enginePosition - point).distance <= TrainYardTuning.engineHitRadius) {
       _tapEngine();
       return;
     }
-
-    // 2. Occupied trackside hiding spots: animal hops aboard a new coupled car!
-    final occupiedSpot = _nearestSpotWithinReach(point, occupiedOnly: true);
-    if (occupiedSpot != null) {
-      _tapSpot(occupiedSpot);
-      return;
-    }
-
-    // 3. Coupled passenger cars: car & riding animal hop happily!
     final carIndex = _nearestCarIndexWithinReach(point);
     if (carIndex != null) {
       _tapCoupledCar(carIndex);
       return;
     }
-
-    // 4. Empty hiding spots: rustle or ring with a cheerful cloud puff!
-    final emptySpot = _nearestSpotWithinReach(point);
-    if (emptySpot != null) {
-      _tapSpot(emptySpot);
+    final switchSiding = _nearestSwitchWithinReach(point);
+    if (switchSiding != null) {
+      pullSwitch(switchSiding); // inert while moving
       return;
     }
-
-    // 5. Open meadow or sky: cheerful drifting puff cloud so no tap is dead!
+    final siding = _nearestSidingWithinReach(point);
+    if (siding != null) {
+      _tapSiding(siding);
+      return;
+    }
     _tapOpenMeadow(point);
   }
 
@@ -465,76 +529,278 @@ class TrainYardController extends ChangeNotifier {
     _lastTrailPoints.remove(pointer);
   }
 
-  void _initSpots() {
-    _spots.clear();
-    const kinds = TrainSpotKind.values;
-    for (var i = 0; i < kinds.length; i++) {
-      _spots.add(
-        TrainHidingSpot(
+  // --- motion ---------------------------------------------------------------
+
+  void _advance(double dt) {
+    var remaining = currentTrainSpeed * dt;
+    var guard = 0;
+    while (remaining > 0 && guard++ < 8) {
+      if (_returningFromSiding != null) {
+        final siding = _returningFromSiding!;
+        final offset = _engineLocation.distance;
+        if (remaining >= offset) {
+          remaining -= offset;
+          _engineLocation = TrainTrackLocation.main(
+            TrainYardTuning.trackGraph.junctionDistance(siding),
+          );
+          _returningFromSiding = null;
+        } else {
+          _engineLocation = TrainTrackLocation.spur(siding, offset - remaining);
+          remaining = 0;
+        }
+        continue;
+      }
+      if (_mainStopTarget != null) {
+        final target = _mainStopDistance(_mainStopTarget!);
+        final delta = _forwardDistance(_engineLocation.distance, target);
+        if (remaining >= delta) {
+          _engineLocation = TrainTrackLocation.main(target);
+          _nextJunction = _mainStopTarget;
+          _mainStopTarget = null;
+          _currentSiding = null;
+          _phase = TrainYardPhase.stopped;
+        } else {
+          _engineLocation = TrainTrackLocation.main(
+            TrainYardTuning.trackGraph.wrapMainDistance(
+              _engineLocation.distance + remaining,
+            ),
+          );
+        }
+        remaining = 0;
+        break;
+      }
+      if (!_engineLocation.isMain) {
+        final siding = _engineLocation.siding!;
+        final length = TrainYardTuning.trackGraph.spurLength(siding);
+        final delta = length - _engineLocation.distance;
+        if (remaining >= delta) {
+          remaining -= delta;
+          _engineLocation = TrainTrackLocation.spur(siding, length);
+          _arrive(siding);
+          remaining = 0;
+        } else {
+          _engineLocation = TrainTrackLocation.spur(
+            siding,
+            _engineLocation.distance + remaining,
+          );
+          remaining = 0;
+        }
+        break;
+      }
+      if (_destination == null) {
+        _engineLocation = TrainTrackLocation.main(
+          TrainYardTuning.trackGraph.wrapMainDistance(
+            _engineLocation.distance + remaining,
+          ),
+        );
+        _loopNextJunction = _nextJunctionAhead(_engineLocation.distance);
+        remaining = 0;
+        break;
+      }
+      final junction = TrainYardTuning.trackGraph.junctionDistance(
+        _destination!,
+      );
+      final delta = _forwardDistance(_engineLocation.distance, junction);
+      if (remaining < delta) {
+        _engineLocation = TrainTrackLocation.main(
+          TrainYardTuning.trackGraph.wrapMainDistance(
+            _engineLocation.distance + remaining,
+          ),
+        );
+        remaining = 0;
+      } else {
+        remaining -= delta;
+        _engineLocation = TrainTrackLocation.spur(_destination!, 0);
+        _exitSiding = null;
+        // Loop continues on the spur.
+      }
+    }
+  }
+
+  void _arrive(TrainSiding siding) {
+    final wasParade = _phase == TrainYardPhase.parade;
+    _destination = null;
+    _returningFromSiding = null;
+    if (wasParade) {
+      _paradeLegsRemaining -= 1;
+      _paradeLegsCompleted += 1;
+      _currentSiding = siding;
+      if (_paradeLegsRemaining <= 0) {
+        _finishParade();
+      } else {
+        // Departure: auto-close this siding's spur, force the next leg.
+        _spurs[siding] = false;
+        _destination = _nextSiding(siding);
+        _returningFromSiding = siding;
+        _exitSiding = siding;
+      }
+      return;
+    }
+    _phase = TrainYardPhase.stopped;
+    _currentSiding = siding;
+    _exitSiding = null;
+    _nextJunction = null;
+    _boardAt(siding);
+    if (!_visitedOrder.contains(siding)) _visitedOrder.add(siding);
+    if (_visitedOrder.length == TrainSiding.values.length) {
+      _startParade();
+    }
+  }
+
+  void _boardAt(TrainSiding siding) {
+    final state = _sidings.firstWhere((s) => s.kind == siding);
+    final animal = state.waitingAnimal;
+    if (animal == null) return; // still counts as a Visit (caller handles)
+    state.waitingAnimal = null;
+    _audio.play(SoundCue.trainAnimalHop);
+    _audio.play(_sidingCue(siding));
+    _coupledCars.add(
+      CoupledTrainCar(
+        id: _nextEntityId++,
+        animal: animal,
+        boardOrigin: state.position.translate(0, -34),
+        colorIndex: _coupledCars.length,
+      ),
+    );
+    _emit(
+      TrainYardEffectEvent(
+        type: TrainYardEffectType.animalBoarded,
+        position: state.position,
+        animalKind: animal,
+        siding: siding,
+        subdued: quietMode,
+      ),
+    );
+    _refillOne(siding);
+  }
+
+  void _startParade() {
+    _phase = TrainYardPhase.parade;
+    _paradeLegsCompleted = 0;
+    _paradeBurstCooldown = 0.28;
+    _paradeLegsRemaining = TrainSiding.values.length;
+    // Departure: auto-close the starting siding's spur.
+    _spurs[_currentSiding!] = false;
+    _destination = _nextSiding(_currentSiding!);
+    _returningFromSiding = _currentSiding;
+    _exitSiding = _currentSiding;
+    _audio.play(SoundCue.trainWhistle);
+    if (!quietMode) {
+      _audio.play(
+        SoundCue.celebrationFanfare,
+        intensity: SoundIntensity.loudAlert,
+      );
+    }
+    _spawnPuffBurst(
+      count: 5,
+      spreadX: 48,
+      stepY: 12.0,
+      velocityXSpread: 60,
+      velocityYBase: -72,
+      velocityYSpread: 38,
+      baseRadiusBase: 20,
+      baseRadiusSpread: 10,
+      lifetime: 1.5,
+      rainbow: true,
+    );
+    _emit(
+      TrainYardEffectEvent(
+        type: TrainYardEffectType.paradeStart,
+        position: enginePosition,
+        subdued: quietMode,
+      ),
+    );
+  }
+
+  void _finishParade() {
+    _exitSiding = null;
+    _coupledCars.clear();
+    _visitedOrder.clear();
+    _refillAll();
+    _phase = TrainYardPhase.stopped;
+    _destination = null;
+    _returningFromSiding = null;
+    _paradeLegsRemaining = 0;
+  }
+
+  // --- animals ---------------------------------------------------------------
+
+  void _initSidings() {
+    _sidings.clear();
+    for (var i = 0; i < TrainSiding.values.length; i++) {
+      final siding = TrainSiding.values[i];
+      _sidings.add(
+        TrainSidingState(
           id: i,
-          kind: kinds[i],
-          position: TrainYardTuning.spotPositions[i],
-          peekPhase: i * 1.45,
+          kind: siding,
+          position: TrainYardTuning.trackGraph.spurStopPosition(siding),
+          wavePhase: i * 1.45,
         ),
       );
     }
   }
 
-  void _startRound({required bool notify}) {
-    _phase = TrainYardPhase.chugging;
-    _passengersBoarded = 0;
-    _coupledCars.clear();
-    _paradeElapsed = 0;
-    _paradeBurstCooldown = 0;
-
-    const spread =
-        TrainYardTuning.largestRoundTarget -
-        TrainYardTuning.smallestRoundTarget +
-        1;
-    _roundTarget =
-        TrainYardTuning.smallestRoundTarget + _random.nextInt(spread);
-
-    for (final spot in _spots) {
-      spot.hiddenAnimal = null;
-      spot.bounceTimer = 0;
+  void _refillAll() {
+    for (final siding in _sidings) {
+      siding.waitingAnimal = null;
+      siding.bounceTimer = 0;
     }
-
-    final spotIndices = [for (var i = 0; i < _spots.length; i++) i]
-      ..shuffle(_random);
     final animals = List<TrainAnimalKind>.from(TrainAnimalKind.values)
       ..shuffle(_random);
-
-    final count = math.min(TrainYardTuning.activeHiddenCount, _spots.length);
-    for (var i = 0; i < count; i++) {
-      _spots[spotIndices[i]].hiddenAnimal = animals[i % animals.length];
-    }
-
-    if (notify) {
-      notifyListeners();
+    for (var i = 0; i < _sidings.length; i++) {
+      _sidings[i].waitingAnimal = animals[i];
     }
   }
 
+  void _refillOne(TrainSiding siding) {
+    final waiting = {
+      for (final s in _sidings)
+        if (s.waitingAnimal != null) s.waitingAnimal!,
+    };
+    final riding = {for (final c in _coupledCars) c.animal};
+    final unused = [
+      for (final k in TrainAnimalKind.values)
+        if (!waiting.contains(k) && !riding.contains(k)) k,
+    ];
+    final notWaiting = [
+      for (final k in TrainAnimalKind.values)
+        if (!waiting.contains(k)) k,
+    ];
+    final pool = unused.isNotEmpty
+        ? unused
+        : (notWaiting.isNotEmpty ? notWaiting : TrainAnimalKind.values);
+    _sidings.firstWhere((s) => s.kind == siding).waitingAnimal =
+        pool[_random.nextInt(pool.length)];
+  }
+
+  // --- taps ------------------------------------------------------------------
+
   void _tapEngine() {
-    _engineBounceTimer = TrainYardTuning.engineBounceSeconds;
-    _speedBoostTimer = TrainYardTuning.speedBoostSeconds;
-    _audio.play(SoundCue.trainWhistle);
-
-    final stack = TrainYardTuning.track.smokestackPosition(engineSample);
-    for (var i = 0; i < 4; i++) {
-      _spawnSteamPuff(
-        stack.translate((_random.nextDouble() - 0.5) * 32, -i * 14.0),
-        velocity: Offset(
-          (_random.nextDouble() - 0.5) * 44,
-          -62 - _random.nextDouble() * 34,
-        ),
-        baseRadius: 18 + _random.nextDouble() * 10,
-        lifetime: 1.45,
-        rainbowTintIndex: _phase == TrainYardPhase.parade
-            ? _random.nextInt(5)
-            : null,
-      );
+    // Only GO (stopped) and stop (all-closed loop) are specified: taps
+    // during a divert or Parade leg are inert.
+    if (_phase == TrainYardPhase.parade ||
+        (_phase == TrainYardPhase.looping && _destination != null)) {
+      return;
     }
-
+    _engineBounceTimer = TrainYardTuning.engineBounceSeconds;
+    if (_phase == TrainYardPhase.stopped) {
+      go();
+    } else if (_phase == TrainYardPhase.looping) {
+      stopOnMain();
+    }
+    _audio.play(SoundCue.trainWhistle);
+    final stack = _spawnPuffBurst(
+      count: 4,
+      spreadX: 32,
+      stepY: 14.0,
+      velocityXSpread: 44,
+      velocityYBase: -62,
+      velocityYSpread: 34,
+      baseRadiusBase: 18,
+      baseRadiusSpread: 10,
+      lifetime: 1.45,
+      rainbow: false,
+    );
     _emit(
       TrainYardEffectEvent(
         type: TrainYardEffectType.engineWhistle,
@@ -545,91 +811,89 @@ class TrainYardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _tapSpot(TrainHidingSpot spot) {
-    spot.bounceTimer = TrainYardTuning.spotBounceSeconds;
-    final hidden = spot.hiddenAnimal;
+  /// Spawns a fan of steam puffs above the smokestack; returns the stack tip.
+  Offset _spawnPuffBurst({
+    required int count,
+    required double spreadX,
+    required double stepY,
+    required double velocityXSpread,
+    required double velocityYBase,
+    required double velocityYSpread,
+    required double baseRadiusBase,
+    required double baseRadiusSpread,
+    required double lifetime,
+    required bool rainbow,
+  }) {
+    final stack = TrainYardTuning.trackGraph.smokestackPosition(engineSample);
+    for (var i = 0; i < count; i++) {
+      _spawnSteamPuff(
+        stack.translate((_random.nextDouble() - 0.5) * spreadX, -i * stepY),
+        velocity: Offset(
+          (_random.nextDouble() - 0.5) * velocityXSpread,
+          velocityYBase - _random.nextDouble() * velocityYSpread,
+        ),
+        baseRadius: baseRadiusBase + _random.nextDouble() * baseRadiusSpread,
+        lifetime: lifetime,
+        rainbowTintIndex: rainbow ? i % 5 : null,
+      );
+    }
+    return stack;
+  }
 
-    if (hidden == null) {
-      final cue = switch (spot.kind) {
-        TrainSpotKind.station || TrainSpotKind.tunnel => SoundCue.trainBell,
-        TrainSpotKind.bush || TrainSpotKind.barn => SoundCue.trainChug,
-      };
-      _audio.play(cue);
+  /// The cue for a siding: bell at station/tunnel, chug elsewhere.
+  SoundCue _sidingCue(TrainSiding siding) =>
+      siding == TrainSiding.station || siding == TrainSiding.tunnel
+      ? SoundCue.trainBell
+      : SoundCue.trainChug;
+
+  void _tapCoupledCar(int index) {
+    final car = _coupledCars[index];
+    car.hopTimer = TrainYardTuning.carHopSeconds;
+    car.hopCount += 1;
+    _audio.play(SoundCue.trainAnimalHop);
+    _emit(
+      TrainYardEffectEvent(
+        type: TrainYardEffectType.carHop,
+        position: sampleForCar(index).position,
+        animalKind: car.animal,
+        subdued: quietMode,
+      ),
+    );
+    notifyListeners();
+  }
+
+  void _tapSiding(TrainSidingState siding) {
+    siding.bounceTimer = TrainYardTuning.sidingBounceSeconds;
+    _audio.play(_sidingCue(siding.kind));
+    if (siding.waitingAnimal != null) {
+      // Waiting animals bounce/wave but never board on tap.
+      _emit(
+        TrainYardEffectEvent(
+          type: TrainYardEffectType.sidingBounce,
+          position: siding.position,
+          animalKind: siding.waitingAnimal,
+          siding: siding.kind,
+          subdued: quietMode,
+        ),
+      );
+    } else {
       for (var i = 0; i < 2; i++) {
         _spawnSteamPuff(
-          spot.position.translate((i - 0.5) * 44, -44 - i * 10.0),
-          velocity: Offset((_random.nextDouble() - 0.5) * 28, -42),
+          siding.position.translate((i - 0.5) * 44, -44 - i * 10.0),
+          velocity: const Offset(0, -42),
           baseRadius: 15 + _random.nextDouble() * 7,
           lifetime: 1.1,
         );
       }
       _emit(
         TrainYardEffectEvent(
-          type: TrainYardEffectType.spotRustle,
-          position: spot.position,
-          spotKind: spot.kind,
+          type: TrainYardEffectType.sidingRustle,
+          position: siding.position,
+          siding: siding.kind,
           subdued: quietMode,
         ),
       );
-      notifyListeners();
-      return;
     }
-
-    // Animal hops joyfully from this spot onto a brand-new coupled open car!
-    spot.hiddenAnimal = null;
-    _passengersBoarded += 1;
-
-    _audio.play(SoundCue.trainAnimalHop);
-    _audio.play(
-      spot.kind == TrainSpotKind.station
-          ? SoundCue.trainBell
-          : SoundCue.trainChug,
-    );
-
-    _coupledCars.add(
-      CoupledTrainCar(
-        id: _nextEntityId++,
-        animal: hidden,
-        boardOrigin: spot.position.translate(0, -34),
-        colorIndex: _coupledCars.length,
-      ),
-    );
-
-    _emit(
-      TrainYardEffectEvent(
-        type: TrainYardEffectType.animalBoarded,
-        position: spot.position,
-        animalKind: hidden,
-        spotKind: spot.kind,
-        subdued: quietMode,
-      ),
-    );
-
-    if (_phase == TrainYardPhase.chugging &&
-        _passengersBoarded >= _roundTarget) {
-      _startParade();
-    } else if (_phase == TrainYardPhase.chugging) {
-      _refillOneSpot(avoidSpotId: spot.id);
-    }
-
-    notifyListeners();
-  }
-
-  void _tapCoupledCar(int index) {
-    final car = _coupledCars[index];
-    car.hopTimer = TrainYardTuning.carHopSeconds;
-    car.hopCount += 1;
-    final pos = sampleForCar(index).position;
-
-    _audio.play(SoundCue.trainAnimalHop);
-    _emit(
-      TrainYardEffectEvent(
-        type: TrainYardEffectType.carHop,
-        position: pos,
-        animalKind: car.animal,
-        subdued: quietMode,
-      ),
-    );
     notifyListeners();
   }
 
@@ -651,108 +915,116 @@ class TrainYardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _refillOneSpot({required int avoidSpotId}) {
-    final occupiedCount = _spots.where((s) => s.isOccupied).length;
-    if (occupiedCount >= TrainYardTuning.activeHiddenCount) return;
+  // --- helpers -----------------------------------------------------------------
 
-    final openSpots = _spots
-        .where((s) => !s.isOccupied && s.id != avoidSpotId)
-        .toList();
-    if (openSpots.isEmpty) return;
+  int _indexOf(TrainSiding s) => TrainSiding.values.indexOf(s);
 
-    final chosenSpot = openSpots[_random.nextInt(openSpots.length)];
-    final currentlyHidden = {
-      for (final s in _spots)
-        if (s.hiddenAnimal != null) s.hiddenAnimal!,
-    };
-    final currentlyRiding = {for (final c in _coupledCars) c.animal};
-    final unused = [
-      for (final k in TrainAnimalKind.values)
-        if (!currentlyHidden.contains(k) && !currentlyRiding.contains(k)) k,
-    ];
-    final notHidden = [
-      for (final k in TrainAnimalKind.values)
-        if (!currentlyHidden.contains(k)) k,
-    ];
-    final pool = unused.isNotEmpty
-        ? unused
-        : (notHidden.isNotEmpty ? notHidden : TrainAnimalKind.values);
-    chosenSpot.hiddenAnimal = pool[_random.nextInt(pool.length)];
+  TrainSiding _nextSiding(TrainSiding s) =>
+      TrainSiding.values[(_indexOf(s) + 1) % TrainSiding.values.length];
+
+  TrainSiding? _firstOpenSpurFrom(int startIndex) {
+    for (var step = 0; step < TrainSiding.values.length; step++) {
+      final candidate =
+          TrainSiding.values[(startIndex + step) % TrainSiding.values.length];
+      if (_spurs[candidate]!) return candidate;
+    }
+    return null;
   }
 
-  void _startParade() {
-    _phase = TrainYardPhase.parade;
-    _paradeElapsed = 0;
-    _paradeBurstCooldown = 0.28;
-    _completedRounds += 1;
-
-    _audio.play(SoundCue.trainWhistle);
-    if (!quietMode) {
-      _audio.play(
-        SoundCue.celebrationFanfare,
-        intensity: SoundIntensity.loudAlert,
-      );
-    }
-
-    final stack = TrainYardTuning.track.smokestackPosition(engineSample);
-    for (var i = 0; i < 5; i++) {
-      _spawnSteamPuff(
-        stack.translate((_random.nextDouble() - 0.5) * 48, -i * 12.0),
-        velocity: Offset(
-          (_random.nextDouble() - 0.5) * 60,
-          -72 - _random.nextDouble() * 38,
-        ),
-        baseRadius: 20 + _random.nextDouble() * 10,
-        lifetime: 1.5,
-        rainbowTintIndex: i % 5,
-      );
-    }
-
-    _emit(
-      TrainYardEffectEvent(
-        type: TrainYardEffectType.paradeStart,
-        position: enginePosition,
-        subdued: quietMode,
-      ),
-    );
+  double _forwardDistance(double from, double to) {
+    final d = (to - from) % TrainYardTuning.trackGraph.perimeter;
+    return d < 0 ? d + TrainYardTuning.trackGraph.perimeter : d;
   }
 
-  void _tickParade(double dt) {
-    _paradeElapsed += dt;
-    _paradeBurstCooldown -= dt;
-
-    if (_paradeBurstCooldown <= 0) {
-      _paradeBurstCooldown = TrainYardTuning.paradeBurstIntervalSeconds;
-      final stack = TrainYardTuning.track.smokestackPosition(engineSample);
-      _spawnSteamPuff(
-        stack,
-        velocity: Offset(
-          (_random.nextDouble() - 0.5) * 40,
-          -68 - _random.nextDouble() * 24,
-        ),
-        baseRadius: 19 + _random.nextDouble() * 9,
-        lifetime: 1.4,
-        rainbowTintIndex: _random.nextInt(5),
+  double _mainStopDistance(TrainSiding siding) =>
+      TrainYardTuning.trackGraph.wrapMainDistance(
+        TrainYardTuning.trackGraph.junctionDistance(siding) -
+            TrainYardTuning.mainStopMargin,
       );
-      _emit(
-        TrainYardEffectEvent(
-          type: TrainYardEffectType.paradeBurst,
-          position: enginePosition.translate(0, -34),
-          subdued: quietMode,
-        ),
-      );
-    }
 
-    if (_paradeElapsed >= TrainYardTuning.paradeDurationSeconds) {
-      _startRound(notify: false);
+  /// The junction whose [targetDistance] point is nearest ahead of
+  /// [distance] (forward arc length >= [minForward]). Enum order is not arc
+  /// order, so scanning in enum order would pick a junction just behind the
+  /// train as "next". With [minForward] 0, a junction exactly under the
+  /// engine counts as next (inclusive GO scan).
+  TrainSiding _nearestJunctionAhead(
+    double distance, {
+    required double Function(TrainSiding) targetDistance,
+    required double minForward,
+  }) {
+    TrainSiding? best;
+    var bestForward = double.infinity;
+    for (final siding in TrainSiding.values) {
+      final forward = _forwardDistance(distance, targetDistance(siding));
+      if (forward >= minForward && forward < bestForward) {
+        best = siding;
+        bestForward = forward;
+      }
     }
+    return best ?? TrainSiding.values.first;
   }
 
-  void _tickSpots(double dt) {
-    for (final spot in _spots) {
-      spot.peekPhase += dt * 2.5;
-      if (spot.bounceTimer > 0) {
-        spot.bounceTimer = math.max(0, spot.bounceTimer - dt);
+  /// The junction nearest ahead of [distance], inclusively.
+  TrainSiding _nextJunctionAhead(double distance) => _nearestJunctionAhead(
+    distance,
+    targetDistance: TrainYardTuning.trackGraph.junctionDistance,
+    minForward: 0,
+  );
+
+  /// The junction whose main-stop point is nearest ahead of [distance].
+  TrainSiding _nextStopJunctionAhead(double distance) => _nearestJunctionAhead(
+    distance,
+    targetDistance: _mainStopDistance,
+    minForward: 1.0,
+  );
+
+  /// The nearest candidate whose [position] is within [radius] of [point],
+  /// or `null`.
+  T? _nearestWithinReach<T>(
+    Iterable<T> candidates,
+    Offset Function(T) position,
+    double radius,
+    Offset point,
+  ) {
+    T? best;
+    var bestDist = double.infinity;
+    for (final candidate in candidates) {
+      final dist = (position(candidate) - point).distance;
+      if (dist <= radius && dist < bestDist) {
+        best = candidate;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  TrainSiding? _nearestSwitchWithinReach(Offset point) => _nearestWithinReach(
+    TrainSiding.values,
+    TrainYardTuning.trackGraph.junctionPosition,
+    TrainYardTuning.switchHitRadius,
+    point,
+  );
+
+  TrainSidingState? _nearestSidingWithinReach(Offset point) =>
+      _nearestWithinReach(
+        _sidings,
+        (siding) => siding.position,
+        TrainYardTuning.sidingHitRadius,
+        point,
+      );
+
+  int? _nearestCarIndexWithinReach(Offset point) => _nearestWithinReach(
+    List<int>.generate(_coupledCars.length, (i) => i),
+    (i) => sampleForCar(i).position,
+    TrainYardTuning.carHitRadius,
+    point,
+  );
+
+  void _tickSidings(double dt) {
+    for (final siding in _sidings) {
+      siding.wavePhase += dt * 2.5;
+      if (siding.bounceTimer > 0) {
+        siding.bounceTimer = math.max(0, siding.bounceTimer - dt);
       }
     }
   }
@@ -789,13 +1061,12 @@ class TrainYardController extends ChangeNotifier {
   void _tickEngineSteam(double dt) {
     _steamPuffCooldown -= dt;
     if (_steamPuffCooldown > 0) return;
-    final interval = _phase == TrainYardPhase.parade || _speedBoostTimer > 0
+    final interval = _phase == TrainYardPhase.parade
         ? TrainYardTuning.steamPuffIntervalSeconds * 0.65
         : TrainYardTuning.steamPuffIntervalSeconds;
     _steamPuffCooldown = interval;
-
     final sample = engineSample;
-    final stack = TrainYardTuning.track.smokestackPosition(sample);
+    final stack = TrainYardTuning.trackGraph.smokestackPosition(sample);
     _spawnSteamPuff(
       stack,
       velocity: Offset(
@@ -808,6 +1079,31 @@ class TrainYardController extends ChangeNotifier {
           ? _random.nextInt(5)
           : null,
     );
+  }
+
+  void _tickParade(double dt) {
+    _paradeBurstCooldown -= dt;
+    if (_paradeBurstCooldown <= 0) {
+      _paradeBurstCooldown = TrainYardTuning.paradeBurstIntervalSeconds;
+      final stack = TrainYardTuning.trackGraph.smokestackPosition(engineSample);
+      _spawnSteamPuff(
+        stack,
+        velocity: Offset(
+          (_random.nextDouble() - 0.5) * 40,
+          -68 - _random.nextDouble() * 24,
+        ),
+        baseRadius: 19 + _random.nextDouble() * 9,
+        lifetime: 1.4,
+        rainbowTintIndex: _random.nextInt(5),
+      );
+      _emit(
+        TrainYardEffectEvent(
+          type: TrainYardEffectType.paradeBurst,
+          position: enginePosition.translate(0, -34),
+          subdued: quietMode,
+        ),
+      );
+    }
   }
 
   void _spawnSteamPuff(
@@ -842,37 +1138,6 @@ class TrainYardController extends ChangeNotifier {
     }
   }
 
-  TrainHidingSpot? _nearestSpotWithinReach(
-    Offset point, {
-    bool occupiedOnly = false,
-  }) {
-    TrainHidingSpot? best;
-    var bestDist = double.infinity;
-    for (final spot in _spots) {
-      if (occupiedOnly && !spot.isOccupied) continue;
-      final dist = (spot.position - point).distance;
-      if (dist <= TrainYardTuning.spotHitRadius && dist < bestDist) {
-        best = spot;
-        bestDist = dist;
-      }
-    }
-    return best;
-  }
-
-  int? _nearestCarIndexWithinReach(Offset point) {
-    int? bestIndex;
-    var bestDist = double.infinity;
-    for (var i = 0; i < _coupledCars.length; i++) {
-      final pos = sampleForCar(i).position;
-      final dist = (pos - point).distance;
-      if (dist <= TrainYardTuning.carHitRadius && dist < bestDist) {
-        bestIndex = i;
-        bestDist = dist;
-      }
-    }
-    return bestIndex;
-  }
-
   void _interactDuringSleep(Offset point) {
     final cue = _nextSleepCueIsChime
         ? SoundCue.windDownChime
@@ -891,25 +1156,58 @@ class TrainYardController extends ChangeNotifier {
     final sleepingNow = _parentSettings.windDownActive;
     if (sleepingNow == _wasSleeping) return;
     _wasSleeping = sleepingNow;
-
     _lastTrailPoints.clear();
-
     if (sleepingNow) {
+      // Park where we are: a main-line train stays put; a train mid-spur
+      // (diverting, returning, or on a Parade leg) parks on the main line
+      // just before its spur's junction, matching main-stop semantics.
+      // Clear cars and waiting animals, reset visited, keep spur settings.
+      _phase = TrainYardPhase.windDown;
       _steamPuffs.clear();
       _coupledCars.clear();
-      _passengersBoarded = 0;
+      _visitedOrder.clear();
+      _destination = null;
+      _mainStopTarget = null;
+      _returningFromSiding = null;
+      _exitSiding = null;
+      _paradeLegsRemaining = 0;
+      _paradeLegsCompleted = 0;
+      if (_engineLocation.isMain) {
+        _nextJunction = _nextJunctionAhead(_engineLocation.distance);
+        _currentSiding = null;
+      } else if (_engineLocation.distance >=
+          TrainYardTuning.trackGraph.spurLength(_engineLocation.siding!)) {
+        _currentSiding = _engineLocation.siding;
+      } else {
+        final spurSiding = _engineLocation.siding!;
+        _engineLocation = TrainTrackLocation.main(
+          _mainStopDistance(spurSiding),
+        );
+        _currentSiding = null;
+        _nextJunction = spurSiding;
+      }
       _engineBounceTimer = 0;
-      _speedBoostTimer = 0;
-      _paradeElapsed = 0;
-      _phase = TrainYardPhase.chugging;
-      for (final spot in _spots) {
-        spot.hiddenAnimal = null;
-        spot.bounceTimer = 0;
+      for (final siding in _sidings) {
+        siding.waitingAnimal = null;
+        siding.bounceTimer = 0;
       }
       _nextSleepCueIsChime = false;
       notifyListeners();
     } else {
-      _startRound(notify: true);
+      _phase = TrainYardPhase.stopped;
+      _destination = null;
+      _mainStopTarget = null;
+      _returningFromSiding = null;
+      _exitSiding = null;
+      if (_engineLocation.isMain) {
+        _nextJunction = _nextJunctionAhead(_engineLocation.distance);
+        _currentSiding = null;
+      } else {
+        _currentSiding = _engineLocation.siding;
+        _nextJunction = null;
+      }
+      _refillAll(); // cars stay cleared, spurs stay as parked
+      notifyListeners();
     }
   }
 

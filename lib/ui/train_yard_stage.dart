@@ -34,7 +34,7 @@ class TrainYardStage extends StatefulWidget {
   /// Routed audio port for whistle, bell, chug, hop, fanfare, and sleep cues.
   final AudioPort audio;
 
-  /// Optional seeded random generator for deterministic hiding spots and rounds.
+  /// Optional seeded random generator for deterministic sidings and visits.
   final math.Random? random;
 
   @override

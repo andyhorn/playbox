@@ -6,6 +6,7 @@ import 'package:flame/extensions.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/controllers/train_yard_controller.dart';
+import 'package:playbox/controllers/train_yard_tuning.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/padded_hitbox.dart';
 import 'package:playbox/flame/train_yard_backdrop.dart';
@@ -31,14 +32,12 @@ const Offset _nightMoonCenter = Offset(
   102 / stage.worldStageVirtualHeight,
 );
 
-/// Flame 2D canvas rendering the Train Yard looping train & peek-a-boo World.
+/// Flame 2D canvas rendering the Train Yard switch-driven yard.
 class TrainYardGame extends FlameGame {
   /// Creates a Train Yard canvas driven by [controller].
-  TrainYardGame({
-    required this.controller,
-    this.skyColor = defaultSkyColor,
-  }) : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
-       super(camera: createCoverStageCamera());
+  TrainYardGame({required this.controller, this.skyColor = defaultSkyColor})
+    : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
+      super(camera: createCoverStageCamera());
 
   /// Default Train Yard daytime sky fallback color.
   static const Color defaultSkyColor = Color(0xFFB3E5FC);
@@ -62,7 +61,8 @@ class TrainYardGame extends FlameGame {
 
   final Map<TrainAnimalKind, Sprite> _animalSprites = {};
   Sprite? _carSprite;
-  final List<TrainHidingSpotComponent> _spotComponents = [];
+  final List<TrainSidingComponent> _sidingComponents = [];
+  final List<TrainSwitchLeverComponent> _switchLeverComponents = [];
   final Map<int, CoupledTrainCarComponent> _carComponents = {};
   final Map<int, TrainSteamPuffComponent> _puffComponents = {};
   StreamSubscription<TrainYardEffectEvent>? _effectsSubscription;
@@ -83,15 +83,20 @@ class TrainYardGame extends FlameGame {
   @visibleForTesting
   WindDownFade get fade => _fade;
 
-  /// Trackside hiding spot components currently mounted on stage, for tests.
+  /// Siding components currently mounted on stage, for tests.
   @visibleForTesting
-  List<TrainHidingSpotComponent> get spotComponents =>
-      List.unmodifiable(_spotComponents);
+  List<TrainSidingComponent> get sidingComponents =>
+      List.unmodifiable(_sidingComponents);
 
   /// Coupled passenger car components currently mounted on stage, for tests.
   @visibleForTesting
   List<CoupledTrainCarComponent> get carComponents =>
       _carComponents.values.toList();
+
+  /// Switch lever components currently mounted on stage, for tests.
+  @visibleForTesting
+  List<TrainSwitchLeverComponent> get switchLeverComponents =>
+      List.unmodifiable(_switchLeverComponents);
 
   /// Active drifting steam/meadow puff components on stage, for tests.
   @visibleForTesting
@@ -103,14 +108,17 @@ class TrainYardGame extends FlameGame {
   TrainEngineComponent get engineComponent => _engine;
 
   /// Bundled sprites of the scene's props & Engine Toy, without backdrop.
-  Iterable<BundledSprite> get spriteComponents => [..._spotComponents, _engine];
+  Iterable<BundledSprite> get spriteComponents => [
+    ..._sidingComponents,
+    _engine,
+  ];
 
   /// Whether every bundled sprite in this scene has finished decoding.
   bool get hasAllSpritesLoaded =>
       _backdrop.hasSprite &&
       _engine.hasSprite &&
       _carSprite != null &&
-      _spotComponents.every((s) => s.hasSprite) &&
+      _sidingComponents.every((s) => s.hasSprite) &&
       _animalSprites.length == TrainAnimalKind.values.length;
 
   /// Preloads every bundled sprite used by the Train Yard stage, falling back
@@ -120,7 +128,7 @@ class TrainYardGame extends FlameGame {
       _backdrop.ensureSpriteLoaded(),
       _engine.ensureSpriteLoaded(),
       _loadCarSprite(),
-      for (final spot in _spotComponents) spot.ensureSpriteLoaded(),
+      for (final siding in _sidingComponents) siding.ensureSpriteLoaded(),
       for (final kind in TrainAnimalKind.values) _loadAnimalSprite(kind),
     ]);
   }
@@ -181,13 +189,24 @@ class TrainYardGame extends FlameGame {
       starlightRegion: trainYardOpenSky.deflate(12),
     )..priority = 6;
 
-    _spotComponents.clear();
-    for (final spot in controller.spots) {
-      _spotComponents.add(
-        TrainHidingSpotComponent(
-          spot: spot,
+    _sidingComponents.clear();
+    for (final siding in controller.sidings) {
+      _sidingComponents.add(
+        TrainSidingComponent(
+          siding: siding,
           nightness: () => _fade.nightness,
           animalSpriteFor: (kind) => _animalSprites[kind],
+        ),
+      );
+    }
+
+    _switchLeverComponents.clear();
+    for (final siding in TrainSiding.values) {
+      _switchLeverComponents.add(
+        TrainSwitchLeverComponent(
+          controller: controller,
+          siding: siding,
+          nightness: () => _fade.nightness,
         ),
       );
     }
@@ -197,7 +216,8 @@ class TrainYardGame extends FlameGame {
     world.add(nightSky);
     world.add(atmosphere);
     world.add(_track);
-    world.addAll(_spotComponents);
+    world.addAll(_switchLeverComponents);
+    world.addAll(_sidingComponents);
     world.add(_engine);
 
     await preloadSprites();
@@ -316,7 +336,9 @@ class TrainYardGame extends FlameGame {
             ),
           );
         }
-      case TrainYardEffectType.spotRustle:
+      case TrainYardEffectType.sidingRustle:
+      case TrainYardEffectType.sidingBounce:
+      case TrainYardEffectType.switchPulled:
         _addEffect(
           stage.createBurstParticles(
             origin: event.position,
