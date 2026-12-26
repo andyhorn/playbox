@@ -132,7 +132,7 @@ Use Firebase App Distribution alongside TestFlight for iPads that can't use Test
 #### Remaining One-Time Setup
 
 1. Open the invite link in **Safari** on your iPad (once you add your email to the `family` group in Firebase Console → **App Distribution**) to install Firebase's one-time configuration profile and capture its UDID.
-2. Add that UDID under **Apple Developer → Certificates, Identifiers & Profiles → Devices** (Team `SVZHR7Q497`).
+2. Add that UDID under **Apple Developer → Certificates, Identifiers & Profiles → Devices** (Team `SVZHR7Q497`). This must happen **before** the first Codemagic build: the workflow creates the ad hoc provisioning profile for every *enabled* device registered there, and an iPad whose UDID is not registered yet will be rejected when installing the build. When a new device is added, just re-run the workflow to pick it up in a fresh profile.
 3. On iPadOS 16+, enable **Settings → Privacy & Security → Developer Mode**.
 
 #### Local Build & Upload
@@ -156,6 +156,8 @@ Uses [ios/ExportOptions-adhoc.plist](../../ios/ExportOptions-adhoc.plist) (`meth
 
 The `ios-firebase` workflow in [codemagic.yaml](../../codemagic.yaml) builds and signs an Ad Hoc IPA and publishes it to the `family` group. It runs automatically on every `vX.Y.Z` tag created by release-please (the GitHub webhook must be set up in Codemagic → Settings → Webhooks, with tag push events enabled); it can also be run manually.
 
+Signing is **not** done via `ios_signing:` / Code signing identities: Codemagic only fetches certificates and profiles already uploaded there, and an ad hoc profile was never uploaded — so builds failed before any script ran. Instead, a build step runs `app-store-connect fetch-signing-files com.embercitystudio.playbox --type IOS_APP_ADHOC --create`, which fetches the Apple Distribution certificate and ad hoc profile, creating either if it does not exist yet (the profile covers all enabled devices registered in Apple Developer). That requires two one-time prerequisites below: a `CERTIFICATE_PRIVATE_KEY` and an **Admin**-role App Store Connect API key (an `App Manager` key cannot create certificates or provisioning profiles via the API).
+
 The Firebase service account JSON lives in 1Password, not in Codemagic — the workflow fetches it at build time with the 1Password CLI and distributes with an explicit `firebase appdistribution:distribute` script step (authenticated via `GOOGLE_APPLICATION_CREDENTIALS`). The `publishing: firebase:` section cannot be used here: Codemagic validates it against pre-defined environment variables only, so a value set at run time via `$CM_ENV` is rejected as "not accessible" and no build starts.
 
 1. In Google Cloud / Firebase Console, create a service account with the **Firebase App Distribution Admin** role and download its JSON key. Enable **Service Account Access** on the **`playbox`** vault first (Vault → Manage → Service Account Access), otherwise the service account in step 2 cannot read it. Store the key as a file attachment named **`playbox-ajh-firebase-adminsdk.json`** on a **`firebase`** item (a Secure Note works) in the **`playbox`** vault:
@@ -165,7 +167,14 @@ The Firebase service account JSON lives in 1Password, not in Codemagic — the w
    - Service-account tokens can expire or be revoked. If builds start failing with an `op` authentication error, create a replacement token and update both the `one_password` item and the Codemagic `one-password` group below.
 3. In **Codemagic → Environment variables**, create a group named **`one-password`** with:
    - `OP_SERVICE_ACCOUNT_TOKEN`: the service account token from step 2 (mark **Secure**).
-4. Run the **`Firebase App Distribution iOS`** workflow in Codemagic once manually to verify the 1Password fetch and Firebase upload. Then, as optional hygiene only (the workflow no longer uses it), delete any old `firebase` group / `FIREBASE_SERVICE_ACCOUNT` variable if one still exists.
+4. Set up ad hoc code signing:
+   1. Generate a certificate private key once, locally (keep the file safe — e.g. store it in the **`playbox`** 1Password vault — and never commit it):
+      ```bash
+      openssl genrsa -out ios_distribution_private_key 2048
+      ```
+   2. In **Codemagic → Environment variables**, create a group named **`code-signing`** (Secure) with `CERTIFICATE_PRIVATE_KEY` set to the full contents of `ios_distribution_private_key`, including the `-----BEGIN RSA PRIVATE KEY-----` / `-----END RSA PRIVATE KEY-----` lines. The build uses it to create and install the Apple Distribution certificate.
+   3. Confirm the **`Codemagic`** Developer Portal integration (Team settings → Integrations → Developer Portal) uses an **Admin**-role App Store Connect API key. If it still uses the `App Manager` key from Step 4 above, generate a new Admin key in App Store Connect → Users and Access → Integrations → App Store Connect API, download its `.p8` once, and re-point the integration at it — otherwise the signing step fails with an API permission error on first run.
+5. Run the **`Firebase App Distribution iOS`** workflow in Codemagic once manually to verify the 1Password fetch, signing, and Firebase upload. Then, as optional hygiene only (the workflow no longer uses it), delete any old `firebase` group / `FIREBASE_SERVICE_ACCOUNT` variable if one still exists.
 
 ---
 
