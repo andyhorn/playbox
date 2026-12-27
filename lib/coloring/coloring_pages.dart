@@ -28,6 +28,13 @@ enum ColoringPageId {
   rainbow,
 }
 
+/// Paper-colour tokens for the Coloring domain, so domain code (the
+/// controller, the Flame sheet) never depends on the UI palette.
+abstract final class ColoringPaper {
+  /// Cream colour of the coloring-book paper; also the Eraser's paint.
+  static const Color paperCream = Color(0xFFFAF4E6);
+}
+
 /// A drawing Tool in Coloring, chosen independently of the [ColoringColour].
 ///
 /// Stroke Tools differ only in their fixed width; [eraser] paints
@@ -42,9 +49,9 @@ enum ColoringTool {
   /// Medium marker stroke, thinner than a crayon.
   marker(36.0, 'Marker'),
 
-  /// Bucket that floods a whole region with the current Colour in one tap.
+  /// Bucket that fills a whole region with the current Colour in one tap.
   /// It applies Fills, not strokes, so it has no stroke width.
-  bucket(0.0, 'Bucket'),
+  bucket(null, 'Bucket'),
 
   /// Wide paper-cream stroke that wipes marks back to clean paper.
   eraser(68.0, 'Eraser');
@@ -53,8 +60,8 @@ enum ColoringTool {
 
   /// Fixed brush diameter in virtual stage units for this Tool.
   ///
-  /// Zero for [bucket], which fills a whole region instead of stroking.
-  final double strokeWidth;
+  /// Null for [bucket], which fills a whole region instead of stroking.
+  final double? strokeWidth;
 
   /// Screen-reader and test-harness accessibility label (never shown as text).
   final String accessibilityLabel;
@@ -76,9 +83,7 @@ class ColoringColour {
     required this.id,
     required this.accessibilityLabel,
     required this.color,
-    required this.lightColor,
     required this.darkColor,
-    required this.wrapperColor,
   });
 
   /// Stable identifier for this colour.
@@ -90,14 +95,8 @@ class ColoringColour {
   /// Main stroke colour.
   final Color color;
 
-  /// Left highlight shade of this colour.
-  final Color lightColor;
-
   /// Right shaded tone of this colour.
   final Color darkColor;
-
-  /// Paper wrapper tint associated with this colour.
-  final Color wrapperColor;
 }
 
 /// Curated Warm Picture-Book set of exactly eight Colours.
@@ -108,65 +107,49 @@ abstract final class ColoringPalette {
       id: 'red',
       accessibilityLabel: 'Red',
       color: Color(0xFFE54B3C),
-      lightColor: Color(0xFFF27366),
       darkColor: Color(0xFFBD3629),
-      wrapperColor: Color(0xFFF6A196),
     ),
     ColoringColour(
       id: 'orange',
       accessibilityLabel: 'Orange',
       color: Color(0xFFF58A2C),
-      lightColor: Color(0xFFFAA95E),
       darkColor: Color(0xFFCC6B16),
-      wrapperColor: Color(0xFFFDC48E),
     ),
     ColoringColour(
       id: 'yellow',
       accessibilityLabel: 'Yellow',
       color: Color(0xFFF6C93D),
-      lightColor: Color(0xFFFCE07A),
       darkColor: Color(0xFFD1A11D),
-      wrapperColor: Color(0xFFFDEBA6),
     ),
     ColoringColour(
       id: 'green',
       accessibilityLabel: 'Green',
       color: Color(0xFF56A85E),
-      lightColor: Color(0xFF81C787),
       darkColor: Color(0xFF3A8242),
-      wrapperColor: Color(0xFFA7DAA9),
     ),
     ColoringColour(
       id: 'blue',
       accessibilityLabel: 'Blue',
       color: Color(0xFF3A8DDE),
-      lightColor: Color(0xFF6FB1ED),
       darkColor: Color(0xFF246BB3),
-      wrapperColor: Color(0xFFA1CFF5),
     ),
     ColoringColour(
       id: 'purple',
       accessibilityLabel: 'Purple',
       color: Color(0xFF8E5CC4),
-      lightColor: Color(0xFFB289DC),
       darkColor: Color(0xFF6B3E9E),
-      wrapperColor: Color(0xFFCBB1E8),
     ),
     ColoringColour(
       id: 'pink',
       accessibilityLabel: 'Pink',
       color: Color(0xFFEC6B99),
-      lightColor: Color(0xFFF596B8),
       darkColor: Color(0xFFC44975),
-      wrapperColor: Color(0xFFF9B8CF),
     ),
     ColoringColour(
       id: 'brown',
       accessibilityLabel: 'Brown',
       color: Color(0xFF8C5A3C),
-      lightColor: Color(0xFFB07D5E),
       darkColor: Color(0xFF693E25),
-      wrapperColor: Color(0xFFCFA78E),
     ),
   ];
 }

@@ -32,11 +32,15 @@ double _unitFor(int strokeId, int segmentIndex, int salt) {
   return hash / 4294967296.0;
 }
 
+/// Wax-grain overlay alpha for one `(strokeId, segmentIndex)` pair.
+double _waxGrainAlpha(int strokeId, int segmentIndex) =>
+    0.25 + 0.30 * _unitFor(strokeId, segmentIndex, 0x11);
+
 /// Overlay alpha for the wax grain drawn over one segment of a Crayon
 /// stroke. Combined with the reduced base-pass alpha this gives a
 /// subtle variable opacity along the stroke.
 double crayonWaxSegmentAlpha(int strokeId, int segmentIndex) =>
-    0.25 + 0.30 * _unitFor(strokeId, segmentIndex, 0x11);
+    _waxGrainAlpha(strokeId, segmentIndex);
 
 /// Width, as a fraction of the stroke width, for the wax grain drawn
 /// over one segment of a Crayon stroke. Always thinner than the base
@@ -78,7 +82,7 @@ class CrayonWaxDotGrain {
 /// from [strokeId].
 CrayonWaxDotGrain crayonWaxDotGrain(int strokeId) {
   return CrayonWaxDotGrain(
-    alpha: 0.25 + 0.30 * _unitFor(strokeId, 0, 0x11),
+    alpha: _waxGrainAlpha(strokeId, 0),
     radiusFactor: 0.50 + 0.18 * _unitFor(strokeId, 0, 0x37),
     offset: Offset(
       -0.55 + 1.10 * _unitFor(strokeId, 0, 0x41),

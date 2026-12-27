@@ -78,6 +78,7 @@ class _ColoringStageState extends State<ColoringStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio) {
+      _controller.removeListener(_handleControllerChanged);
       _controller.dispose();
       _initStage();
     }
@@ -94,6 +95,16 @@ class _ColoringStageState extends State<ColoringStage> {
       controller: _controller,
       skyColor: widget.activity.backdropColor,
     );
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  /// Forgets an open tray when Wind-Down sleep hides the trays, so it is
+  /// not reopened on waking. Runs outside `build`, avoiding
+  /// `addPostFrameCallback` in the builder.
+  void _handleControllerChanged() {
+    if (mounted && _controller.isSleeping && _openTray != null) {
+      setState(() => _openTray = null);
+    }
   }
 
   void _toggleTray(ColoringTrayKind kind) {
@@ -112,6 +123,7 @@ class _ColoringStageState extends State<ColoringStage> {
 
   @override
   void dispose() {
+    _controller.removeListener(_handleControllerChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -124,17 +136,6 @@ class _ColoringStageState extends State<ColoringStage> {
         final compact = MediaQuery.sizeOf(context).height < 500;
         final edgePadding = compact ? 14.0 : 28.0;
 
-        // Entering sleep hides the menu buttons and trays, so forget any
-        // open tray rather than reopening it on waking. Clearing in a
-        // post-frame callback avoids setState during build.
-        if (_controller.isSleeping && _openTray != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _controller.isSleeping) {
-              setState(() => _openTray = null);
-            }
-          });
-        }
-
         return Stack(
           children: [
             Positioned.fill(
@@ -143,16 +144,10 @@ class _ColoringStageState extends State<ColoringStage> {
                 onPointerDown: (event) {
                   // Tapping the paper collapses an open tray without
                   // changing Tool or Colour. Taps already handled by a
-                  // bottom-tray control (same pointer, or inside the
-                  // bottom chrome zone) belong to that control instead.
-                  final chromeTop =
-                      MediaQuery.sizeOf(context).height -
-                      (compact ? 8 : 16) -
-                      (compact ? 52 : 76) * 2 -
-                      48;
+                  // bottom-tray control (same pointer) belong to that
+                  // control instead.
                   if (_openTray != null &&
-                      !_suppressPaperCollapsePointerIds.remove(event.pointer) &&
-                      event.localPosition.dy < chromeTop) {
+                      !_suppressPaperCollapsePointerIds.remove(event.pointer)) {
                     setState(() => _openTray = null);
                   }
                   _game.handlePointerDown(event.pointer, event.localPosition);
@@ -464,9 +459,87 @@ class _PageTurnButtonState extends State<_PageTurnButton> {
   }
 }
 
+/// Shared circular storybook button: Semantics, a pointer-down Listener,
+/// and a circular face with configurable border, shadow and optional
+/// selected lift animation.
+class _CircularButton extends StatelessWidget {
+  const _CircularButton({
+    this.semanticsKey,
+    required this.label,
+    this.selected,
+    this.enabled = true,
+    required this.size,
+    required this.child,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.borderWidth,
+    this.showShadow = true,
+    this.animateLift = false,
+    this.compact = false,
+    required this.onPointerDown,
+  });
+
+  final Key? semanticsKey;
+  final String label;
+  final bool? selected;
+  final bool enabled;
+  final double size;
+  final Widget child;
+  final Color backgroundColor;
+  final Color borderColor;
+  final double borderWidth;
+  final bool showShadow;
+  final bool animateLift;
+  final bool compact;
+  final ValueChanged<PointerDownEvent> onPointerDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final lift = animateLift && selected == true
+        ? (compact ? -6.0 : -10.0)
+        : 0.0;
+    return Semantics(
+      key: semanticsKey,
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: label,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: onPointerDown,
+        child: AnimatedContainer(
+          duration: animateLift
+              ? const Duration(milliseconds: 140)
+              : Duration.zero,
+          curve: Curves.easeOutBack,
+          transform: animateLift
+              ? Matrix4.translationValues(0, lift, 0)
+              : Matrix4.identity(),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: borderWidth),
+            boxShadow: showShadow
+                ? const [
+                    BoxShadow(
+                      color: StorybookPalette.birchLedge,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: SizedBox(width: size, height: size, child: child),
+        ),
+      ),
+    );
+  }
+}
+
 /// Always-visible Undo button: dimmed and disabled when the current page
 /// has no completed stroke or Fill to undo, enabled after one does.
-/// Taps are ignored while disabled.
+/// Taps are ignored while disabled, but the pointer down still reports
+/// to the chrome suppressor so the paper Listener does not collapse a
+/// tray for the same tap.
 class ColoringUndoButton extends StatelessWidget {
   /// Creates an Undo button with [enabled] state and [onPressed] action.
   const ColoringUndoButton({
@@ -474,6 +547,7 @@ class ColoringUndoButton extends StatelessWidget {
     required this.compact,
     required this.enabled,
     required this.onPressed,
+    required this.onChromePointerDown,
   });
 
   /// Whether to use compact dimensions on shorter viewports.
@@ -485,43 +559,29 @@ class ColoringUndoButton extends StatelessWidget {
   /// Called immediately on pointer down when the child taps Undo.
   final VoidCallback onPressed;
 
+  /// Called with a pointer id on pointer down, even when disabled.
+  final ValueChanged<int> onChromePointerDown;
+
   @override
   Widget build(BuildContext context) {
     final size = compact ? 52.0 : 76.0;
     final iconSize = compact ? 32.0 : 46.0;
-    final dim = enabled ? 1.0 : 0.45;
-
-    return Semantics(
-      button: true,
-      enabled: enabled,
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.45,
+      child: _CircularButton(
       label: 'Undo',
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: enabled ? (_) => onPressed() : null,
-        child: Opacity(
-          opacity: dim,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: StorybookPalette.paperCream.withValues(alpha: 0.94),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: StorybookPalette.deepWalnut.withValues(
+        enabled: enabled,
+        size: size,
+        backgroundColor: StorybookPalette.paperCream.withValues(alpha: 0.94),
+        borderColor: StorybookPalette.deepWalnut.withValues(
                   alpha: enabled ? 1.0 : 0.4,
                 ),
-                width: compact ? 2.5 : 3.5,
-              ),
-              boxShadow: enabled
-                  ? const [
-                      BoxShadow(
-                        color: StorybookPalette.birchLedge,
-                        offset: Offset(0, 4),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: SizedBox(
-              width: size,
-              height: size,
+        borderWidth: compact ? 2.5 : 3.5,
+        showShadow: enabled,
+        onPointerDown: (event) {
+          onChromePointerDown(event.pointer);
+          if (enabled) onPressed();
+        },
               child: Icon(
                 Icons.undo_rounded,
                 size: iconSize,
@@ -530,9 +590,6 @@ class ColoringUndoButton extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -629,6 +686,7 @@ class ColoringBottomTray extends StatelessWidget {
           compact: compact,
           enabled: undoEnabled,
           onPressed: onUndo,
+          onChromePointerDown: onChromePointerDown,
         ),
         if (!sleeping) ...[
           SizedBox(width: gap),
@@ -765,44 +823,24 @@ class _ToolMenuButton extends StatelessWidget {
     final size = compact ? 52.0 : 76.0;
     final iconSize = compact ? 32.0 : 46.0;
 
-    return Semantics(
-      key: const ValueKey('coloring-tool-menu'),
-      button: true,
+    return _CircularButton(
+      semanticsKey: const ValueKey('coloring-tool-menu'),
       label: 'Tool: ${tool.accessibilityLabel}',
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
+      size: size,
+      backgroundColor: isOpen
+          ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
+          : StorybookPalette.paperCream.withValues(alpha: 0.94),
+      borderColor: StorybookPalette.deepWalnut,
+      borderWidth: compact ? 2.5 : 3.5,
         onPointerDown: (event) {
           onChromePointerDown(event.pointer);
           onPressed();
         },
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: isOpen
-                ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
-                : StorybookPalette.paperCream.withValues(alpha: 0.94),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: StorybookPalette.deepWalnut,
-              width: compact ? 2.5 : 3.5,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: StorybookPalette.birchLedge,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SizedBox(
-            width: size,
-            height: size,
             child: Icon(
               _toolIconFor(tool),
               size: iconSize,
               color: StorybookPalette.deepWalnut,
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -827,34 +865,18 @@ class _ColourMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = compact ? 52.0 : 76.0;
 
-    return Semantics(
-      key: const ValueKey('coloring-colour-menu'),
-      button: true,
+    return _CircularButton(
+      semanticsKey: const ValueKey('coloring-colour-menu'),
       label: 'Colour: ${colour.accessibilityLabel}',
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
+      size: size,
+      backgroundColor: colour.color,
+      borderColor: isOpen ? StorybookPalette.deepWalnut : colour.darkColor,
+      borderWidth: isOpen ? (compact ? 3.5 : 5.0) : 2.5,
         onPointerDown: (event) {
           onChromePointerDown(event.pointer);
           onPressed();
         },
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colour.color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isOpen ? StorybookPalette.deepWalnut : colour.darkColor,
-              width: isOpen ? (compact ? 3.5 : 5.0) : 2.5,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: StorybookPalette.birchLedge,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SizedBox(width: size, height: size),
-        ),
-      ),
+      child: const SizedBox.shrink(),
     );
   }
 }
@@ -885,48 +907,25 @@ class _ToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = compact ? 52.0 : 76.0;
     final iconSize = compact ? 32.0 : 46.0;
-    final lift = isSelected ? (compact ? -6.0 : -10.0) : 0.0;
 
-    return Semantics(
-      button: true,
-      selected: isSelected,
+    return _CircularButton(
       label: tool.accessibilityLabel,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => onSelected(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutBack,
-          transform: Matrix4.translationValues(0, lift, 0),
-          decoration: BoxDecoration(
-            color: isSelected
+      selected: isSelected,
+      size: size,
+      compact: compact,
+      animateLift: true,
+      backgroundColor: isSelected
                 ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
                 : StorybookPalette.paperCream.withValues(alpha: 0.95),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: StorybookPalette.deepWalnut,
-              width: compact ? 2.5 : 3.5,
-            ),
-            boxShadow: isSelected
-                ? const [
-                    BoxShadow(
-                      color: StorybookPalette.birchLedge,
-                      offset: Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: SizedBox(
-            width: size,
-            height: size,
+      borderColor: StorybookPalette.deepWalnut,
+      borderWidth: compact ? 2.5 : 3.5,
+      showShadow: isSelected,
+      onPointerDown: (_) => onSelected(),
             child: Icon(
               _toolIconFor(tool),
               size: iconSize,
               color: StorybookPalette.deepWalnut,
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -948,40 +947,19 @@ class _ColourButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = compact ? 48.0 : 68.0;
-    final lift = isSelected ? (compact ? -6.0 : -10.0) : 0.0;
 
-    return Semantics(
-      button: true,
-      selected: isSelected,
+    return _CircularButton(
       label: colour.accessibilityLabel,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
+      selected: isSelected,
+      size: size,
+      compact: compact,
+      animateLift: true,
+      backgroundColor: colour.color,
+      borderColor: isSelected ? StorybookPalette.deepWalnut : colour.darkColor,
+      borderWidth: isSelected ? (compact ? 3.5 : 5.0) : 2.5,
+      showShadow: isSelected,
         onPointerDown: (_) => onSelected(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutBack,
-          transform: Matrix4.translationValues(0, lift, 0),
-          decoration: BoxDecoration(
-            color: colour.color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isSelected
-                  ? StorybookPalette.deepWalnut
-                  : colour.darkColor,
-              width: isSelected ? (compact ? 3.5 : 5.0) : 2.5,
-            ),
-            boxShadow: isSelected
-                ? const [
-                    BoxShadow(
-                      color: StorybookPalette.birchLedge,
-                      offset: Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: SizedBox(width: size, height: size),
-        ),
-      ),
+      child: const SizedBox.shrink(),
     );
   }
 }
