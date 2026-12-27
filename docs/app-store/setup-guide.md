@@ -117,9 +117,24 @@ The workflow at [.github/workflows/pages.yml](../../.github/workflows/pages.yml)
 
 ---
 
-### TestFlight-Only Distribution
+### TestFlight Distribution
 
-Distribution is TestFlight-only: run the `ios-testflight` workflow in [codemagic.yaml](../../codemagic.yaml) manually in Codemagic to upload a verified build, then promote that build in Step 5. (Firebase App Distribution was removed.)
+Run the `ios-testflight` workflow in [codemagic.yaml](../../codemagic.yaml) manually in Codemagic to upload a verified build, then promote that build in Step 5. TestFlight is the only CI distribution path. Note that children under 13 cannot use TestFlight (per Apple's TestFlight terms), so this does not work for a child's Apple ID.
+
+### Local Firebase Testing (Child's iPad Only)
+
+Firebase App Distribution is kept **local-only** — no Codemagic workflow, no service account, no 1Password plumbing — solely so builds can be installed on a child's iPad, where TestFlight is age-gated. Uploads use your Google account via `firebase login`; Xcode's automatic signing (`-allowProvisioningUpdates`) fetches/creates the ad hoc profile locally.
+
+1. Add your email to the `family` group in Firebase Console → **App Distribution**, then open the invite link in **Safari** on the iPad to install Firebase's one-time configuration profile and capture its UDID.
+2. Register that UDID under **Apple Developer → Certificates, Identifiers & Profiles → Devices** (Team `SVZHR7Q497`).
+3. On iPadOS 16+, enable **Settings → Privacy & Security → Developer Mode**.
+4. Build and upload locally (one-time: `npm install -g firebase-tools` and `firebase login`):
+
+   ```bash
+   FIREBASE_APP_ID=1:964955153297:ios:efc8438405fe461c4bb030 ./tool/build_firebase.sh --groups family --upload
+   ```
+
+   Uses [ios/ExportOptions-adhoc.plist](../../ios/ExportOptions-adhoc.plist) (`method: release-testing`, `teamID: SVZHR7Q497`) and [tool/build_firebase.sh](../../tool/build_firebase.sh). When a new device is added, re-run — Xcode regenerates the ad hoc profile to include it. Firebase project: `playbox-ajh`; iOS app ID above; tester group `family`.
 
 ---
 
