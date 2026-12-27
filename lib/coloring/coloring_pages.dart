@@ -42,12 +42,18 @@ enum ColoringTool {
   /// Medium marker stroke, thinner than a crayon.
   marker(36.0, 'Marker'),
 
+  /// Bucket that floods a whole region with the current Colour in one tap.
+  /// It applies Fills, not strokes, so it has no stroke width.
+  bucket(0.0, 'Bucket'),
+
   /// Wide paper-cream stroke that wipes marks back to clean paper.
   eraser(68.0, 'Eraser');
 
   const ColoringTool(this.strokeWidth, this.accessibilityLabel);
 
   /// Fixed brush diameter in virtual stage units for this Tool.
+  ///
+  /// Zero for [bucket], which fills a whole region instead of stroking.
   final double strokeWidth;
 
   /// Screen-reader and test-harness accessibility label (never shown as text).
@@ -55,6 +61,9 @@ enum ColoringTool {
 
   /// Whether this Tool erases strokes back to clean paper inside a region.
   bool get isEraser => this == ColoringTool.eraser;
+
+  /// Whether this Tool applies a Fill to a whole region in one tap.
+  bool get isBucket => this == ColoringTool.bucket;
 }
 
 /// One Colour choice in the Coloring tray, chosen independently of the Tool.

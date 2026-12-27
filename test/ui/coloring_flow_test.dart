@@ -64,8 +64,8 @@ void main() {
       expect(find.bySemanticsLabel('Next Page'), findsOneWidget);
       expect(find.bySemanticsLabel('Clear Page'), findsOneWidget);
       expect(find.byType(ColoringPickerBar), findsOneWidget);
-      // Interim visible picker: 4 Tools and 8 Colours, icon-only, no Bucket.
-      for (final label in ['Crayon', 'Pencil', 'Marker', 'Eraser']) {
+      // Interim visible picker: 5 Tools and 8 Colours, icon-only.
+      for (final label in ['Crayon', 'Pencil', 'Marker', 'Bucket', 'Eraser']) {
         expect(find.bySemanticsLabel(label), findsOneWidget);
       }
       for (final label in [
@@ -80,8 +80,6 @@ void main() {
       ]) {
         expect(find.bySemanticsLabel(label), findsOneWidget);
       }
-      expect(find.bySemanticsLabel('Bucket'), findsNothing);
-
       final game = tester
           .widget<GameWidget<ColoringGame>>(
             find.byType(GameWidget<ColoringGame>),

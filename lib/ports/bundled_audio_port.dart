@@ -42,6 +42,7 @@ class BundledAudioPort implements AudioPort {
     SoundCue.coloringEntry => 'assets/audio/coloring_entry.wav',
     SoundCue.crayonPick => 'assets/audio/crayon_pick.wav',
     SoundCue.crayonStroke => 'assets/audio/crayon_stroke.wav',
+    SoundCue.bucketFill => 'assets/audio/bucket_fill.wav',
     SoundCue.coloringPageFlip => 'assets/audio/coloring_page_flip.wav',
     SoundCue.windDownYawn => 'assets/audio/wind_down_yawn.wav',
     SoundCue.windDownChime => 'assets/audio/wind_down_chime.wav',

@@ -10,6 +10,28 @@ import 'package:playbox/ports/settings_store.dart';
 import '../helpers/fake_audio_port.dart';
 import '../helpers/fake_clock.dart';
 
+/// Mini page with a background Region and two small subject circles, used
+/// to exercise subject/background and completion behaviour in isolation.
+ColoringPageDefinition _miniTwoRegionPage() => ColoringPageDefinition(
+  id: ColoringPageId.sun,
+  accessibilityLabel: 'Mini Test Page',
+  regions: [
+    ColoringRegion(
+      id: 'bg',
+      path: Path()..addRect(ColoringPageCatalog.artRect),
+      isBackground: true,
+    ),
+    ColoringRegion(
+      id: 'leftCircle',
+      path: Path()..addOval(Rect.fromCircle(center: const Offset(450, 400), radius: 50)),
+    ),
+    ColoringRegion(
+      id: 'rightCircle',
+      path: Path()..addOval(Rect.fromCircle(center: const Offset(750, 400), radius: 50)),
+    ),
+  ],
+);
+
 void main() {
   late FakeClock clock;
   late FakeAudioPort audio;
@@ -63,20 +85,26 @@ void main() {
     expect(controller.colours.map((c) => c.accessibilityLabel), isNot(contains('Eraser')));
   });
 
-  test('tools are Crayon, Pencil, Marker and Eraser only (no Bucket yet)', () {
+  test('tools are Crayon, Pencil, Marker, Bucket and Eraser', () {
     expect(
       ColoringTool.values,
       equals([
         ColoringTool.crayon,
         ColoringTool.pencil,
         ColoringTool.marker,
+        ColoringTool.bucket,
         ColoringTool.eraser,
       ]),
     );
     expect(ColoringTool.eraser.isEraser, isTrue);
+    expect(ColoringTool.bucket.isBucket, isTrue);
     expect(ColoringTool.crayon.isEraser, isFalse);
     expect(ColoringTool.pencil.isEraser, isFalse);
     expect(ColoringTool.marker.isEraser, isFalse);
+    expect(ColoringTool.crayon.isBucket, isFalse);
+    expect(ColoringTool.pencil.isBucket, isFalse);
+    expect(ColoringTool.marker.isBucket, isFalse);
+    expect(ColoringTool.eraser.isBucket, isFalse);
   });
 
   test('tool widths are locked: Crayon 58, Pencil 20, Marker 36, Eraser 68', () {
@@ -84,6 +112,8 @@ void main() {
     expect(ColoringTool.pencil.strokeWidth, equals(20.0));
     expect(ColoringTool.marker.strokeWidth, equals(36.0));
     expect(ColoringTool.eraser.strokeWidth, equals(68.0));
+    // Bucket applies Fills, not strokes, so it has no stroke width.
+    expect(ColoringTool.bucket.strokeWidth, equals(0.0));
     expect(ColoringController.defaultCrayonWidth, equals(58.0));
     expect(ColoringController.defaultPencilWidth, equals(20.0));
     expect(ColoringController.defaultMarkerWidth, equals(36.0));
@@ -268,6 +298,198 @@ void main() {
     expect(stroke.strokeWidth, equals(68.0));
     expect(stroke.color, equals(const Color(0xFFFAF4E6)));
     expect(controller.regionCoverage('sunFace'), lessThan(0.35));
+  });
+
+  test('bucket fill replaces all strokes in the tapped Region with the current Colour and is instantaneous', () {
+    // Strokes in two different Regions on the Smiling Sun page.
+    controller.handlePointerDown(1, const Offset(683, 360)); // sunFace
+    controller.handlePointerMove(1, const Offset(700, 380));
+    controller.handlePointerUp(1);
+    controller.handlePointerDown(2, const Offset(418, 488)); // leftCloud
+    controller.handlePointerUp(2);
+    expect(controller.currentPageStrokes, hasLength(2));
+
+    controller.selectTool(ColoringTool.bucket);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'blue'));
+    audio.played.clear();
+
+    controller.handlePointerDown(3, const Offset(683, 360));
+    // A Fill lands on pointer down: no active stroke is held, so a drag
+    // afterwards draws nothing and adds no second Fill.
+    expect(controller.hasActiveStroke, isFalse);
+    controller.handlePointerMove(3, const Offset(720, 390));
+    controller.handlePointerUp(3, const Offset(720, 390));
+
+    expect(controller.currentPageFills, hasLength(1));
+    final fill = controller.currentPageFills.single;
+    expect(fill.regionId, equals('sunFace'));
+    expect(fill.color, equals(controller.selectedColour.color));
+    expect(fill.tool, equals(ColoringTool.bucket));
+    // Every stroke in the tapped Region is replaced; other Regions keep theirs.
+    expect(
+      controller.currentPageStrokes.where((s) => s.regionId == 'sunFace'),
+      isEmpty,
+    );
+    expect(
+      controller.currentPageStrokes.where((s) => s.regionId == 'leftCloud'),
+      hasLength(1),
+    );
+    expect(controller.hasAnyArtworkOnCurrentPage, isTrue);
+    expect(audio.played.map((e) => e.cue), contains(SoundCue.bucketFill));
+    expect(audio.played.map((e) => e.cue), isNot(contains(SoundCue.crayonStroke)));
+  });
+
+  test('bucket fill uses the Colour selected at tap time and replaces a previous Fill', () {
+    controller.selectTool(ColoringTool.bucket);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'red'));
+    controller.handlePointerDown(1, const Offset(683, 360));
+    expect(controller.currentPageFills.single.color, equals(const Color(0xFFE54B3C)));
+
+    // Changing Colour (Tool unchanged) changes the next Fill, and re-tapping
+    // the same Region replaces rather than stacks Fills.
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'green'));
+    controller.handlePointerDown(2, const Offset(683, 360));
+    expect(controller.currentPageFills, hasLength(1));
+    expect(controller.currentPageFills.single.regionId, equals('sunFace'));
+    expect(controller.currentPageFills.single.color, equals(const Color(0xFF56A85E)));
+    expect(controller.selectedTool, equals(ColoringTool.bucket));
+  });
+
+  test('bucket fill on a subject Region completes it at 100% coverage and celebrates the page', () {
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+    final events = <ColoringEffectEvent>[];
+    final sub = custom.effects.listen(events.add);
+    addTearDown(sub.cancel);
+
+    custom.selectTool(ColoringTool.bucket);
+    custom.handlePointerDown(1, const Offset(450, 400));
+    expect(custom.currentPageFills, hasLength(1));
+    expect(custom.regionCoverage('leftCircle'), equals(1.0));
+    expect(custom.coloredSubjectRegionCount, equals(1));
+    expect(custom.hasCurrentPageCelebrated, isFalse);
+    expect(
+      events.where((e) => e.type == ColoringEffectType.regionCompleted),
+      hasLength(1),
+    );
+
+    custom.handlePointerDown(2, const Offset(750, 400));
+    expect(custom.coloredSubjectRegionCount, equals(2));
+    expect(custom.regionCoverage('rightCircle'), equals(1.0));
+    expect(custom.hasCurrentPageCelebrated, isTrue);
+    expect(custom.isCelebrating, isTrue);
+    expect(
+      audio.played.map((e) => e.cue),
+      containsAll([SoundCue.celebrationFanfare, praiseCues.first]),
+    );
+    expect(events.map((e) => e.type), contains(ColoringEffectType.pageCelebration));
+  });
+
+  test('bucket fill on a subject Region subdues regionCompleted in Quiet Mode', () {
+    parentSettings.setQuietMode(true);
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+    final events = <ColoringEffectEvent>[];
+    final sub = custom.effects.listen(events.add);
+    addTearDown(sub.cancel);
+
+    custom.selectTool(ColoringTool.bucket);
+    custom.handlePointerDown(1, const Offset(450, 400));
+    expect(custom.regionCoverage('leftCircle'), equals(1.0));
+    final completed = events.where((e) => e.type == ColoringEffectType.regionCompleted);
+    expect(completed, hasLength(1));
+    expect(completed.single.subdued, isTrue);
+  });
+
+  test('bucket fill on a background Region fills but does not count toward page celebration', () {
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+
+    custom.selectTool(ColoringTool.bucket);
+    // (600, 400) is inside the background rect but outside both circles.
+    custom.handlePointerDown(1, const Offset(600, 400));
+    expect(custom.currentPageFills, hasLength(1));
+    expect(custom.currentPageFills.single.regionId, equals('bg'));
+    expect(custom.coloredSubjectRegionCount, equals(0));
+    expect(custom.hasCurrentPageCelebrated, isFalse);
+    expect(custom.isCelebrating, isFalse);
+    expect(audio.played.map((e) => e.cue), isNot(contains(SoundCue.celebrationFanfare)));
+
+    // Filling both subject Regions afterwards still celebrates exactly once.
+    custom.handlePointerDown(2, const Offset(450, 400));
+    expect(custom.hasCurrentPageCelebrated, isFalse);
+    custom.handlePointerDown(3, const Offset(750, 400));
+    expect(custom.hasCurrentPageCelebrated, isTrue);
+    expect(custom.currentPageFills, hasLength(3));
+  });
+
+  test('bucket fill outside any Region is a no-op', () {
+    controller.selectTool(ColoringTool.bucket);
+    audio.played.clear();
+    final events = <ColoringEffectEvent>[];
+    final sub = controller.effects.listen(events.add);
+    addTearDown(sub.cancel);
+
+    // (100, 100) is outside the paper and every Region.
+    controller.handlePointerDown(1, const Offset(100, 100));
+    controller.handlePointerUp(1, const Offset(100, 100));
+
+    expect(controller.currentPageFills, isEmpty);
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.hasActiveStroke, isFalse);
+    expect(audio.played, isEmpty);
+    expect(events, isEmpty);
+  });
+
+  test('bucket fill plays only the bucket-fill cue and does not affect stroke cues', () {
+    controller.selectTool(ColoringTool.bucket);
+    audio.played.clear();
+    controller.handlePointerDown(1, const Offset(683, 360));
+    expect(audio.played.map((e) => e.cue), equals([SoundCue.bucketFill]));
+
+    // A stroke immediately afterwards still plays crayonStroke (the Fill
+    // neither used nor consumed the stroke-cue cooldown).
+    controller.selectTool(ColoringTool.crayon);
+    audio.played.clear();
+    controller.handlePointerDown(2, const Offset(683, 360));
+    expect(audio.played.last.cue, equals(SoundCue.crayonStroke));
+    controller.handlePointerUp(2);
+  });
+
+  test('bucket fill while sleeping in Wind-Down emits sleepy Zzz and applies no Fill', () {
+    final events = <ColoringEffectEvent>[];
+    final sub = controller.effects.listen(events.add);
+    addTearDown(sub.cancel);
+
+    controller.selectTool(ColoringTool.bucket);
+    parentSettings.triggerWindDownNow();
+    expect(controller.isSleeping, isTrue);
+
+    audio.played.clear();
+    events.clear();
+    controller.handlePointerDown(1, const Offset(683, 360));
+    expect(controller.currentPageFills, isEmpty);
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(audio.played.map((e) => e.cue), equals([SoundCue.windDownYawn]));
+    expect(events.map((e) => e.type), equals([ColoringEffectType.sleepyZzz]));
+
+    parentSettings.wakeUp();
+    expect(controller.isSleeping, isFalse);
   });
 
   test('only the first pointer draws: a second pointer is fully ignored', () {

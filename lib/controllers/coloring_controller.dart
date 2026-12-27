@@ -96,6 +96,32 @@ class ColoringStroke {
   }
 }
 
+/// A solid Fill of [color] applied to a whole region by the Bucket Tool.
+///
+/// A Fill is the region's base artwork: it replaces every stroke already in
+/// the region and is rendered clipped to the region path, underneath any
+/// strokes drawn afterwards and underneath outlines and ink details.
+class ColoringFill {
+  /// Creates a Fill bound to [regionId] in [color].
+  const ColoringFill({
+    required this.id,
+    required this.regionId,
+    required this.color,
+  });
+
+  /// Monotonically increasing identifier.
+  final int id;
+
+  /// Identifier of the [ColoringRegion] this Fill floods.
+  final String regionId;
+
+  /// Fill colour, snapshotted from the selected Colour when tapped.
+  final Color color;
+
+  /// Tool that applied this Fill.
+  ColoringTool get tool => ColoringTool.bucket;
+}
+
 class _RegionCoverageGrid {
   _RegionCoverageGrid({required this.samplePoints});
 
@@ -104,12 +130,14 @@ class _RegionCoverageGrid {
 
 class _PageArtworkState {
   final List<ColoringStroke> strokes = [];
+  final List<ColoringFill> fills = [];
   final Map<String, Set<int>> coveredSamples = {};
   final Set<String> completedRegions = {};
   bool hasCelebrated = false;
 
   void clear() {
     strokes.clear();
+    fills.clear();
     coveredSamples.clear();
     completedRegions.clear();
     hasCelebrated = false;
@@ -188,6 +216,7 @@ class ColoringController extends ChangeNotifier {
   ColoringTool _selectedTool = ColoringTool.crayon;
   int _selectedColourIndex = 0;
   int _nextStrokeId = 1;
+  int _nextFillId = 1;
   int _completedPagesCount = 0;
   DateTime? _lastStrokeCueAt;
   DateTime? _celebrationEndsAt;
@@ -225,9 +254,19 @@ class ColoringController extends ChangeNotifier {
   List<ColoringStroke> get currentPageStrokes =>
       List.unmodifiable(_artworkFor(currentPage.id).strokes);
 
+  /// Immutable view of Fills currently drawn on [currentPage].
+  List<ColoringFill> get currentPageFills =>
+      List.unmodifiable(_artworkFor(currentPage.id).fills);
+
   /// Whether any strokes have been drawn on [currentPage].
   bool get hasAnyStrokesOnCurrentPage =>
       _artworkFor(currentPage.id).strokes.isNotEmpty;
+
+  /// Whether any strokes or Fills have been drawn on [currentPage].
+  bool get hasAnyArtworkOnCurrentPage {
+    final artwork = _artworkFor(currentPage.id);
+    return artwork.strokes.isNotEmpty || artwork.fills.isNotEmpty;
+  }
 
   /// Whether the first pointer is currently drawing a stroke.
   bool get hasActiveStroke => _activeStroke != null;
@@ -346,6 +385,11 @@ class ColoringController extends ChangeNotifier {
     final region = hitTestRegion(stagePosition);
     if (region == null) return;
 
+    if (_selectedTool.isBucket) {
+      _applyBucketFill(region, stagePosition);
+      return;
+    }
+
     final tool = _selectedTool;
     final stroke = ColoringStroke(
       id: _nextStrokeId++,
@@ -386,6 +430,50 @@ class ColoringController extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  /// Applies a Bucket Fill to [region] immediately on pointer down.
+  ///
+  /// The Fill replaces every stroke and previous Fill in the region with a
+  /// solid Fill of the current Colour. Subject regions complete at 100%
+  /// coverage through the existing celebration path; background regions
+  /// fill without counting toward page celebration. No active stroke is
+  /// held, so the following move/up events draw nothing.
+  void _applyBucketFill(ColoringRegion region, Offset stagePosition) {
+    final artwork = _artworkFor(currentPage.id);
+    artwork.strokes.removeWhere((stroke) => stroke.regionId == region.id);
+    artwork.fills.removeWhere((fill) => fill.regionId == region.id);
+    artwork.fills.add(
+      ColoringFill(
+        id: _nextFillId++,
+        regionId: region.id,
+        color: selectedColour.color,
+      ),
+    );
+
+    if (!region.isBackground) {
+      final grid = _coverageGridsFor(currentPage)[region.id];
+      if (grid != null && grid.samplePoints.isNotEmpty) {
+        artwork.coveredSamples[region.id] = <int>{
+          for (var i = 0; i < grid.samplePoints.length; i++) i,
+        };
+      }
+      if (artwork.completedRegions.add(region.id)) {
+        _effectsController.add(
+          ColoringEffectEvent(
+            type: ColoringEffectType.regionCompleted,
+            position: region.path.getBounds().center,
+            color: selectedColour.color,
+            subdued: isQuietMode,
+          ),
+        );
+      }
+    } else {
+      artwork.coveredSamples.remove(region.id);
+    }
+
+    _audio.play(SoundCue.bucketFill, intensity: SoundIntensity.standard);
+    _finishPointerInteraction();
   }
 
   /// Handles raw pointer move for [pointerId] at [stagePosition] in virtual stage space.
