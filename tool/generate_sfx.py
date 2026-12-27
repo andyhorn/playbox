@@ -646,6 +646,16 @@ def cue_crayon_stroke(rng):
     return out
 
 
+def cue_bucket_fill(rng):
+    out = silence(0.34)
+    pour = bandpass(noise(rng, 0.28), 450, 1600)
+    env = [math.sin(math.pi * min(1.0, i / len(pour) * 1.1)) ** 1.2 for i in range(len(pour))]
+    add(out, shape(pour, env), 0.0, 0.85)
+    add(out, tone(523, 0.18, CELESTA, tau=0.05), 0.02, 0.4)
+    add(out, tone(784, 0.16, WOOD, tau=0.05), 0.16, 0.35)
+    return out
+
+
 def cue_coloring_page_flip(rng):
     out = silence(0.32)
     swish = bandpass(noise(rng, 0.26), 400, 1600)
@@ -682,6 +692,7 @@ CUES: dict[str, tuple[Callable, int, float]] = {
     "bug_flutter_chime": (cue_bug_flutter_chime, 9702, 0.215),
     "bug_garden_entry": (cue_bug_garden_entry, 12348, 0.220),
     "bug_leaf_shake": (cue_bug_leaf_shake, 6174, 0.165),
+    "bucket_fill": (cue_bucket_fill, 7056, 0.18),
     "bug_power_up_explosion": (cue_bug_power_up_explosion, 12105, 0.22),
     "bug_shell_bonk": (cue_bug_shell_bonk, 5292, 0.215),
     "bug_splat_pop": (cue_bug_splat_pop, 4851, 0.225),
@@ -741,6 +752,7 @@ WARMTH = {
     "bug_power_up_explosion": 2400,
     "bug_splat_pop": 2400,
     "cloud_puff": 1800,
+    "bucket_fill": 1900,
     "coloring_page_flip": 1800,
     "crayon_stroke": 1900,
     "dump_truck_load": 1500,

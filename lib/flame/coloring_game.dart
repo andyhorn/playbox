@@ -395,10 +395,15 @@ class ColoringSheetComponent extends Component {
         ..strokeWidth = 3,
     );
 
-    // Group strokes by regionId for a single clean back-to-front region pass.
+    // Group strokes and fills by regionId for a single clean
+    // back-to-front region pass.
     final strokesByRegion = <String, List<ColoringStroke>>{};
     for (final stroke in strokes) {
       strokesByRegion.putIfAbsent(stroke.regionId, () => []).add(stroke);
+    }
+    final fillsByRegion = <String, List<ColoringFill>>{};
+    for (final fill in controller.currentPageFills) {
+      fillsByRegion.putIfAbsent(fill.regionId, () => []).add(fill);
     }
 
     // Paint regions back-to-front. Each foreground region paints an opaque paper
@@ -416,6 +421,20 @@ class ColoringSheetComponent extends Component {
     for (final region in page.regions) {
       if (!region.isBackground) {
         canvas.drawPath(region.path, basePaperPaint);
+      }
+      // A Fill is the region's base content: paint it solid and clipped to
+      // the region path, underneath strokes, outlines, and ink details.
+      final regionFills = fillsByRegion[region.id];
+      if (regionFills != null && regionFills.isNotEmpty) {
+        canvas.save();
+        canvas.clipPath(region.path);
+        for (final fill in regionFills) {
+          canvas.drawPath(
+            region.path,
+            Paint()..color = nightTintColor(fill.color, dim),
+          );
+        }
+        canvas.restore();
       }
       final regionStrokes = strokesByRegion[region.id];
       if (regionStrokes != null && regionStrokes.isNotEmpty) {

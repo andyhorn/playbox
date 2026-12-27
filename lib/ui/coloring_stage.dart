@@ -144,7 +144,7 @@ class _ColoringStageState extends State<ColoringStage> {
               _ClearPagePosition(
                 compact: compact,
                 clock: widget.clock,
-                enabled: _controller.hasAnyStrokesOnCurrentPage,
+                enabled: _controller.hasAnyArtworkOnCurrentPage,
                 onConfirmedClear: _controller.clearCurrentPage,
               ),
               // Bottom center: interim visible Tool + Colour picker.
@@ -517,6 +517,7 @@ class _ToolButton extends StatelessWidget {
         ColoringTool.crayon => Icons.draw,
         ColoringTool.pencil => Icons.edit,
         ColoringTool.marker => Icons.brush,
+        ColoringTool.bucket => Icons.format_paint,
         ColoringTool.eraser => Icons.backspace_outlined,
       };
 
