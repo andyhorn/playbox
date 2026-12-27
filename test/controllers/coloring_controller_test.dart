@@ -32,6 +32,21 @@ ColoringPageDefinition _miniTwoRegionPage() => ColoringPageDefinition(
   ],
 );
 
+/// Draws one completed stroke: pointer down at [start], moves through
+/// [moves], then pointer up.
+void _drawStroke(
+  ColoringController controller,
+  int pointerId,
+  Offset start, [
+  List<Offset> moves = const [],
+]) {
+  controller.handlePointerDown(pointerId, start);
+  for (final move in moves) {
+    controller.handlePointerMove(pointerId, move);
+  }
+  controller.handlePointerUp(pointerId);
+}
+
 void main() {
   late FakeClock clock;
   late FakeAudioPort audio;
@@ -737,5 +752,248 @@ void main() {
     expect(controller.isSleeping, isTrue);
     expect(controller.isWindDownPending, isFalse);
     expect(controller.hasActiveStroke, isFalse);
+  });
+
+  test('undo removes completed strokes one step at a time, most recent first, silently', () {
+    expect(controller.canUndo, isFalse);
+    _drawStroke(controller, 1, const Offset(683, 360), [const Offset(700, 380)]);
+    _drawStroke(controller, 2, const Offset(418, 488));
+    expect(controller.currentPageStrokes, hasLength(2));
+    expect(controller.canUndo, isTrue);
+
+    final cueCount = audio.played.length;
+    controller.undo();
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
+    expect(controller.canUndo, isTrue);
+
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+    // Undo plays no audio cue.
+    expect(audio.played, hasLength(cueCount));
+  });
+
+  test('undo is a silent no-op when the current page history is empty', () {
+    expect(controller.canUndo, isFalse);
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.currentPageFills, isEmpty);
+    expect(controller.canUndo, isFalse);
+    expect(audio.played, isEmpty);
+  });
+
+  test('undo does not act on an in-progress stroke', () {
+    _drawStroke(controller, 1, const Offset(683, 360));
+    expect(controller.canUndo, isTrue);
+
+    controller.handlePointerDown(2, const Offset(418, 488));
+    controller.handlePointerMove(2, const Offset(430, 500));
+    expect(controller.hasActiveStroke, isTrue);
+    // The in-progress stroke is not yet an undo step.
+    controller.undo();
+    expect(controller.hasActiveStroke, isTrue);
+    expect(controller.currentPageStrokes, hasLength(2));
+    expect(controller.canUndo, isTrue);
+
+    controller.handlePointerUp(2);
+    controller.undo();
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
+  });
+
+  test('a stroke finished by pointer cancel is one undo step', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerMove(1, const Offset(700, 380));
+    controller.handlePointerCancel(1);
+    expect(controller.hasActiveStroke, isFalse);
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.canUndo, isTrue);
+
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+  });
+
+  test('undoing a Fill restores the strokes it replaced and prior coverage', () {
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+
+    _drawStroke(
+      custom,
+      1,
+      const Offset(450, 400),
+      [const Offset(470, 400), const Offset(450, 380)],
+    );
+    expect(custom.currentPageStrokes, hasLength(1));
+    final strokeId = custom.currentPageStrokes.single.id;
+    final coverageBeforeFill = custom.regionCoverage('leftCircle');
+    expect(coverageBeforeFill, greaterThan(0));
+    final completedBeforeFill = custom.coloredSubjectRegionCount;
+
+    custom.selectTool(ColoringTool.bucket);
+    custom.selectColour(custom.colours.indexWhere((c) => c.id == 'blue'));
+    custom.handlePointerDown(2, const Offset(450, 400));
+    expect(custom.currentPageFills, hasLength(1));
+    expect(custom.currentPageStrokes, isEmpty);
+    expect(custom.regionCoverage('leftCircle'), equals(1.0));
+    // Completion was already earned by the stroke; the Fill keeps it.
+    expect(custom.coloredSubjectRegionCount, equals(completedBeforeFill));
+
+    final cueCount = audio.played.length;
+    custom.undo();
+    expect(audio.played, hasLength(cueCount));
+    expect(custom.currentPageFills, isEmpty);
+    expect(custom.currentPageStrokes, hasLength(1));
+    expect(custom.currentPageStrokes.single.id, equals(strokeId));
+    expect(custom.currentPageStrokes.single.pointCount, equals(3));
+    expect(custom.regionCoverage('leftCircle'), equals(coverageBeforeFill));
+    expect(custom.coloredSubjectRegionCount, equals(completedBeforeFill));
+
+    // One more step removes the restored stroke itself.
+    custom.undo();
+    expect(custom.currentPageStrokes, isEmpty);
+    expect(custom.canUndo, isFalse);
+  });
+
+  test('undoing a stroke restores prior coverage and completion exactly', () {
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+
+    _drawStroke(
+      custom,
+      1,
+      const Offset(430, 400),
+      [
+        const Offset(470, 400),
+        const Offset(450, 380),
+        const Offset(450, 420),
+      ],
+    );
+    expect(custom.coloredSubjectRegionCount, equals(1));
+    expect(custom.regionCoverage('leftCircle'), greaterThan(0.35));
+
+    custom.undo();
+    expect(custom.currentPageStrokes, isEmpty);
+    expect(custom.coloredSubjectRegionCount, equals(0));
+    expect(custom.regionCoverage('leftCircle'), equals(0));
+    expect(custom.canUndo, isFalse);
+  });
+
+  test('undoing Fills removes them one step at a time', () {
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [_miniTwoRegionPage()],
+    );
+    addTearDown(custom.dispose);
+
+    custom.selectTool(ColoringTool.bucket);
+    custom.selectColour(custom.colours.indexWhere((c) => c.id == 'red'));
+    custom.handlePointerDown(1, const Offset(450, 400));
+    custom.selectColour(custom.colours.indexWhere((c) => c.id == 'blue'));
+    custom.handlePointerDown(2, const Offset(750, 400));
+    expect(custom.currentPageFills, hasLength(2));
+    expect(custom.coloredSubjectRegionCount, equals(2));
+
+    custom.undo();
+    expect(custom.currentPageFills, hasLength(1));
+    expect(custom.currentPageFills.single.regionId, equals('leftCircle'));
+    expect(custom.regionCoverage('rightCircle'), equals(0));
+    expect(custom.coloredSubjectRegionCount, equals(1));
+
+    custom.undo();
+    expect(custom.currentPageFills, isEmpty);
+    expect(custom.coloredSubjectRegionCount, equals(0));
+    expect(custom.canUndo, isFalse);
+  });
+
+  test('undo history is per page and flipping preserves each page history', () {
+    _drawStroke(controller, 1, const Offset(683, 360));
+    _drawStroke(controller, 2, const Offset(418, 488));
+    expect(controller.canUndo, isTrue);
+
+    controller.nextPage();
+    expect(controller.currentPage.id, equals(ColoringPageId.butterfly));
+    expect(controller.canUndo, isFalse);
+    _drawStroke(controller, 3, const Offset(683, 356));
+    expect(controller.canUndo, isTrue);
+
+    // Undo only touches the current page.
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+
+    controller.previousPage();
+    expect(controller.currentPage.id, equals(ColoringPageId.sun));
+    expect(controller.currentPageStrokes, hasLength(2));
+    expect(controller.canUndo, isTrue);
+    controller.undo();
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
+  });
+
+  test('clearCurrentPage clears artwork and undo history for the current page only', () {
+    _drawStroke(controller, 1, const Offset(683, 360));
+    controller.nextPage();
+    _drawStroke(controller, 2, const Offset(683, 356));
+    expect(controller.canUndo, isTrue);
+
+    controller.clearCurrentPage();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+
+    controller.previousPage();
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.canUndo, isTrue);
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+  });
+
+  test('undo remains available and silent during Wind-Down sleep', () {
+    _drawStroke(controller, 1, const Offset(683, 360));
+    _drawStroke(controller, 2, const Offset(418, 488));
+
+    parentSettings.triggerWindDownNow();
+    expect(controller.isSleeping, isTrue);
+    expect(controller.canUndo, isTrue);
+
+    final cueCount = audio.played.length;
+    controller.undo();
+    expect(audio.played, hasLength(cueCount));
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+
+    parentSettings.wakeUp();
+    expect(controller.isSleeping, isFalse);
+  });
+
+  test('undo of a stroke completed just before sleep works after Wind-Down settles', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    parentSettings.triggerWindDownNow();
+    expect(controller.isWindDownPending, isTrue);
+    controller.handlePointerUp(1);
+    expect(controller.isSleeping, isTrue);
+    expect(controller.canUndo, isTrue);
+
+    controller.undo();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
   });
 }
