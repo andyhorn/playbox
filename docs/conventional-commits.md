@@ -94,9 +94,9 @@ not validate the commits in the PR.
    any other PR; don't edit the version or changelog inside it.
 3. Merge the Release PR. release-please then creates the `vX.Y.Z` tag at that
    commit and publishes a GitHub Release with the changelog entry.
-4. Distribution stays on Codemagic. The `ios-firebase` workflow runs
-   automatically on the new `vX.Y.Z` tag and publishes to Firebase App
-   Distribution; TestFlight (`ios-testflight`) is still triggered manually.
+4. Distribution stays on Codemagic. TestFlight (`ios-testflight`) is
+   triggered manually after a release, so a verified build can be promoted
+   to App Store review without an automatic tag-triggered upload.
 
 ## Authentication
 
