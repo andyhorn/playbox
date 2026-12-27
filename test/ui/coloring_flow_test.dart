@@ -41,11 +41,7 @@ void main() {
       final store = InMemorySettingsStore();
 
       await tester.pumpWidget(
-        PlayboxApp(
-          audio: audio,
-          clock: clock,
-          settings: store,
-        ),
+        PlayboxApp(audio: audio, clock: clock, settings: store),
       );
       await tester.pump();
 
@@ -65,23 +61,14 @@ void main() {
       expect(find.bySemanticsLabel('Previous Page'), findsOneWidget);
       expect(find.bySemanticsLabel('Next Page'), findsOneWidget);
       expect(find.bySemanticsLabel('Clear Page'), findsOneWidget);
-      expect(find.byType(ColoringPickerBar), findsOneWidget);
-      // Interim visible picker: 5 Tools and 8 Colours, icon-only.
-      for (final label in ['Crayon', 'Pencil', 'Marker', 'Bucket', 'Eraser']) {
-        expect(find.bySemanticsLabel(label), findsOneWidget);
-      }
-      for (final label in [
-        'Red',
-        'Orange',
-        'Yellow',
-        'Green',
-        'Blue',
-        'Purple',
-        'Pink',
-        'Brown',
-      ]) {
-        expect(find.bySemanticsLabel(label), findsOneWidget);
-      }
+      expect(find.byType(ColoringBottomTray), findsOneWidget);
+      // Collapsed bottom tray: only Undo and the two menu buttons,
+      // displaying the current selection. Trays are hidden.
+      expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+      expect(find.bySemanticsLabel('Tool: Crayon'), findsOneWidget);
+      expect(find.bySemanticsLabel('Colour: Red'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pencil'), findsNothing);
+      expect(find.bySemanticsLabel('Blue'), findsNothing);
       final game = tester
           .widget<GameWidget<ColoringGame>>(
             find.byType(GameWidget<ColoringGame>),
@@ -90,13 +77,17 @@ void main() {
       final controller = game.controller;
       expect(controller.currentPage.id, equals(ColoringPageId.sun));
 
-      // Pick Pencil then Blue from the interim picker: the choices are
+      // Pick Pencil then Blue from the hidden trays: the choices are
       // independent, so the Tool stays Pencil and the Colour becomes Blue.
       audio.played.clear();
+      await tester.tap(find.bySemanticsLabel('Tool: Crayon'));
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Pencil'));
       await tester.pump();
       expect(controller.selectedTool, equals(ColoringTool.pencil));
       expect(controller.selectedColour.id, equals('red'));
+      await tester.tap(find.bySemanticsLabel('Colour: Red'));
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Blue'));
       await tester.pump();
       expect(controller.selectedColour.id, equals('blue'));
@@ -115,7 +106,10 @@ void main() {
 
       expect(controller.currentPageStrokes, hasLength(1));
       expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
-      expect(controller.currentPageStrokes.single.tool, equals(ColoringTool.pencil));
+      expect(
+        controller.currentPageStrokes.single.tool,
+        equals(ColoringTool.pencil),
+      );
       expect(controller.currentPageStrokes.single.strokeWidth, equals(20.0));
       expect(controller.hasAnyStrokesOnCurrentPage, isTrue);
 
@@ -152,7 +146,11 @@ void main() {
       await tester.pump();
 
       expect(controller.isSleeping, isTrue);
-      expect(find.byType(ColoringPickerBar), findsNothing);
+      // Menu buttons and trays hide during sleep, but Undo stays visible.
+      expect(find.bySemanticsLabel('Tool: Pencil'), findsNothing);
+      expect(find.bySemanticsLabel('Colour: Blue'), findsNothing);
+      expect(find.bySemanticsLabel('Pencil'), findsNothing);
+      expect(find.bySemanticsLabel('Undo'), findsOneWidget);
       expect(find.bySemanticsLabel('Next Page'), findsNothing);
 
       // Two-tap Home returns cleanly to Home Hub.
@@ -191,11 +189,12 @@ void main() {
       final controller = game.controller;
       final undoFinder = find.bySemanticsLabel('Undo');
 
-      bool undoIsEnabled() => tester
-          .getSemantics(undoFinder)
-          .getSemanticsData()
-          .flagsCollection
-          .isEnabled ==
+      bool undoIsEnabled() =>
+          tester
+              .getSemantics(undoFinder)
+              .getSemanticsData()
+              .flagsCollection
+              .isEnabled ==
           Tristate.isTrue;
 
       // Always visible, but dimmed/disabled with no history.
