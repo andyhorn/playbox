@@ -35,14 +35,95 @@ void main() {
     parentSettings.dispose();
   });
 
-  test('starts on the first coloring page with 8 starter pages and Red Crayon selected', () {
+  test('starts on the first coloring page with 8 starter pages, Crayon and Red selected', () {
     expect(controller.pages, hasLength(8));
     expect(controller.currentPageIndex, equals(0));
     expect(controller.currentPage.id, equals(ColoringPageId.sun));
-    expect(controller.selectedSwatchIndex, equals(0));
-    expect(controller.selectedSwatch.accessibilityLabel, equals('Red Crayon'));
-    expect(controller.selectedSwatch.isEraser, isFalse);
+    expect(controller.selectedTool, equals(ColoringTool.crayon));
+    expect(controller.selectedColourIndex, equals(0));
+    expect(controller.selectedColour.id, equals('red'));
     expect(controller.hasAnyStrokesOnCurrentPage, isFalse);
+  });
+
+  test('colour set has exactly eight colours and no eraser colour', () {
+    expect(controller.colours, hasLength(8));
+    expect(
+      controller.colours.map((c) => c.id),
+      equals([
+        'red',
+        'orange',
+        'yellow',
+        'green',
+        'blue',
+        'purple',
+        'pink',
+        'brown',
+      ]),
+    );
+    expect(controller.colours.map((c) => c.accessibilityLabel), isNot(contains('Eraser')));
+  });
+
+  test('tools are Crayon, Pencil, Marker and Eraser only (no Bucket yet)', () {
+    expect(
+      ColoringTool.values,
+      equals([
+        ColoringTool.crayon,
+        ColoringTool.pencil,
+        ColoringTool.marker,
+        ColoringTool.eraser,
+      ]),
+    );
+    expect(ColoringTool.eraser.isEraser, isTrue);
+    expect(ColoringTool.crayon.isEraser, isFalse);
+    expect(ColoringTool.pencil.isEraser, isFalse);
+    expect(ColoringTool.marker.isEraser, isFalse);
+  });
+
+  test('tool widths are locked: Crayon 58, Pencil 20, Marker 36, Eraser 68', () {
+    expect(ColoringTool.crayon.strokeWidth, equals(58.0));
+    expect(ColoringTool.pencil.strokeWidth, equals(20.0));
+    expect(ColoringTool.marker.strokeWidth, equals(36.0));
+    expect(ColoringTool.eraser.strokeWidth, equals(68.0));
+    expect(ColoringController.defaultCrayonWidth, equals(58.0));
+    expect(ColoringController.defaultPencilWidth, equals(20.0));
+    expect(ColoringController.defaultMarkerWidth, equals(36.0));
+    expect(ColoringController.defaultEraserWidth, equals(68.0));
+  });
+
+  test('selecting a Tool and a Colour are independent and play the pick cue', () {
+    final blueIndex = controller.colours.indexWhere((c) => c.id == 'blue');
+    controller.selectColour(blueIndex);
+    expect(controller.selectedColour.id, equals('blue'));
+    expect(controller.selectedTool, equals(ColoringTool.crayon));
+    expect(audio.played.last.cue, equals(SoundCue.crayonPick));
+
+    controller.selectTool(ColoringTool.pencil);
+    expect(controller.selectedTool, equals(ColoringTool.pencil));
+    expect(controller.selectedColour.id, equals('blue'));
+    expect(audio.played.last.cue, equals(SoundCue.crayonPick));
+
+    // Re-selecting the current values is a no-op (no extra cue).
+    final cueCount = audio.played.length;
+    controller.selectTool(ColoringTool.pencil);
+    controller.selectColour(blueIndex);
+    controller.selectColour(-1);
+    controller.selectColour(99);
+    expect(audio.played, hasLength(cueCount));
+  });
+
+  test('tool and colour persist across page flips', () {
+    controller.selectTool(ColoringTool.marker);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'purple'));
+
+    controller.nextPage();
+    expect(controller.selectedTool, equals(ColoringTool.marker));
+    expect(controller.selectedColour.id, equals('purple'));
+
+    controller.nextPage();
+    controller.previousPage();
+    controller.previousPage();
+    expect(controller.selectedTool, equals(ColoringTool.marker));
+    expect(controller.selectedColour.id, equals('purple'));
   });
 
   test('every starter coloring page has distinct regions inside the paper sheet', () {
@@ -80,57 +161,155 @@ void main() {
     expect(controller.currentPageStrokes, hasLength(1));
     final stroke = controller.currentPageStrokes.single;
     expect(stroke.regionId, equals('sunFace'));
+    expect(stroke.tool, equals(ColoringTool.crayon));
+    expect(stroke.strokeWidth, equals(58.0));
     expect(stroke.pointCount, equals(3));
     expect(controller.regionCoverage('sunFace'), greaterThan(0));
     expect(controller.regionCoverage('leftCloud'), equals(0));
   });
 
-  test('supports simultaneous multi-touch strokes without blocking or cancelling each other', () {
+  test('pencil and marker strokes record their Tool, width and colour', () {
+    controller.selectTool(ColoringTool.pencil);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'green'));
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerUp(1);
+    var stroke = controller.currentPageStrokes.last;
+    expect(stroke.tool, equals(ColoringTool.pencil));
+    expect(stroke.strokeWidth, equals(20.0));
+    expect(stroke.color, equals(controller.selectedColour.color));
+
+    controller.selectTool(ColoringTool.marker);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'blue'));
+    controller.handlePointerDown(2, const Offset(683, 360));
+    controller.handlePointerMove(2, const Offset(700, 370));
+    controller.handlePointerUp(2);
+    stroke = controller.currentPageStrokes.last;
+    expect(stroke.tool, equals(ColoringTool.marker));
+    expect(stroke.strokeWidth, equals(36.0));
+    expect(stroke.color, equals(controller.selectedColour.color));
+    expect(stroke.pointCount, equals(2));
+  });
+
+  test('pencil and marker strokes are region-bound, clipped by binding, and count toward coverage', () {
+    // Pencil dragged outside its starting region still records clipped points
+    // and only the starting region gains coverage.
+    controller.selectTool(ColoringTool.pencil);
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerMove(1, const Offset(418, 488));
+    controller.handlePointerMove(1, const Offset(300, 150));
+    controller.handlePointerUp(1, const Offset(300, 150));
+    var stroke = controller.currentPageStrokes.single;
+    expect(stroke.regionId, equals('sunFace'));
+    expect(stroke.pointCount, equals(3));
+    expect(controller.regionCoverage('sunFace'), greaterThan(0));
+    expect(controller.regionCoverage('leftCloud'), equals(0));
+
+    // Marker strokes count toward the same coverage threshold: paint the
+    // two small test circles with marker strokes to complete both regions.
+    final twoRegionPage = ColoringPageDefinition(
+      id: ColoringPageId.sun,
+      accessibilityLabel: 'Mini Test Page',
+      regions: [
+        ColoringRegion(
+          id: 'bg',
+          path: Path()..addRect(ColoringPageCatalog.artRect),
+          isBackground: true,
+        ),
+        ColoringRegion(
+          id: 'leftCircle',
+          path: Path()..addOval(Rect.fromCircle(center: const Offset(450, 400), radius: 50)),
+        ),
+        ColoringRegion(
+          id: 'rightCircle',
+          path: Path()..addOval(Rect.fromCircle(center: const Offset(750, 400), radius: 50)),
+        ),
+      ],
+    );
+    final custom = ColoringController(
+      audio: audio,
+      clock: clock,
+      parentSettings: parentSettings,
+      pages: [twoRegionPage],
+    );
+    addTearDown(custom.dispose);
+    custom.selectTool(ColoringTool.marker);
+    custom.handlePointerDown(1, const Offset(430, 400));
+    custom.handlePointerMove(1, const Offset(470, 400));
+    custom.handlePointerMove(1, const Offset(470, 380));
+    custom.handlePointerMove(1, const Offset(430, 380));
+    custom.handlePointerMove(1, const Offset(430, 420));
+    custom.handlePointerMove(1, const Offset(470, 420));
+    custom.handlePointerMove(1, const Offset(450, 400));
+    custom.handlePointerUp(1);
+    expect(custom.coloredSubjectRegionCount, equals(1));
+    custom.handlePointerDown(2, const Offset(730, 400));
+    custom.handlePointerMove(2, const Offset(770, 400));
+    custom.handlePointerMove(2, const Offset(770, 380));
+    custom.handlePointerMove(2, const Offset(730, 380));
+    custom.handlePointerMove(2, const Offset(730, 420));
+    custom.handlePointerMove(2, const Offset(770, 420));
+    custom.handlePointerMove(2, const Offset(750, 400));
+    custom.handlePointerUp(2);
+    expect(custom.coloredSubjectRegionCount, equals(2));
+    expect(custom.currentPageStrokes.every((s) => s.tool == ColoringTool.marker), isTrue);
+  });
+
+  test('eraser is a Tool with paper-cream colour and width 68 that removes coverage', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerUp(1);
+    expect(controller.regionCoverage('sunFace'), greaterThan(0));
+
+    controller.selectTool(ColoringTool.eraser);
+    controller.handlePointerDown(2, const Offset(683, 360));
+    controller.handlePointerUp(2);
+    final stroke = controller.currentPageStrokes.last;
+    expect(stroke.tool, equals(ColoringTool.eraser));
+    expect(stroke.isEraser, isTrue);
+    expect(stroke.strokeWidth, equals(68.0));
+    expect(stroke.color, equals(const Color(0xFFFAF4E6)));
+    expect(controller.regionCoverage('sunFace'), lessThan(0.35));
+  });
+
+  test('only the first pointer draws: a second pointer is fully ignored', () {
     const sunCenter = Offset(683, 360);
     const leftCloudCenter = Offset(418, 488);
 
     controller.handlePointerDown(10, leftCloudCenter);
+    expect(controller.hasActiveStroke, isTrue);
+
+    // Second pointer down/move/up/cancel creates no stroke and does not
+    // disturb the first stroke.
     controller.handlePointerDown(11, sunCenter);
-    expect(controller.hasActiveStroke, isTrue);
-
     controller.handlePointerMove(11, const Offset(710, 370));
-    controller.handlePointerUp(10);
-    // Pointer 11 continues cleanly after pointer 10 lifts.
-    expect(controller.hasActiveStroke, isTrue);
-    controller.handlePointerMove(11, const Offset(660, 340));
     controller.handlePointerUp(11);
-    expect(controller.hasActiveStroke, isFalse);
+    expect(controller.hasActiveStroke, isTrue);
+    controller.handlePointerMove(10, const Offset(430, 500));
+    controller.handlePointerCancel(11);
+    expect(controller.hasActiveStroke, isTrue);
+    controller.handlePointerUp(10);
 
+    expect(controller.hasActiveStroke, isFalse);
+    expect(controller.currentPageStrokes, hasLength(1));
+    expect(controller.currentPageStrokes.single.regionId, equals('leftCloud'));
+    expect(controller.currentPageStrokes.single.pointCount, equals(2));
+
+    // Once the first pointer lifts, the next pointer may draw.
+    controller.handlePointerDown(11, sunCenter);
+    controller.handlePointerUp(11);
     expect(controller.currentPageStrokes, hasLength(2));
-    expect(
-      controller.currentPageStrokes.map((s) => s.regionId),
-      equals(['leftCloud', 'sunFace']),
-    );
+    expect(controller.currentPageStrokes.last.regionId, equals('sunFace'));
   });
 
-  test('switching crayons plays crayonPick and applies the chosen color and eraser', () {
-    final blueIndex = controller.palette.indexWhere((s) => s.id == 'blue');
-    final eraserIndex = controller.palette.indexWhere((s) => s.isEraser);
-    expect(blueIndex, greaterThan(0));
-    expect(eraserIndex, greaterThan(0));
-
-    controller.selectSwatch(blueIndex);
-    expect(controller.selectedSwatch.id, equals('blue'));
-    expect(audio.played.last.cue, equals(SoundCue.crayonPick));
-
-    const sunCenter = Offset(683, 360);
-    controller.handlePointerDown(1, sunCenter);
+  test('pencil and marker reuse the stroke cue with its cooldown', () {
+    controller.selectTool(ColoringTool.pencil);
+    audio.played.clear();
+    controller.handlePointerDown(1, const Offset(683, 360));
+    expect(audio.played.last.cue, equals(SoundCue.crayonStroke));
     controller.handlePointerUp(1);
-    expect(controller.currentPageStrokes.last.color, equals(controller.palette[blueIndex].color));
-    expect(controller.currentPageStrokes.last.isEraser, isFalse);
-    final coverageBeforeErase = controller.regionCoverage('sunFace');
-    expect(coverageBeforeErase, greaterThan(0));
-
-    controller.selectSwatch(eraserIndex);
-    controller.handlePointerDown(2, sunCenter);
+    // Within the cooldown a second stroke plays no further cue.
+    controller.handlePointerDown(2, const Offset(683, 360));
+    expect(audio.played.where((e) => e.cue == SoundCue.crayonStroke), hasLength(1));
     controller.handlePointerUp(2);
-    expect(controller.currentPageStrokes.last.isEraser, isTrue);
-    expect(controller.regionCoverage('sunFace'), lessThan(coverageBeforeErase));
   });
 
   test('page flipping wraps around all pages and preserves strokes per page', () {

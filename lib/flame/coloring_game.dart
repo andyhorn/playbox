@@ -456,15 +456,18 @@ class ColoringSheetComponent extends Component {
     final drawColor = stroke.isEraser
         ? paperColor
         : nightTintColor(stroke.color, dim);
+    // Only Crayon gets the soft wax highlight; Pencil and Marker stay clean
+    // and solid, and the Eraser paints opaque paper cream.
+    final isCrayon = stroke.tool == ColoringTool.crayon;
 
     if (stroke.pointCount == 1) {
       final pt = stroke.points.first;
       canvas.drawCircle(
         pt,
         stroke.strokeWidth / 2,
-        Paint()..color = drawColor.withValues(alpha: stroke.isEraser ? 1.0 : 0.92),
+        Paint()..color = drawColor.withValues(alpha: isCrayon ? 0.92 : 1.0),
       );
-      if (!stroke.isEraser) {
+      if (isCrayon) {
         canvas.drawCircle(
           pt.translate(-3, -3),
           stroke.strokeWidth * 0.26,
@@ -476,15 +479,15 @@ class ColoringSheetComponent extends Component {
 
     final path = _pathForStroke(stroke);
     final basePaint = Paint()
-      ..color = drawColor.withValues(alpha: stroke.isEraser ? 1.0 : 0.90)
+      ..color = drawColor.withValues(alpha: isCrayon ? 0.90 : 1.0)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke.strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(path, basePaint);
 
-    // Subtle soft wax highlight along the core of colored crayon strokes.
-    if (!stroke.isEraser) {
+    // Subtle soft wax highlight along the core of crayon strokes only.
+    if (isCrayon) {
       final highlightPaint = Paint()
         ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.15)
         ..style = PaintingStyle.stroke
