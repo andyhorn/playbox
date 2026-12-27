@@ -300,6 +300,40 @@ void main() {
     expect(controller.currentPageStrokes.last.regionId, equals('sunFace'));
   });
 
+  test('crayon strokes carry the Crayon Tool so the renderer applies wax grain', () {
+    // Default selection is Crayon; the stroke records that Tool, which is
+    // the renderer's branch condition for the deterministic wax grain.
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerUp(1);
+    expect(controller.currentPageStrokes.single.tool, equals(ColoringTool.crayon));
+
+    // Switching away and back keeps recording Crayon strokes whenever the
+    // Crayon Tool is selected, regardless of Colour changes.
+    controller.selectTool(ColoringTool.pencil);
+    controller.handlePointerDown(2, const Offset(683, 360));
+    controller.handlePointerUp(2);
+    expect(controller.currentPageStrokes.last.tool, equals(ColoringTool.pencil));
+    expect(controller.currentPageStrokes.last.tool, isNot(equals(ColoringTool.crayon)));
+
+    controller.selectTool(ColoringTool.crayon);
+    controller.selectColour(controller.colours.indexWhere((c) => c.id == 'blue'));
+    controller.handlePointerDown(3, const Offset(683, 360));
+    controller.handlePointerUp(3);
+    expect(controller.currentPageStrokes.last.tool, equals(ColoringTool.crayon));
+
+    // Marker and Eraser strokes never carry the Crayon Tool, so they stay
+    // clean and solid.
+    controller.selectTool(ColoringTool.marker);
+    controller.handlePointerDown(4, const Offset(683, 360));
+    controller.handlePointerUp(4);
+    expect(controller.currentPageStrokes.last.tool, equals(ColoringTool.marker));
+
+    controller.selectTool(ColoringTool.eraser);
+    controller.handlePointerDown(5, const Offset(683, 360));
+    controller.handlePointerUp(5);
+    expect(controller.currentPageStrokes.last.tool, equals(ColoringTool.eraser));
+  });
+
   test('pencil and marker reuse the stroke cue with its cooldown', () {
     controller.selectTool(ColoringTool.pencil);
     audio.played.clear();
