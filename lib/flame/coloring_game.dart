@@ -26,9 +26,7 @@ class ColoringGame extends FlameGame {
     this.skyColor = const Color(0xFFFDEBD0),
   })  : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
         super(
-          camera: createCoverStageCamera(
-            virtualSize: controller.viewportSize,
-          ),
+         camera: createCoverStageCamera(virtualSize: controller.viewportSize),
         );
 
   /// Night sky background color used during Wind-Down.
@@ -278,10 +276,7 @@ class _CachedWaxSegmentPaths {
 /// strokes, crisp Warm Picture-Book outlines, and charming detail ink lines.
 class ColoringSheetComponent extends Component {
   /// Creates the coloring sheet synchronized with [controller].
-  ColoringSheetComponent({
-    required this.controller,
-    required this.nightness,
-  });
+  ColoringSheetComponent({required this.controller, required this.nightness});
 
   /// Coloring controller supplying the active page and strokes.
   final ColoringController controller;
@@ -490,16 +485,17 @@ class ColoringSheetComponent extends Component {
     // cream. Grain values are pure functions of the stroke's stable id
     // (see crayon_wax_texture.dart), so they are identical every frame.
     final isCrayon = stroke.tool == ColoringTool.crayon;
+    // Crayon takes a slightly reduced base alpha so the grain overlay
+    // reads as wax rather than a second solid pass.
+    final baseAlpha = isCrayon ? 0.78 : 1.0;
 
     if (stroke.pointCount == 1) {
       final pt = stroke.points.first;
       final radius = stroke.strokeWidth / 2;
-      // Crayon dots take a slightly reduced base alpha so the grain
-      // overlay reads as wax rather than a second solid dot.
       canvas.drawCircle(
         pt,
         radius,
-        Paint()..color = drawColor.withValues(alpha: isCrayon ? 0.78 : 1.0),
+        Paint()..color = drawColor.withValues(alpha: baseAlpha),
       );
       if (isCrayon) {
         final grain = crayonWaxDotGrain(stroke.id);
@@ -519,7 +515,7 @@ class ColoringSheetComponent extends Component {
 
     final path = _pathForStroke(stroke);
     final basePaint = Paint()
-      ..color = drawColor.withValues(alpha: isCrayon ? 0.78 : 1.0)
+      ..color = drawColor.withValues(alpha: baseAlpha)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke.strokeWidth
       ..strokeCap = StrokeCap.round
@@ -592,9 +588,17 @@ class ColoringSheetComponent extends Component {
 
     for (var i = 0; i < count; i++) {
       final x = startX + i * spacing;
-      canvas.drawCircle(Offset(x, paperRect.top + 16), 8, Paint()..color = holeColor);
+      canvas.drawCircle(
+        Offset(x, paperRect.top + 16),
+        8,
+        Paint()..color = holeColor,
+      );
       final ringRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, paperRect.top - 2), width: 14, height: 34),
+        Rect.fromCenter(
+          center: Offset(x, paperRect.top - 2),
+          width: 14,
+          height: 34,
+        ),
         const Radius.circular(7),
       );
       canvas.drawRRect(ringRect, Paint()..color = ringFill);

@@ -51,7 +51,7 @@ enum SoundCue {
   /// Soft papery crayon touch cue when starting a stroke in Coloring.
   crayonStroke,
 
-  /// Gentle pour cue when the Bucket floods a Region with Colour in Coloring.
+  /// Gentle pour cue when the Bucket fills a Region with Colour in Coloring.
   bucketFill,
 
   /// Soft paper turn cue when flipping or clearing a Coloring page.

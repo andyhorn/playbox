@@ -97,6 +97,62 @@ void main() {
   );
 
   testWidgets(
+    'Undo sits left of the Tool menu, which sits left of the Colour menu',
+    (tester) async {
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final store = InMemorySettingsStore();
+      await _enterColoring(tester, audio: audio, clock: clock, store: store);
+
+      final undoX = tester.getCenter(find.bySemanticsLabel('Undo')).dx;
+      final toolX = tester.getCenter(find.bySemanticsLabel('Tool: Crayon')).dx;
+      final colourX = tester.getCenter(find.bySemanticsLabel('Colour: Red')).dx;
+      expect(undoX, lessThan(toolX));
+      expect(toolX, lessThan(colourX));
+    },
+  );
+
+  testWidgets('two-tap Clear Page clears Fills and empties undo history', (
+    tester,
+  ) async {
+    final audio = FakeAudioPort();
+    final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+    final store = InMemorySettingsStore();
+    final game = await _enterColoring(
+      tester,
+      audio: audio,
+      clock: clock,
+      store: store,
+    );
+    final controller = game.controller;
+
+    final stroke = await tester.startGesture(const Offset(683, 360));
+    await tester.pump();
+    await stroke.up();
+    await tester.pump();
+    expect(controller.currentPageStrokes, hasLength(1));
+
+    await tester.tap(find.bySemanticsLabel('Tool: Crayon'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Bucket'));
+    await tester.pump();
+    await tester.tapAt(const Offset(683, 360));
+    await tester.pump();
+    expect(controller.currentPageFills, hasLength(1));
+    expect(controller.canUndo, isTrue);
+
+    await tester.tap(find.bySemanticsLabel('Clear Page'));
+    await tester.pump();
+    expect(controller.currentPageFills, hasLength(1));
+    await tester.tap(find.bySemanticsLabel('Clear Page'));
+    await tester.pump();
+    expect(controller.currentPageFills, isEmpty);
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+    expect(_undoIsEnabled(tester, find.bySemanticsLabel('Undo')), isFalse);
+  });
+
+  testWidgets(
     'tapping the Tool menu expands only the Tool tray; picking applies through the controller and collapses it',
     (tester) async {
       final audio = FakeAudioPort();
