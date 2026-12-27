@@ -29,7 +29,7 @@ Future<void> _holdAndAdvance(
 
 void main() {
   testWidgets(
-    'Coloring end-to-end flow: enters from Home Hub, picks crayon, scribbles inside lines, flips pages, two-tap clears, sleeps in Wind-Down, and returns home',
+    'Coloring end-to-end flow: enters from Home Hub, picks Tool and Colour, scribbles inside lines, flips pages, two-tap clears, sleeps in Wind-Down, and returns home',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 1024));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -63,7 +63,24 @@ void main() {
       expect(find.bySemanticsLabel('Previous Page'), findsOneWidget);
       expect(find.bySemanticsLabel('Next Page'), findsOneWidget);
       expect(find.bySemanticsLabel('Clear Page'), findsOneWidget);
-      expect(find.byType(CrayonPaletteBar), findsOneWidget);
+      expect(find.byType(ColoringPickerBar), findsOneWidget);
+      // Interim visible picker: 4 Tools and 8 Colours, icon-only, no Bucket.
+      for (final label in ['Crayon', 'Pencil', 'Marker', 'Eraser']) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      for (final label in [
+        'Red',
+        'Orange',
+        'Yellow',
+        'Green',
+        'Blue',
+        'Purple',
+        'Pink',
+        'Brown',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      expect(find.bySemanticsLabel('Bucket'), findsNothing);
 
       final game = tester
           .widget<GameWidget<ColoringGame>>(
@@ -73,11 +90,17 @@ void main() {
       final controller = game.controller;
       expect(controller.currentPage.id, equals(ColoringPageId.sun));
 
-      // Pick Blue Crayon from bottom tray.
+      // Pick Pencil then Blue from the interim picker: the choices are
+      // independent, so the Tool stays Pencil and the Colour becomes Blue.
       audio.played.clear();
-      await tester.tap(find.bySemanticsLabel('Blue Crayon'));
+      await tester.tap(find.bySemanticsLabel('Pencil'));
       await tester.pump();
-      expect(controller.selectedSwatch.id, equals('blue'));
+      expect(controller.selectedTool, equals(ColoringTool.pencil));
+      expect(controller.selectedColour.id, equals('red'));
+      await tester.tap(find.bySemanticsLabel('Blue'));
+      await tester.pump();
+      expect(controller.selectedColour.id, equals('blue'));
+      expect(controller.selectedTool, equals(ColoringTool.pencil));
       expect(audio.played.last.cue, equals(SoundCue.crayonPick));
 
       // Scribble starting inside the Smiling Sun face and dragging outward.
@@ -92,6 +115,8 @@ void main() {
 
       expect(controller.currentPageStrokes, hasLength(1));
       expect(controller.currentPageStrokes.single.regionId, equals('sunFace'));
+      expect(controller.currentPageStrokes.single.tool, equals(ColoringTool.pencil));
+      expect(controller.currentPageStrokes.single.strokeWidth, equals(20.0));
       expect(controller.hasAnyStrokesOnCurrentPage, isTrue);
 
       // Flip forward and back using the side arrows; artwork stays intact.
@@ -127,7 +152,7 @@ void main() {
       await tester.pump();
 
       expect(controller.isSleeping, isTrue);
-      expect(find.byType(CrayonPaletteBar), findsNothing);
+      expect(find.byType(ColoringPickerBar), findsNothing);
       expect(find.bySemanticsLabel('Next Page'), findsNothing);
 
       // Two-tap Home returns cleanly to Home Hub.

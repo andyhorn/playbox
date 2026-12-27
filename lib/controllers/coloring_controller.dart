@@ -7,6 +7,7 @@ import 'package:playbox/coloring/coloring_pages.dart';
 import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/storybook_palette.dart';
 
 /// Visual effect types emitted by [ColoringController] for the Flame canvas.
 enum ColoringEffectType {
@@ -49,7 +50,7 @@ class ColoringEffectEvent {
   final bool subdued;
 }
 
-/// One continuous inside-the-lines crayon (or eraser) stroke bound to a single region.
+/// One continuous inside-the-lines stroke bound to a single region.
 class ColoringStroke {
   /// Creates a stroke bound to [regionId] starting at [initialPoint].
   ColoringStroke({
@@ -57,8 +58,8 @@ class ColoringStroke {
     required this.regionId,
     required this.color,
     required this.strokeWidth,
+    required this.tool,
     required Offset initialPoint,
-    this.isEraser = false,
   }) : _points = [initialPoint];
 
   /// Monotonically increasing identifier for renderer path caching.
@@ -67,14 +68,17 @@ class ColoringStroke {
   /// Identifier of the [ColoringRegion] this stroke is clipped to.
   final String regionId;
 
-  /// Crayon paint color (or paper cream when [isEraser] is true).
+  /// Paint color (or paper cream when [tool] is the Eraser).
   final Color color;
 
-  /// Brush diameter in virtual stage units.
+  /// Brush diameter in virtual stage units, fixed by [tool].
   final double strokeWidth;
 
+  /// Tool used to draw this stroke.
+  final ColoringTool tool;
+
   /// Whether this stroke erases pigment back to clean paper.
-  final bool isEraser;
+  bool get isEraser => tool.isEraser;
 
   final List<Offset> _points;
 
@@ -114,10 +118,9 @@ class _PageArtworkState {
 
 /// Pure-Dart controller for the Playbox Coloring experience.
 ///
-/// Tracks per-pointer magic inside-the-lines strokes (so resting palms never
-/// block drawing), remembers artwork per page during the session, tracks
-/// per-region coverage for gentle celebrations, and honors Quiet Mode and
-/// Wind-Down sleep.
+/// Tracks first-pointer-only magic inside-the-lines strokes, remembers
+/// artwork per page during the session, tracks per-region coverage for
+/// gentle celebrations, and honors Quiet Mode and Wind-Down sleep.
 class ColoringController extends ChangeNotifier {
   /// Creates a Coloring controller backed by [audio], [clock], and [parentSettings].
   ColoringController({
@@ -125,15 +128,15 @@ class ColoringController extends ChangeNotifier {
     required this._clock,
     required ParentSettingsController parentSettings,
     List<ColoringPageDefinition>? pages,
-    List<ColoringSwatch>? palette,
+    List<ColoringColour>? colours,
   })  : _parentSettings = parentSettings,
         _pages = List.unmodifiable(pages ?? ColoringPageCatalog.pages),
-        _palette = List.unmodifiable(palette ?? ColoringPalette.all),
+        _colours = List.unmodifiable(colours ?? ColoringPalette.all),
         _isSleeping = parentSettings.windDownActive {
     assert(_pages.isNotEmpty, 'ColoringController requires at least one page');
     assert(
-      _palette.isNotEmpty,
-      'ColoringController requires at least one swatch',
+      _colours.isNotEmpty,
+      'ColoringController requires at least one colour',
     );
     _parentSettings.addListener(_handleParentSettingsChanged);
   }
@@ -143,6 +146,12 @@ class ColoringController extends ChangeNotifier {
 
   /// Generous toddler-friendly crayon brush width in virtual stage pixels.
   static const double defaultCrayonWidth = 58.0;
+
+  /// Thin pencil brush width in virtual stage pixels.
+  static const double defaultPencilWidth = 20.0;
+
+  /// Medium marker brush width in virtual stage pixels.
+  static const double defaultMarkerWidth = 36.0;
 
   /// Slightly wider eraser brush width so wiping feels effortless.
   static const double defaultEraserWidth = 68.0;
@@ -166,16 +175,18 @@ class ColoringController extends ChangeNotifier {
   final Clock _clock;
   final ParentSettingsController _parentSettings;
   final List<ColoringPageDefinition> _pages;
-  final List<ColoringSwatch> _palette;
+  final List<ColoringColour> _colours;
 
   final Map<ColoringPageId, _PageArtworkState> _artworkByPage = {};
   final Map<ColoringPageId, Map<String, _RegionCoverageGrid>> _gridsByPage = {};
-  final Map<int, ColoringStroke> _activePointers = {};
+  ColoringStroke? _activeStroke;
+  int? _activePointerId;
   final StreamController<ColoringEffectEvent> _effectsController =
       StreamController<ColoringEffectEvent>.broadcast(sync: true);
 
   int _currentPageIndex = 0;
-  int _selectedSwatchIndex = 0;
+  ColoringTool _selectedTool = ColoringTool.crayon;
+  int _selectedColourIndex = 0;
   int _nextStrokeId = 1;
   int _completedPagesCount = 0;
   DateTime? _lastStrokeCueAt;
@@ -189,8 +200,11 @@ class ColoringController extends ChangeNotifier {
   /// All available coloring pages in book order.
   List<ColoringPageDefinition> get pages => _pages;
 
-  /// All available crayons and eraser in tray order.
-  List<ColoringSwatch> get palette => _palette;
+  /// All available Tools, in tray order.
+  List<ColoringTool> get tools => ColoringTool.values;
+
+  /// All available Colours in tray order.
+  List<ColoringColour> get colours => _colours;
 
   /// Index of the currently visible page in [pages].
   int get currentPageIndex => _currentPageIndex;
@@ -198,11 +212,14 @@ class ColoringController extends ChangeNotifier {
   /// Currently visible coloring page definition.
   ColoringPageDefinition get currentPage => _pages[_currentPageIndex];
 
-  /// Index of the currently selected crayon or eraser in [palette].
-  int get selectedSwatchIndex => _selectedSwatchIndex;
+  /// Currently selected Tool.
+  ColoringTool get selectedTool => _selectedTool;
 
-  /// Currently selected crayon or eraser swatch.
-  ColoringSwatch get selectedSwatch => _palette[_selectedSwatchIndex];
+  /// Index of the currently selected Colour in [colours].
+  int get selectedColourIndex => _selectedColourIndex;
+
+  /// Currently selected Colour.
+  ColoringColour get selectedColour => _colours[_selectedColourIndex];
 
   /// Immutable view of strokes currently drawn on [currentPage].
   List<ColoringStroke> get currentPageStrokes =>
@@ -212,8 +229,8 @@ class ColoringController extends ChangeNotifier {
   bool get hasAnyStrokesOnCurrentPage =>
       _artworkFor(currentPage.id).strokes.isNotEmpty;
 
-  /// Whether at least one pointer is currently drawing a stroke.
-  bool get hasActiveStroke => _activePointers.isNotEmpty;
+  /// Whether the first pointer is currently drawing a stroke.
+  bool get hasActiveStroke => _activeStroke != null;
 
   /// Number of foreground subject regions on [currentPage] that are colored.
   int get coloredSubjectRegionCount =>
@@ -264,12 +281,21 @@ class ColoringController extends ChangeNotifier {
     return null;
   }
 
-  /// Selects crayon or eraser swatch at [index].
-  void selectSwatch(int index) {
+  /// Selects [tool] independently of the selected Colour.
+  void selectTool(ColoringTool tool) {
     if (_isSleeping) return;
-    if (index < 0 || index >= _palette.length) return;
-    if (_selectedSwatchIndex == index) return;
-    _selectedSwatchIndex = index;
+    if (_selectedTool == tool) return;
+    _selectedTool = tool;
+    _audio.play(SoundCue.crayonPick, intensity: SoundIntensity.standard);
+    notifyListeners();
+  }
+
+  /// Selects the Colour at [index] independently of the selected Tool.
+  void selectColour(int index) {
+    if (_isSleeping) return;
+    if (index < 0 || index >= _colours.length) return;
+    if (_selectedColourIndex == index) return;
+    _selectedColourIndex = index;
     _audio.play(SoundCue.crayonPick, intensity: SoundIntensity.standard);
     notifyListeners();
   }
@@ -286,10 +312,10 @@ class ColoringController extends ChangeNotifier {
     _switchPage((_currentPageIndex - 1 + _pages.length) % _pages.length);
   }
 
-  /// Clears all crayon strokes on the current page so the child can start fresh.
+  /// Clears all strokes on the current page so the child can start fresh.
   void clearCurrentPage() {
     if (_isSleeping) return;
-    _activePointers.clear();
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _artworkFor(currentPage.id).clear();
     if (_parentSettings.windDownActive) {
@@ -307,27 +333,33 @@ class ColoringController extends ChangeNotifier {
   }
 
   /// Handles raw pointer down for [pointerId] at [stagePosition] in virtual stage space.
+  ///
+  /// First-pointer-only: only the first pointer down starts a stroke; any
+  /// further pointer down while a stroke is active is ignored entirely.
   void handlePointerDown(int pointerId, Offset stagePosition) {
     if (_isSleeping) {
       _interactDuringSleep(stagePosition);
       return;
     }
+    if (_activeStroke != null) return;
 
     final region = hitTestRegion(stagePosition);
     if (region == null) return;
 
-    final swatch = selectedSwatch;
+    final tool = _selectedTool;
     final stroke = ColoringStroke(
       id: _nextStrokeId++,
       regionId: region.id,
-      color: swatch.color,
-      strokeWidth:
-          swatch.isEraser ? defaultEraserWidth : defaultCrayonWidth,
+      color: tool.isEraser
+          ? StorybookPalette.paperCream
+          : selectedColour.color,
+      strokeWidth: tool.strokeWidth,
+      tool: tool,
       initialPoint: stagePosition,
-      isEraser: swatch.isEraser,
     );
 
-    _activePointers[pointerId] = stroke;
+    _activeStroke = stroke;
+    _activePointerId = pointerId;
     _artworkFor(currentPage.id).strokes.add(stroke);
     _applyCoveragePoint(region, stagePosition, stroke);
 
@@ -342,12 +374,12 @@ class ColoringController extends ChangeNotifier {
       );
     }
 
-    if (!swatch.isEraser) {
+    if (!tool.isEraser) {
       _effectsController.add(
         ColoringEffectEvent(
           type: ColoringEffectType.crayonDab,
           position: stagePosition,
-          color: swatch.color,
+          color: stroke.color,
           subdued: isQuietMode,
         ),
       );
@@ -358,16 +390,17 @@ class ColoringController extends ChangeNotifier {
 
   /// Handles raw pointer move for [pointerId] at [stagePosition] in virtual stage space.
   void handlePointerMove(int pointerId, Offset stagePosition) {
-    final stroke = _activePointers[pointerId];
-    if (stroke == null) return;
+    final stroke = _activeStroke;
+    if (stroke == null || pointerId != _activePointerId) return;
     if (!_appendStrokePoint(stroke, stagePosition)) return;
     notifyListeners();
   }
 
   /// Handles raw pointer release for [pointerId] at optional [stagePosition].
   void handlePointerUp(int pointerId, [Offset? stagePosition]) {
-    final stroke = _activePointers.remove(pointerId);
-    if (stroke == null) return;
+    if (pointerId != _activePointerId || _activeStroke == null) return;
+    final stroke = _activeStroke!;
+    _cancelActiveStroke();
 
     if (stagePosition != null) {
       _appendStrokePoint(stroke, stagePosition);
@@ -390,8 +423,14 @@ class ColoringController extends ChangeNotifier {
 
   /// Handles raw pointer cancel for [pointerId].
   void handlePointerCancel(int pointerId) {
-    if (_activePointers.remove(pointerId) == null) return;
+    if (pointerId != _activePointerId || _activeStroke == null) return;
+    _cancelActiveStroke();
     _finishPointerInteraction();
+  }
+
+  void _cancelActiveStroke() {
+    _activeStroke = null;
+    _activePointerId = null;
   }
 
   /// Advances celebration expiry against [Clock.now].
@@ -404,7 +443,7 @@ class ColoringController extends ChangeNotifier {
 
   void _switchPage(int nextIndex) {
     if (nextIndex == _currentPageIndex) return;
-    _activePointers.clear();
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _currentPageIndex = nextIndex;
     if (_parentSettings.windDownActive) {
@@ -422,7 +461,7 @@ class ColoringController extends ChangeNotifier {
   }
 
   void _finishPointerInteraction() {
-    if (_parentSettings.windDownActive && _activePointers.isEmpty) {
+    if (_parentSettings.windDownActive && _activeStroke == null) {
       _enterSleepMode();
       notifyListeners();
       return;
@@ -591,15 +630,15 @@ class ColoringController extends ChangeNotifier {
   void _enterSleepMode() {
     _isSleeping = true;
     _celebrationEndsAt = null;
-    _activePointers.clear();
+    _cancelActiveStroke();
   }
 
   void _handleParentSettingsChanged() {
     final windDownActive = _parentSettings.windDownActive;
     if (windDownActive) {
       if (_isSleeping) return;
-      if (_activePointers.isNotEmpty) {
-        // Defer dimming to sleep until the child lifts their crayon finger.
+      if (_activeStroke != null) {
+        // Defer dimming to sleep until the child lifts their finger.
         notifyListeners();
         return;
       }

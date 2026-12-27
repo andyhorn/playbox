@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_definition.dart';
@@ -14,7 +12,8 @@ import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/ui/two_tap_confirm_button.dart';
 
 /// Hosts the Coloring Flame canvas alongside icon-only page arrows,
-/// a toddler-safe two-tap Clear Page button, and a tactile bottom crayon tray.
+/// a toddler-safe two-tap Clear Page button, and a tactile bottom picker
+/// with a Tool row and a Colour row.
 class ColoringStage extends StatefulWidget {
   /// Creates a Coloring stage backed by [activity] and shared shell ports.
   const ColoringStage({
@@ -148,7 +147,7 @@ class _ColoringStageState extends State<ColoringStage> {
                 enabled: _controller.hasAnyStrokesOnCurrentPage,
                 onConfirmedClear: _controller.clearCurrentPage,
               ),
-              // Bottom center: tactile Crayon Tray
+              // Bottom center: interim visible Tool + Colour picker.
               Positioned(
                 left: 0,
                 right: 0,
@@ -156,11 +155,14 @@ class _ColoringStageState extends State<ColoringStage> {
                 child: SafeArea(
                   top: false,
                   child: Center(
-                    child: CrayonPaletteBar(
-                      palette: _controller.palette,
-                      selectedIndex: _controller.selectedSwatchIndex,
+                    child: ColoringPickerBar(
+                      tools: _controller.tools,
+                      selectedTool: _controller.selectedTool,
+                      colours: _controller.colours,
+                      selectedColourIndex: _controller.selectedColourIndex,
                       compact: compact,
-                      onSelectSwatch: _controller.selectSwatch,
+                      onSelectTool: _controller.selectTool,
+                      onSelectColour: _controller.selectColour,
                     ),
                   ),
                 ),
@@ -395,34 +397,58 @@ class _PageTurnButtonState extends State<_PageTurnButton> {
   }
 }
 
-/// Bottom tactile wooden tray displaying chunky storybook crayons and an eraser.
-class CrayonPaletteBar extends StatelessWidget {
-  /// Creates a crayon tray for [palette] with [selectedIndex] popped up.
-  const CrayonPaletteBar({
+/// Bottom tactile tray with an icon-only Tool row above an oversized Colour
+/// row. Interim visible picker; the hidden-tray chrome is a later ticket.
+class ColoringPickerBar extends StatelessWidget {
+  /// Creates a picker for [tools] and [colours].
+  const ColoringPickerBar({
     super.key,
-    required this.palette,
-    required this.selectedIndex,
+    required this.tools,
+    required this.selectedTool,
+    required this.colours,
+    required this.selectedColourIndex,
     required this.compact,
-    required this.onSelectSwatch,
+    required this.onSelectTool,
+    required this.onSelectColour,
   });
 
-  /// Swatches displayed from left to right.
-  final List<ColoringSwatch> palette;
+  /// Tools displayed in the top row, left to right.
+  final List<ColoringTool> tools;
 
-  /// Index of the currently selected crayon or eraser.
-  final int selectedIndex;
+  /// Currently selected Tool.
+  final ColoringTool selectedTool;
+
+  /// Colours displayed in the bottom row, left to right.
+  final List<ColoringColour> colours;
+
+  /// Index of the currently selected Colour in [colours].
+  final int selectedColourIndex;
 
   /// Whether to use compact dimensions on shorter viewports.
   final bool compact;
 
-  /// Called immediately on pointer down when the child picks a swatch.
-  final ValueChanged<int> onSelectSwatch;
+  /// Called immediately on pointer down when the child picks a Tool.
+  final ValueChanged<ColoringTool> onSelectTool;
+
+  /// Called immediately on pointer down when the child picks a Colour.
+  final ValueChanged<int> onSelectColour;
 
   @override
   Widget build(BuildContext context) {
     final gap = compact ? 6.0 : 12.0;
     final horizontalPad = compact ? 12.0 : 20.0;
     final verticalPad = compact ? 6.0 : 10.0;
+
+    Widget rowOf(List<Widget> children) => Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              children[i],
+            ],
+          ],
+        );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -444,19 +470,28 @@ class CrayonPaletteBar extends StatelessWidget {
           horizontal: horizontalPad,
           vertical: verticalPad,
         ),
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            for (var i = 0; i < palette.length; i++) ...[
-              if (i > 0) SizedBox(width: gap),
-              _CrayonSwatchButton(
-                swatch: palette[i],
-                isSelected: i == selectedIndex,
-                compact: compact,
-                onSelected: () => onSelectSwatch(i),
-              ),
-            ],
+            rowOf([
+              for (final tool in tools)
+                _ToolButton(
+                  tool: tool,
+                  isSelected: tool == selectedTool,
+                  compact: compact,
+                  onSelected: () => onSelectTool(tool),
+                ),
+            ]),
+            SizedBox(height: compact ? 6.0 : 10.0),
+            rowOf([
+              for (var i = 0; i < colours.length; i++)
+                _ColourButton(
+                  colour: colours[i],
+                  isSelected: i == selectedColourIndex,
+                  compact: compact,
+                  onSelected: () => onSelectColour(i),
+                ),
+            ]),
           ],
         ),
       ),
@@ -464,29 +499,37 @@ class CrayonPaletteBar extends StatelessWidget {
   }
 }
 
-class _CrayonSwatchButton extends StatelessWidget {
-  const _CrayonSwatchButton({
-    required this.swatch,
+/// Oversized icon-only button for one [ColoringTool].
+class _ToolButton extends StatelessWidget {
+  const _ToolButton({
+    required this.tool,
     required this.isSelected,
     required this.compact,
     required this.onSelected,
   });
 
-  final ColoringSwatch swatch;
+  final ColoringTool tool;
   final bool isSelected;
   final bool compact;
   final VoidCallback onSelected;
 
+  static IconData _iconFor(ColoringTool tool) => switch (tool) {
+        ColoringTool.crayon => Icons.draw,
+        ColoringTool.pencil => Icons.edit,
+        ColoringTool.marker => Icons.brush,
+        ColoringTool.eraser => Icons.backspace_outlined,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final width = compact ? 44.0 : 72.0;
-    final height = compact ? 64.0 : 112.0;
-    final lift = isSelected ? (compact ? -8.0 : -16.0) : 0.0;
+    final size = compact ? 52.0 : 76.0;
+    final iconSize = compact ? 32.0 : 46.0;
+    final lift = isSelected ? (compact ? -6.0 : -10.0) : 0.0;
 
     return Semantics(
       button: true,
       selected: isSelected,
-      label: swatch.accessibilityLabel,
+      label: tool.accessibilityLabel,
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) => onSelected(),
@@ -494,12 +537,31 @@ class _CrayonSwatchButton extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOutBack,
           transform: Matrix4.translationValues(0, lift, 0),
-          width: width,
-          height: height,
-          child: CustomPaint(
-            painter: _CrayonPainter(
-              swatch: swatch,
-              isSelected: isSelected,
+          decoration: BoxDecoration(
+            color: isSelected
+                ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
+                : StorybookPalette.paperCream.withValues(alpha: 0.95),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: StorybookPalette.deepWalnut,
+              width: compact ? 2.5 : 3.5,
+            ),
+            boxShadow: isSelected
+                ? const [
+                    BoxShadow(
+                      color: StorybookPalette.birchLedge,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              _iconFor(tool),
+              size: iconSize,
+              color: StorybookPalette.deepWalnut,
             ),
           ),
         ),
@@ -508,137 +570,57 @@ class _CrayonSwatchButton extends StatelessWidget {
   }
 }
 
-class _CrayonPainter extends CustomPainter {
-  const _CrayonPainter({
-    required this.swatch,
+/// Oversized solid-colour button for one [ColoringColour].
+class _ColourButton extends StatelessWidget {
+  const _ColourButton({
+    required this.colour,
     required this.isSelected,
+    required this.compact,
+    required this.onSelected,
   });
 
-  final ColoringSwatch swatch;
+  final ColoringColour colour;
   final bool isSelected;
+  final bool compact;
+  final VoidCallback onSelected;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final strokeWidth = math.max(2.2, w * 0.065);
-    final outline = Paint()
-      ..color = StorybookPalette.deepWalnut
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
+  Widget build(BuildContext context) {
+    final size = compact ? 48.0 : 68.0;
+    final lift = isSelected ? (compact ? -6.0 : -10.0) : 0.0;
 
-    if (isSelected) {
-      final glowRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.04, h * 0.04, w * 0.92, h * 0.92),
-        Radius.circular(w * 0.34),
-      );
-      canvas.drawRRect(
-        glowRect,
-        Paint()
-          ..color = StorybookPalette.marigoldOchre.withValues(alpha: 0.45)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-    }
-
-    if (swatch.isEraser) {
-      _paintEraser(canvas, size, outline);
-      return;
-    }
-
-    final bodyLeft = w * 0.16;
-    final bodyRight = w * 0.84;
-    final bodyTop = h * 0.34;
-    final bodyBottom = h * 0.94;
-
-    // Tapered crayon tip
-    final tipPath = Path()
-      ..moveTo(bodyLeft, bodyTop)
-      ..lineTo(w * 0.42, h * 0.06)
-      ..quadraticBezierTo(w * 0.5, h * 0.02, w * 0.58, h * 0.06)
-      ..lineTo(bodyRight, bodyTop)
-      ..close();
-
-    final waxGrad = LinearGradient(
-      colors: [swatch.lightColor, swatch.color, swatch.darkColor],
-      stops: const [0.0, 0.55, 1.0],
-    ).createShader(Rect.fromLTRB(bodyLeft, 0, bodyRight, bodyBottom));
-
-    canvas.drawPath(tipPath, Paint()..shader = waxGrad);
-    canvas.drawPath(tipPath, outline);
-
-    // Chunky barrel
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(bodyLeft, bodyTop, bodyRight, bodyBottom),
-      Radius.circular(w * 0.12),
-    );
-    canvas.drawRRect(bodyRect, Paint()..shader = waxGrad);
-
-    // Paper wrapper band
-    final wrapperTop = bodyTop + (bodyBottom - bodyTop) * 0.14;
-    final wrapperBottom = bodyBottom - (bodyBottom - bodyTop) * 0.14;
-    final wrapperRect = Rect.fromLTRB(
-      bodyLeft,
-      wrapperTop,
-      bodyRight,
-      wrapperBottom,
-    );
-    canvas.drawRect(wrapperRect, Paint()..color = swatch.wrapperColor);
-    canvas.drawLine(
-      Offset(bodyLeft, wrapperTop),
-      Offset(bodyRight, wrapperTop),
-      outline,
-    );
-    canvas.drawLine(
-      Offset(bodyLeft, wrapperBottom),
-      Offset(bodyRight, wrapperBottom),
-      outline,
-    );
-
-    // Decorative crayon oval emblem on wrapper
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.5, (wrapperTop + wrapperBottom) / 2),
-        width: (bodyRight - bodyLeft) * 0.42,
-        height: (wrapperBottom - wrapperTop) * 0.52,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: colour.accessibilityLabel,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => onSelected(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutBack,
+          transform: Matrix4.translationValues(0, lift, 0),
+          decoration: BoxDecoration(
+            color: colour.color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isSelected
+                  ? StorybookPalette.deepWalnut
+                  : colour.darkColor,
+              width: isSelected ? (compact ? 3.5 : 5.0) : 2.5,
+            ),
+            boxShadow: isSelected
+                ? const [
+                    BoxShadow(
+                      color: StorybookPalette.birchLedge,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: SizedBox(width: size, height: size),
+        ),
       ),
-      Paint()..color = swatch.darkColor,
     );
-
-    canvas.drawRRect(bodyRect, outline);
   }
-
-  void _paintEraser(Canvas canvas, Size size, Paint outline) {
-    final w = size.width;
-    final h = size.height;
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(w * 0.14, h * 0.16, w * 0.86, h * 0.94),
-      Radius.circular(w * 0.18),
-    );
-
-    // Soft pink rubber top
-    canvas.save();
-    canvas.clipRRect(bodyRect);
-    canvas.drawRect(
-      Rect.fromLTRB(w * 0.14, h * 0.16, w * 0.86, h * 0.54),
-      Paint()..color = swatch.lightColor,
-    );
-    // Warm sky paper sleeve bottom
-    canvas.drawRect(
-      Rect.fromLTRB(w * 0.14, h * 0.54, w * 0.86, h * 0.94),
-      Paint()..color = swatch.wrapperColor,
-    );
-    canvas.drawLine(
-      Offset(w * 0.14, h * 0.54),
-      Offset(w * 0.86, h * 0.54),
-      outline,
-    );
-    canvas.restore();
-    canvas.drawRRect(bodyRect, outline);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CrayonPainter oldDelegate) =>
-      oldDelegate.swatch != swatch || oldDelegate.isSelected != isSelected;
 }
