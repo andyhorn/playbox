@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/coloring/coloring_pages.dart';
+import 'package:playbox/coloring/crayon_wax_texture.dart';
 import 'package:playbox/controllers/coloring_controller.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -266,6 +267,13 @@ class _CachedStrokePath {
   final Path path;
 }
 
+class _CachedWaxSegmentPaths {
+  _CachedWaxSegmentPaths({required this.pointCount, required this.segments});
+
+  final int pointCount;
+  final List<Path> segments;
+}
+
 /// Renders the sketchbook paper sheet, clipped magic inside-the-lines crayon
 /// strokes, crisp Warm Picture-Book outlines, and charming detail ink lines.
 class ColoringSheetComponent extends Component {
@@ -282,6 +290,7 @@ class ColoringSheetComponent extends Component {
   final double Function() nightness;
 
   final Map<int, _CachedStrokePath> _strokePathCache = {};
+  final Map<int, _CachedWaxSegmentPaths> _waxSegmentPathCache = {};
   ColoringPageId? _lastRenderedPageId;
   double _elapsed = 0;
 
@@ -332,6 +341,7 @@ class ColoringSheetComponent extends Component {
 
     if (_lastRenderedPageId != page.id || strokes.isEmpty) {
       _strokePathCache.clear();
+      _waxSegmentPathCache.clear();
       _lastRenderedPageId = page.id;
     }
 
@@ -475,18 +485,29 @@ class ColoringSheetComponent extends Component {
     final drawColor = stroke.isEraser
         ? paperColor
         : nightTintColor(stroke.color, dim);
-    // Only Crayon gets the soft wax highlight; Pencil and Marker stay clean
-    // and solid, and the Eraser paints opaque paper cream.
+    // Only Crayon gets wax grain and the soft wax highlight; Pencil and
+    // Marker stay clean and solid, and the Eraser paints opaque paper
+    // cream. Grain values are pure functions of the stroke's stable id
+    // (see crayon_wax_texture.dart), so they are identical every frame.
     final isCrayon = stroke.tool == ColoringTool.crayon;
 
     if (stroke.pointCount == 1) {
       final pt = stroke.points.first;
+      final radius = stroke.strokeWidth / 2;
+      // Crayon dots take a slightly reduced base alpha so the grain
+      // overlay reads as wax rather than a second solid dot.
       canvas.drawCircle(
         pt,
-        stroke.strokeWidth / 2,
-        Paint()..color = drawColor.withValues(alpha: isCrayon ? 0.92 : 1.0),
+        radius,
+        Paint()..color = drawColor.withValues(alpha: isCrayon ? 0.78 : 1.0),
       );
       if (isCrayon) {
+        final grain = crayonWaxDotGrain(stroke.id);
+        canvas.drawCircle(
+          pt + grain.offset * radius,
+          radius * grain.radiusFactor,
+          Paint()..color = drawColor.withValues(alpha: grain.alpha),
+        );
         canvas.drawCircle(
           pt.translate(-3, -3),
           stroke.strokeWidth * 0.26,
@@ -498,12 +519,34 @@ class ColoringSheetComponent extends Component {
 
     final path = _pathForStroke(stroke);
     final basePaint = Paint()
-      ..color = drawColor.withValues(alpha: isCrayon ? 0.90 : 1.0)
+      ..color = drawColor.withValues(alpha: isCrayon ? 0.78 : 1.0)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke.strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(path, basePaint);
+
+    if (isCrayon) {
+      // Wax grain: repaint the same quadratic path segment-by-segment
+      // (partitioned in crayon_wax_texture.dart, so geometry and region
+      // clipping are unchanged) with a deterministic alpha/width per
+      // segment, giving subtle variable opacity along the stroke.
+      final segments = _waxSegmentPathsFor(stroke);
+      for (var i = 0; i < segments.length; i++) {
+        canvas.drawPath(
+          segments[i],
+          Paint()
+            ..color = drawColor.withValues(
+              alpha: crayonWaxSegmentAlpha(stroke.id, i),
+            )
+            ..style = PaintingStyle.stroke
+            ..strokeWidth =
+                stroke.strokeWidth * crayonWaxSegmentWidthFactor(stroke.id, i)
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
+    }
 
     // Subtle soft wax highlight along the core of crayon strokes only.
     if (isCrayon) {
@@ -515,6 +558,19 @@ class ColoringSheetComponent extends Component {
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, highlightPaint);
     }
+  }
+
+  List<Path> _waxSegmentPathsFor(ColoringStroke stroke) {
+    final cached = _waxSegmentPathCache[stroke.id];
+    if (cached != null && cached.pointCount == stroke.pointCount) {
+      return cached.segments;
+    }
+    final segments = crayonWaxSegmentPaths(stroke.points);
+    _waxSegmentPathCache[stroke.id] = _CachedWaxSegmentPaths(
+      pointCount: stroke.pointCount,
+      segments: segments,
+    );
+    return segments;
   }
 
   void _renderSpiralRings(
