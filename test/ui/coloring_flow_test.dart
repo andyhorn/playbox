@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +160,96 @@ void main() {
       await pumpStorybookFade(tester);
       expect(find.byType(ColoringStage), findsNothing);
       expect(find.bySemanticsLabel('Coloring'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Undo button is always visible, dimmed when empty, enabled after a stroke, and works during Wind-Down sleep',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 1024));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final store = InMemorySettingsStore();
+
+      await tester.pumpWidget(
+        PlayboxApp(audio: audio, clock: clock, settings: store),
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Coloring'));
+      await tester.pump();
+      await tester.pump();
+      await pumpStorybookFade(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final game = tester
+          .widget<GameWidget<ColoringGame>>(
+            find.byType(GameWidget<ColoringGame>),
+          )
+          .game!;
+      final controller = game.controller;
+      final undoFinder = find.bySemanticsLabel('Undo');
+
+      bool undoIsEnabled() => tester
+          .getSemantics(undoFinder)
+          .getSemanticsData()
+          .flagsCollection
+          .isEnabled ==
+          Tristate.isTrue;
+
+      // Always visible, but dimmed/disabled with no history.
+      expect(undoFinder, findsOneWidget);
+      expect(controller.canUndo, isFalse);
+      expect(undoIsEnabled(), isFalse);
+      audio.played.clear();
+      await tester.tap(undoFinder);
+      await tester.pump();
+      expect(controller.currentPageStrokes, isEmpty);
+      expect(audio.played, isEmpty);
+
+      // A completed stroke enables Undo; tapping it removes the stroke.
+      final stroke = await tester.startGesture(const Offset(683, 360));
+      await tester.pump();
+      await stroke.moveTo(const Offset(720, 390));
+      await tester.pump();
+      await stroke.up();
+      await tester.pump();
+      expect(controller.currentPageStrokes, hasLength(1));
+      expect(controller.canUndo, isTrue);
+      expect(undoIsEnabled(), isTrue);
+
+      await tester.tap(undoFinder);
+      await tester.pump();
+      expect(controller.currentPageStrokes, isEmpty);
+      expect(controller.canUndo, isFalse);
+      expect(undoIsEnabled(), isFalse);
+
+      // Undo stays visible and usable during Wind-Down sleep.
+      final second = await tester.startGesture(const Offset(683, 360));
+      await tester.pump();
+      await second.up();
+      await tester.pump();
+      expect(controller.currentPageStrokes, hasLength(1));
+
+      await _holdAndAdvance(
+        tester,
+        clock,
+        find.bySemanticsLabel('Parent Gate'),
+        const Duration(seconds: 4),
+      );
+      await tester.tap(find.text('Sleep Now'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close Parent Corner'));
+      await tester.pump();
+      expect(controller.isSleeping, isTrue);
+      expect(undoFinder, findsOneWidget);
+      expect(undoIsEnabled(), isTrue);
+
+      await tester.tap(undoFinder);
+      await tester.pump();
+      expect(controller.currentPageStrokes, isEmpty);
+      expect(controller.canUndo, isFalse);
     },
   );
 }

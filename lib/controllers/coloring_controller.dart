@@ -94,6 +94,22 @@ class ColoringStroke {
   void _addPoint(Offset point) {
     _points.add(point);
   }
+
+  /// Deep copy preserving identity and every point, for undo snapshots.
+  ColoringStroke _copy() {
+    final copy = ColoringStroke(
+      id: id,
+      regionId: regionId,
+      color: color,
+      strokeWidth: strokeWidth,
+      tool: tool,
+      initialPoint: _points.first,
+    );
+    for (var i = 1; i < _points.length; i++) {
+      copy._addPoint(_points[i]);
+    }
+    return copy;
+  }
 }
 
 /// A solid Fill of [color] applied to a whole region by the Bucket Tool.
@@ -142,6 +158,25 @@ class _PageArtworkState {
     completedRegions.clear();
     hasCelebrated = false;
   }
+}
+
+/// Immutable deep copy of a page's artwork and coverage state, captured
+/// before a stroke or Fill so [ColoringController.undo] can restore the
+/// exact prior state — including strokes a Fill replaced.
+class _PageArtworkSnapshot {
+  const _PageArtworkSnapshot({
+    required this.strokes,
+    required this.fills,
+    required this.coveredSamples,
+    required this.completedRegions,
+    required this.hasCelebrated,
+  });
+
+  final List<ColoringStroke> strokes;
+  final List<ColoringFill> fills;
+  final Map<String, Set<int>> coveredSamples;
+  final Set<String> completedRegions;
+  final bool hasCelebrated;
 }
 
 /// Pure-Dart controller for the Playbox Coloring experience.
@@ -207,8 +242,10 @@ class ColoringController extends ChangeNotifier {
 
   final Map<ColoringPageId, _PageArtworkState> _artworkByPage = {};
   final Map<ColoringPageId, Map<String, _RegionCoverageGrid>> _gridsByPage = {};
+  final Map<ColoringPageId, List<_PageArtworkSnapshot>> _undoStackByPage = {};
   ColoringStroke? _activeStroke;
   int? _activePointerId;
+  _PageArtworkSnapshot? _pendingUndoSnapshot;
   final StreamController<ColoringEffectEvent> _effectsController =
       StreamController<ColoringEffectEvent>.broadcast(sync: true);
 
@@ -270,6 +307,9 @@ class ColoringController extends ChangeNotifier {
 
   /// Whether the first pointer is currently drawing a stroke.
   bool get hasActiveStroke => _activeStroke != null;
+
+  /// Whether [currentPage] has a completed stroke or Fill to undo.
+  bool get canUndo => _undoStackByPage[currentPage.id]?.isNotEmpty ?? false;
 
   /// Number of foreground subject regions on [currentPage] that are colored.
   int get coloredSubjectRegionCount =>
@@ -351,12 +391,26 @@ class ColoringController extends ChangeNotifier {
     _switchPage((_currentPageIndex - 1 + _pages.length) % _pages.length);
   }
 
+  /// Restores the current page to the state before its most recent
+  /// completed stroke or Fill, step by step. A no-op when the page has no
+  /// history or a stroke is in progress; silent and available while
+  /// sleeping. There is no redo.
+  void undo() {
+    if (_activeStroke != null) return;
+    final stack = _undoStackByPage[currentPage.id];
+    if (stack == null || stack.isEmpty) return;
+    _restoreSnapshot(stack.removeLast());
+    _celebrationEndsAt = null;
+    notifyListeners();
+  }
+
   /// Clears all strokes on the current page so the child can start fresh.
   void clearCurrentPage() {
     if (_isSleeping) return;
     _cancelActiveStroke();
     _celebrationEndsAt = null;
     _artworkFor(currentPage.id).clear();
+    _undoStackByPage.remove(currentPage.id);
     if (_parentSettings.windDownActive) {
       _enterSleepMode();
     }
@@ -389,6 +443,10 @@ class ColoringController extends ChangeNotifier {
       _applyBucketFill(region, stagePosition);
       return;
     }
+
+    // Capture the pre-stroke state now; it becomes an undo step only
+    // when the stroke completes on lift or cancel.
+    _pendingUndoSnapshot = _snapshotArtwork(currentPage.id);
 
     final tool = _selectedTool;
     final stroke = ColoringStroke(
@@ -440,6 +498,9 @@ class ColoringController extends ChangeNotifier {
   /// fill without counting toward page celebration. No active stroke is
   /// held, so the following move/up events draw nothing.
   void _applyBucketFill(ColoringRegion region, Offset stagePosition) {
+    // A Fill completes on pointer down, so record its undo step now:
+    // the snapshot holds the strokes it is about to replace.
+    _pushUndoSnapshot(_snapshotArtwork(currentPage.id));
     final artwork = _artworkFor(currentPage.id);
     artwork.strokes.removeWhere((stroke) => stroke.regionId == region.id);
     artwork.fills.removeWhere((fill) => fill.regionId == region.id);
@@ -517,8 +578,54 @@ class ColoringController extends ChangeNotifier {
   }
 
   void _cancelActiveStroke() {
+    if (_activeStroke == null) return;
     _activeStroke = null;
     _activePointerId = null;
+    final pending = _pendingUndoSnapshot;
+    _pendingUndoSnapshot = null;
+    if (pending != null) {
+      _pushUndoSnapshot(pending);
+    }
+  }
+
+  _PageArtworkSnapshot _snapshotArtwork(ColoringPageId id) {
+    final artwork = _artworkFor(id);
+    return _PageArtworkSnapshot(
+      strokes: artwork.strokes.map((stroke) => stroke._copy()).toList(),
+      fills: List.of(artwork.fills),
+      coveredSamples: {
+        for (final entry in artwork.coveredSamples.entries)
+          entry.key: Set.of(entry.value),
+      },
+      completedRegions: Set.of(artwork.completedRegions),
+      hasCelebrated: artwork.hasCelebrated,
+    );
+  }
+
+  void _pushUndoSnapshot(_PageArtworkSnapshot snapshot) {
+    _undoStackByPage
+        .putIfAbsent(currentPage.id, () => <_PageArtworkSnapshot>[])
+        .add(snapshot);
+  }
+
+  void _restoreSnapshot(_PageArtworkSnapshot snapshot) {
+    final artwork = _artworkFor(currentPage.id);
+    artwork.strokes
+      ..clear()
+      ..addAll(snapshot.strokes.map((stroke) => stroke._copy()));
+    artwork.fills
+      ..clear()
+      ..addAll(snapshot.fills);
+    artwork.coveredSamples
+      ..clear()
+      ..addAll({
+        for (final entry in snapshot.coveredSamples.entries)
+          entry.key: Set.of(entry.value),
+      });
+    artwork.completedRegions
+      ..clear()
+      ..addAll(snapshot.completedRegions);
+    artwork.hasCelebrated = snapshot.hasCelebrated;
   }
 
   /// Advances celebration expiry against [Clock.now].

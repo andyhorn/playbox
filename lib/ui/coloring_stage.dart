@@ -105,6 +105,20 @@ class _ColoringStageState extends State<ColoringStage> {
               ),
             ),
             const Positioned.fill(child: PaperGrainOverlay()),
+            // Undo stays visible (and usable) even during Wind-Down sleep,
+            // unlike the other chrome below.
+            Positioned(
+              left: edgePadding,
+              bottom: compact ? 8 : 16,
+              child: SafeArea(
+                top: false,
+                child: ColoringUndoButton(
+                  compact: compact,
+                  enabled: _controller.canUndo,
+                  onPressed: _controller.undo,
+                ),
+              ),
+            ),
             if (!_controller.isSleeping) ...[
               // Left side: Previous Page arrow
               Positioned(
@@ -388,6 +402,79 @@ class _PageTurnButtonState extends State<_PageTurnButton> {
                 widget.icon,
                 size: iconSize,
                 color: StorybookPalette.deepWalnut,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Always-visible Undo button: dimmed and disabled when the current page
+/// has no completed stroke or Fill to undo, enabled after one does.
+/// Taps are ignored while disabled.
+class ColoringUndoButton extends StatelessWidget {
+  /// Creates an Undo button with [enabled] state and [onPressed] action.
+  const ColoringUndoButton({
+    super.key,
+    required this.compact,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  /// Whether to use compact dimensions on shorter viewports.
+  final bool compact;
+
+  /// Whether the current page has undo history.
+  final bool enabled;
+
+  /// Called immediately on pointer down when the child taps Undo.
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 52.0 : 76.0;
+    final iconSize = compact ? 32.0 : 46.0;
+    final dim = enabled ? 1.0 : 0.45;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: 'Undo',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: enabled ? (_) => onPressed() : null,
+        child: Opacity(
+          opacity: dim,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: StorybookPalette.paperCream.withValues(alpha: 0.94),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: StorybookPalette.deepWalnut.withValues(
+                  alpha: enabled ? 1.0 : 0.4,
+                ),
+                width: compact ? 2.5 : 3.5,
+              ),
+              boxShadow: enabled
+                  ? const [
+                      BoxShadow(
+                        color: StorybookPalette.birchLedge,
+                        offset: Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(
+                Icons.undo_rounded,
+                size: iconSize,
+                color: StorybookPalette.deepWalnut.withValues(
+                  alpha: enabled ? 1.0 : 0.35,
+                ),
               ),
             ),
           ),
