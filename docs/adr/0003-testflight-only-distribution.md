@@ -8,12 +8,6 @@ An earlier, unrecorded decision kept a local Ad Hoc distribution path alongside 
 
 We are reversing that decision because the cost of a second channel, still pending manual deprovisioning, now outweighs the fallback it provided. Maintaining two signing paths and a service-account credential for one family device risks stale builds and leaked keys for little gain, and the fallback can be reintroduced deliberately if a real need for it returns, rather than kept by default. TestFlight internal testing already installs immediately for Apple-ID holders who can use it, and the public App Store release is the intended home for child devices once the App Store record is complete.
 
-Consequences: tag pushes no longer auto-distribute, TestFlight builds remain manually triggered, and iPads whose Apple IDs cannot use TestFlight lose the direct-install path until the App Store release. The external remnants of the removed channel must be deprovisioned by hand; deleting the repository workflow does not revoke them:
+The under-13 constraint has not disappeared — it is discharged by the public App Store release, which the family iPad will use once the App Store record is complete. Until then the gap is accepted rather than papered over with a second signing path: iPads whose Apple IDs cannot use TestFlight lose the direct-install path until the App Store release.
 
-- (a) Delete the Codemagic `one-password` environment group, including its `OP_SERVICE_ACCOUNT_TOKEN` variable.
-- (b) Delete the 1Password item holding the `playbox-ajh` service-account key.
-- (c) Revoke the service account's App Distribution Admin role.
-- (d) Delete the `playbox-ajh` project itself, along with any device profiles registered only for Ad Hoc builds.
-
-Keep the GitHub `OP_SERVICE_ACCOUNT_TOKEN` secret and its underlying 1Password service-account token untouched — that token may be the same underlying token copied into the Codemagic group, and release-please uses it to fetch the 1Password `release-please` item, so losing it would break releases.
-Deleting the Codemagic variable does not require revoking the underlying token; whether a distinct token ever existed is left for the manual deprovisioning work to determine.
+Consequences: tag pushes no longer auto-distribute, TestFlight builds remain manually triggered, and the external remnants of the removed channel must be deprovisioned by hand; deleting the repository workflow does not revoke them. The step-by-step deprovisioning checklist — including the rule that the GitHub `OP_SERVICE_ACCOUNT_TOKEN` secret and its underlying token must be kept — lives in exactly one place, the setup guide's [manual external cleanup](../app-store/setup-guide.md#manual-external-cleanup) section. Follow it there, not here, so there is one copy to keep correct.

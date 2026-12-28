@@ -55,7 +55,7 @@ Good:
 ```text
 feat(bug-garden): add bomb and heart power-ups that clear all bugs
 fix(bug-garden): preserve wave overflow and fix power-up dwell timing
-ci: add Firebase App Distribution alongside TestFlight
+ci: distribute TestFlight builds via Codemagic
 chore(ci): use Codemagic App Store Connect integration name
 docs: document release-please setup
 ```

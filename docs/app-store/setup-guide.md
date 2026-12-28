@@ -126,10 +126,11 @@ Distribution is TestFlight-only: the `ios-testflight` workflow in [codemagic.yam
 The following live outside this repository and must be removed by hand, after the repository removal has merged (so no live workflow still needs them):
 
 1. **Codemagic** — delete the `one-password` environment variable group, including its `OP_SERVICE_ACCOUNT_TOKEN` variable. Do not remove the App Store Connect / Developer Portal integrations used by the TestFlight workflow.
-2. **1Password (`playbox` vault)** — delete the item holding the `playbox-ajh` service-account key. Leave the 1Password service-account token behind the GitHub `OP_SERVICE_ACCOUNT_TOKEN` secret untouched: that token may be the same underlying token copied into the Codemagic group, and release-please uses it to fetch the `release-please` item. Keep the GitHub `OP_SERVICE_ACCOUNT_TOKEN` secret and its underlying token untouched; deleting the Codemagic variable does not require revoking the underlying token.
+2. **1Password (`playbox` vault)** — delete the item holding the `playbox-ajh` service-account key. Keep the GitHub `OP_SERVICE_ACCOUNT_TOKEN` secret and its underlying 1Password service-account token untouched: release-please fetches its credentials through it, and the Codemagic copy may be the same token — deleting the Codemagic variable never requires revoking the underlying token.
 3. **Google Cloud console** — revoke the service account's App Distribution Admin role for `playbox-ajh`.
 4. **Google Cloud console** — delete the `playbox-ajh` project, including its distribution tester group (`family`) and its service-account key.
 5. **Apple Developer** — remove any device profiles / UDIDs registered only for Ad Hoc distribution; keep the App Store / TestFlight signing profiles used by `ios-testflight`.
+6. **Family iPads** — remove the Firebase one-time configuration profile installed when Firebase builds were first set up (Settings → General → VPN & Device Management); no Firebase builds will be sent after the workflow is deleted.
 
 ---
 
