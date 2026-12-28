@@ -7,6 +7,7 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/coloring_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/coloring_tool_icon.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/ui/two_tap_confirm_button.dart';
@@ -692,6 +693,7 @@ class ColoringBottomTray extends StatelessWidget {
           SizedBox(width: gap),
           _ToolMenuButton(
             tool: selectedTool,
+            colour: colours[selectedColourIndex],
             isOpen: openTray == ColoringTrayKind.tools,
             compact: compact,
             onChromePointerDown: onChromePointerDown,
@@ -727,6 +729,7 @@ class ColoringBottomTray extends StatelessWidget {
                 for (final tool in tools)
                   _ToolButton(
                     tool: tool,
+                    colour: colours[selectedColourIndex],
                     isSelected: tool == selectedTool,
                     compact: compact,
                     onSelected: () => onSelectTool(tool),
@@ -806,6 +809,7 @@ class _TrayPanel extends StatelessWidget {
 class _ToolMenuButton extends StatelessWidget {
   const _ToolMenuButton({
     required this.tool,
+    required this.colour,
     required this.isOpen,
     required this.compact,
     required this.onChromePointerDown,
@@ -813,6 +817,9 @@ class _ToolMenuButton extends StatelessWidget {
   });
 
   final ColoringTool tool;
+
+  /// Current Colour, tinting the painted icon's tip or bucket liquid.
+  final ColoringColour colour;
   final bool isOpen;
   final bool compact;
   final ValueChanged<int> onChromePointerDown;
@@ -836,10 +843,12 @@ class _ToolMenuButton extends StatelessWidget {
           onChromePointerDown(event.pointer);
           onPressed();
         },
-            child: Icon(
-              _toolIconFor(tool),
-              size: iconSize,
-              color: StorybookPalette.deepWalnut,
+            child: Center(
+              child: ColoringToolIcon(
+                tool: tool,
+                colour: colour,
+                size: iconSize,
+              ),
             ),
     );
   }
@@ -881,24 +890,20 @@ class _ColourMenuButton extends StatelessWidget {
   }
 }
 
-IconData _toolIconFor(ColoringTool tool) => switch (tool) {
-  ColoringTool.crayon => Icons.draw,
-  ColoringTool.pencil => Icons.edit,
-  ColoringTool.marker => Icons.brush,
-  ColoringTool.bucket => Icons.format_paint,
-  ColoringTool.eraser => Icons.backspace_outlined,
-};
-
 /// Oversized icon-only button for one [ColoringTool].
 class _ToolButton extends StatelessWidget {
   const _ToolButton({
     required this.tool,
+    required this.colour,
     required this.isSelected,
     required this.compact,
     required this.onSelected,
   });
 
   final ColoringTool tool;
+
+  /// Current Colour, tinting the painted icon's tip or bucket liquid.
+  final ColoringColour colour;
   final bool isSelected;
   final bool compact;
   final VoidCallback onSelected;
@@ -921,10 +926,12 @@ class _ToolButton extends StatelessWidget {
       borderWidth: compact ? 2.5 : 3.5,
       showShadow: isSelected,
       onPointerDown: (_) => onSelected(),
-            child: Icon(
-              _toolIconFor(tool),
-              size: iconSize,
-              color: StorybookPalette.deepWalnut,
+            child: Center(
+              child: ColoringToolIcon(
+                tool: tool,
+                colour: colour,
+                size: iconSize,
+              ),
             ),
     );
   }

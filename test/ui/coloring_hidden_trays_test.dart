@@ -80,7 +80,10 @@ void main() {
       expect(find.bySemanticsLabel('Undo'), findsOneWidget);
       expect(find.bySemanticsLabel('Tool: Crayon'), findsOneWidget);
       expect(find.bySemanticsLabel('Colour: Red'), findsOneWidget);
-      expect(find.byIcon(Icons.draw), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('tool-icon-crayon')),
+        findsOneWidget,
+      );
 
       // Hidden trays: no Tool or Colour items are visible while collapsed.
       for (final label in ['Pencil', 'Marker', 'Bucket', 'Eraser']) {
@@ -185,9 +188,39 @@ void main() {
       expect(controller.selectedTool, equals(ColoringTool.pencil));
       expect(controller.selectedColour.id, equals('red'));
       expect(find.bySemanticsLabel('Tool: Pencil'), findsOneWidget);
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('tool-icon-pencil')),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel('Pencil'), findsNothing);
       expect(find.bySemanticsLabel('Marker'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'open Tool tray shows a painted icon for every Tool',
+    (tester) async {
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final store = InMemorySettingsStore();
+      await _enterColoring(tester, audio: audio, clock: clock, store: store);
+
+      await tester.tap(find.bySemanticsLabel('Tool: Crayon'));
+      await tester.pump();
+
+      // The menu button shows the current Tool too, so the selected
+      // Crayon appears twice (menu + tray); the others once each.
+      expect(
+        find.byKey(const ValueKey('tool-icon-crayon')),
+        findsNWidgets(2),
+      );
+      for (final name in ['pencil', 'marker', 'bucket', 'eraser']) {
+        expect(
+          find.byKey(ValueKey('tool-icon-$name')),
+          findsOneWidget,
+          reason: name,
+        );
+      }
     },
   );
 
