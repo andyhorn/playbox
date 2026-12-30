@@ -42,7 +42,7 @@ Even for TestFlight, filling these in now avoids blockers later:
 
 1. **App Privacy** (left sidebar → *App Privacy*):
    - Click **Get Started** → select **No, we do not collect data from this app** → **Save**.
-   - Add your hosted **Privacy Policy URL** (`https://andyhorn.github.io/playbox/` — see [Host the Privacy Policy on GitHub Pages](#host-the-privacy-policy-on-github-pages) below; remember to replace the placeholder support email before public launch).
+   - Add your hosted **Privacy Policy URL** (`https://andyhorn.github.io/playbox/` — see [Host the Privacy Policy on GitHub Pages](#host-the-privacy-policy-on-github-pages) below).
    - Click **Publish**.
 2. **App Information** (left sidebar → *App Information*):
    - Set **Category** (`Games` or `Education`) and check **Made for Kids → Ages 5 & Under**.
@@ -138,7 +138,7 @@ The following live outside this repository and must be removed by hand, after th
 
 When ready for public release:
 
-1. Host [privacy-policy.html](privacy-policy.html) at a live HTTPS URL (remember to update the placeholder support email first).
+1. Host [privacy-policy.html](privacy-policy.html) at a live HTTPS URL.
 2. Capture 13-inch iPad landscape screenshots (`2752 × 2064` or `2732 × 2048`) per [metadata.md](metadata.md#7-screenshots-checklist-ipad-only).
 3. In App Store Connect → **iOS App → 1.0 Prepare for Submission**:
    - Upload iPad screenshots.
