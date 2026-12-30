@@ -49,7 +49,7 @@ class ColoringEffectEvent {
   final bool subdued;
 }
 
-/// One continuous inside-the-lines crayon (or eraser) stroke bound to a single region.
+/// One continuous inside-the-lines stroke bound to a single region.
 class ColoringStroke {
   /// Creates a stroke bound to [regionId] starting at [initialPoint].
   ColoringStroke({
@@ -57,8 +57,8 @@ class ColoringStroke {
     required this.regionId,
     required this.color,
     required this.strokeWidth,
+    required this.tool,
     required Offset initialPoint,
-    this.isEraser = false,
   }) : _points = [initialPoint];
 
   /// Monotonically increasing identifier for renderer path caching.
@@ -67,14 +67,17 @@ class ColoringStroke {
   /// Identifier of the [ColoringRegion] this stroke is clipped to.
   final String regionId;
 
-  /// Crayon paint color (or paper cream when [isEraser] is true).
+  /// Paint color (or paper cream when [tool] is the Eraser).
   final Color color;
 
-  /// Brush diameter in virtual stage units.
+  /// Brush diameter in virtual stage units, fixed by [tool].
   final double strokeWidth;
 
-  /// Whether this stroke erases pigment back to clean paper.
-  final bool isEraser;
+  /// Tool used to draw this stroke.
+  final ColoringTool tool;
+
+  /// Whether this stroke erases colour back to clean paper.
+  bool get isEraser => tool.isEraser;
 
   final List<Offset> _points;
 
@@ -90,6 +93,45 @@ class ColoringStroke {
   void _addPoint(Offset point) {
     _points.add(point);
   }
+
+  /// Deep copy preserving identity and every point, for undo snapshots.
+  ColoringStroke _copy() {
+    final copy = ColoringStroke(
+      id: id,
+      regionId: regionId,
+      color: color,
+      strokeWidth: strokeWidth,
+      tool: tool,
+      initialPoint: _points.first,
+    );
+    for (var i = 1; i < _points.length; i++) {
+      copy._addPoint(_points[i]);
+    }
+    return copy;
+  }
+}
+
+/// A solid Fill of [color] applied to a whole region by the Bucket Tool.
+///
+/// A Fill is the region's base artwork: it replaces every stroke already in
+/// the region and is rendered clipped to the region path, underneath any
+/// strokes drawn afterwards and underneath outlines and ink details.
+class ColoringFill {
+  /// Creates a Fill bound to [regionId] in [color].
+  const ColoringFill({
+    required this.id,
+    required this.regionId,
+    required this.color,
+  });
+
+  /// Monotonically increasing identifier.
+  final int id;
+
+  /// Identifier of the [ColoringRegion] this Fill fills.
+  final String regionId;
+
+  /// Fill colour, snapshotted from the selected Colour when tapped.
+  final Color color;
 }
 
 class _RegionCoverageGrid {
@@ -100,24 +142,44 @@ class _RegionCoverageGrid {
 
 class _PageArtworkState {
   final List<ColoringStroke> strokes = [];
+  final List<ColoringFill> fills = [];
   final Map<String, Set<int>> coveredSamples = {};
   final Set<String> completedRegions = {};
   bool hasCelebrated = false;
 
   void clear() {
     strokes.clear();
+    fills.clear();
     coveredSamples.clear();
     completedRegions.clear();
     hasCelebrated = false;
   }
 }
 
+/// Immutable deep copy of a page's artwork and coverage state, captured
+/// before a stroke or Fill so [ColoringController.undo] can restore the
+/// exact prior state — including strokes a Fill replaced.
+class _PageArtworkSnapshot {
+  const _PageArtworkSnapshot({
+    required this.strokes,
+    required this.fills,
+    required this.coveredSamples,
+    required this.completedRegions,
+    required this.hasCelebrated,
+  });
+
+  final List<ColoringStroke> strokes;
+  final List<ColoringFill> fills;
+  final Map<String, Set<int>> coveredSamples;
+  final Set<String> completedRegions;
+  final bool hasCelebrated;
+}
+
 /// Pure-Dart controller for the Playbox Coloring experience.
 ///
-/// Tracks per-pointer magic inside-the-lines strokes (so resting palms never
-/// block drawing), remembers artwork per page during the session, tracks
-/// per-region coverage for gentle celebrations, and honors Quiet Mode and
-/// Wind-Down sleep.
+/// Tracks first-pointer-only magic inside-the-lines strokes, remembers
+/// artwork per page during the session, tracks per-region coverage for
+/// gentle celebrations, and honors Quiet Mode and Wind-Down sleep.
 class ColoringController extends ChangeNotifier {
   /// Creates a Coloring controller backed by [audio], [clock], and [parentSettings].
   ColoringController({
@@ -125,27 +187,21 @@ class ColoringController extends ChangeNotifier {
     required this._clock,
     required ParentSettingsController parentSettings,
     List<ColoringPageDefinition>? pages,
-    List<ColoringSwatch>? palette,
+    List<ColoringColour>? colours,
   })  : _parentSettings = parentSettings,
         _pages = List.unmodifiable(pages ?? ColoringPageCatalog.pages),
-        _palette = List.unmodifiable(palette ?? ColoringPalette.all),
+        _colours = List.unmodifiable(colours ?? ColoringPalette.all),
         _isSleeping = parentSettings.windDownActive {
     assert(_pages.isNotEmpty, 'ColoringController requires at least one page');
     assert(
-      _palette.isNotEmpty,
-      'ColoringController requires at least one swatch',
+      _colours.isNotEmpty,
+      'ColoringController requires at least one colour',
     );
     _parentSettings.addListener(_handleParentSettingsChanged);
   }
 
   /// Fixed virtual landscape viewport size for the Coloring canvas.
   static const Size defaultViewportSize = Size(1366, 1024);
-
-  /// Generous toddler-friendly crayon brush width in virtual stage pixels.
-  static const double defaultCrayonWidth = 58.0;
-
-  /// Slightly wider eraser brush width so wiping feels effortless.
-  static const double defaultEraserWidth = 68.0;
 
   /// Minimum distance between consecutive stroke points to keep paths smooth.
   static const double minPointSpacing = 5.0;
@@ -166,17 +222,26 @@ class ColoringController extends ChangeNotifier {
   final Clock _clock;
   final ParentSettingsController _parentSettings;
   final List<ColoringPageDefinition> _pages;
-  final List<ColoringSwatch> _palette;
+  final List<ColoringColour> _colours;
 
   final Map<ColoringPageId, _PageArtworkState> _artworkByPage = {};
   final Map<ColoringPageId, Map<String, _RegionCoverageGrid>> _gridsByPage = {};
-  final Map<int, ColoringStroke> _activePointers = {};
+  final Map<ColoringPageId, List<_PageArtworkSnapshot>> _undoStackByPage = {};
+  ColoringStroke? _activeStroke;
+  int? _activePointerId;
+
+  /// First non-Bucket pointer down, claimed until it lifts or cancels,
+  /// even when it missed every Region and started no stroke.
+  int? _claimedPointerId;
+  _PageArtworkSnapshot? _pendingUndoSnapshot;
   final StreamController<ColoringEffectEvent> _effectsController =
       StreamController<ColoringEffectEvent>.broadcast(sync: true);
 
   int _currentPageIndex = 0;
-  int _selectedSwatchIndex = 0;
+  ColoringTool _selectedTool = ColoringTool.crayon;
+  int _selectedColourIndex = 0;
   int _nextStrokeId = 1;
+  int _nextFillId = 1;
   int _completedPagesCount = 0;
   DateTime? _lastStrokeCueAt;
   DateTime? _celebrationEndsAt;
@@ -189,8 +254,11 @@ class ColoringController extends ChangeNotifier {
   /// All available coloring pages in book order.
   List<ColoringPageDefinition> get pages => _pages;
 
-  /// All available crayons and eraser in tray order.
-  List<ColoringSwatch> get palette => _palette;
+  /// All available Tools, in tray order.
+  List<ColoringTool> get tools => ColoringTool.values;
+
+  /// All available Colours in tray order.
+  List<ColoringColour> get colours => _colours;
 
   /// Index of the currently visible page in [pages].
   int get currentPageIndex => _currentPageIndex;
@@ -198,22 +266,38 @@ class ColoringController extends ChangeNotifier {
   /// Currently visible coloring page definition.
   ColoringPageDefinition get currentPage => _pages[_currentPageIndex];
 
-  /// Index of the currently selected crayon or eraser in [palette].
-  int get selectedSwatchIndex => _selectedSwatchIndex;
+  /// Currently selected Tool.
+  ColoringTool get selectedTool => _selectedTool;
 
-  /// Currently selected crayon or eraser swatch.
-  ColoringSwatch get selectedSwatch => _palette[_selectedSwatchIndex];
+  /// Index of the currently selected Colour in [colours].
+  int get selectedColourIndex => _selectedColourIndex;
+
+  /// Currently selected Colour.
+  ColoringColour get selectedColour => _colours[_selectedColourIndex];
 
   /// Immutable view of strokes currently drawn on [currentPage].
   List<ColoringStroke> get currentPageStrokes =>
       List.unmodifiable(_artworkFor(currentPage.id).strokes);
 
+  /// Immutable view of Fills currently drawn on [currentPage].
+  List<ColoringFill> get currentPageFills =>
+      List.unmodifiable(_artworkFor(currentPage.id).fills);
+
   /// Whether any strokes have been drawn on [currentPage].
   bool get hasAnyStrokesOnCurrentPage =>
       _artworkFor(currentPage.id).strokes.isNotEmpty;
 
-  /// Whether at least one pointer is currently drawing a stroke.
-  bool get hasActiveStroke => _activePointers.isNotEmpty;
+  /// Whether any strokes or Fills have been drawn on [currentPage].
+  bool get hasAnyArtworkOnCurrentPage {
+    final artwork = _artworkFor(currentPage.id);
+    return artwork.strokes.isNotEmpty || artwork.fills.isNotEmpty;
+  }
+
+  /// Whether the first pointer is currently drawing a stroke.
+  bool get hasActiveStroke => _activeStroke != null;
+
+  /// Whether [currentPage] has a completed stroke or Fill to undo.
+  bool get canUndo => _undoStackByPage[currentPage.id]?.isNotEmpty ?? false;
 
   /// Number of foreground subject regions on [currentPage] that are colored.
   int get coloredSubjectRegionCount =>
@@ -249,7 +333,8 @@ class ColoringController extends ChangeNotifier {
     final grids = _coverageGridsFor(currentPage);
     final grid = grids[regionId];
     if (grid == null || grid.samplePoints.isEmpty) return 0.0;
-    final covered = _artworkFor(currentPage.id).coveredSamples[regionId]?.length ?? 0;
+    final covered =
+        _artworkFor(currentPage.id).coveredSamples[regionId]?.length ?? 0;
     return (covered / grid.samplePoints.length).clamp(0.0, 1.0);
   }
 
@@ -264,12 +349,26 @@ class ColoringController extends ChangeNotifier {
     return null;
   }
 
-  /// Selects crayon or eraser swatch at [index].
-  void selectSwatch(int index) {
+  /// Selects [tool] independently of the selected Colour.
+  void selectTool(ColoringTool tool) {
     if (_isSleeping) return;
-    if (index < 0 || index >= _palette.length) return;
-    if (_selectedSwatchIndex == index) return;
-    _selectedSwatchIndex = index;
+    if (_selectedTool == tool) return;
+    _selectedTool = tool;
+    _announceSelectionChange();
+  }
+
+  /// Selects the Colour at [index] independently of the selected Tool.
+  void selectColour(int index) {
+    if (_isSleeping) return;
+    if (index < 0 || index >= _colours.length) return;
+    if (_selectedColourIndex == index) return;
+    _selectedColourIndex = index;
+    _announceSelectionChange();
+  }
+
+  /// Plays the pick cue and notifies listeners after a Tool or Colour
+  /// selection change.
+  void _announceSelectionChange() {
     _audio.play(SoundCue.crayonPick, intensity: SoundIntensity.standard);
     notifyListeners();
   }
@@ -286,12 +385,32 @@ class ColoringController extends ChangeNotifier {
     _switchPage((_currentPageIndex - 1 + _pages.length) % _pages.length);
   }
 
-  /// Clears all crayon strokes on the current page so the child can start fresh.
+  /// Restores the current page to the state before its most recent
+  /// completed stroke or Fill, step by step. A no-op when the page has no
+  /// history or a stroke is in progress; silent and available while
+  /// sleeping. There is no redo.
+  ///
+  /// Deliberate: Undo is blocked while a stroke is in progress rather
+  /// than restoring a snapshot underneath it. Restoring a snapshot would
+  /// replace the artwork list the in-progress stroke is being appended
+  /// to and wipe its incrementally applied coverage, so the stroke
+  /// could not be left untouched. Only completed marks are ever undone.
+  void undo() {
+    if (_activeStroke != null) return;
+    final stack = _undoStackByPage[currentPage.id];
+    if (stack == null || stack.isEmpty) return;
+    _restoreSnapshot(stack.removeLast());
+    _celebrationEndsAt = null;
+    notifyListeners();
+  }
+
+  /// Clears all strokes on the current page so the child can start fresh.
   void clearCurrentPage() {
     if (_isSleeping) return;
-    _activePointers.clear();
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _artworkFor(currentPage.id).clear();
+    _undoStackByPage.remove(currentPage.id);
     if (_parentSettings.windDownActive) {
       _enterSleepMode();
     }
@@ -307,27 +426,52 @@ class ColoringController extends ChangeNotifier {
   }
 
   /// Handles raw pointer down for [pointerId] at [stagePosition] in virtual stage space.
+  ///
+  /// First-pointer-only: the first pointer down claims input until it
+  /// lifts or cancels — for every Tool, on a Region hit or a miss — so any
+  /// further pointer down/move/up/cancel is ignored entirely. The Bucket
+  /// Fill itself is instantaneous on pointer down and holds no active
+  /// stroke, but the pointer that triggered it still holds the claim
+  /// until it lifts.
   void handlePointerDown(int pointerId, Offset stagePosition) {
     if (_isSleeping) {
       _interactDuringSleep(stagePosition);
       return;
     }
+    if (_claimedPointerId != null || _activeStroke != null) return;
+
+    _claimedPointerId = pointerId;
 
     final region = hitTestRegion(stagePosition);
-    if (region == null) return;
+    if (region == null) {
+      // A miss applies nothing, but the claim above still blocks other
+      // pointers until this one lifts or cancels.
+      return;
+    }
 
-    final swatch = selectedSwatch;
+    if (_selectedTool.isBucket) {
+      _applyBucketFill(region);
+      return;
+    }
+
+    // Capture the pre-stroke state now; it becomes an undo step only
+    // when the stroke completes on lift or cancel.
+    _pendingUndoSnapshot = _snapshotArtwork(currentPage.id);
+
+    final tool = _selectedTool;
+    final strokeWidth = tool.strokeWidth;
+    if (strokeWidth == null) return; // Unreachable: Bucket handled above.
     final stroke = ColoringStroke(
       id: _nextStrokeId++,
       regionId: region.id,
-      color: swatch.color,
-      strokeWidth:
-          swatch.isEraser ? defaultEraserWidth : defaultCrayonWidth,
+      color: tool.isEraser ? ColoringPaper.paperCream : selectedColour.color,
+      strokeWidth: strokeWidth,
+      tool: tool,
       initialPoint: stagePosition,
-      isEraser: swatch.isEraser,
     );
 
-    _activePointers[pointerId] = stroke;
+    _activeStroke = stroke;
+    _activePointerId = pointerId;
     _artworkFor(currentPage.id).strokes.add(stroke);
     _applyCoveragePoint(region, stagePosition, stroke);
 
@@ -342,12 +486,12 @@ class ColoringController extends ChangeNotifier {
       );
     }
 
-    if (!swatch.isEraser) {
+    if (!tool.isEraser) {
       _effectsController.add(
         ColoringEffectEvent(
           type: ColoringEffectType.crayonDab,
           position: stagePosition,
-          color: swatch.color,
+          color: stroke.color,
           subdued: isQuietMode,
         ),
       );
@@ -356,18 +500,70 @@ class ColoringController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a Bucket Fill to [region] immediately on pointer down.
+  ///
+  /// The Fill replaces every stroke and previous Fill in the region with a
+  /// solid Fill of the current Colour. Subject regions complete at 100%
+  /// coverage through the existing celebration path; background regions
+  /// fill without counting toward page celebration. No active stroke is
+  /// held, so the following move/up events draw nothing.
+  void _applyBucketFill(ColoringRegion region) {
+    // A Fill completes on pointer down, so record its undo step now:
+    // the snapshot holds the strokes it is about to replace.
+    final pageId = currentPage.id;
+    _pushUndoSnapshot(pageId, _snapshotArtwork(pageId));
+    final artwork = _artworkFor(currentPage.id);
+    artwork.strokes.removeWhere((stroke) => stroke.regionId == region.id);
+    artwork.fills.removeWhere((fill) => fill.regionId == region.id);
+    artwork.fills.add(
+      ColoringFill(
+        id: _nextFillId++,
+        regionId: region.id,
+        color: selectedColour.color,
+      ),
+    );
+
+    if (!region.isBackground) {
+      final grid = _coverageGridsFor(currentPage)[region.id];
+      if (grid != null && grid.samplePoints.isNotEmpty) {
+        artwork.coveredSamples[region.id] = <int>{
+          for (var i = 0; i < grid.samplePoints.length; i++) i,
+        };
+      }
+      if (artwork.completedRegions.add(region.id)) {
+        _effectsController.add(
+          ColoringEffectEvent(
+            type: ColoringEffectType.regionCompleted,
+            position: region.path.getBounds().center,
+            color: selectedColour.color,
+            subdued: isQuietMode,
+          ),
+        );
+      }
+    } else {
+      artwork.coveredSamples.remove(region.id);
+    }
+
+    _audio.play(SoundCue.bucketFill, intensity: SoundIntensity.standard);
+    _finishPointerInteraction();
+  }
+
   /// Handles raw pointer move for [pointerId] at [stagePosition] in virtual stage space.
   void handlePointerMove(int pointerId, Offset stagePosition) {
-    final stroke = _activePointers[pointerId];
-    if (stroke == null) return;
+    final stroke = _activeStroke;
+    if (stroke == null || pointerId != _activePointerId) return;
     if (!_appendStrokePoint(stroke, stagePosition)) return;
     notifyListeners();
   }
 
   /// Handles raw pointer release for [pointerId] at optional [stagePosition].
   void handlePointerUp(int pointerId, [Offset? stagePosition]) {
-    final stroke = _activePointers.remove(pointerId);
-    if (stroke == null) return;
+    if (pointerId != _activePointerId || _activeStroke == null) {
+      if (pointerId == _claimedPointerId) _claimedPointerId = null;
+      return;
+    }
+    final stroke = _activeStroke!;
+    _finalizeActiveStroke(currentPage.id);
 
     if (stagePosition != null) {
       _appendStrokePoint(stroke, stagePosition);
@@ -390,13 +586,92 @@ class ColoringController extends ChangeNotifier {
 
   /// Handles raw pointer cancel for [pointerId].
   void handlePointerCancel(int pointerId) {
-    if (_activePointers.remove(pointerId) == null) return;
+    if (pointerId != _activePointerId || _activeStroke == null) {
+      if (pointerId == _claimedPointerId) _claimedPointerId = null;
+      return;
+    }
+    _finalizeActiveStroke(currentPage.id);
     _finishPointerInteraction();
+  }
+
+  /// Cancels any in-progress stroke, discarding it and restoring the
+  /// pre-stroke snapshot (artwork and coverage) without pushing an undo
+  /// step, and releases the first-pointer claim. Used when a stroke is
+  /// interrupted by a page flip, Clear Page, or sleep, so a partial
+  /// stroke never becomes artwork or history.
+  void _cancelActiveStroke() {
+    _claimedPointerId = null;
+    final stroke = _activeStroke;
+    final pending = _pendingUndoSnapshot;
+    _activeStroke = null;
+    _activePointerId = null;
+    _pendingUndoSnapshot = null;
+    if (stroke == null) return;
+    if (pending != null) {
+      _restoreSnapshot(pending);
+    } else {
+      _artworkFor(currentPage.id).strokes.remove(stroke);
+    }
+  }
+
+  /// Finalizes any active stroke on [pageId], pushing its pre-stroke
+  /// snapshot as an undo step, and releases the first-pointer claim.
+  void _finalizeActiveStroke(ColoringPageId pageId) {
+    _claimedPointerId = null;
+    if (_activeStroke == null) return;
+    _activeStroke = null;
+    _activePointerId = null;
+    final pending = _pendingUndoSnapshot;
+    _pendingUndoSnapshot = null;
+    if (pending != null) {
+      _pushUndoSnapshot(pageId, pending);
+    }
+  }
+
+  _PageArtworkSnapshot _snapshotArtwork(ColoringPageId id) {
+    final artwork = _artworkFor(id);
+    return _PageArtworkSnapshot(
+      strokes: artwork.strokes.map((stroke) => stroke._copy()).toList(),
+      fills: List.of(artwork.fills),
+      coveredSamples: {
+        for (final entry in artwork.coveredSamples.entries)
+          entry.key: Set.of(entry.value),
+      },
+      completedRegions: Set.of(artwork.completedRegions),
+      hasCelebrated: artwork.hasCelebrated,
+    );
+  }
+
+  void _pushUndoSnapshot(ColoringPageId pageId, _PageArtworkSnapshot snapshot) {
+    _undoStackByPage
+        .putIfAbsent(pageId, () => <_PageArtworkSnapshot>[])
+        .add(snapshot);
+  }
+
+  void _restoreSnapshot(_PageArtworkSnapshot snapshot) {
+    final artwork = _artworkFor(currentPage.id);
+    artwork.strokes
+      ..clear()
+      ..addAll(snapshot.strokes.map((stroke) => stroke._copy()));
+    artwork.fills
+      ..clear()
+      ..addAll(snapshot.fills);
+    artwork.coveredSamples
+      ..clear()
+      ..addAll({
+        for (final entry in snapshot.coveredSamples.entries)
+          entry.key: Set.of(entry.value),
+      });
+    artwork.completedRegions
+      ..clear()
+      ..addAll(snapshot.completedRegions);
+    artwork.hasCelebrated = snapshot.hasCelebrated;
   }
 
   /// Advances celebration expiry against [Clock.now].
   void tick() {
-    if (_celebrationEndsAt != null && !_clock.now().isBefore(_celebrationEndsAt!)) {
+    if (_celebrationEndsAt != null &&
+        !_clock.now().isBefore(_celebrationEndsAt!)) {
       _celebrationEndsAt = null;
       notifyListeners();
     }
@@ -404,7 +679,9 @@ class ColoringController extends ChangeNotifier {
 
   void _switchPage(int nextIndex) {
     if (nextIndex == _currentPageIndex) return;
-    _activePointers.clear();
+    // Flipping cancels an in-progress stroke: it is discarded, not
+    // committed, and does not become an undo step.
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _currentPageIndex = nextIndex;
     if (_parentSettings.windDownActive) {
@@ -422,7 +699,7 @@ class ColoringController extends ChangeNotifier {
   }
 
   void _finishPointerInteraction() {
-    if (_parentSettings.windDownActive && _activePointers.isEmpty) {
+    if (_parentSettings.windDownActive && _activeStroke == null) {
       _enterSleepMode();
       notifyListeners();
       return;
@@ -458,7 +735,10 @@ class ColoringController extends ChangeNotifier {
     if (grid == null || grid.samplePoints.isEmpty) return;
 
     final artwork = _artworkFor(currentPage.id);
-    final covered = artwork.coveredSamples.putIfAbsent(region.id, () => <int>{});
+    final covered = artwork.coveredSamples.putIfAbsent(
+      region.id,
+      () => <int>{},
+    );
     final radius = stroke.strokeWidth * 0.55;
     final radiusSq = radius * radius;
 
@@ -544,12 +824,16 @@ class ColoringController extends ChangeNotifier {
         if (region.isBackground) continue;
         final bounds = region.path.getBounds();
         final samples = <Offset>[];
-        for (var y = bounds.top + coverageSampleStep / 2;
+        for (
+          var y = bounds.top + coverageSampleStep / 2;
             y <= bounds.bottom;
-            y += coverageSampleStep) {
-          for (var x = bounds.left + coverageSampleStep / 2;
+          y += coverageSampleStep
+        ) {
+          for (
+            var x = bounds.left + coverageSampleStep / 2;
               x <= bounds.right;
-              x += coverageSampleStep) {
+            x += coverageSampleStep
+          ) {
             final pt = Offset(x, y);
             if (!region.path.contains(pt)) continue;
             // Exclude points occluded by a front-most foreground region.
@@ -576,8 +860,9 @@ class ColoringController extends ChangeNotifier {
   }
 
   void _interactDuringSleep(Offset position) {
-    final cue =
-        _nextSleepCueIsChime ? SoundCue.windDownChime : SoundCue.windDownYawn;
+    final cue = _nextSleepCueIsChime
+        ? SoundCue.windDownChime
+        : SoundCue.windDownYawn;
     _nextSleepCueIsChime = !_nextSleepCueIsChime;
     _audio.play(cue, intensity: SoundIntensity.standard);
     _effectsController.add(
@@ -591,15 +876,17 @@ class ColoringController extends ChangeNotifier {
   void _enterSleepMode() {
     _isSleeping = true;
     _celebrationEndsAt = null;
-    _activePointers.clear();
+    // Sleep cancels an in-progress stroke: it is discarded, not
+    // committed, and does not become an undo step.
+    _cancelActiveStroke();
   }
 
   void _handleParentSettingsChanged() {
     final windDownActive = _parentSettings.windDownActive;
     if (windDownActive) {
       if (_isSleeping) return;
-      if (_activePointers.isNotEmpty) {
-        // Defer dimming to sleep until the child lifts their crayon finger.
+      if (_activeStroke != null) {
+        // Defer dimming to sleep until the child lifts their finger.
         notifyListeners();
         return;
       }

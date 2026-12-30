@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/material.dart';
 import 'package:playbox/activities/activity_definition.dart';
@@ -9,12 +7,26 @@ import 'package:playbox/controllers/parent_settings_controller.dart';
 import 'package:playbox/flame/coloring_game.dart';
 import 'package:playbox/ports/audio_port.dart';
 import 'package:playbox/ports/clock.dart';
+import 'package:playbox/ui/coloring_tool_icon.dart';
 import 'package:playbox/ui/paper_grain_overlay.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 import 'package:playbox/ui/two_tap_confirm_button.dart';
 
+/// Which hidden tray, if any, is expanded above the bottom tray.
+///
+/// Tray open/closed state is local to [ColoringStage]; Tool and Colour
+/// selection itself stays in the controller.
+enum ColoringTrayKind {
+  /// The Tool tray, expanded above the Tool menu button.
+  tools,
+
+  /// The Colour tray, expanded above the Colour menu button.
+  colours,
+}
+
 /// Hosts the Coloring Flame canvas alongside icon-only page arrows,
-/// a toddler-safe two-tap Clear Page button, and a tactile bottom crayon tray.
+/// a toddler-safe two-tap Clear Page button, and a bottom tray with
+/// an always-visible Undo button and hidden Tool and Colour trays.
 class ColoringStage extends StatefulWidget {
   /// Creates a Coloring stage backed by [activity] and shared shell ports.
   const ColoringStage({
@@ -45,6 +57,15 @@ class _ColoringStageState extends State<ColoringStage> {
   late ColoringController _controller;
   late ColoringGame _game;
 
+  /// The hidden tray currently expanded, or null when both are collapsed.
+  /// At most one tray is open at a time.
+  ColoringTrayKind? _openTray;
+
+  /// Pointers whose down was already handled by a bottom-tray control, so
+  /// the paper Listener beneath the tray does not collapse the tray for
+  /// the same tap.
+  final Set<int> _suppressPaperCollapsePointerIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -58,12 +79,14 @@ class _ColoringStageState extends State<ColoringStage> {
         oldWidget.clock != widget.clock ||
         oldWidget.parentSettings != widget.parentSettings ||
         oldWidget.audio != widget.audio) {
+      _controller.removeListener(_handleControllerChanged);
       _controller.dispose();
       _initStage();
     }
   }
 
   void _initStage() {
+    _openTray = null;
     _controller = ColoringController(
       audio: widget.audio,
       clock: widget.clock,
@@ -73,10 +96,35 @@ class _ColoringStageState extends State<ColoringStage> {
       controller: _controller,
       skyColor: widget.activity.backdropColor,
     );
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  /// Forgets an open tray when Wind-Down sleep hides the trays, so it is
+  /// not reopened on waking. Runs outside `build`, avoiding
+  /// `addPostFrameCallback` in the builder.
+  void _handleControllerChanged() {
+    if (mounted && _controller.isSleeping && _openTray != null) {
+      setState(() => _openTray = null);
+    }
+  }
+
+  void _toggleTray(ColoringTrayKind kind) {
+    setState(() => _openTray = _openTray == kind ? null : kind);
+  }
+
+  void _selectTool(ColoringTool tool) {
+    setState(() => _openTray = null);
+    _controller.selectTool(tool);
+  }
+
+  void _selectColour(int index) {
+    setState(() => _openTray = null);
+    _controller.selectColour(index);
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_handleControllerChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -94,8 +142,17 @@ class _ColoringStageState extends State<ColoringStage> {
             Positioned.fill(
               child: Listener(
                 behavior: HitTestBehavior.opaque,
-                onPointerDown: (event) =>
-                    _game.handlePointerDown(event.pointer, event.localPosition),
+                onPointerDown: (event) {
+                  // Tapping the paper collapses an open tray without
+                  // changing Tool or Colour. Taps already handled by a
+                  // bottom-tray control (same pointer) belong to that
+                  // control instead.
+                  if (_openTray != null &&
+                      !_suppressPaperCollapsePointerIds.remove(event.pointer)) {
+                    setState(() => _openTray = null);
+                  }
+                  _game.handlePointerDown(event.pointer, event.localPosition);
+                },
                 onPointerMove: (event) =>
                     _game.handlePointerMove(event.pointer, event.localPosition),
                 onPointerUp: (event) =>
@@ -106,6 +163,34 @@ class _ColoringStageState extends State<ColoringStage> {
               ),
             ),
             const Positioned.fill(child: PaperGrainOverlay()),
+            // The bottom tray holds the always-visible Undo button plus
+            // the hidden Tool and Colour trays. Undo stays visible and
+            // usable during Wind-Down sleep (#105); the menu buttons and
+            // trays hide then, which ColoringBottomTray handles.
+            Positioned(
+              left: edgePadding,
+              right: edgePadding,
+              bottom: compact ? 8 : 16,
+              child: SafeArea(
+                top: false,
+                child: ColoringBottomTray(
+                  tools: _controller.tools,
+                  selectedTool: _controller.selectedTool,
+                  colours: _controller.colours,
+                  selectedColourIndex: _controller.selectedColourIndex,
+                  compact: compact,
+                  undoEnabled: _controller.canUndo,
+                  onUndo: _controller.undo,
+                  openTray: _controller.isSleeping ? null : _openTray,
+                  sleeping: _controller.isSleeping,
+                  onToggleTray: _toggleTray,
+                  onSelectTool: _selectTool,
+                  onSelectColour: _selectColour,
+                  onChromePointerDown: (pointerId) =>
+                      _suppressPaperCollapsePointerIds.add(pointerId),
+                ),
+              ),
+            ),
             if (!_controller.isSleeping) ...[
               // Left side: Previous Page arrow
               Positioned(
@@ -145,25 +230,8 @@ class _ColoringStageState extends State<ColoringStage> {
               _ClearPagePosition(
                 compact: compact,
                 clock: widget.clock,
-                enabled: _controller.hasAnyStrokesOnCurrentPage,
+                enabled: _controller.hasAnyArtworkOnCurrentPage,
                 onConfirmedClear: _controller.clearCurrentPage,
-              ),
-              // Bottom center: tactile Crayon Tray
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: compact ? 8 : 16,
-                child: SafeArea(
-                  top: false,
-                  child: Center(
-                    child: CrayonPaletteBar(
-                      palette: _controller.palette,
-                      selectedIndex: _controller.selectedSwatchIndex,
-                      compact: compact,
-                      onSelectSwatch: _controller.selectSwatch,
-                    ),
-                  ),
-                ),
               ),
             ],
           ],
@@ -250,14 +318,15 @@ class _ClearPageConfirmButton extends StatelessWidget {
                 (true, true) => StorybookPalette.terracottaRed,
                 (true, false) => StorybookPalette.marigoldOchre,
                 (false, true) => StorybookPalette.birchWood,
-                (false, false) =>
-                  StorybookPalette.paperCream.withValues(alpha: 0.92),
+                (false, false) => StorybookPalette.paperCream.withValues(
+                  alpha: 0.92,
+                ),
               };
         final iconColor = !state.enabled
             ? StorybookPalette.deepWalnut.withValues(alpha: 0.35)
             : armed && pressed
-                ? StorybookPalette.paperCream
-                : StorybookPalette.deepWalnut;
+            ? StorybookPalette.paperCream
+            : StorybookPalette.deepWalnut;
 
         return Stack(
           alignment: Alignment.center,
@@ -296,11 +365,7 @@ class _ClearPageConfirmButton extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(
-              Icons.refresh_rounded,
-              size: iconSize,
-              color: iconColor,
-            ),
+            Icon(Icons.refresh_rounded, size: iconSize, color: iconColor),
           ],
         );
       },
@@ -395,250 +460,523 @@ class _PageTurnButtonState extends State<_PageTurnButton> {
   }
 }
 
-/// Bottom tactile wooden tray displaying chunky storybook crayons and an eraser.
-class CrayonPaletteBar extends StatelessWidget {
-  /// Creates a crayon tray for [palette] with [selectedIndex] popped up.
-  const CrayonPaletteBar({
-    super.key,
-    required this.palette,
-    required this.selectedIndex,
-    required this.compact,
-    required this.onSelectSwatch,
+/// Shared circular storybook button: Semantics, a pointer-down Listener,
+/// and a circular face with configurable border, shadow and optional
+/// selected lift animation.
+class _CircularButton extends StatelessWidget {
+  const _CircularButton({
+    this.semanticsKey,
+    required this.label,
+    this.selected,
+    this.enabled = true,
+    required this.size,
+    required this.child,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.borderWidth,
+    this.showShadow = true,
+    this.animateLift = false,
+    this.compact = false,
+    required this.onPointerDown,
   });
 
-  /// Swatches displayed from left to right.
-  final List<ColoringSwatch> palette;
-
-  /// Index of the currently selected crayon or eraser.
-  final int selectedIndex;
-
-  /// Whether to use compact dimensions on shorter viewports.
+  final Key? semanticsKey;
+  final String label;
+  final bool? selected;
+  final bool enabled;
+  final double size;
+  final Widget child;
+  final Color backgroundColor;
+  final Color borderColor;
+  final double borderWidth;
+  final bool showShadow;
+  final bool animateLift;
   final bool compact;
-
-  /// Called immediately on pointer down when the child picks a swatch.
-  final ValueChanged<int> onSelectSwatch;
+  final ValueChanged<PointerDownEvent> onPointerDown;
 
   @override
   Widget build(BuildContext context) {
-    final gap = compact ? 6.0 : 12.0;
-    final horizontalPad = compact ? 12.0 : 20.0;
-    final verticalPad = compact ? 6.0 : 10.0;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: StorybookPalette.warmParchment.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(compact ? 22 : 30),
-        border: Border.all(
-          color: StorybookPalette.deepWalnut,
-          width: compact ? 2.5 : 3.5,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: StorybookPalette.birchLedge,
-            offset: Offset(0, 5),
+    final lift = animateLift && selected == true
+        ? (compact ? -6.0 : -10.0)
+        : 0.0;
+    return Semantics(
+      key: semanticsKey,
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: label,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: onPointerDown,
+        child: AnimatedContainer(
+          duration: animateLift
+              ? const Duration(milliseconds: 140)
+              : Duration.zero,
+          curve: Curves.easeOutBack,
+          transform: animateLift
+              ? Matrix4.translationValues(0, lift, 0)
+              : Matrix4.identity(),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: borderWidth),
+            boxShadow: showShadow
+                ? const [
+                    BoxShadow(
+                      color: StorybookPalette.birchLedge,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
-        ],
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: horizontalPad,
-          vertical: verticalPad,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (var i = 0; i < palette.length; i++) ...[
-              if (i > 0) SizedBox(width: gap),
-              _CrayonSwatchButton(
-                swatch: palette[i],
-                isSelected: i == selectedIndex,
-                compact: compact,
-                onSelected: () => onSelectSwatch(i),
-              ),
-            ],
-          ],
+          child: SizedBox(width: size, height: size, child: child),
         ),
       ),
     );
   }
 }
 
-class _CrayonSwatchButton extends StatelessWidget {
-  const _CrayonSwatchButton({
-    required this.swatch,
+/// Always-visible Undo button: dimmed and disabled when the current page
+/// has no completed stroke or Fill to undo, enabled after one does.
+/// Taps are ignored while disabled, but the pointer down still reports
+/// to the chrome suppressor so the paper Listener does not collapse a
+/// tray for the same tap.
+class ColoringUndoButton extends StatelessWidget {
+  /// Creates an Undo button with [enabled] state and [onPressed] action.
+  const ColoringUndoButton({
+    super.key,
+    required this.compact,
+    required this.enabled,
+    required this.onPressed,
+    required this.onChromePointerDown,
+  });
+
+  /// Whether to use compact dimensions on shorter viewports.
+  final bool compact;
+
+  /// Whether the current page has undo history.
+  final bool enabled;
+
+  /// Called immediately on pointer down when the child taps Undo.
+  final VoidCallback onPressed;
+
+  /// Called with a pointer id on pointer down, even when disabled.
+  final ValueChanged<int> onChromePointerDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 52.0 : 76.0;
+    final iconSize = compact ? 32.0 : 46.0;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.45,
+      child: _CircularButton(
+      label: 'Undo',
+        enabled: enabled,
+        size: size,
+        backgroundColor: StorybookPalette.paperCream.withValues(alpha: 0.94),
+        borderColor: StorybookPalette.deepWalnut.withValues(
+                  alpha: enabled ? 1.0 : 0.4,
+                ),
+        borderWidth: compact ? 2.5 : 3.5,
+        showShadow: enabled,
+        onPointerDown: (event) {
+          onChromePointerDown(event.pointer);
+          if (enabled) onPressed();
+        },
+              child: Icon(
+                Icons.undo_rounded,
+                size: iconSize,
+                color: StorybookPalette.deepWalnut.withValues(
+                  alpha: enabled ? 1.0 : 0.35,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Bottom tray, left to right: the always-visible Undo button, a Tool
+/// menu button showing the current Tool, and a Colour menu button
+/// showing the current Colour.
+///
+/// Tapping a menu button expands only its tray upward from that button;
+/// picking an item applies it through the callbacks and the stage
+/// collapses the tray. At most one tray is open at a time. During
+/// Wind-Down sleep only Undo is shown: the menu buttons and trays hide,
+/// but Undo stays visible and usable, as in #105.
+class ColoringBottomTray extends StatelessWidget {
+  /// Creates a bottom tray for [tools] and [colours].
+  const ColoringBottomTray({
+    super.key,
+    required this.tools,
+    required this.selectedTool,
+    required this.colours,
+    required this.selectedColourIndex,
+    required this.compact,
+    required this.undoEnabled,
+    required this.onUndo,
+    required this.openTray,
+    required this.sleeping,
+    required this.onToggleTray,
+    required this.onSelectTool,
+    required this.onSelectColour,
+    required this.onChromePointerDown,
+  });
+
+  /// Tools in the Tool tray, left to right.
+  final List<ColoringTool> tools;
+
+  /// Currently selected Tool, shown on the Tool menu button.
+  final ColoringTool selectedTool;
+
+  /// Colours in the Colour tray, left to right.
+  final List<ColoringColour> colours;
+
+  /// Index of the currently selected Colour in [colours].
+  final int selectedColourIndex;
+
+  /// Whether to use compact dimensions on shorter viewports.
+  final bool compact;
+
+  /// Whether the current page has undo history.
+  final bool undoEnabled;
+
+  /// Called immediately on pointer down when the child taps Undo.
+  final VoidCallback onUndo;
+
+  /// Tray currently expanded, or null when both trays are collapsed.
+  final ColoringTrayKind? openTray;
+
+  /// Whether Wind-Down sleep is active: show only Undo.
+  final bool sleeping;
+
+  /// Called with a tray kind when its menu button is tapped.
+  final ValueChanged<ColoringTrayKind> onToggleTray;
+
+  /// Called immediately on pointer down when the child picks a Tool.
+  final ValueChanged<ColoringTool> onSelectTool;
+
+  /// Called immediately on pointer down when the child picks a Colour.
+  final ValueChanged<int> onSelectColour;
+
+  /// Called with a pointer id on pointer down on any tray control, so
+  /// the paper Listener can tell chrome taps from paper taps.
+  final ValueChanged<int> onChromePointerDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttonSize = compact ? 52.0 : 76.0;
+    final gap = compact ? 8.0 : 16.0;
+
+    Widget rowOf(List<Widget> children) => Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(width: gap),
+          children[i],
+        ],
+      ],
+    );
+
+    final bottomRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        ColoringUndoButton(
+          compact: compact,
+          enabled: undoEnabled,
+          onPressed: onUndo,
+          onChromePointerDown: onChromePointerDown,
+        ),
+        if (!sleeping) ...[
+          SizedBox(width: gap),
+          _ToolMenuButton(
+            tool: selectedTool,
+            colour: colours[selectedColourIndex],
+            isOpen: openTray == ColoringTrayKind.tools,
+            compact: compact,
+            onChromePointerDown: onChromePointerDown,
+            onPressed: () => onToggleTray(ColoringTrayKind.tools),
+          ),
+          SizedBox(width: gap),
+          _ColourMenuButton(
+            colour: colours[selectedColourIndex],
+            isOpen: openTray == ColoringTrayKind.colours,
+            compact: compact,
+            onChromePointerDown: onChromePointerDown,
+            onPressed: () => onToggleTray(ColoringTrayKind.colours),
+          ),
+        ],
+      ],
+    );
+
+    // Normal flow, tray above the bottom row: the outer Positioned anchors
+    // the tray to the bottom, so an expanded tray grows upward. (A
+    // Stack-positioned tray above the row would fall outside its
+    // ancestors' bounds and could never be hit-tested.)
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!sleeping && openTray == ColoringTrayKind.tools) ...[
+          Padding(
+            padding: EdgeInsets.only(left: buttonSize + gap),
+            child: _TrayPanel(
+              compact: compact,
+              onChromePointerDown: onChromePointerDown,
+              child: rowOf([
+                for (final tool in tools)
+                  _ToolButton(
+                    tool: tool,
+                    colour: colours[selectedColourIndex],
+                    isSelected: tool == selectedTool,
+                    compact: compact,
+                    onSelected: () => onSelectTool(tool),
+                  ),
+              ]),
+            ),
+          ),
+          SizedBox(height: gap),
+        ],
+        if (!sleeping && openTray == ColoringTrayKind.colours) ...[
+          Padding(
+            padding: EdgeInsets.only(left: buttonSize + gap + buttonSize + gap),
+            child: _TrayPanel(
+              compact: compact,
+              onChromePointerDown: onChromePointerDown,
+              child: rowOf([
+                for (var i = 0; i < colours.length; i++)
+                  _ColourButton(
+                    colour: colours[i],
+                    isSelected: i == selectedColourIndex,
+                    compact: compact,
+                    onSelected: () => onSelectColour(i),
+                  ),
+              ]),
+            ),
+          ),
+          SizedBox(height: gap),
+        ],
+        bottomRow,
+      ],
+    );
+  }
+}
+
+/// Rounded panel holding one expanded tray's items.
+class _TrayPanel extends StatelessWidget {
+  const _TrayPanel({
+    required this.compact,
+    required this.onChromePointerDown,
+    required this.child,
+  });
+
+  final bool compact;
+  final ValueChanged<int> onChromePointerDown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) => onChromePointerDown(event.pointer),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: StorybookPalette.warmParchment.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(compact ? 22 : 30),
+          border: Border.all(
+            color: StorybookPalette.deepWalnut,
+            width: compact ? 2.5 : 3.5,
+          ),
+          boxShadow: const [
+            BoxShadow(color: StorybookPalette.birchLedge, offset: Offset(0, 5)),
+          ],
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12.0 : 20.0,
+            vertical: compact ? 6.0 : 10.0,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Oversized icon-only menu button showing the current Tool's icon.
+class _ToolMenuButton extends StatelessWidget {
+  const _ToolMenuButton({
+    required this.tool,
+    required this.colour,
+    required this.isOpen,
+    required this.compact,
+    required this.onChromePointerDown,
+    required this.onPressed,
+  });
+
+  final ColoringTool tool;
+
+  /// Current Colour, tinting the painted icon's tip or bucket liquid.
+  final ColoringColour colour;
+  final bool isOpen;
+  final bool compact;
+  final ValueChanged<int> onChromePointerDown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 52.0 : 76.0;
+    final iconSize = compact ? 32.0 : 46.0;
+
+    return _CircularButton(
+      semanticsKey: const ValueKey('coloring-tool-menu'),
+      label: 'Tool: ${tool.accessibilityLabel}',
+      size: size,
+      backgroundColor: isOpen
+          ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
+          : StorybookPalette.paperCream.withValues(alpha: 0.94),
+      borderColor: StorybookPalette.deepWalnut,
+      borderWidth: compact ? 2.5 : 3.5,
+        onPointerDown: (event) {
+          onChromePointerDown(event.pointer);
+          onPressed();
+        },
+            child: Center(
+              child: ColoringToolIcon(
+                tool: tool,
+                colour: colour,
+                size: iconSize,
+              ),
+            ),
+    );
+  }
+}
+
+/// Oversized menu button showing the current Colour as a solid disc.
+class _ColourMenuButton extends StatelessWidget {
+  const _ColourMenuButton({
+    required this.colour,
+    required this.isOpen,
+    required this.compact,
+    required this.onChromePointerDown,
+    required this.onPressed,
+  });
+
+  final ColoringColour colour;
+  final bool isOpen;
+  final bool compact;
+  final ValueChanged<int> onChromePointerDown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 52.0 : 76.0;
+
+    return _CircularButton(
+      semanticsKey: const ValueKey('coloring-colour-menu'),
+      label: 'Colour: ${colour.accessibilityLabel}',
+      size: size,
+      backgroundColor: colour.color,
+      borderColor: isOpen ? StorybookPalette.deepWalnut : colour.darkColor,
+      borderWidth: isOpen ? (compact ? 3.5 : 5.0) : 2.5,
+        onPointerDown: (event) {
+          onChromePointerDown(event.pointer);
+          onPressed();
+        },
+      child: const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Oversized icon-only button for one [ColoringTool].
+class _ToolButton extends StatelessWidget {
+  const _ToolButton({
+    required this.tool,
+    required this.colour,
     required this.isSelected,
     required this.compact,
     required this.onSelected,
   });
 
-  final ColoringSwatch swatch;
+  final ColoringTool tool;
+
+  /// Current Colour, tinting the painted icon's tip or bucket liquid
+  /// only when this button is selected; unselected tools use a neutral
+  /// tint so the Colour does not read as identifying the tool.
+  final ColoringColour colour;
   final bool isSelected;
   final bool compact;
   final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final width = compact ? 44.0 : 72.0;
-    final height = compact ? 64.0 : 112.0;
-    final lift = isSelected ? (compact ? -8.0 : -16.0) : 0.0;
+    final size = compact ? 52.0 : 76.0;
+    final iconSize = compact ? 32.0 : 46.0;
 
-    return Semantics(
-      button: true,
+    return _CircularButton(
+      label: tool.accessibilityLabel,
       selected: isSelected,
-      label: swatch.accessibilityLabel,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => onSelected(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutBack,
-          transform: Matrix4.translationValues(0, lift, 0),
-          width: width,
-          height: height,
-          child: CustomPaint(
-            painter: _CrayonPainter(
-              swatch: swatch,
-              isSelected: isSelected,
+      size: size,
+      compact: compact,
+      animateLift: true,
+      backgroundColor: isSelected
+                ? StorybookPalette.marigoldOchre.withValues(alpha: 0.55)
+                : StorybookPalette.paperCream.withValues(alpha: 0.95),
+      borderColor: StorybookPalette.deepWalnut,
+      borderWidth: compact ? 2.5 : 3.5,
+      showShadow: isSelected,
+      onPointerDown: (_) => onSelected(),
+            child: Center(
+              child: ColoringToolIcon(
+                tool: tool,
+                colour: isSelected ? colour : _neutralToolColour,
+                size: iconSize,
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
 
-class _CrayonPainter extends CustomPainter {
-  const _CrayonPainter({
-    required this.swatch,
+/// Neutral tint for unselected tool icons in the Tool tray.
+const ColoringColour _neutralToolColour = ColoringColour(
+  id: 'neutral',
+  accessibilityLabel: 'Neutral',
+  color: Color(0xFF9A8F7D),
+  darkColor: Color(0xFF7A6F5C),
+);
+
+/// Oversized solid-colour button for one [ColoringColour].
+class _ColourButton extends StatelessWidget {
+  const _ColourButton({
+    required this.colour,
     required this.isSelected,
+    required this.compact,
+    required this.onSelected,
   });
 
-  final ColoringSwatch swatch;
+  final ColoringColour colour;
   final bool isSelected;
+  final bool compact;
+  final VoidCallback onSelected;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final strokeWidth = math.max(2.2, w * 0.065);
-    final outline = Paint()
-      ..color = StorybookPalette.deepWalnut
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
+  Widget build(BuildContext context) {
+    final size = compact ? 48.0 : 68.0;
 
-    if (isSelected) {
-      final glowRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.04, h * 0.04, w * 0.92, h * 0.92),
-        Radius.circular(w * 0.34),
-      );
-      canvas.drawRRect(
-        glowRect,
-        Paint()
-          ..color = StorybookPalette.marigoldOchre.withValues(alpha: 0.45)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-    }
-
-    if (swatch.isEraser) {
-      _paintEraser(canvas, size, outline);
-      return;
-    }
-
-    final bodyLeft = w * 0.16;
-    final bodyRight = w * 0.84;
-    final bodyTop = h * 0.34;
-    final bodyBottom = h * 0.94;
-
-    // Tapered crayon tip
-    final tipPath = Path()
-      ..moveTo(bodyLeft, bodyTop)
-      ..lineTo(w * 0.42, h * 0.06)
-      ..quadraticBezierTo(w * 0.5, h * 0.02, w * 0.58, h * 0.06)
-      ..lineTo(bodyRight, bodyTop)
-      ..close();
-
-    final waxGrad = LinearGradient(
-      colors: [swatch.lightColor, swatch.color, swatch.darkColor],
-      stops: const [0.0, 0.55, 1.0],
-    ).createShader(Rect.fromLTRB(bodyLeft, 0, bodyRight, bodyBottom));
-
-    canvas.drawPath(tipPath, Paint()..shader = waxGrad);
-    canvas.drawPath(tipPath, outline);
-
-    // Chunky barrel
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(bodyLeft, bodyTop, bodyRight, bodyBottom),
-      Radius.circular(w * 0.12),
+    return _CircularButton(
+      label: colour.accessibilityLabel,
+      selected: isSelected,
+      size: size,
+      compact: compact,
+      animateLift: true,
+      backgroundColor: colour.color,
+      borderColor: isSelected ? StorybookPalette.deepWalnut : colour.darkColor,
+      borderWidth: isSelected ? (compact ? 3.5 : 5.0) : 2.5,
+      showShadow: isSelected,
+        onPointerDown: (_) => onSelected(),
+      child: const SizedBox.shrink(),
     );
-    canvas.drawRRect(bodyRect, Paint()..shader = waxGrad);
-
-    // Paper wrapper band
-    final wrapperTop = bodyTop + (bodyBottom - bodyTop) * 0.14;
-    final wrapperBottom = bodyBottom - (bodyBottom - bodyTop) * 0.14;
-    final wrapperRect = Rect.fromLTRB(
-      bodyLeft,
-      wrapperTop,
-      bodyRight,
-      wrapperBottom,
-    );
-    canvas.drawRect(wrapperRect, Paint()..color = swatch.wrapperColor);
-    canvas.drawLine(
-      Offset(bodyLeft, wrapperTop),
-      Offset(bodyRight, wrapperTop),
-      outline,
-    );
-    canvas.drawLine(
-      Offset(bodyLeft, wrapperBottom),
-      Offset(bodyRight, wrapperBottom),
-      outline,
-    );
-
-    // Decorative crayon oval emblem on wrapper
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.5, (wrapperTop + wrapperBottom) / 2),
-        width: (bodyRight - bodyLeft) * 0.42,
-        height: (wrapperBottom - wrapperTop) * 0.52,
-      ),
-      Paint()..color = swatch.darkColor,
-    );
-
-    canvas.drawRRect(bodyRect, outline);
   }
-
-  void _paintEraser(Canvas canvas, Size size, Paint outline) {
-    final w = size.width;
-    final h = size.height;
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromLTRB(w * 0.14, h * 0.16, w * 0.86, h * 0.94),
-      Radius.circular(w * 0.18),
-    );
-
-    // Soft pink rubber top
-    canvas.save();
-    canvas.clipRRect(bodyRect);
-    canvas.drawRect(
-      Rect.fromLTRB(w * 0.14, h * 0.16, w * 0.86, h * 0.54),
-      Paint()..color = swatch.lightColor,
-    );
-    // Warm sky paper sleeve bottom
-    canvas.drawRect(
-      Rect.fromLTRB(w * 0.14, h * 0.54, w * 0.86, h * 0.94),
-      Paint()..color = swatch.wrapperColor,
-    );
-    canvas.drawLine(
-      Offset(w * 0.14, h * 0.54),
-      Offset(w * 0.86, h * 0.54),
-      outline,
-    );
-    canvas.restore();
-    canvas.drawRRect(bodyRect, outline);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CrayonPainter oldDelegate) =>
-      oldDelegate.swatch != swatch || oldDelegate.isSelected != isSelected;
 }

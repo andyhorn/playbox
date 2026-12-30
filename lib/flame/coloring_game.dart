@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:playbox/coloring/coloring_pages.dart';
+import 'package:playbox/coloring/crayon_wax_texture.dart';
 import 'package:playbox/controllers/coloring_controller.dart';
 import 'package:playbox/flame/cover_stage_camera.dart';
 import 'package:playbox/flame/night_tint.dart';
@@ -25,9 +26,7 @@ class ColoringGame extends FlameGame {
     this.skyColor = const Color(0xFFFDEBD0),
   })  : _fade = WindDownFade(isSleeping: () => controller.isSleeping),
         super(
-          camera: createCoverStageCamera(
-            virtualSize: controller.viewportSize,
-          ),
+         camera: createCoverStageCamera(virtualSize: controller.viewportSize),
         );
 
   /// Night sky background color used during Wind-Down.
@@ -266,14 +265,18 @@ class _CachedStrokePath {
   final Path path;
 }
 
+class _CachedWaxSegmentPaths {
+  _CachedWaxSegmentPaths({required this.pointCount, required this.segments});
+
+  final int pointCount;
+  final List<Path> segments;
+}
+
 /// Renders the sketchbook paper sheet, clipped magic inside-the-lines crayon
 /// strokes, crisp Warm Picture-Book outlines, and charming detail ink lines.
 class ColoringSheetComponent extends Component {
   /// Creates the coloring sheet synchronized with [controller].
-  ColoringSheetComponent({
-    required this.controller,
-    required this.nightness,
-  });
+  ColoringSheetComponent({required this.controller, required this.nightness});
 
   /// Coloring controller supplying the active page and strokes.
   final ColoringController controller;
@@ -282,6 +285,7 @@ class ColoringSheetComponent extends Component {
   final double Function() nightness;
 
   final Map<int, _CachedStrokePath> _strokePathCache = {};
+  final Map<int, _CachedWaxSegmentPaths> _waxSegmentPathCache = {};
   ColoringPageId? _lastRenderedPageId;
   double _elapsed = 0;
 
@@ -332,6 +336,7 @@ class ColoringSheetComponent extends Component {
 
     if (_lastRenderedPageId != page.id || strokes.isEmpty) {
       _strokePathCache.clear();
+      _waxSegmentPathCache.clear();
       _lastRenderedPageId = page.id;
     }
 
@@ -395,10 +400,15 @@ class ColoringSheetComponent extends Component {
         ..strokeWidth = 3,
     );
 
-    // Group strokes by regionId for a single clean back-to-front region pass.
+    // Group strokes and fills by regionId for a single clean
+    // back-to-front region pass.
     final strokesByRegion = <String, List<ColoringStroke>>{};
     for (final stroke in strokes) {
       strokesByRegion.putIfAbsent(stroke.regionId, () => []).add(stroke);
+    }
+    final fillsByRegion = <String, List<ColoringFill>>{};
+    for (final fill in controller.currentPageFills) {
+      fillsByRegion.putIfAbsent(fill.regionId, () => []).add(fill);
     }
 
     // Paint regions back-to-front. Each foreground region paints an opaque paper
@@ -416,6 +426,20 @@ class ColoringSheetComponent extends Component {
     for (final region in page.regions) {
       if (!region.isBackground) {
         canvas.drawPath(region.path, basePaperPaint);
+      }
+      // A Fill is the region's base content: paint it solid and clipped to
+      // the region path, underneath strokes, outlines, and ink details.
+      final regionFills = fillsByRegion[region.id];
+      if (regionFills != null && regionFills.isNotEmpty) {
+        canvas.save();
+        canvas.clipPath(region.path);
+        for (final fill in regionFills) {
+          canvas.drawPath(
+            region.path,
+            Paint()..color = nightTintColor(fill.color, dim),
+          );
+        }
+        canvas.restore();
       }
       final regionStrokes = strokesByRegion[region.id];
       if (regionStrokes != null && regionStrokes.isNotEmpty) {
@@ -456,14 +480,37 @@ class ColoringSheetComponent extends Component {
     final drawColor = stroke.isEraser
         ? paperColor
         : nightTintColor(stroke.color, dim);
+    // Only Crayon gets wax grain; Pencil, Marker, and the Eraser stay
+    // clean and solid. Every non-eraser stroke keeps the soft white
+    // highlight it had before Tools existed. Grain values are pure
+    // functions of the stroke's stable id (see crayon_wax_texture.dart),
+    // so they are identical every frame.
+    final isCrayon = stroke.tool == ColoringTool.crayon;
+    // Crayon takes a slightly reduced base alpha so the grain overlay
+    // reads as wax rather than a second solid pass; other strokes keep
+    // their original base alphas.
+    final baseAlpha = isCrayon
+        ? 0.78
+        : stroke.isEraser
+            ? 1.0
+            : (stroke.pointCount == 1 ? 0.92 : 0.90);
 
     if (stroke.pointCount == 1) {
       final pt = stroke.points.first;
+      final radius = stroke.strokeWidth / 2;
       canvas.drawCircle(
         pt,
-        stroke.strokeWidth / 2,
-        Paint()..color = drawColor.withValues(alpha: stroke.isEraser ? 1.0 : 0.92),
+        radius,
+        Paint()..color = drawColor.withValues(alpha: baseAlpha),
       );
+      if (isCrayon) {
+        final grain = crayonWaxDotGrain(stroke.id);
+        canvas.drawCircle(
+          pt + grain.offset * radius,
+          radius * grain.radiusFactor,
+          Paint()..color = drawColor.withValues(alpha: grain.alpha),
+        );
+      }
       if (!stroke.isEraser) {
         canvas.drawCircle(
           pt.translate(-3, -3),
@@ -476,14 +523,37 @@ class ColoringSheetComponent extends Component {
 
     final path = _pathForStroke(stroke);
     final basePaint = Paint()
-      ..color = drawColor.withValues(alpha: stroke.isEraser ? 1.0 : 0.90)
+      ..color = drawColor.withValues(alpha: baseAlpha)
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke.strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(path, basePaint);
 
-    // Subtle soft wax highlight along the core of colored crayon strokes.
+    if (isCrayon) {
+      // Wax grain: repaint the same quadratic path segment-by-segment
+      // (partitioned in crayon_wax_texture.dart, so geometry and region
+      // clipping are unchanged) with a deterministic alpha/width per
+      // segment, giving subtle variable opacity along the stroke.
+      final segments = _waxSegmentPathsFor(stroke);
+      for (var i = 0; i < segments.length; i++) {
+        canvas.drawPath(
+          segments[i],
+          Paint()
+            ..color = drawColor.withValues(
+              alpha: crayonWaxSegmentAlpha(stroke.id, i),
+            )
+            ..style = PaintingStyle.stroke
+            ..strokeWidth =
+                stroke.strokeWidth * crayonWaxSegmentWidthFactor(stroke.id, i)
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
+    }
+
+    // Subtle soft highlight along the core of every non-eraser stroke,
+    // as before Tools existed; only the wax grain is Crayon-only.
     if (!stroke.isEraser) {
       final highlightPaint = Paint()
         ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.15)
@@ -493,6 +563,19 @@ class ColoringSheetComponent extends Component {
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, highlightPaint);
     }
+  }
+
+  List<Path> _waxSegmentPathsFor(ColoringStroke stroke) {
+    final cached = _waxSegmentPathCache[stroke.id];
+    if (cached != null && cached.pointCount == stroke.pointCount) {
+      return cached.segments;
+    }
+    final segments = crayonWaxSegmentPaths(stroke.points);
+    _waxSegmentPathCache[stroke.id] = _CachedWaxSegmentPaths(
+      pointCount: stroke.pointCount,
+      segments: segments,
+    );
+    return segments;
   }
 
   void _renderSpiralRings(
@@ -514,9 +597,17 @@ class ColoringSheetComponent extends Component {
 
     for (var i = 0; i < count; i++) {
       final x = startX + i * spacing;
-      canvas.drawCircle(Offset(x, paperRect.top + 16), 8, Paint()..color = holeColor);
+      canvas.drawCircle(
+        Offset(x, paperRect.top + 16),
+        8,
+        Paint()..color = holeColor,
+      );
       final ringRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, paperRect.top - 2), width: 14, height: 34),
+        Rect.fromCenter(
+          center: Offset(x, paperRect.top - 2),
+          width: 14,
+          height: 34,
+        ),
         const Radius.circular(7),
       );
       canvas.drawRRect(ringRect, Paint()..color = ringFill);

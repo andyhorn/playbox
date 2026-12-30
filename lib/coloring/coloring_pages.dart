@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:playbox/ui/storybook_palette.dart';
-
 /// Canonical identifiers for the starter Playbox coloring book pages.
 enum ColoringPageId {
   /// Smiling Sun & fluffy clouds over a green meadow hill.
@@ -30,117 +28,128 @@ enum ColoringPageId {
   rainbow,
 }
 
-/// One wax crayon or eraser choice in the Coloring tray.
-class ColoringSwatch {
-  /// Creates a coloring swatch with Warm Picture-Book crayon styling.
-  const ColoringSwatch({
+/// Paper-colour tokens for the Coloring domain, so the controller
+/// never depends on the UI palette.
+abstract final class ColoringPaper {
+  /// Cream colour of the coloring-book paper; also the Eraser's paint.
+  static const Color paperCream = Color(0xFFFAF4E6);
+}
+
+/// A drawing Tool in Coloring, chosen independently of the [ColoringColour].
+///
+/// Stroke Tools differ only in their fixed width; [eraser] paints
+/// paper-cream back over earlier marks instead of adding a Colour.
+enum ColoringTool {
+  /// Thick wax crayon stroke.
+  crayon(58.0, 'Crayon'),
+
+  /// Thin pencil stroke for small details.
+  pencil(20.0, 'Pencil'),
+
+  /// Medium marker stroke, thinner than a crayon.
+  marker(36.0, 'Marker'),
+
+  /// Bucket that fills a whole region with the current Colour in one tap.
+  /// It applies Fills, not strokes, so it has no stroke width.
+  bucket(null, 'Bucket'),
+
+  /// Wide paper-cream stroke that wipes marks back to clean paper.
+  eraser(68.0, 'Eraser');
+
+  const ColoringTool(this.strokeWidth, this.accessibilityLabel);
+
+  /// Fixed stroke diameter in virtual stage units for this Tool.
+  ///
+  /// Null for [bucket], which fills a whole region instead of stroking.
+  final double? strokeWidth;
+
+  /// Screen-reader and test-harness accessibility label (never shown as text).
+  final String accessibilityLabel;
+
+  /// Whether this Tool erases strokes back to clean paper inside a region.
+  bool get isEraser => this == ColoringTool.eraser;
+
+  /// Whether this Tool applies a Fill to a whole region in one tap.
+  bool get isBucket => this == ColoringTool.bucket;
+}
+
+/// One Colour choice in the Coloring tray, chosen independently of the Tool.
+///
+/// There are exactly eight Colours; the Eraser is a [ColoringTool], not a
+/// Colour.
+class ColoringColour {
+  /// Creates a colour with Warm Picture-Book styling.
+  const ColoringColour({
     required this.id,
     required this.accessibilityLabel,
     required this.color,
-    required this.lightColor,
     required this.darkColor,
-    required this.wrapperColor,
-    this.isEraser = false,
   });
 
-  /// Stable identifier for this swatch.
+  /// Stable identifier for this colour.
   final String id;
 
   /// Screen-reader and test-harness accessibility label (never shown as text).
   final String accessibilityLabel;
 
-  /// Main crayon stroke color (or paper cream when [isEraser] is true).
+  /// Main stroke colour.
   final Color color;
 
-  /// Left highlight color on the crayon barrel.
-  final Color lightColor;
-
-  /// Right shaded color on the crayon barrel.
+  /// Right shaded tone of this colour.
   final Color darkColor;
-
-  /// Paper wrapper tint around the crayon barrel.
-  final Color wrapperColor;
-
-  /// Whether this tool erases strokes back to clean paper inside the region.
-  final bool isEraser;
 }
 
-/// Curated Warm Picture-Book crayon colors plus a gentle eraser.
+/// Curated Warm Picture-Book set of exactly eight Colours.
 abstract final class ColoringPalette {
-  /// Ordered crayons and eraser displayed along the bottom tray.
-  static const List<ColoringSwatch> all = [
-    ColoringSwatch(
+  /// Ordered Colours displayed along the bottom tray.
+  static const List<ColoringColour> all = [
+    ColoringColour(
       id: 'red',
-      accessibilityLabel: 'Red Crayon',
+      accessibilityLabel: 'Red',
       color: Color(0xFFE54B3C),
-      lightColor: Color(0xFFF27366),
       darkColor: Color(0xFFBD3629),
-      wrapperColor: Color(0xFFF6A196),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'orange',
-      accessibilityLabel: 'Orange Crayon',
+      accessibilityLabel: 'Orange',
       color: Color(0xFFF58A2C),
-      lightColor: Color(0xFFFAA95E),
       darkColor: Color(0xFFCC6B16),
-      wrapperColor: Color(0xFFFDC48E),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'yellow',
-      accessibilityLabel: 'Yellow Crayon',
+      accessibilityLabel: 'Yellow',
       color: Color(0xFFF6C93D),
-      lightColor: Color(0xFFFCE07A),
       darkColor: Color(0xFFD1A11D),
-      wrapperColor: Color(0xFFFDEBA6),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'green',
-      accessibilityLabel: 'Green Crayon',
+      accessibilityLabel: 'Green',
       color: Color(0xFF56A85E),
-      lightColor: Color(0xFF81C787),
       darkColor: Color(0xFF3A8242),
-      wrapperColor: Color(0xFFA7DAA9),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'blue',
-      accessibilityLabel: 'Blue Crayon',
+      accessibilityLabel: 'Blue',
       color: Color(0xFF3A8DDE),
-      lightColor: Color(0xFF6FB1ED),
       darkColor: Color(0xFF246BB3),
-      wrapperColor: Color(0xFFA1CFF5),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'purple',
-      accessibilityLabel: 'Purple Crayon',
+      accessibilityLabel: 'Purple',
       color: Color(0xFF8E5CC4),
-      lightColor: Color(0xFFB289DC),
       darkColor: Color(0xFF6B3E9E),
-      wrapperColor: Color(0xFFCBB1E8),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'pink',
-      accessibilityLabel: 'Pink Crayon',
+      accessibilityLabel: 'Pink',
       color: Color(0xFFEC6B99),
-      lightColor: Color(0xFFF596B8),
       darkColor: Color(0xFFC44975),
-      wrapperColor: Color(0xFFF9B8CF),
     ),
-    ColoringSwatch(
+    ColoringColour(
       id: 'brown',
-      accessibilityLabel: 'Brown Crayon',
+      accessibilityLabel: 'Brown',
       color: Color(0xFF8C5A3C),
-      lightColor: Color(0xFFB07D5E),
       darkColor: Color(0xFF693E25),
-      wrapperColor: Color(0xFFCFA78E),
-    ),
-    ColoringSwatch(
-      id: 'eraser',
-      accessibilityLabel: 'Eraser',
-      color: StorybookPalette.paperCream,
-      lightColor: Color(0xFFF7C5C8),
-      darkColor: Color(0xFFD98B90),
-      wrapperColor: Color(0xFF9AC5DC),
-      isEraser: true,
     ),
   ];
 }

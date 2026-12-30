@@ -79,3 +79,23 @@ _Avoid_: Lockout, timeout, screen block.
 **Nightness**:
 The 0-1 eased value by which a World's or Activity's visuals have dimmed into Wind-Down; 0 is day, 1 is full night. Components such as `NightSkyComponent` may take it through a general-purpose parameter, for example `opacity`.
 _Avoid_: dim level, fade value.
+
+**Coloring**:
+An Activity in which a child colours inside the outlines of a picture book page by drawing strokes or applying Fills to Regions, with gentle celebrations when a page is richly coloured.
+_Avoid_: Colouring-in, drawing, paint app.
+
+**Tool**:
+One of the ways a child makes a mark in Coloring (such as Crayon, Pencil, Marker, Bucket, or Eraser), chosen independently of the Colour and fixed in width. The Eraser is a Tool, not a Colour.
+_Avoid_: Swatch, brush, pen.
+
+**Colour**:
+One of the eight pigments available in Coloring, chosen independently of the Tool; a stroke or Fill takes the Colour currently selected.
+_Avoid_: Swatch, crayon colour, pigment.
+
+**Fill**:
+A solid Colour applied to a whole Region in one tap with the Bucket Tool, replacing any strokes already in that Region and completing the Region at once.
+_Avoid_: Stroke, paint-in, flood.
+
+**Region**:
+One outlined, colourable area of a Coloring page (such as a sun face or a wing), bound to the starting point of a stroke or Fill; strokes are clipped to the Region they began in and coverage is measured per Region.
+_Avoid_: Area, zone, shape, section.
