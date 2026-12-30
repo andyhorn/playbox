@@ -81,12 +81,17 @@ class CrayonWaxDotGrain {
 /// Returns the deterministic wax grain overlay for a single-point dot
 /// from [strokeId].
 CrayonWaxDotGrain crayonWaxDotGrain(int strokeId) {
+  final radiusFactor = 0.50 + 0.18 * _unitFor(strokeId, 0, 0x37);
+  // Scale the offset by the spare radius (1 - radiusFactor) so the grain
+  // dot's centre plus its radius never extends past the base dot, on
+  // either axis, whatever the hash produces.
+  final spare = 1.0 - radiusFactor;
   return CrayonWaxDotGrain(
     alpha: _waxGrainAlpha(strokeId, 0),
-    radiusFactor: 0.50 + 0.18 * _unitFor(strokeId, 0, 0x37),
+    radiusFactor: radiusFactor,
     offset: Offset(
-      -0.55 + 1.10 * _unitFor(strokeId, 0, 0x41),
-      -0.55 + 1.10 * _unitFor(strokeId, 0, 0x53),
+      (-1.0 + 2.0 * _unitFor(strokeId, 0, 0x41)) * spare,
+      (-1.0 + 2.0 * _unitFor(strokeId, 0, 0x53)) * spare,
     ),
   );
 }

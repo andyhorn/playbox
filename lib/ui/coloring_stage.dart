@@ -902,7 +902,9 @@ class _ToolButton extends StatelessWidget {
 
   final ColoringTool tool;
 
-  /// Current Colour, tinting the painted icon's tip or bucket liquid.
+  /// Current Colour, tinting the painted icon's tip or bucket liquid
+  /// only when this button is selected; unselected tools use a neutral
+  /// tint so the Colour does not read as identifying the tool.
   final ColoringColour colour;
   final bool isSelected;
   final bool compact;
@@ -929,13 +931,21 @@ class _ToolButton extends StatelessWidget {
             child: Center(
               child: ColoringToolIcon(
                 tool: tool,
-                colour: colour,
+                colour: isSelected ? colour : _neutralToolColour,
                 size: iconSize,
               ),
             ),
     );
   }
 }
+
+/// Neutral tint for unselected tool icons in the Tool tray.
+const ColoringColour _neutralToolColour = ColoringColour(
+  id: 'neutral',
+  accessibilityLabel: 'Neutral',
+  color: Color(0xFF9A8F7D),
+  darkColor: Color(0xFF7A6F5C),
+);
 
 /// Oversized solid-colour button for one [ColoringColour].
 class _ColourButton extends StatelessWidget {

@@ -32,9 +32,14 @@ Future<ColoringGame> _enterColoring(
   required FakeAudioPort audio,
   required FakeClock clock,
   required InMemorySettingsStore store,
+  Size surfaceSize = const Size(1366, 1024),
 }) async {
-  await tester.binding.setSurfaceSize(const Size(1366, 1024));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = surfaceSize;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 
   await tester.pumpWidget(
     PlayboxApp(audio: audio, clock: clock, settings: store),
@@ -60,6 +65,14 @@ bool _undoIsEnabled(WidgetTester tester, Finder undoFinder) =>
         .flagsCollection
         .isEnabled ==
     Tristate.isTrue;
+
+/// Size of the circular face (the inner [SizedBox]) of a tray button,
+/// found as the nearest [SizedBox] ancestor of [inner]. The Semantics
+/// outer box is larger by the border width on each side, because the
+/// container pads for its border.
+Size _trayButtonFaceSize(WidgetTester tester, Finder inner) => tester.getSize(
+  find.ancestor(of: inner, matching: find.byType(SizedBox)).first,
+);
 
 void main() {
   testWidgets(
@@ -404,6 +417,78 @@ void main() {
       await tester.tap(undoFinder);
       await tester.pump();
       expect(controller.currentPageStrokes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'non-compact viewport (height >= 500) uses 76px tray buttons with 46px icons',
+    (tester) async {
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final store = InMemorySettingsStore();
+      await _enterColoring(
+        tester,
+        audio: audio,
+        clock: clock,
+        store: store,
+        surfaceSize: const Size(1366, 1024),
+      );
+
+      expect(
+        _trayButtonFaceSize(tester, find.byIcon(Icons.undo_rounded)),
+        const Size(76, 76),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Tool: Crayon'));
+      await tester.pump();
+
+      expect(
+        _trayButtonFaceSize(
+          tester,
+          find.byKey(const ValueKey('tool-icon-pencil')),
+        ),
+        const Size(76, 76),
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('tool-icon-pencil'))),
+        const Size(46, 46),
+      );
+    },
+  );
+
+  testWidgets(
+    'compact viewport (height < 500) uses 52px tray buttons with 32px icons',
+    (tester) async {
+      final audio = FakeAudioPort();
+      final clock = FakeClock(DateTime(2026, 12, 22, 10, 0));
+      final store = InMemorySettingsStore();
+      await _enterColoring(
+        tester,
+        audio: audio,
+        clock: clock,
+        store: store,
+        surfaceSize: const Size(1366, 400),
+      );
+
+      expect(
+        _trayButtonFaceSize(tester, find.byIcon(Icons.undo_rounded)),
+        const Size(52, 52),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Tool: Crayon'));
+      await tester.pump();
+
+      expect(
+        _trayButtonFaceSize(
+          tester,
+          find.byKey(const ValueKey('tool-icon-pencil')),
+        ),
+        const Size(52, 52),
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('tool-icon-pencil'))),
+        const Size(32, 32),
+      );
     },
   );
 }

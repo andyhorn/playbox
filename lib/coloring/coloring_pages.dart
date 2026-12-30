@@ -28,8 +28,8 @@ enum ColoringPageId {
   rainbow,
 }
 
-/// Paper-colour tokens for the Coloring domain, so domain code (the
-/// controller, the Flame sheet) never depends on the UI palette.
+/// Paper-colour tokens for the Coloring domain, so the controller
+/// never depends on the UI palette.
 abstract final class ColoringPaper {
   /// Cream colour of the coloring-book paper; also the Eraser's paint.
   static const Color paperCream = Color(0xFFFAF4E6);
@@ -58,7 +58,7 @@ enum ColoringTool {
 
   const ColoringTool(this.strokeWidth, this.accessibilityLabel);
 
-  /// Fixed brush diameter in virtual stage units for this Tool.
+  /// Fixed stroke diameter in virtual stage units for this Tool.
   ///
   /// Null for [bucket], which fills a whole region instead of stroking.
   final double? strokeWidth;

@@ -480,14 +480,20 @@ class ColoringSheetComponent extends Component {
     final drawColor = stroke.isEraser
         ? paperColor
         : nightTintColor(stroke.color, dim);
-    // Only Crayon gets wax grain and the soft wax highlight; Pencil and
-    // Marker stay clean and solid, and the Eraser paints opaque paper
-    // cream. Grain values are pure functions of the stroke's stable id
-    // (see crayon_wax_texture.dart), so they are identical every frame.
+    // Only Crayon gets wax grain; Pencil, Marker, and the Eraser stay
+    // clean and solid. Every non-eraser stroke keeps the soft white
+    // highlight it had before Tools existed. Grain values are pure
+    // functions of the stroke's stable id (see crayon_wax_texture.dart),
+    // so they are identical every frame.
     final isCrayon = stroke.tool == ColoringTool.crayon;
     // Crayon takes a slightly reduced base alpha so the grain overlay
-    // reads as wax rather than a second solid pass.
-    final baseAlpha = isCrayon ? 0.78 : 1.0;
+    // reads as wax rather than a second solid pass; other strokes keep
+    // their original base alphas.
+    final baseAlpha = isCrayon
+        ? 0.78
+        : stroke.isEraser
+            ? 1.0
+            : (stroke.pointCount == 1 ? 0.92 : 0.90);
 
     if (stroke.pointCount == 1) {
       final pt = stroke.points.first;
@@ -504,6 +510,8 @@ class ColoringSheetComponent extends Component {
           radius * grain.radiusFactor,
           Paint()..color = drawColor.withValues(alpha: grain.alpha),
         );
+      }
+      if (!stroke.isEraser) {
         canvas.drawCircle(
           pt.translate(-3, -3),
           stroke.strokeWidth * 0.26,
@@ -544,8 +552,9 @@ class ColoringSheetComponent extends Component {
       }
     }
 
-    // Subtle soft wax highlight along the core of crayon strokes only.
-    if (isCrayon) {
+    // Subtle soft highlight along the core of every non-eraser stroke,
+    // as before Tools existed; only the wax grain is Crayon-only.
+    if (!stroke.isEraser) {
       final highlightPaint = Paint()
         ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.15)
         ..style = PaintingStyle.stroke

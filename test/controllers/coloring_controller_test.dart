@@ -422,6 +422,7 @@ void main() {
       controller.colours.indexWhere((c) => c.id == 'red'),
     );
     controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerUp(1);
     expect(
       controller.currentPageFills.single.color,
       equals(const Color(0xFFE54B3C)),
@@ -456,6 +457,7 @@ void main() {
 
     custom.selectTool(ColoringTool.bucket);
     custom.handlePointerDown(1, const Offset(450, 400));
+    custom.handlePointerUp(1);
     expect(custom.currentPageFills, hasLength(1));
     expect(custom.regionCoverage('leftCircle'), equals(1.0));
     expect(custom.coloredSubjectRegionCount, equals(1));
@@ -529,7 +531,9 @@ void main() {
     );
 
     // Filling both subject Regions afterwards still celebrates exactly once.
+    custom.handlePointerUp(1);
     custom.handlePointerDown(2, const Offset(450, 400));
+    custom.handlePointerUp(2);
     expect(custom.hasCurrentPageCelebrated, isFalse);
     custom.handlePointerDown(3, const Offset(750, 400));
     expect(custom.hasCurrentPageCelebrated, isTrue);
@@ -558,6 +562,7 @@ void main() {
     controller.selectTool(ColoringTool.bucket);
     audio.played.clear();
     controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerUp(1);
     expect(audio.played.map((e) => e.cue), equals([SoundCue.bucketFill]));
 
     // A stroke immediately afterwards still plays crayonStroke (the Fill
@@ -655,6 +660,52 @@ void main() {
       expect(controller.currentPageStrokes, hasLength(2));
     },
   );
+
+  test(
+    'a Bucket-first pointer still claims first-pointer-only until it lifts',
+    () {
+      const sunCenter = Offset(683, 360);
+
+      controller.selectTool(ColoringTool.bucket);
+      controller.handlePointerDown(1, sunCenter);
+      expect(controller.currentPageFills, hasLength(1));
+      expect(controller.hasActiveStroke, isFalse);
+
+      // The first pointer still holds the claim, so a second pointer
+      // (even with a stroke Tool selected) draws nothing.
+      controller.selectTool(ColoringTool.crayon);
+      controller.handlePointerDown(2, sunCenter);
+      controller.handlePointerMove(2, const Offset(710, 370));
+      expect(controller.hasActiveStroke, isFalse);
+      expect(controller.currentPageStrokes, isEmpty);
+
+      // Lifting the Bucket pointer releases the claim.
+      controller.handlePointerUp(1);
+      controller.handlePointerDown(2, sunCenter);
+      expect(controller.hasActiveStroke, isTrue);
+      controller.handlePointerUp(2);
+      expect(controller.currentPageStrokes, hasLength(1));
+    },
+  );
+
+  test('a Bucket miss also claims first-pointer-only until it lifts', () {
+    const sunCenter = Offset(683, 360);
+
+    controller.selectTool(ColoringTool.bucket);
+    controller.handlePointerDown(1, const Offset(100, 100));
+    expect(controller.currentPageFills, isEmpty);
+
+    controller.selectTool(ColoringTool.crayon);
+    controller.handlePointerDown(2, sunCenter);
+    expect(controller.hasActiveStroke, isFalse);
+    expect(controller.currentPageStrokes, isEmpty);
+
+    controller.handlePointerCancel(1);
+    controller.handlePointerDown(2, sunCenter);
+    expect(controller.hasActiveStroke, isTrue);
+    controller.handlePointerUp(2);
+    expect(controller.currentPageStrokes, hasLength(1));
+  });
 
   test('Bucket on a second pointer is ignored while Wind-Down is pending and the first stroke still finishes', () {
     const sunCenter = Offset(683, 360);
@@ -805,6 +856,7 @@ void main() {
 
     custom.selectTool(ColoringTool.bucket);
     custom.handlePointerDown(1, const Offset(450, 400));
+    custom.handlePointerUp(1);
     expect(custom.currentPageFills, hasLength(1));
     expect(custom.regionCoverage('leftCircle'), equals(1.0));
     expect(custom.coloredSubjectRegionCount, equals(1));
@@ -1009,6 +1061,39 @@ void main() {
     expect(controller.hasActiveStroke, isFalse);
   });
 
+  test('flipping pages cancels an in-progress stroke without making it undoable', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerMove(1, const Offset(700, 380));
+    expect(controller.hasActiveStroke, isTrue);
+    expect(controller.currentPageStrokes, hasLength(1));
+
+    controller.nextPage();
+    expect(controller.hasActiveStroke, isFalse);
+    expect(controller.currentPageIndex, equals(1));
+
+    // Back on the original page, the partial stroke is gone and there
+    // is no undo step for it.
+    controller.previousPage();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+  });
+
+  test('sleep cancels an in-progress stroke without making it undoable', () {
+    controller.handlePointerDown(1, const Offset(683, 360));
+    controller.handlePointerMove(1, const Offset(700, 380));
+    parentSettings.triggerWindDownNow();
+    expect(controller.isWindDownPending, isTrue);
+
+    controller.nextPage();
+    expect(controller.isSleeping, isTrue);
+    expect(controller.hasActiveStroke, isFalse);
+
+    parentSettings.wakeUp();
+    controller.previousPage();
+    expect(controller.currentPageStrokes, isEmpty);
+    expect(controller.canUndo, isFalse);
+  });
+
   test('undo removes completed strokes one step at a time, most recent first, silently', () {
     expect(controller.canUndo, isFalse);
     _drawStroke(controller, 1, const Offset(683, 360), [
@@ -1155,6 +1240,7 @@ void main() {
     custom.selectTool(ColoringTool.bucket);
     custom.selectColour(custom.colours.indexWhere((c) => c.id == 'red'));
     custom.handlePointerDown(1, const Offset(450, 400));
+    custom.handlePointerUp(1);
     custom.selectColour(custom.colours.indexWhere((c) => c.id == 'blue'));
     custom.handlePointerDown(2, const Offset(750, 400));
     expect(custom.currentPageFills, hasLength(2));

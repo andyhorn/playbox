@@ -51,10 +51,21 @@ void main() {
         expect(grain, equals(crayonWaxDotGrain(id)));
         expect(grain.alpha, inInclusiveRange(0.25, 0.55));
         expect(grain.radiusFactor, inInclusiveRange(0.50, 0.68));
-        // Offsets are expressed as fractions of the stroke radius so the
-        // grain dot never leaves the base dot.
-        expect(grain.offset.dx, inInclusiveRange(-0.55, 0.55));
-        expect(grain.offset.dy, inInclusiveRange(-0.55, 0.55));
+      }
+      // Containment invariant: the grain dot's centre plus its radius
+      // must stay inside the base dot on both axes, for many stroke
+      // IDs — asserting the component ranges separately would not
+      // catch a combination that overflows.
+      for (var id = 1; id <= 200; id++) {
+        final grain = crayonWaxDotGrain(id);
+        expect(
+          grain.offset.dx.abs() + grain.radiusFactor,
+          lessThanOrEqualTo(1.0),
+        );
+        expect(
+          grain.offset.dy.abs() + grain.radiusFactor,
+          lessThanOrEqualTo(1.0),
+        );
       }
       final offsets = [
         for (var id = 1; id <= 8; id++) crayonWaxDotGrain(id).offset,

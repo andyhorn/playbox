@@ -76,7 +76,7 @@ class ColoringStroke {
   /// Tool used to draw this stroke.
   final ColoringTool tool;
 
-  /// Whether this stroke erases pigment back to clean paper.
+  /// Whether this stroke erases colour back to clean paper.
   bool get isEraser => tool.isEraser;
 
   final List<Offset> _points;
@@ -389,6 +389,12 @@ class ColoringController extends ChangeNotifier {
   /// completed stroke or Fill, step by step. A no-op when the page has no
   /// history or a stroke is in progress; silent and available while
   /// sleeping. There is no redo.
+  ///
+  /// Deliberate: Undo is blocked while a stroke is in progress rather
+  /// than restoring a snapshot underneath it. Restoring a snapshot would
+  /// replace the artwork list the in-progress stroke is being appended
+  /// to and wipe its incrementally applied coverage, so the stroke
+  /// could not be left untouched. Only completed marks are ever undone.
   void undo() {
     if (_activeStroke != null) return;
     final stack = _undoStackByPage[currentPage.id];
@@ -401,7 +407,7 @@ class ColoringController extends ChangeNotifier {
   /// Clears all strokes on the current page so the child can start fresh.
   void clearCurrentPage() {
     if (_isSleeping) return;
-    _finalizeActiveStroke(currentPage.id);
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _artworkFor(currentPage.id).clear();
     _undoStackByPage.remove(currentPage.id);
@@ -421,10 +427,12 @@ class ColoringController extends ChangeNotifier {
 
   /// Handles raw pointer down for [pointerId] at [stagePosition] in virtual stage space.
   ///
-  /// First-pointer-only: the first non-Bucket pointer down claims input
-  /// until it lifts or cancels — even when it misses every Region — so
-  /// any further pointer down/move/up/cancel is ignored entirely. The
-  /// Bucket is instantaneous on pointer down and claims nothing.
+  /// First-pointer-only: the first pointer down claims input until it
+  /// lifts or cancels — for every Tool, on a Region hit or a miss — so any
+  /// further pointer down/move/up/cancel is ignored entirely. The Bucket
+  /// Fill itself is instantaneous on pointer down and holds no active
+  /// stroke, but the pointer that triggered it still holds the claim
+  /// until it lifts.
   void handlePointerDown(int pointerId, Offset stagePosition) {
     if (_isSleeping) {
       _interactDuringSleep(stagePosition);
@@ -432,13 +440,12 @@ class ColoringController extends ChangeNotifier {
     }
     if (_claimedPointerId != null || _activeStroke != null) return;
 
+    _claimedPointerId = pointerId;
+
     final region = hitTestRegion(stagePosition);
     if (region == null) {
-      // A miss still claims first-pointer-only for stroke Tools; a Bucket
-      // miss applies nothing and holds no claim.
-      if (!_selectedTool.isBucket) {
-        _claimedPointerId = pointerId;
-      }
+      // A miss applies nothing, but the claim above still blocks other
+      // pointers until this one lifts or cancels.
       return;
     }
 
@@ -446,8 +453,6 @@ class ColoringController extends ChangeNotifier {
       _applyBucketFill(region);
       return;
     }
-
-    _claimedPointerId = pointerId;
 
     // Capture the pre-stroke state now; it becomes an undo step only
     // when the stroke completes on lift or cancel.
@@ -589,6 +594,26 @@ class ColoringController extends ChangeNotifier {
     _finishPointerInteraction();
   }
 
+  /// Cancels any in-progress stroke, discarding it and restoring the
+  /// pre-stroke snapshot (artwork and coverage) without pushing an undo
+  /// step, and releases the first-pointer claim. Used when a stroke is
+  /// interrupted by a page flip, Clear Page, or sleep, so a partial
+  /// stroke never becomes artwork or history.
+  void _cancelActiveStroke() {
+    _claimedPointerId = null;
+    final stroke = _activeStroke;
+    final pending = _pendingUndoSnapshot;
+    _activeStroke = null;
+    _activePointerId = null;
+    _pendingUndoSnapshot = null;
+    if (stroke == null) return;
+    if (pending != null) {
+      _restoreSnapshot(pending);
+    } else {
+      _artworkFor(currentPage.id).strokes.remove(stroke);
+    }
+  }
+
   /// Finalizes any active stroke on [pageId], pushing its pre-stroke
   /// snapshot as an undo step, and releases the first-pointer claim.
   void _finalizeActiveStroke(ColoringPageId pageId) {
@@ -654,7 +679,9 @@ class ColoringController extends ChangeNotifier {
 
   void _switchPage(int nextIndex) {
     if (nextIndex == _currentPageIndex) return;
-    _finalizeActiveStroke(currentPage.id);
+    // Flipping cancels an in-progress stroke: it is discarded, not
+    // committed, and does not become an undo step.
+    _cancelActiveStroke();
     _celebrationEndsAt = null;
     _currentPageIndex = nextIndex;
     if (_parentSettings.windDownActive) {
@@ -849,7 +876,9 @@ class ColoringController extends ChangeNotifier {
   void _enterSleepMode() {
     _isSleeping = true;
     _celebrationEndsAt = null;
-    _finalizeActiveStroke(currentPage.id);
+    // Sleep cancels an in-progress stroke: it is discarded, not
+    // committed, and does not become an undo step.
+    _cancelActiveStroke();
   }
 
   void _handleParentSettingsChanged() {

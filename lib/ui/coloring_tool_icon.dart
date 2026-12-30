@@ -5,7 +5,7 @@ import 'package:playbox/coloring/coloring_pages.dart';
 import 'package:playbox/ui/storybook_palette.dart';
 
 /// Painted, real-object icon for one [ColoringTool], in the Warm
-/// Picture-Book style of the original crayon swatch row.
+/// Picture-Book style of the original crayon Colour row.
 ///
 /// Writing tools show their tip pointing up, tinted with the current
 /// [ColoringColour] so the icon previews what the tool will draw with.
