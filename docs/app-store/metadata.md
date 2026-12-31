@@ -110,6 +110,8 @@ Answer **None** to every content frequency question and **No** to unrestricted w
 
 Because `TARGETED_DEVICE_FAMILY = 2`, **only iPad screenshots are required** (no iPhone screenshots needed). Apple scales 13-inch iPad screenshots down automatically for smaller iPads.
 
+The current set is tracked in [`screenshots/`](screenshots/) — upload those in order. To re-capture, use the list below.
+
 - **Required size (landscape)**: `2752 × 2064 px` (iPad Pro 13-inch M4) or `2732 × 2048 px` (iPad Pro 12.9-inch).
 - **Suggested 5–6 screenshots** (capture from iPad Pro 13-inch Simulator with `Cmd+S`):
   1. Home Hub gallery (icon-only launch shelf)
