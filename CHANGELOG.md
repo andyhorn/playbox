@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/andyhorn/playbox/compare/v1.0.0...v1.1.0) (2026-12-31)
+
+
+### Features
+
+* **coloring:** add Pencil, Marker, Bucket Fill and multi-step Undo with hidden Tool/Colour trays ([#109](https://github.com/andyhorn/playbox/issues/109)) ([e149a59](https://github.com/andyhorn/playbox/commit/e149a5913f675bb49fe219c6d9ef4b88dad218b1))
+
+
+### Bug Fixes
+
+* **ci:** distribute Firebase builds via script step instead of publishing ([#93](https://github.com/andyhorn/playbox/issues/93)) ([cecdf41](https://github.com/andyhorn/playbox/commit/cecdf41eddb52724394fcdf3dd58475f311baa8b))
+
 ## 1.0.0 (2026-12-26)
 
 
