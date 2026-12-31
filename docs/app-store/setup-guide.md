@@ -47,6 +47,7 @@ Even for TestFlight, filling these in now avoids blockers later:
 2. **App Information** (left sidebar → *App Information*):
    - Set **Category** (`Games` or `Education`) and check **Made for Kids → Ages 5 & Under**.
    - Complete the **Age Rating** questionnaire (all `None` / `No` → `4+`).
+   - **Content Rights**: answer **No** — all art, audio, and code are original or permissively licensed and bundled. Submission is blocked until this is answered.
 3. **Kids Category Compliance Check (Guideline 1.3)**:
    - ✅ No third-party ads, analytics, or tracking SDKs (only `flame`, `rive`, and `shared_preferences`).
    - ✅ No in-app purchases or external links inside the app.
@@ -139,7 +140,7 @@ The following live outside this repository and must be removed by hand, after th
 When ready for public release:
 
 1. Host [privacy-policy.html](privacy-policy.html) at a live HTTPS URL.
-2. Capture 13-inch iPad landscape screenshots (`2752 × 2064` or `2732 × 2048`) per [metadata.md](metadata.md#7-screenshots-checklist-ipad-only).
+2. Upload the tracked 13-inch iPad landscape screenshots from [`docs/app-store/screenshots/`](screenshots/) (`2752 × 2064` or `2732 × 2048`), in order, per [metadata.md](metadata.md#7-screenshots-checklist-ipad-only).
 3. In App Store Connect → **iOS App → 1.0 Prepare for Submission**:
    - Upload iPad screenshots.
    - Paste Promotional Text, Description, Keywords, Support URL, and App Review Notes from [metadata.md](metadata.md).
